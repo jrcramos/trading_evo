@@ -1,0 +1,243 @@
+
+
+[LOGGED 2026-09-10 16:57:09]
+========================================================================
+  TRADE SIGNAL CARD - BTC (Bitcoin) - 2026-09-10
+========================================================================
+  Direction:       ABSTAIN [ABSTAIN]
+  Confidence:      4.8% (VoteMagnitude = 0.048, Threshold = 0.650)
+  Regime:          LOW VOLATILITY (Regime 1)
+  Model Agreement: 11/21 active models agree (52.4%)
+
+  Entry Price:     $77,112.56  (current close)
+  Take-Profit:     $76,884.88  (+0.3%)  <- Median forecast (P50)
+  Stop-Loss:       $69,718.64  (-9.6%)  <- Adverse tail protection
+  Risk:Reward:     1 : 1.00
+
+  Expected Move:   -0.3% over 21 days (mean analog forecast)
+  Forecast Range:  $69,718.64 (P5) -> $85,354.75 (P95)
+
+  STATUS:          ABSTAIN - Model confidence below regime selective threshold
+  HORIZON:         Exit by 2026-10-09 if neither TP nor SL is hit
+
+  RISK & SIZING (Half-Kelly Criterion):
+  - Position Size: $0.00 (0.0% of capital)
+  - Max Loss:      $0.00 (0.00% account risk)
+  - Rec. Leverage: 0.0x
+========================================================================
+
+
+[LOGGED 2026-09-10 16:58:07]
+========================================================================
+  TRADE SIGNAL CARD - GOLD (Gold Futures) - 2026-09-10
+========================================================================
+  Direction:       ABSTAIN [ABSTAIN]
+  Confidence:      14.3% (VoteMagnitude = 0.143, Threshold = 0.540)
+  Regime:          HIGH VOLATILITY (Regime 3)
+  Model Agreement: 12/21 active models agree (57.1%)
+
+  Entry Price:     $4,405.30  (current close)
+  Take-Profit:     $4,404.65  (+0.0%)  <- Median forecast (P50)
+  Stop-Loss:       $4,215.61  (-4.3%)  <- Adverse tail protection
+  Risk:Reward:     1 : 1.00
+
+  Expected Move:   -0.0% over 21 days (mean analog forecast)
+  Forecast Range:  $4,217.17 (P5) -> $4,657.59 (P95)
+
+  STATUS:          ABSTAIN - Model confidence below regime selective threshold
+  HORIZON:         Exit by 2026-10-09 if neither TP nor SL is hit
+
+  RISK & SIZING (Half-Kelly Criterion):
+  - Position Size: $0.00 (0.0% of capital)
+  - Max Loss:      $0.00 (0.00% account risk)
+  - Rec. Leverage: 0.0x
+========================================================================
+
+
+[LOGGED 2026-09-10 17:17:53]
+========================================================================
+  TRADE SIGNAL CARD - BTC (Bitcoin) - 2026-09-10
+========================================================================
+  Direction:       ABSTAIN [ABSTAIN]
+  Confidence:      4.8% (VoteMagnitude = 0.048, Threshold = 0.650)
+  Regime:          LOW VOLATILITY (Regime 1)
+  Model Agreement: 11/21 active models agree (52.4%)
+
+  Entry Price:     $77,112.56  (current close)
+  Take-Profit:     $76,884.88  (+0.3%)  <- Median forecast (P50)
+  Stop-Loss:       $69,718.64  (-9.6%)  <- Adverse tail protection
+  Risk:Reward:     1 : 1.00
+
+  Expected Move:   -0.3% over 21 days (mean analog forecast)
+  Forecast Range:  $69,718.64 (P5) -> $85,354.75 (P95)
+
+  STATUS:          ABSTAIN - Model confidence below regime selective threshold
+  HORIZON:         Exit by 2026-10-09 if neither TP nor SL is hit
+
+  RISK & SIZING (Half-Kelly Criterion):
+  - Position Size: $0.00 (0.0% of capital)
+  - Max Loss:      $0.00 (0.00% account risk)
+  - Rec. Leverage: 0.0x
+========================================================================
+
+
+[LOGGED 2026-09-10 17:53:25]
+========================================================================
+  TRADE SIGNAL CARD - BTC (Bitcoin) - 2026-09-10
+========================================================================
+  Direction:       ABSTAIN [ABSTAIN]
+  Confidence:      4.8% (VoteMagnitude = 0.048, Threshold = 0.650)
+  Regime:          LOW VOLATILITY (Regime 1)
+  Model Agreement: 11/21 active models agree (52.4%)
+
+  Entry Price:     $77,112.56  (current close)
+  Take-Profit:     $76,884.88  (+0.3%)  <- Median forecast (P50)
+  Stop-Loss:       $69,718.64  (-9.6%)  <- Adverse tail protection
+  Risk:Reward:     1 : 1.00
+
+  Expected Move:   -0.3% over 21 days (mean analog forecast)
+  Forecast Range:  $69,718.64 (P5) -> $85,354.75 (P95)
+
+  STATUS:          ABSTAIN - Model confidence below regime selective threshold
+  HORIZON:         Exit by 2026-10-09 if neither TP nor SL is hit
+
+  RISK & SIZING (Half-Kelly Criterion):
+  - Position Size: $0.00 (0.0% of capital)
+  - Max Loss:      $0.00 (0.00% account risk)
+  - Rec. Leverage: 0.0x
+========================================================================
+
+
+[LOGGED 2026-09-10 17:53:39]
+========================================================================
+  TRADE SIGNAL CARD - BTC (Bitcoin) - 2026-09-10
+========================================================================
+  Direction:       ABSTAIN [ABSTAIN]
+  Confidence:      4.8% (VoteMagnitude = 0.048, Threshold = 0.650)
+  Regime:          LOW VOLATILITY (Regime 1)
+  Model Agreement: 11/21 active models agree (52.4%)
+
+  Entry Price:     $77,112.56  (current close)
+  Take-Profit:     $76,884.88  (+0.3%)  <- Median forecast (P50)
+  Stop-Loss:       $69,718.64  (-9.6%)  <- Adverse tail protection
+  Risk:Reward:     1 : 1.00
+
+  Expected Move:   -0.3% over 21 days (mean analog forecast)
+  Forecast Range:  $69,718.64 (P5) -> $85,354.75 (P95)
+
+  STATUS:          ABSTAIN - Model confidence below regime selective threshold
+  HORIZON:         Exit by 2026-10-09 if neither TP nor SL is hit
+
+  RISK & SIZING (Half-Kelly Criterion):
+  - Position Size: $0.00 (0.0% of capital)
+  - Max Loss:      $0.00 (0.00% account risk)
+  - Rec. Leverage: 0.0x
+========================================================================
+
+
+[LOGGED 2026-09-10 20:50:59]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-10
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          88.9% (VoteMagnitude = 0.889, Threshold = 0.600)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     14/21 active models agree (66.7%)
+
+  ACTIONABLE ADVICE:   LONG ▲
+
+  Entry Price:     $77,134.57  (current close)
+  Take-Profit:     $79,652.19  (+3.3% asset, +13.1% leveraged)
+  Stop-Loss:       $72,259.07  (-6.3% asset, -25.3% leveraged)
+  Risk:Reward:     1 : 0.52
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  -0.63% asset (-2.52% leveraged at 4x)
+  Net Take-Profit PnL:  +10.5% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -27.8% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $168.60     | Notional: $674.40     | Size: 0.0087 BTC
+  - Half Kelly (50%):    Margin: $337.20     | Notional: $1,348.79   | Size: 0.0175 BTC
+  - Full Kelly (100%):   Margin: $674.40     | Notional: $2,697.58   | Size: 0.0350 BTC
+
+  Liquidation:     $58,141.64  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move:   +3.7% asset (+14.7% leveraged) over 21 days
+  Forecast Range:  $72,259 (P5) -> $95,598 (P95)
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                 +6.5%        -12.6%            $38,761.09      -49.7%      +43.4%  ✅ SAFE
+     3x                 +9.8%        -19.0%            $51,681.45      -33.0%      +26.7%  ✅ SAFE
+     4x                +13.1%        -25.3%            $58,141.64      -24.6%      +18.3%  ✅ SAFE (Active)
+     5x                +16.3%        -31.6%            $62,017.74      -19.6%      +13.3%  ✅ SAFE
+     6x                +19.6%        -37.9%            $64,601.82      -16.2%       +9.9%  ✅ SAFE
+     7x                +22.8%        -44.2%            $66,447.58      -13.9%       +7.5%  ✅ SAFE
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $72,259.07  (-6.3% asset move)
+     Maximum Safe Leverage: 14x  (At >14x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+  STATUS:          CAUTION — Risk exceeds reward, consider skipping
+  HORIZON:         Exit by 2026-10-01 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-10 20:52:36]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-10
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          88.9% (VoteMagnitude = 0.889, Threshold = 0.600)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     14/21 active models agree (66.7%)
+
+  ACTIONABLE ADVICE:   LONG ▲
+
+  Entry Price:     $77,054.07  (current close)
+  Take-Profit:     $79,569.06  (+3.3% asset, +13.1% leveraged)
+  Stop-Loss:       $72,183.66  (-6.3% asset, -25.3% leveraged)
+  Risk:Reward:     1 : 0.52
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  -0.63% asset (-2.52% leveraged at 4x)
+  Net Take-Profit PnL:  +10.5% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -27.8% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $168.60     | Notional: $674.40     | Size: 0.0088 BTC
+  - Half Kelly (50%):    Margin: $337.20     | Notional: $1,348.79   | Size: 0.0175 BTC
+  - Full Kelly (100%):   Margin: $674.40     | Notional: $2,697.58   | Size: 0.0350 BTC
+
+  Liquidation:     $58,080.96  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move:   +3.7% asset (+14.7% leveraged) over 21 days
+  Forecast Range:  $72,184 (P5) -> $95,498 (P95)
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                 +6.5%        -12.6%            $38,720.64      -49.7%      +43.4%  ✅ SAFE
+     3x                 +9.8%        -19.0%            $51,627.52      -33.0%      +26.7%  ✅ SAFE
+     4x                +13.1%        -25.3%            $58,080.96      -24.6%      +18.3%  ✅ SAFE (Active)
+     5x                +16.3%        -31.6%            $61,953.02      -19.6%      +13.3%  ✅ SAFE
+     6x                +19.6%        -37.9%            $64,534.40      -16.2%       +9.9%  ✅ SAFE
+     7x                +22.8%        -44.2%            $66,378.24      -13.9%       +7.5%  ✅ SAFE
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $72,183.66  (-6.3% asset move)
+     Maximum Safe Leverage: 14x  (At >14x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+  STATUS:          CAUTION — Risk exceeds reward, consider skipping
+  HORIZON:         Exit by 2026-10-01 if neither TP nor SL is hit
+========================================================================

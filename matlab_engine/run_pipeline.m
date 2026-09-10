@@ -1,0 +1,199 @@
+% run_pipeline.m
+% Master Execution Script for BTC KNN Analog Forecasting Engine
+% Set the scenario flag below to execute Scenario 1, Scenario 2, or Scenario 3 end-to-end.
+%
+% Options:
+%   1 : Scenario 1 (Daily Price Update & Forecasting + Trade Signal)
+%       - Runs get_historical_data to fetch/consolidate multi-source data (Binance, Coinbase, Bitfinex, Kraken).
+%       - Runs train_knn to update memory banks with latest consolidated volume and prices.
+%       - Runs phase10_grid_search_thresholds to re-align 3D selective thresholds.
+%       - Runs future_forecast_knn to generate the live 21-day forecast chart.
+%       - Runs trade_signal to output the actionable Trade Card and Discord alert.
+%
+%   2 : Scenario 2 (Full Ensemble Refinement & Backtesting + Trade Signal)
+%       - Runs get_historical_data to fetch/consolidate multi-source data.
+%       - Runs train_knn (which auto-refines features across candidate pool).
+%       - Runs phase10_grid_search_thresholds to optimize 3D selective thresholds.
+%       - Runs backtest_knn to causally verify out-of-sample accuracy and performance.
+%       - Runs future_forecast_knn to generate the live 21-day forecast.
+%       - Runs trade_signal to output the actionable Trade Card and Discord alert.
+%
+%   3 : Scenario 3 (Full Rebuild from Scratch & Optimization)
+%       - Runs get_historical_data to ensure latest multi-source data is complete.
+%       - Rebuilds the entire 63-model regime ensemble from scratch (21 models per regime):
+%         * Screens all 196 features (Price + Consolidated Volume) by Information Coefficient (IC).
+%         * Searches optimal architectures (seq_len in [14, 28, 32, 35], K in [3, 4, 6, 8, 10, 12]).
+%         * Greedily selects top feature subsets per regime using causal BLAS evaluation.
+%       - Runs phase10_grid_search_thresholds to optimize 3D selective thresholds.
+%       - Runs backtest_knn to verify causal out-of-sample performance.
+%       - Runs future_forecast_knn to generate the live 21-day forecast.
+%       - Runs trade_signal to output the actionable Trade Card and Discord alert.
+%
+% Usage:
+%   run_pipeline          % Scenario 1 (default daily run)
+%   run_pipeline(1)       % Scenario 1: Daily Price & Multi-Source Volume Update + 21-Day Forecast
+%   run_pipeline(2)       % Scenario 2: Ensemble Refinement & Backtesting + 21-Day Forecast
+%   run_pipeline(3)       % Scenario 3: Full Rebuild from Scratch (Parameter & Feature Search) + Backtest
+
+function run_pipeline(asset_name, scenario)
+    if nargin < 1 || isempty(asset_name)
+        asset_name = 'BTC';
+    end
+    if nargin < 2 || isempty(scenario)
+        if isnumeric(asset_name)
+            scenario = asset_name;
+            asset_name = 'BTC';
+        else
+            scenario = 1;
+        end
+    end
+    asset_name = upper(char(asset_name));
+
+    % Share asset_name and scenario with the base workspace so downstream scripts that read
+    % it via evalin('base', ...) still see the correct value.
+    assignin('base', 'asset_name', asset_name);
+    assignin('base', 'scenario', scenario);
+
+    all_figs = findall(groot, 'Type', 'figure');
+    if ~isempty(all_figs)
+        for f_idx = 1:length(all_figs)
+            if ~strcmp(all_figs(f_idx).Name, 'BTC Forecasting Dashboard')
+                close(all_figs(f_idx));
+            end
+        end
+    end
+    clearvars -except scenario asset_name; clc;
+
+    % Set all figures to invisible by default to prevent graphics rendering hangs in headless mode
+    set(0, 'DefaultFigureVisible', 'off');
+
+    % Validate flag
+    if scenario ~= 1 && scenario ~= 2 && scenario ~= 3
+        error('Invalid scenario selection. Set the flag "scenario" to 1, 2, or 3.');
+    end
+
+tic_id = tic;
+
+if scenario == 1
+    fprintf('========================================================================\n');
+    fprintf('  EXECUTING SCENARIO 1: Daily Multi-Source Update & 21-Day Forecasting\n');
+    fprintf('========================================================================\n');
+    
+    if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+        fprintf('\n--- Step 1/5: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---\n');
+        run_isolated('get_historical_data');
+    else
+        fprintf('\n--- Step 1/5: Using synced market data for %s ---\n', asset_name);
+    end
+    
+    fprintf('\n--- Step 2/5: Re-assembling memory banks with latest multi-source data ---\n');
+    run_isolated('train_knn');
+    
+    fprintf('\n--- Step 3/5: Re-optimizing 3D selective thresholds ---\n');
+    run_isolated('phase10_grid_search_thresholds');
+    
+    fprintf('\n--- Step 4/5: Generating live 21-day future forecast ---\n');
+    run_isolated('future_forecast_knn');
+    
+    fprintf('\n--- Step 5/5: Generating Trade Signal Card ---\n');
+    run_isolated('trade_signal');
+    
+    fprintf('\n========================================================================\n');
+    fprintf('  SCENARIO 1 COMPLETED SUCCESSFULLY in %.1f seconds!\n', toc(tic_id));
+    fprintf('  Live forecast saved to future_forecast.png\n');
+    fprintf('  Trade signal appended to data/trade_journal.txt\n');
+    fprintf('  Trade signal and forecast picture sent to Discord channel\n');
+    fprintf('========================================================================\n');
+    
+elseif scenario == 2
+    fprintf('========================================================================\n');
+    fprintf('  EXECUTING SCENARIO 2: Full Ensemble Refinement & Backtesting\n');
+    fprintf('========================================================================\n');
+    
+    if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+        fprintf('\n--- Step 1/6: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---\n');
+        run_isolated('get_historical_data');
+    else
+        fprintf('\n--- Step 1/6: Using synced market data for %s ---\n', asset_name);
+    end
+        
+    fprintf('\n--- Step 2/6: Auto-refining features and assembling ensemble models ---\n');
+    run_isolated('train_knn');
+    
+    fprintf('\n--- Step 3/6: Optimizing 3D Selective Thresholds ---\n');
+    run_isolated('phase10_grid_search_thresholds');
+    
+    fprintf('\n--- Step 4/6: Running Parallel Out-of-Sample Backtester ---\n');
+    run_isolated('backtest_knn');
+    
+    fprintf('\n--- Step 5/6: Generating live 21-day future forecast ---\n');
+    run_isolated('future_forecast_knn');
+    
+    fprintf('\n--- Step 6/6: Generating Trade Signal Card ---\n');
+    run_isolated('trade_signal');
+    
+    fprintf('\n========================================================================\n');
+    fprintf('  SCENARIO 2 COMPLETED SUCCESSFULLY in %.1f seconds!\n', toc(tic_id));
+    fprintf('  Backtest verified and live forecast saved to future_forecast.png\n');
+    fprintf('  Trade signal appended to data/trade_journal.txt\n');
+    fprintf('  Trade signal and forecast picture sent to Discord channel\n');
+    fprintf('========================================================================\n');
+
+else % Scenario 3
+    fprintf('========================================================================\n');
+    fprintf('  EXECUTING SCENARIO 3: Full Rebuild from Scratch & Optimization\n');
+    fprintf('========================================================================\n');
+    
+    if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+        fprintf('\n--- Step 1/7: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---\n');
+        run_isolated('get_historical_data');
+    else
+        fprintf('\n--- Step 1/7: Using synced market data for %s ---\n', asset_name);
+    end
+    
+    fprintf('\n--- Step 2/7: Rebuilding entire 33-model ensemble from scratch (Search All Parameters) ---\n');
+    run_isolated('rebuild_ensemble');
+    
+    fprintf('\n--- Step 3/7: Compiling memory banks with new champion configurations ---\n');
+    run_isolated('train_knn');
+    
+    fprintf('\n--- Step 4/7: Optimizing 3D Selective Thresholds ---\n');
+    run_isolated('phase10_grid_search_thresholds');
+    
+    fprintf('\n--- Step 5/7: Running Parallel Out-of-Sample Backtester ---\n');
+    run_isolated('backtest_knn');
+    
+    fprintf('\n--- Step 6/7: Generating live 21-day future forecast ---\n');
+    run_isolated('future_forecast_knn');
+    
+    fprintf('\n--- Step 7/7: Generating Trade Signal Card ---\n');
+    run_isolated('trade_signal');
+    
+    fprintf('\n========================================================================\n');
+    fprintf('  SCENARIO 3 COMPLETED SUCCESSFULLY in %.1f seconds!\n', toc(tic_id));
+    fprintf('  Entire model pool rebuilt from scratch with multi-source volume.\n');
+    fprintf('  Backtest verified and live forecast saved to future_forecast.png\n');
+    fprintf('  Trade signal appended to data/trade_journal.txt\n');
+    fprintf('  Trade signal and forecast picture sent to Discord channel\n');
+    fprintf('========================================================================\n');
+end
+
+% Restore default figure visibility
+set(0, 'DefaultFigureVisible', 'on');
+
+% Ensure generated plot figures are displayed
+forecast_fig = findobj('Type', 'figure', 'Name', 'Multi-Block Future Analog Forecast');
+if ~isempty(forecast_fig)
+    set(forecast_fig, 'Visible', 'on');
+    figure(forecast_fig);
+end
+
+end
+
+% =========================================================================
+% Helper: Run a script in its own isolated workspace so that clearvars
+% inside the sub-script does not destroy our pipeline variables.
+% =========================================================================
+function run_isolated(script_name)
+    eval(script_name);
+end

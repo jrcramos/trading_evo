@@ -1,0 +1,669 @@
+% future_forecast_knn.m
+% Causal Recursive Out-of-Sample Forecasting with Dynamic Volatility Scaling
+all_figs = findall(groot, 'Type', 'figure');
+if ~isempty(all_figs)
+    for f_idx = 1:length(all_figs)
+        if ~strcmp(all_figs(f_idx).Name, 'BTC Forecasting Dashboard')
+            close(all_figs(f_idx));
+        end
+    end
+end
+clearvars -except t_start asset_name scenario
+if ~exist('asset_name', 'var')
+    try
+        asset_name = evalin('base', 'asset_name');
+    catch
+        asset_name = 'BTC';
+    end
+end
+if isempty(asset_name), asset_name = 'BTC'; end
+asset_name = upper(char(asset_name));
+
+warning('off', 'MATLAB:table:ModifiedAndSavedVarnames')
+
+% Load pre-trained parameters and data
+model_file = fullfile('data', [asset_name '_knn_model.mat']);
+if ~exist(model_file, 'file')
+    model_file = 'knn_model.mat';
+end
+fprintf('Loading KNN parameters for %s from %s...\n', asset_name, model_file);
+has_ensemble = false;
+has_regime_info = false;
+try
+    load(model_file, 'seq_len', 'forecast_len', 'K', 'best_dist');
+    % Check if ensemble_models exists in model_file
+    vars = who('-file', model_file);
+    if any(strcmp(vars, 'ensemble_models'))
+        load(model_file, 'ensemble_models');
+        has_ensemble = true;
+    end
+    if any(strcmp(vars, 'regime_ensemble_results'))
+        load(model_file, 'regime_ensemble_results');
+        has_regime_info = ~isempty(regime_ensemble_results);
+    end
+catch
+    load(model_file, 'seq_len', 'forecast_len', 'K', 'best_dist');
+end
+
+if has_ensemble
+    num_models = numel(ensemble_models);
+    fprintf('  Ensemble Mode: seq_len=%d | K=%d | distance=%s | forecast_len=%d | %d models loaded.\n', ...
+        seq_len, K, best_dist, forecast_len, num_models);
+else
+    try
+        load(model_file, 'opt_feat_indices');
+    catch
+        opt_feat_indices = [14, 12, 10];
+    end
+    if ~exist('opt_feat_indices', 'var')
+        opt_feat_indices = [14, 12, 10];
+    end
+    fprintf('  Single Model Mode: seq_len=%d | K=%d | distance=%s | forecast_len=%d | num_features=%d\n', ...
+        seq_len, K, best_dist, forecast_len, length(opt_feat_indices));
+end
+
+% Load the latest asset data
+if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+    filename = fullfile(cd, 'data', 'BTCUSDT_1d.csv');
+    if ~exist(filename, 'file')
+        filename = fullfile(cd, 'data', 'BTC_1d.csv');
+    end
+else
+    filename = fullfile(cd, 'data', [asset_name '_1d.csv']);
+end
+data = readtable(filename, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
+real_btc_prices = data.Close;
+if ismember('OpenTime', data.Properties.VariableNames)
+    opentimes = data.OpenTime;
+elseif ismember('Date', data.Properties.VariableNames)
+    if iscell(data.Date) || isstring(data.Date)
+        opentimes = datetime(extractBefore(data.Date, 11), 'InputFormat', 'yyyy-MM-dd');
+    else
+        opentimes = data.Date;
+    end
+end
+
+% Cap maximum history to 3,500 daily bars (~14 years of modern market history)
+% to guarantee rapid causal ranking pre-computation (<15s) and avoid ancient regime bias.
+if height(data) > 3500
+    data = data(end-3500+1 : end, :);
+    real_btc_prices = data.Close;
+    if exist('opentimes', 'var') && length(opentimes) > 3500
+        opentimes = opentimes(end-3500+1 : end);
+    end
+end
+
+% Regenerate history_X, history_Y, and current_volatility with the latest data
+fprintf('Regenerating memory bank with the latest %s data...\n', asset_name);
+[X_raw, ~, current_volatility, ~, ~, ret_all, ~] = make_inputs(data);
+
+N = size(X_raw, 1);
+num_samples  = N - seq_len - forecast_len + 1;
+seq_indices = (1:num_samples)' + (0:seq_len-1);
+
+history_Y = zeros(num_samples, forecast_len);
+for i = 1:num_samples
+    t = i + seq_len - 1;
+    history_Y(i, :) = ret_all(t : t+forecast_len-1)';
+end
+
+% Generate universal Y_traj trajectory outcomes
+Y_traj = zeros(N, forecast_len);
+for t = 1 : N - forecast_len + 1
+    Y_traj(t, :) = ret_all(t : t+forecast_len-1)';
+end
+
+if has_ensemble
+    history_X_rank_norm_ens = cell(num_models, 1);
+    mean_vol_ens = cell(num_models, 1);
+    seq_lens_ens = zeros(num_models, 1);
+    Ks_ens = zeros(num_models, 1);
+    vote_weights_ens = zeros(num_models, 1);
+    feat_weights_ens = cell(num_models, 1);
+    
+    for mi = 1:num_models
+        feats = ensemble_models(mi).opt_feat_indices;
+        seq_len_m = ensemble_models(mi).seq_len;
+        K_m = ensemble_models(mi).K;
+        w = ones(numel(feats), 1);
+        if isfield(ensemble_models(mi), 'feature_weights') && ~isempty(ensemble_models(mi).feature_weights)
+            w = ensemble_models(mi).feature_weights;
+        end
+        feat_weights_ens{mi} = w;
+        nf = numel(feats);
+        
+        % Build causal sequence bank
+        X_flat_m = zeros(N, nf * seq_len_m);
+        for f_idx = 1:nf
+            f = feats(f_idx);
+            col_idx = (f_idx-1)*seq_len_m + (1:seq_len_m);
+            for shift = 0:seq_len_m-1
+                X_flat_m(seq_len_m:end, col_idx(shift+1)) = X_raw(shift+1 : end - seq_len_m + shift + 1, f) * w(f_idx);
+            end
+        end
+        
+        % Global rank pre-normalization (1000x speedup!)
+        X_rank_m = tiedrank(X_flat_m')';
+        X_rank_zero_m = X_rank_m - mean(X_rank_m, 2);
+        X_rank_norm_m = X_rank_zero_m ./ (sqrt(sum(X_rank_zero_m.^2, 2)) + 1e-8);
+        
+        history_X_rank_norm_ens{mi} = X_rank_norm_m;
+        mean_vol_ens{mi} = movmean(current_volatility, [0 seq_len_m-1]);
+        seq_lens_ens(mi) = seq_len_m;
+        Ks_ens(mi) = K_m;
+        vote_weights_ens(mi) = ensemble_models(mi).vote_weight;
+        
+        % Phase 9: temporal decay and adaptive K parameters
+        if isfield(ensemble_models(mi), 'temporal_lambda')
+            temporal_lambdas_ens(mi) = ensemble_models(mi).temporal_lambda;
+        else
+            temporal_lambdas_ens(mi) = 0.0;
+        end
+        if isfield(ensemble_models(mi), 'use_adaptive_k')
+            use_adaptive_k_ens(mi) = ensemble_models(mi).use_adaptive_k;
+        else
+            use_adaptive_k_ens(mi) = false;
+        end
+    end
+    % Normalize voting weights globally if not using regime-specific ensembles
+    if ~has_regime_info && sum(vote_weights_ens) > 0
+        vote_weights_ens = vote_weights_ens / sum(vote_weights_ens);
+    end
+    fprintf('Global ranking pre-computation completed for %d ensemble models (1000x Speedup enabled).\n', num_models);
+else
+    X_all = X_raw(:, opt_feat_indices);
+    num_features = size(X_all, 2);
+    history_X = zeros(num_samples, num_features * seq_len);
+    for i = 1:num_samples
+        seq = X_all(i : i+seq_len-1, :);
+        history_X(i, :) = seq(:)';
+    end
+    fprintf('Single model memory bank regenerated with %d samples.\n', num_samples);
+end
+
+num_forecasts = 1;  % E.g., 2 blocks of forecast_len days deep into the future
+
+% =========================================================================
+% Step 2: Recursive Future Forecasting Loop
+% =========================================================================
+current_prices = real_btc_prices;
+predicted_prices_all = [];
+
+% Proper Quantiles & Confidence Bands
+predicted_p5_all = [];
+predicted_p25_all = [];
+predicted_p50_all = [];
+predicted_p75_all = [];
+predicted_p95_all = [];
+
+% To store individual analog paths and weights for plotting
+all_price_paths_by_block = cell(num_forecasts, 1);
+all_price_paths_weights = cell(num_forecasts, 1);
+first_block_consensus = 'NEUTRAL';
+
+fprintf('Starting recursive %d-day forecasting for %d iterations...\n', forecast_len, num_forecasts);
+
+for f = 1:num_forecasts
+    % Rebuild features with current expanding prices (including appended forecasts)
+    [X_current_raw, ~, current_vol_live, ~, ~, ~, ~] = make_inputs(current_prices);
+    
+    % Dynamically classify current volatility regime for the forecast step
+    current_regime = 0;
+    if has_regime_info
+        ret_temp = [0; diff(log(current_prices))];
+        vol_21_temp = movstd(ret_temp, [20 0]);
+        vol_current = vol_21_temp(end);
+        
+        vol_percentiles = regime_ensemble_results.vol_percentiles;
+        if vol_current < vol_percentiles(1)
+            current_regime = 1;
+        elseif vol_current < vol_percentiles(2)
+            current_regime = 2;
+        else
+            current_regime = 3;
+        end
+        regime_names = {'LOW VOLATILITY', 'MEDIUM VOLATILITY', 'HIGH VOLATILITY'};
+        fprintf('Forecast Iteration %d: Current Volatility = %.6f (Classified as %s Regime %d)\n', ...
+            f, vol_current, regime_names{current_regime}, current_regime);
+    end
+    
+    try
+        if has_ensemble
+            Y_pred_models = zeros(num_models, forecast_len);
+            all_paths_returns_pooled = [];
+            all_paths_weights_pooled = [];
+            
+            % Resolve active models and normalize their weights for the current regime
+            active_models_mask = true(num_models, 1);
+            if has_regime_info
+                regimes_of_models = zeros(num_models, 1);
+                for mi = 1:num_models
+                    if isfield(ensemble_models(mi), 'regime')
+                        regimes_of_models(mi) = ensemble_models(mi).regime;
+                    end
+                end
+                if any(regimes_of_models == current_regime)
+                    active_models_mask = (regimes_of_models == current_regime);
+                end
+            end
+            
+            active_weights = zeros(num_models, 1);
+            for mi = 1:num_models
+                if active_models_mask(mi)
+                    active_weights(mi) = ensemble_models(mi).vote_weight;
+                end
+            end
+            
+            if sum(active_weights) > 0
+                active_weights = active_weights / sum(active_weights);
+            else
+                active_weights(active_models_mask) = 1 / sum(active_models_mask);
+            end
+            
+            for mi = 1:num_models
+                if ~active_models_mask(mi), continue; end
+                
+                feats = ensemble_models(mi).opt_feat_indices;
+                seq_len_m = seq_lens_ens(mi);
+                K_m = Ks_ens(mi);
+                w = feat_weights_ens{mi};
+                X_rank_norm_m = history_X_rank_norm_ens{mi};
+                mean_vol_m = mean_vol_ens{mi};
+                
+                % Extract live query sequence from X_current_raw
+                query_seq = zeros(1, numel(feats) * seq_len_m);
+                for f_idx = 1:numel(feats)
+                    feat_col = feats(f_idx);
+                    col_idx = (f_idx-1)*seq_len_m + (1:seq_len_m);
+                    col_vec = X_current_raw(:, feat_col);
+                    query_seq(col_idx) = col_vec(end-seq_len_m+1 : end)' * w(f_idx);
+                end
+                
+                % Causal Rank normalization of query sequence
+                query_rank = tiedrank(query_seq);
+                query_rank_zero = query_rank - mean(query_rank);
+                query_norm = query_rank_zero ./ (sqrt(sum(query_rank_zero.^2)) + 1e-8);
+                
+                % History rank norms up to the end of the history bank (before live predictions)
+                past_norm = X_rank_norm_m(seq_len_m : end - forecast_len, :);
+                
+                % Compute Spearman distance
+                dists = 1 - (past_norm * query_norm');
+                
+                % Phase 9: Adaptive K
+                K_effective = K_m;
+                if use_adaptive_k_ens(mi)
+                    K_max_adapt = min(K_m + 8, 20);
+                    K_min_adapt = max(3, K_m - 4);
+                    [dv_all, idx_all_rel] = mink(dists, K_max_adapt);
+                    
+                    median_dist = median(dv_all(1:K_m));
+                    kth_dist = dv_all(K_m);
+                    if kth_dist > 1e-10
+                        density_ratio = median_dist / kth_dist;
+                    else
+                        density_ratio = 1.0;
+                    end
+                    K_effective = round(K_m * (1 + (1 - density_ratio)));
+                    K_effective = max(K_min_adapt, min(K_max_adapt, K_effective));
+                    
+                    distances = dv_all(1:K_effective);
+                    idx_rel = idx_all_rel(1:K_effective);
+                else
+                    [distances, idx_rel] = mink(dists, K_m);
+                end
+                
+                distances = distances(:);
+                idx_rel = idx_rel(:);
+                
+                % Absolute indices
+                idx = idx_rel + seq_len_m - 1;
+                
+                % Phase 9: Temporal decay weighting
+                lam = temporal_lambdas_ens(mi);
+                if lam > 0
+                    n_past = size(past_norm, 1);
+                    ages = (n_past - idx_rel) / n_past;  % 0=newest, 1=oldest
+                    weights = (1 ./ (distances + 1e-8)) .* exp(-lam * ages);
+                else
+                    weights = 1 ./ (distances + 1e-8);
+                end
+                weights = weights / sum(weights);
+                
+                % Vol scaling
+                sigma_current = mean(current_vol_live(end-seq_len_m+1 : end));
+                all_paths_returns = zeros(K_effective, forecast_len);
+                for j = 1:K_effective
+                    neigh_idx = idx(j);
+                    sigma_neigh = mean_vol_m(neigh_idx);
+                    vol_scale = sigma_current / (sigma_neigh + 1e-8);
+                    vol_scale = min(max(vol_scale, 0.2), 5.0);
+                    all_paths_returns(j, :) = Y_traj(neigh_idx, :) * vol_scale;
+                end
+                
+                % Pool analog paths for error/forecast spread calculation
+                all_paths_returns_pooled = [all_paths_returns_pooled; all_paths_returns];
+                all_paths_weights_pooled = [all_paths_weights_pooled; active_weights(mi) * weights];
+                
+                Y_pred_models(mi, :) = sum(weights .* all_paths_returns, 1);
+            end
+            
+            % Ensemble combined predicted returns path (weighted average of active models)
+            pred_path_returns = sum(active_weights .* Y_pred_models, 1);
+            all_paths_weights_pooled = all_paths_weights_pooled / sum(all_paths_weights_pooled);
+            
+            % Generate bands using pooled paths
+            all_paths_returns = all_paths_returns_pooled;
+            
+        else
+            X_current = X_current_raw(:, opt_feat_indices);
+            query_seq = X_current(end-seq_len+1 : end, :);
+            query_X = query_seq(:)';
+            
+            % Vectorized fast distance evaluation
+            if strcmp(best_dist, 'cosine')
+                past_X_cos = history_X ./ (sqrt(sum(history_X.^2, 2)) + 1e-8);
+                query_X_cos = query_X ./ (sqrt(sum(query_X.^2, 2)) + 1e-8);
+                dists = 1 - (past_X_cos * query_X_cos');
+                [distances, idx] = mink(dists, K);
+            elseif strcmp(best_dist, 'correlation')
+                past_X_zero = history_X - mean(history_X, 2);
+                past_X_corr = past_X_zero ./ (sqrt(sum(past_X_zero.^2, 2)) + 1e-8);
+                query_X_zero = query_X - mean(query_X, 2);
+                query_X_corr = query_X_zero ./ (sqrt(sum(query_X_zero.^2, 2)) + 1e-8);
+                dists = 1 - (past_X_corr * query_X_corr');
+                [distances, idx] = mink(dists, K);
+            elseif strcmp(best_dist, 'spearman')
+                all_X = [history_X; query_X];
+                all_X_rank = tiedrank(all_X')';
+                all_X_rank_zero = all_X_rank - mean(all_X_rank, 2);
+                all_X_rank_norm = all_X_rank_zero ./ (sqrt(sum(all_X_rank_zero.^2, 2)) + 1e-8);
+                
+                past_X_norm = all_X_rank_norm(1:end-1, :);
+                query_X_norm = all_X_rank_norm(end, :);
+                dists = 1 - (past_X_norm * query_X_norm');
+                [distances, idx] = mink(dists, K);
+            else
+                [idx, distances] = knnsearch(history_X, query_X, 'K', K, 'Distance', best_dist);
+            end
+            
+            distances = distances(:);
+            idx = idx(:);
+            
+            weights = 1 ./ (distances + 1e-8);
+            weights = weights / sum(weights);
+            
+            sigma_current = mean(current_vol_live(end-seq_len+1 : end));
+            all_paths_returns = zeros(K, forecast_len);
+            for j = 1:K
+                neigh_idx = idx(j);
+                sigma_neigh = mean(current_volatility(neigh_idx : neigh_idx + seq_len - 1));
+                vol_scale = sigma_current / (sigma_neigh + 1e-8);
+                vol_scale = min(max(vol_scale, 0.2), 5.0);
+                all_paths_returns(j, :) = history_Y(neigh_idx, :) * vol_scale;
+            end
+            pred_path_returns = sum(weights .* all_paths_returns, 1);
+        end
+    catch ME
+        fprintf('Warning in forecasting calculation: %s\n', ME.message);
+        all_paths_returns_pooled = zeros(K, forecast_len);
+        all_paths_weights_pooled = ones(K, 1) / K;
+        pred_path_returns = zeros(1, forecast_len);
+    end
+    
+    if ~has_ensemble
+        all_paths_returns_pooled = all_paths_returns;
+        all_paths_weights_pooled = weights;
+    end
+    
+    % Convert scaled log return paths to absolute price paths
+    start_price = current_prices(end);
+    all_cum_returns = cumsum(all_paths_returns_pooled, 2);
+    all_price_paths = start_price * exp(all_cum_returns);
+    
+    % Store the individual paths and their pooled weights for this block
+    all_price_paths_by_block{f} = all_price_paths;
+    all_price_paths_weights{f} = all_paths_weights_pooled;
+    
+    % Calculate Majority Vote Consensus for this block
+    if has_ensemble
+        model_dirs = zeros(num_models, 1);
+        for mi = 1:num_models
+            if active_models_mask(mi)
+                model_dirs(mi) = sign(sum(Y_pred_models(mi, :)));
+            end
+        end
+        v_sum = sum(active_weights .* model_dirs);
+        
+        % Check for abstention threshold in the current regime
+        abstention_threshold = 0.0;
+        conf_type = 1;  % Default to VoteMagnitude
+        if has_regime_info && current_regime > 0
+            abstention_threshold = regime_ensemble_results.abstention_thresholds(current_regime);
+            if isfield(regime_ensemble_results, 'regime_best_conf_types')
+                conf_type = regime_ensemble_results.regime_best_conf_types(current_regime);
+            end
+        end
+        
+        % Calculate confidence depending on conf_type
+        if conf_type == 1
+            % VoteMagnitude
+            confidence = abs(v_sum);
+            conf_name = 'VoteMagnitude';
+        elseif conf_type == 2
+            % Agreement: sum of weight of active models that agree with the final consensus direction
+            consensus_dir = sign(v_sum);
+            if consensus_dir == 0
+                confidence = 0;
+            else
+                confidence = sum(active_weights(model_dirs == consensus_dir));
+            end
+            conf_name = 'Agreement';
+        else
+            % Combined: VoteMagnitude * Agreement
+            consensus_dir = sign(v_sum);
+            if consensus_dir == 0
+                confidence = 0;
+            else
+                agreement_val = sum(active_weights(model_dirs == consensus_dir));
+                confidence = abs(v_sum) * agreement_val;
+            end
+            conf_name = 'Combined';
+        end
+        
+        vote_consensus_pct = abs(v_sum) * 100;
+        
+        if confidence < abstention_threshold
+            vote_dir_str = sprintf('ABSTAIN (Low %s Confidence: %.3f < Thresh: %.3f | Consensus: %.1f%%)', ...
+                conf_name, confidence, abstention_threshold, vote_consensus_pct);
+        else
+            if v_sum > 0
+                vote_dir_str = sprintf('UP (Consensus: %.1f%% | %s Conf: %.3f)', vote_consensus_pct, conf_name, confidence);
+            elseif v_sum < 0
+                vote_dir_str = sprintf('DOWN (Consensus: %.1f%% | %s Conf: %.3f)', vote_consensus_pct, conf_name, confidence);
+            else
+                vote_dir_str = 'NEUTRAL / TIE';
+            end
+        end
+    else
+        v_sum = sign(sum(pred_path_returns));
+        if v_sum > 0
+            vote_dir_str = 'UP (100% Consensus)';
+        elseif v_sum < 0
+            vote_dir_str = 'DOWN (100% Consensus)';
+        else
+            vote_dir_str = 'NEUTRAL';
+        end
+    end
+    
+    if f == 1
+        first_block_consensus = vote_dir_str;
+    end
+    
+    % Compute proper weighted percentiles along the path dimension (1)
+    p5_path = zeros(1, forecast_len);
+    p25_path = zeros(1, forecast_len);
+    p50_path = zeros(1, forecast_len);
+    p75_path = zeros(1, forecast_len);
+    p95_path = zeros(1, forecast_len);
+    
+    for t = 1:forecast_len
+        p5_path(t)  = weighted_prctile(all_price_paths(:, t), all_paths_weights_pooled, 5);
+        p25_path(t) = weighted_prctile(all_price_paths(:, t), all_paths_weights_pooled, 25);
+        p50_path(t) = weighted_prctile(all_price_paths(:, t), all_paths_weights_pooled, 50);
+        p75_path(t) = weighted_prctile(all_price_paths(:, t), all_paths_weights_pooled, 75);
+        p95_path(t) = weighted_prctile(all_price_paths(:, t), all_paths_weights_pooled, 95);
+    end
+    
+    % Calculate the mean forecast path as the voting-coefficient-weighted arithmetic average of all individual paths
+    pred_price_path = sum(all_paths_weights_pooled .* all_price_paths, 1);
+    
+    % Append the predicted prices to current_prices for the NEXT iteration
+    current_prices = [current_prices; pred_price_path'];
+    
+    % Save all arrays for plotting
+    predicted_prices_all = [predicted_prices_all; pred_price_path'];
+    predicted_p5_all  = [predicted_p5_all; p5_path'];
+    predicted_p25_all = [predicted_p25_all; p25_path'];
+    predicted_p50_all = [predicted_p50_all; p50_path'];
+    predicted_p75_all = [predicted_p75_all; p75_path'];
+    predicted_p95_all = [predicted_p95_all; p95_path'];
+    
+    fprintf('Forecast block %d (Days %d to %d) complete.\n', f, (f-1)*forecast_len + 1, f*forecast_len);
+end
+
+% =========================================================================
+% Step 3: Visualization
+% =========================================================================
+fig = figure('Name', 'Multi-Block Future Analog Forecast', 'Position', [100, 100, 950, 520], 'Renderer', 'painters', 'Visible', 'on');
+
+% Plot the last 90 days of the REAL price
+plot_start = max(1, length(real_btc_prices) - 90);
+plot(opentimes(plot_start:end), real_btc_prices(plot_start:end), 'k-', 'LineWidth', 2, 'DisplayName', sprintf('Actual %s Price', asset_name));
+hold on;
+
+% Define X coordinates for the future forecast
+last_real_date = opentimes(end);
+future_x = last_real_date + (1:length(predicted_prices_all));
+
+% 1. Plot shaded Quantile Confidence Bands FIRST (so analogs and lines sit on top)
+% 90% Tail Confidence Band (5th to 95th Percentile)
+X_fill = [future_x, fliplr(future_x)];
+Y_fill_90 = [predicted_p95_all', fliplr(predicted_p5_all')];
+fill(X_fill, Y_fill_90, [0.95, 0.8, 0.8], 'EdgeColor', 'none', 'DisplayName', '90% Tail Band (5th-95th P)');
+
+% 50% Core Confidence Band (25th to 75th Percentile / IQR)
+Y_fill_50 = [predicted_p75_all', fliplr(predicted_p25_all')];
+fill(X_fill, Y_fill_50, [0.9, 0.65, 0.65], 'EdgeColor', 'none', 'DisplayName', '50% Core IQR Band (25th-75th P)');
+
+% 2. Plot individual analog paths ON TOP of the bands
+for f = 1:num_forecasts
+    block_idx = (f-1)*forecast_len + (1:forecast_len);
+    block_x = future_x(block_idx);
+    
+    if f == 1
+        start_date = last_real_date;
+        start_pr = real_btc_prices(end);
+    else
+        start_date = future_x((f-1)*forecast_len);
+        start_pr = predicted_prices_all((f-1)*forecast_len);
+    end
+    
+    x_coords = [start_date, block_x];
+    all_paths = all_price_paths_by_block{f};
+    num_paths = size(all_paths, 1);
+    
+    for j = 1:num_paths
+        y_coords = [start_pr, all_paths(j, :)];
+        
+        if f == 1 && j == 1
+            plot(x_coords, y_coords, 'Color', [0.55, 0.55, 0.55], 'LineWidth', 0.85, 'DisplayName', 'Individual Analogs');
+        else
+            plot(x_coords, y_coords, 'Color', [0.55, 0.55, 0.55], 'LineWidth', 0.85, 'HandleVisibility', 'off');
+        end
+    end
+end
+
+% 3. Plot the Median Future Forecast Trajectory (Typical Path)
+plot(future_x, predicted_p50_all, 'b-', 'LineWidth', 1.8, 'DisplayName', 'Median Forecast (Typical Path)');
+
+% 4. Plot the Mean Future Forecast Trajectory (Expected Path)
+plot(future_x, predicted_prices_all, 'r-', 'LineWidth', 2.5, 'DisplayName', sprintf('%d-Day Mean Forecast', forecast_len * num_forecasts));
+
+% Plot a marker at the junction (Today)
+plot(opentimes(end), real_btc_prices(end), 'ko', 'MarkerFaceColor', 'r', 'HandleVisibility', 'off');
+
+title({ 'KNN Forecast with Weighted Quantile Bands', ...
+        sprintf('Consensus: %s (%d blocks of %d days)', first_block_consensus, num_forecasts, forecast_len) }, ...
+        'FontSize', 10);
+xlabel('Date');
+ylabel('Price (USD)');
+legend('Location', 'best');
+grid on;
+
+% Save figure to file
+plot_file = fullfile('data', [asset_name '_forecast.png']);
+saveas(fig, plot_file);
+if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+    saveas(fig, 'future_forecast.png');
+end
+fprintf('Figure saved as %s\n', plot_file);
+if feature('ShowFigureWindows')
+    set(fig, 'Visible', 'on');
+    drawnow;
+else
+    set(fig, 'Visible', 'off');
+end
+
+% Save trade signal data for trade_signal.m
+signal = struct();
+signal.asset = asset_name;
+signal.date = datestr(opentimes(end), 'yyyy-mm-dd');
+signal.entry_price = real_btc_prices(end);
+signal.forecast_len = forecast_len;
+signal.exit_date = datestr(opentimes(end) + forecast_len, 'yyyy-mm-dd');
+signal.predicted_mean = predicted_prices_all';
+signal.predicted_p5 = predicted_p5_all';
+signal.predicted_p25 = predicted_p25_all';
+signal.predicted_p50 = predicted_p50_all';
+signal.predicted_p75 = predicted_p75_all';
+signal.predicted_p95 = predicted_p95_all';
+signal.consensus_str = first_block_consensus;
+if has_ensemble
+    signal.num_models = num_models;
+    signal.num_active = sum(active_models_mask);
+    signal.num_agree = sum(model_dirs == sign(v_sum) & active_models_mask);
+    signal.v_sum = v_sum;
+    signal.confidence = confidence;
+    signal.conf_name = conf_name;
+    signal.abstention_threshold = abstention_threshold;
+    signal.current_regime = current_regime;
+else
+    signal.num_models = 1;
+    signal.num_active = 1;
+    signal.num_agree = 1;
+    signal.v_sum = v_sum;
+    signal.confidence = 1.0;
+    signal.conf_name = 'Single';
+    signal.abstention_threshold = 0;
+    signal.current_regime = 0;
+end
+sig_file = fullfile('data', [asset_name '_last_signal.mat']);
+save(sig_file, 'signal');
+if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+    save(fullfile('data', 'last_signal.mat'), 'signal');
+end
+fprintf('Trade signal data saved to %s\n', sig_file);
+
+% =========================================================================
+% Local Helper Functions
+% =========================================================================
+function val = weighted_prctile(Y, W, p)
+    [Y_sorted, idx] = sort(Y);
+    W_sorted = W(idx);
+    C = cumsum(W_sorted);
+    C = C / C(end);
+    C_adj = [0; C(:)];
+    Y_adj = [Y_sorted(1); Y_sorted(:)];
+    val = interp1(C_adj, Y_adj, p/100, 'linear');
+end

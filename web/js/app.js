@@ -1,0 +1,1493 @@
+/**
+ * OmniKNN™ Trading Prediction Hub — Master Client Application
+ * Handles state, API communication, tab switching, and orchestration.
+ */
+
+// State Object
+const HubState = {
+  assets: [],
+  signalsCache: {},
+  activeTab: 'tab-dashboard',
+  selectedAsset: 'BTC',
+  activeHorizon: 'forecast',
+  settings: {},
+  activeFilter: 'all',
+};
+
+// --- Initialization ---
+document.addEventListener('DOMContentLoaded', () => {
+  initLiveClock();
+  initTabs();
+  initEventListeners();
+  initHorizonToolbars();
+  initLivePriceBoard();
+  loadSettings();
+  loadAssetsMatrix();
+  loadJournal();
+});
+
+
+// --- UTC Live Clock ---
+function initLiveClock() {
+  const clockEl = document.getElementById('live-utc-clock');
+  function updateTime() {
+    const now = new Date();
+    const utcStr = now.toISOString().substring(11, 19) + ' UTC';
+    if (clockEl) clockEl.textContent = utcStr;
+  }
+  updateTime();
+  setInterval(updateTime, 1000);
+}
+
+// --- Tabs Management ---
+function initTabs() {
+  const tabs = document.querySelectorAll('.nav-tab');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      const targetId = tab.getAttribute('data-tab');
+      switchTab(targetId);
+    });
+  });
+}
+
+function switchTab(targetId) {
+  HubState.activeTab = targetId;
+
+  document.querySelectorAll('.nav-tab').forEach(t => {
+    t.classList.toggle('active', t.getAttribute('data-tab') === targetId);
+  });
+
+  document.querySelectorAll('.tab-pane').forEach(p => {
+    p.classList.toggle('active', p.id === targetId);
+  });
+
+  // Refresh charts if entering tab
+  if (targetId === 'tab-forecast') {
+    loadForecast(HubState.selectedAsset);
+  } else if (targetId === 'tab-backtest') {
+    const selBt = document.getElementById('bt-asset-select');
+    if (selBt) loadCachedBacktest(selBt.value);
+  }
+}
+
+// --- Event Listeners ---
+function initEventListeners() {
+  // Run All Pipelines
+  const btnRunAll = document.getElementById('btn-run-all');
+  if (btnRunAll) {
+    btnRunAll.addEventListener('click', runAllForecasts);
+  }
+
+  // Filter Pills in Matrix
+  const filterPills = document.querySelectorAll('.filter-pill');
+  filterPills.forEach(pill => {
+    pill.addEventListener('click', () => {
+      filterPills.forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      HubState.activeFilter = pill.getAttribute('data-filter');
+      renderAssetsGrid();
+    });
+  });
+
+  // Forecast Asset Select
+  const fcSelect = document.getElementById('forecast-asset-select');
+  if (fcSelect) {
+    fcSelect.addEventListener('change', (e) => {
+      HubState.selectedAsset = e.target.value;
+      loadForecast(e.target.value);
+    });
+  }
+
+  // Backtest Asset Select
+  const btSelect = document.getElementById('bt-asset-select');
+  if (btSelect) {
+    btSelect.addEventListener('change', (e) => {
+      HubState.selectedAsset = e.target.value;
+      const optSel = document.getElementById('cfg-opt-asset-select');
+      if (optSel) optSel.value = e.target.value;
+      updateTuningBadge(e.target.value);
+      loadCachedBacktest(e.target.value);
+    });
+  }
+
+  // Settings Optimization Asset Select
+  const optSelect = document.getElementById('cfg-opt-asset-select');
+  if (optSelect) {
+    optSelect.addEventListener('change', (e) => {
+      HubState.selectedAsset = e.target.value;
+      const btSel = document.getElementById('bt-asset-select');
+      if (btSel) btSel.value = e.target.value;
+      updateTuningBadge(e.target.value);
+    });
+  }
+
+  // Refresh Forecast Button
+  const btnRefreshFc = document.getElementById('btn-refresh-forecast');
+  if (btnRefreshFc) {
+    btnRefreshFc.addEventListener('click', () => {
+      loadForecast(HubState.selectedAsset, true);
+    });
+  }
+
+  // Copy Trade Card
+  const btnCopyCard = document.getElementById('btn-copy-trade-card');
+  if (btnCopyCard) {
+    btnCopyCard.addEventListener('click', copyTradeCardToClipboard);
+  }
+
+  // Dispatch to Discord
+  const btnDiscord = document.getElementById('btn-dispatch-discord-active');
+  if (btnDiscord) {
+    btnDiscord.addEventListener('click', () => {
+      dispatchDiscord(HubState.selectedAsset);
+    });
+  }
+
+  // Backtest Run Button
+  const btnBacktest = document.getElementById('btn-run-backtest');
+  if (btnBacktest) {
+    btnBacktest.addEventListener('click', executeBacktest);
+  }
+
+  // Model Optimization Buttons (both Studio and Settings)
+  const btnOptimize = document.getElementById('btn-optimize-model');
+  if (btnOptimize) {
+    btnOptimize.addEventListener('click', () => {
+      const asset = document.getElementById('bt-asset-select')?.value;
+      executeModelOptimization(asset);
+    });
+  }
+
+  const btnSettingsOptimize = document.getElementById('btn-settings-optimize-model');
+  if (btnSettingsOptimize) {
+    btnSettingsOptimize.addEventListener('click', () => {
+      const asset = document.getElementById('cfg-opt-asset-select')?.value;
+      executeModelOptimization(asset);
+    });
+  }
+
+  const btnSettingsGoStudio = document.getElementById('btn-settings-go-studio');
+  if (btnSettingsGoStudio) {
+    btnSettingsGoStudio.addEventListener('click', () => {
+      const asset = document.getElementById('cfg-opt-asset-select')?.value;
+      if (asset) {
+        HubState.selectedAsset = asset;
+        const selBt = document.getElementById('bt-asset-select');
+        if (selBt) selBt.value = asset;
+        updateTuningBadge(asset);
+        loadCachedBacktest(asset);
+      }
+      switchTab('tab-backtest');
+    });
+  }
+
+  // Refresh Journal Button
+  const btnRefreshJ = document.getElementById('btn-refresh-journal');
+  if (btnRefreshJ) {
+    btnRefreshJ.addEventListener('click', loadJournal);
+  }
+
+  // Settings Forms
+  const formPortfolio = document.getElementById('form-settings-portfolio');
+  if (formPortfolio) {
+    formPortfolio.addEventListener('submit', savePortfolioSettings);
+  }
+
+  const formDiscord = document.getElementById('form-settings-discord');
+  if (formDiscord) {
+    formDiscord.addEventListener('submit', saveDiscordSettings);
+  }
+
+  const btnTestHook = document.getElementById('btn-test-webhook');
+  if (btnTestHook) {
+    btnTestHook.addEventListener('click', testDiscordWebhook);
+  }
+
+  // Add Asset Modal
+  const btnOpenAdd = document.getElementById('btn-add-asset-modal');
+  const modalAdd = document.getElementById('modal-add-asset');
+  const btnCloseAdd = document.getElementById('btn-close-modal');
+  const btnCancelAdd = document.getElementById('btn-cancel-add');
+  const formAdd = document.getElementById('form-add-asset');
+
+  if (btnOpenAdd && modalAdd) {
+    btnOpenAdd.addEventListener('click', () => modalAdd.classList.add('active'));
+    btnCloseAdd.addEventListener('click', () => modalAdd.classList.remove('active'));
+    btnCancelAdd.addEventListener('click', () => modalAdd.classList.remove('active'));
+    formAdd.addEventListener('submit', handleAddAsset);
+  }
+
+  // Card Viewer Modal
+  const modalViewer = document.getElementById('modal-card-viewer');
+  const btnCloseViewer = document.getElementById('btn-close-viewer');
+  const btnCloseViewerBtn = document.getElementById('btn-close-viewer-btn');
+  const btnCopyViewer = document.getElementById('btn-copy-viewer');
+
+  if (modalViewer) {
+    btnCloseViewer.addEventListener('click', () => modalViewer.classList.remove('active'));
+    btnCloseViewerBtn.addEventListener('click', () => modalViewer.classList.remove('active'));
+    btnCopyViewer.addEventListener('click', () => {
+      const text = document.getElementById('viewer-card-text').textContent;
+      navigator.clipboard.writeText(text).then(() => showToast('Trade card copied to clipboard!'));
+    });
+  }
+
+  // Multi-Timeframe History Viewer Modal
+  const modalHist = document.getElementById('modal-history-viewer');
+  const btnCloseHist = document.getElementById('btn-close-hist-modal');
+  const btnCloseHistBtn = document.getElementById('btn-close-hist-modal-btn');
+  const btnJumpForecast = document.getElementById('btn-jump-to-forecast');
+
+  if (modalHist) {
+    if (btnCloseHist) btnCloseHist.addEventListener('click', () => modalHist.classList.remove('active'));
+    if (btnCloseHistBtn) btnCloseHistBtn.addEventListener('click', () => modalHist.classList.remove('active'));
+    if (btnJumpForecast) {
+      btnJumpForecast.addEventListener('click', () => {
+        modalHist.classList.remove('active');
+        HubState.selectedAsset = modalActiveAsset;
+        const sel = document.getElementById('forecast-asset-select');
+        if (sel) sel.value = modalActiveAsset;
+        switchTab('tab-forecast');
+      });
+    }
+  }
+}
+
+
+// --- API Calls & Data Loaders ---
+
+async function loadAssetsMatrix() {
+  try {
+    const res = await fetch('/api/assets');
+    const data = await res.json();
+    HubState.assets = data.assets || [];
+
+    // Immediately populate signalsCache with each asset's last saved signal from disk/MATLAB
+    HubState.assets.forEach(a => {
+      if (a.last_signal) {
+        HubState.signalsCache[a.id] = a.last_signal;
+      }
+    });
+
+    // Populate dropdowns
+    populateAssetSelects();
+
+    // Render cards immediately with full cached signals
+    renderAssetsGrid();
+    updateHeaderStats();
+
+    // If current selected asset has a cached signal, render its forecast & trade card immediately
+    if (HubState.signalsCache[HubState.selectedAsset]) {
+      renderForecastSignal(HubState.signalsCache[HubState.selectedAsset]);
+    }
+  } catch (err) {
+    console.error('Failed to load assets:', err);
+    showToast('Failed to load assets matrix', 'error');
+  }
+}
+
+function populateAssetSelects() {
+  const selects = ['forecast-asset-select', 'bt-asset-select', 'cfg-opt-asset-select'];
+  selects.forEach(selId => {
+    const el = document.getElementById(selId);
+    if (!el) return;
+    const currentVal = el.value;
+    el.innerHTML = '';
+    HubState.assets.forEach(a => {
+      const opt = document.createElement('option');
+      opt.value = a.id;
+      opt.textContent = `${a.id} • ${a.name}`;
+      el.appendChild(opt);
+    });
+    if (currentVal && HubState.assets.some(a => a.id === currentVal)) {
+      el.value = currentVal;
+    } else if (HubState.selectedAsset && HubState.assets.some(a => a.id === HubState.selectedAsset)) {
+      el.value = HubState.selectedAsset;
+    }
+  });
+
+  const activeAsset = document.getElementById('bt-asset-select')?.value || HubState.selectedAsset;
+  updateTuningBadge(activeAsset);
+}
+
+function updateTuningBadge(assetId) {
+  const badge = document.getElementById('asset-tuning-status-badge');
+  if (!badge) return;
+  const tunedAssets = ['BTC', 'ETH'];
+  if (tunedAssets.includes(assetId)) {
+    badge.textContent = `Model: ${assetId} Native Tuned (63 Models)`;
+    badge.style.color = 'var(--emerald)';
+    badge.style.borderColor = 'rgba(0, 230, 118, 0.3)';
+    badge.style.background = 'rgba(0, 230, 118, 0.1)';
+  } else {
+    badge.textContent = `Model: Baseline (Ready to Tune)`;
+    badge.style.color = '#a5b4fc';
+    badge.style.borderColor = 'rgba(99, 102, 241, 0.3)';
+    badge.style.background = 'rgba(99, 102, 241, 0.1)';
+  }
+}
+
+function updateHeaderStats() {
+  const total = HubState.assets.length;
+  document.getElementById('stat-total-assets').textContent = total;
+
+  let activeCount = 0;
+  let abstainCount = 0;
+  let sumAcc = 0;
+  let countAcc = 0;
+
+  HubState.assets.forEach(asset => {
+    const sig = HubState.signalsCache[asset.id];
+    if (sig && (sig.direction === 'LONG' || sig.direction === 'SHORT')) {
+      activeCount++;
+    } else {
+      abstainCount++;
+    }
+
+    const acc = asset.historical_accuracy || (sig ? sig.historical_accuracy : null);
+    if (acc && acc.available && acc.directional_accuracy_pct > 0) {
+      sumAcc += acc.directional_accuracy_pct;
+      countAcc++;
+    }
+  });
+
+  document.getElementById('stat-active-signals').textContent = activeCount;
+  document.getElementById('stat-abstain-signals').textContent = abstainCount;
+
+  const avgAccEl = document.getElementById('stat-avg-accuracy');
+  if (avgAccEl) {
+    avgAccEl.textContent = countAcc > 0 ? `${(sumAcc / countAcc).toFixed(1)}%` : '--%';
+  }
+}
+
+function renderAssetsGrid() {
+  const container = document.getElementById('assets-grid');
+  if (!container) return;
+
+  const filtered = HubState.assets.filter(a => {
+    if (HubState.activeFilter === 'all') return true;
+    return (a.category || '').toLowerCase() === HubState.activeFilter.toLowerCase();
+  });
+
+  if (filtered.length === 0) {
+    container.innerHTML = '<div class="loading-state"><p>No assets match this category filter.</p></div>';
+    return;
+  }
+
+  container.innerHTML = '';
+  filtered.forEach(asset => {
+    const sig = HubState.signalsCache[asset.id];
+    const mkt = asset.market || {};
+    const price = mkt.current_price ? `$${mkt.current_price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '$--';
+    const chg = mkt.change_24h_pct || 0;
+    const chgClass = chg >= 0 ? 'text-emerald' : 'text-rose';
+    const chgSign = chg >= 0 ? '+' : '';
+
+    const dir = sig ? sig.direction : 'ABSTAIN';
+    const sigClass = dir === 'LONG' ? 'sig-long' : (dir === 'SHORT' ? 'sig-short' : 'sig-abstain');
+    const badgeClass = dir === 'LONG' ? 'badge-long' : (dir === 'SHORT' ? 'badge-short' : 'badge-abstain');
+    const dirIcon = dir === 'LONG' ? '🟢' : (dir === 'SHORT' ? '🔴' : '⚪');
+
+    const sigDate = sig && sig.date ? sig.date : 'Recent';
+    const targetDate = (sig && sig.dates && sig.dates.length > 0) ? sig.dates[sig.dates.length - 1] : '+21D';
+    let timelineInfo = '';
+    if (dir === 'LONG') {
+      timelineInfo = `Target: ${targetDate} (21D)`;
+    } else if (dir === 'SHORT') {
+      timelineInfo = `Target: ${targetDate} (21D)`;
+    } else {
+      timelineInfo = `Capital Preserved`;
+    }
+
+    // Format price levels
+    const entryVal = (sig && sig.entry_price) ? sig.entry_price : (mkt.current_price || 0);
+    const entryStr = entryVal > 0 
+      ? (entryVal > 1000 ? `$${entryVal.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : `$${entryVal.toFixed(entryVal < 1 ? 3 : 2)}`)
+      : '--';
+
+    const tpStr = (sig && sig.take_profit && dir !== 'ABSTAIN')
+      ? (sig.take_profit > 1000 ? `$${Number(sig.take_profit).toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : `$${Number(sig.take_profit).toFixed(2)}`)
+      : '--';
+
+    const slStr = (sig && sig.stop_loss && dir !== 'ABSTAIN')
+      ? (sig.stop_loss > 1000 ? `$${Number(sig.stop_loss).toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : `$${Number(sig.stop_loss).toFixed(2)}`)
+      : '--';
+
+    const rrStr = (sig && sig.risk_reward && dir !== 'ABSTAIN') ? `1 : ${sig.risk_reward}` : '--';
+
+    // Historical Accuracy & Causal Backtest Performance
+    const acc = asset.historical_accuracy || (sig ? sig.historical_accuracy : null) || {};
+    let accHtml = '';
+    if (acc && acc.available && acc.directional_accuracy_pct > 0) {
+      const accColor = acc.directional_accuracy_pct >= 60 ? 'text-emerald' : (acc.directional_accuracy_pct >= 50 ? 'text-amber' : 'text-rose');
+      accHtml = `
+        <div class="asset-accuracy-strip" title="Walk-forward out-of-sample directional accuracy across ${acc.total_tested_cycles || acc.active_trades} backtest cycles">
+          <div class="acc-badge">
+            <span class="acc-icon">🎯</span>
+            <span class="acc-title">Causal Accuracy:</span>
+            <strong class="acc-value ${accColor}">${acc.directional_accuracy_pct.toFixed(1)}%</strong>
+          </div>
+          <div class="acc-meta">
+            <span class="acc-detail">${acc.active_trades} trades</span>
+            <span class="acc-sep">•</span>
+            <span class="acc-detail">PF: ${acc.profit_factor}</span>
+            <span class="acc-sep">•</span>
+            <span class="acc-detail">Sharpe: ${acc.sharpe}</span>
+          </div>
+        </div>
+      `;
+    } else {
+      accHtml = `
+        <div class="asset-accuracy-strip" title="21-Day causal walk-forward model calibration">
+          <div class="acc-badge">
+            <span class="acc-icon">🎯</span>
+            <span class="acc-title">Causal Accuracy:</span>
+            <strong class="acc-value text-slate">Calibrating...</strong>
+          </div>
+          <div class="acc-meta">
+            <span class="acc-detail">21D Regime Adaptive</span>
+          </div>
+        </div>
+      `;
+    }
+
+    const card = document.createElement('div');
+    card.className = `asset-card ${sigClass}`;
+    card.id = `card-asset-${asset.id}`;
+
+    card.innerHTML = `
+      <div class="asset-card-top">
+        <div class="asset-title-group">
+          <h3>${asset.id} <span class="category-tag">${asset.category}</span></h3>
+          <span class="asset-name">${asset.name}</span>
+        </div>
+        <div class="asset-price-box">
+          <div class="asset-price">${price}</div>
+          <div class="asset-change ${chgClass}">${chgSign}${chg.toFixed(2)}%</div>
+        </div>
+      </div>
+
+      <div class="asset-card-signal-row">
+        <span class="direction-badge ${badgeClass}">${dirIcon} ${dir}</span>
+        <div class="confidence-metric">
+          <span class="text-dim">Confidence:</span>
+          <span class="conf-val ${dir === 'LONG' ? 'text-emerald' : (dir === 'SHORT' ? 'text-rose' : 'text-slate')}">
+            ${sig ? sig.confidence : '--'}%
+          </span>
+        </div>
+      </div>
+
+      <div class="asset-levels-grid">
+        <div class="level-col" title="Baseline entry reference price at signal generation">
+          <span class="lvl-lbl">ENTRY</span>
+          <span class="lvl-val text-slate">${entryStr}</span>
+        </div>
+        <div class="level-col" title="21-Day Median Target (P50)">
+          <span class="lvl-lbl">TP (P50)</span>
+          <span class="lvl-val text-emerald">${tpStr}</span>
+        </div>
+        <div class="level-col" title="Adverse Tail Stop-Loss">
+          <span class="lvl-lbl">SL (TAIL)</span>
+          <span class="lvl-val text-rose">${slStr}</span>
+        </div>
+        <div class="level-col" title="Risk to Reward Ratio">
+          <span class="lvl-lbl">R : R</span>
+          <span class="lvl-val text-indigo">${rrStr}</span>
+        </div>
+      </div>
+
+      ${accHtml}
+
+      <div class="asset-timeline-bar">
+        <div class="timeline-item" title="Prediction generation date">
+          <span class="t-icon">📅</span>
+          <span class="t-text">Made: ${sigDate}</span>
+        </div>
+        <div class="timeline-item ${dir === 'LONG' ? 'text-emerald' : (dir === 'SHORT' ? 'text-rose' : 'text-slate')}" title="21-Day forecast target horizon">
+          <span class="t-icon">⏱️</span>
+          <span class="t-text">${timelineInfo}</span>
+        </div>
+      </div>
+
+      <div class="asset-card-actions">
+        <button class="btn btn-secondary btn-sm btn-view-fc" data-asset="${asset.id}">Forecast</button>
+        <button class="btn btn-view-studio btn-sm btn-card-studio" data-asset="${asset.id}" title="Optimize native features and backtest in Model Studio">🔬 Studio</button>
+        <button class="btn btn-history btn-sm btn-view-hist" data-asset="${asset.id}">📈 History</button>
+        <button class="btn btn-discord btn-sm btn-dispatch-card" data-asset="${asset.id}" title="Send signal card to Discord">💬 Post</button>
+      </div>
+    `;
+
+    // Attach button events
+    card.querySelector('.btn-view-fc').addEventListener('click', () => {
+      HubState.selectedAsset = asset.id;
+      const sel = document.getElementById('forecast-asset-select');
+      if (sel) sel.value = asset.id;
+      switchTab('tab-forecast');
+    });
+
+    card.querySelector('.btn-card-studio').addEventListener('click', () => {
+      HubState.selectedAsset = asset.id;
+      const selBt = document.getElementById('bt-asset-select');
+      if (selBt) selBt.value = asset.id;
+      const selOpt = document.getElementById('cfg-opt-asset-select');
+      if (selOpt) selOpt.value = asset.id;
+      updateTuningBadge(asset.id);
+      loadCachedBacktest(asset.id);
+      switchTab('tab-backtest');
+    });
+
+    const accStrip = card.querySelector('.asset-accuracy-strip');
+    if (accStrip) {
+      accStrip.style.cursor = 'pointer';
+      accStrip.title = 'Click to open Backtest & Model Studio for this asset';
+      accStrip.addEventListener('click', () => {
+        HubState.selectedAsset = asset.id;
+        const selBt = document.getElementById('bt-asset-select');
+        if (selBt) selBt.value = asset.id;
+        const selOpt = document.getElementById('cfg-opt-asset-select');
+        if (selOpt) selOpt.value = asset.id;
+        updateTuningBadge(asset.id);
+        loadCachedBacktest(asset.id);
+        switchTab('tab-backtest');
+      });
+    }
+
+    card.querySelector('.btn-view-hist').addEventListener('click', () => {
+      openHistoryModal(asset.id);
+    });
+
+    card.querySelector('.btn-dispatch-card').addEventListener('click', () => {
+      dispatchDiscord(asset.id);
+    });
+
+    container.appendChild(card);
+  });
+}
+
+// --- Forecast & Trade Card Engine ---
+
+// --- Forecast & Trade Card Engine ---
+
+function renderForecastSignal(signal) {
+  if (!signal) return;
+  const assetId = signal.asset_id || HubState.selectedAsset;
+  const panelTitle = document.getElementById('fc-panel-title');
+  const regimeBadge = document.getElementById('fc-regime-badge');
+  const asciiDisplay = document.getElementById('ascii-card-display');
+  const cardGlow = document.getElementById('trade-card-glow');
+  const dirBadge = document.getElementById('card-dir-badge');
+
+  if (panelTitle) panelTitle.textContent = `${assetId} Analog Trajectory Projection`;
+  if (regimeBadge) {
+    regimeBadge.textContent = `${signal.regime_name || 'Regime ' + signal.regime} (Regime ${signal.regime})`;
+    regimeBadge.className = `badge ${signal.regime === 1 ? 'badge-neutral' : (signal.regime === 2 ? 'badge-long' : 'badge-short')}`;
+  }
+
+  // 1. Update Prediction Timeline & Horizon Metadata
+  const sigDate = signal.date || new Date().toISOString().substring(0, 10);
+  const exitDate = (signal.dates && signal.dates.length > 0) ? signal.dates[signal.dates.length - 1] : '+21 Days';
+  const entryPr = signal.entry_price ? `$${Number(signal.entry_price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '$--';
+
+  const cardTsPill = document.getElementById('card-timestamp-pill');
+  if (cardTsPill) cardTsPill.textContent = `📅 Prediction: ${sigDate}`;
+
+  const fcTsPill = document.getElementById('fc-timestamp-pill');
+  if (fcTsPill) fcTsPill.textContent = `📅 Prediction: ${sigDate} (21D Horizon)`;
+
+  const metaDate = document.getElementById('meta-sig-date');
+  if (metaDate) metaDate.textContent = sigDate;
+
+  const metaHorizon = document.getElementById('meta-sig-horizon');
+  if (metaHorizon) metaHorizon.textContent = '21 Days';
+
+  const metaExit = document.getElementById('meta-sig-exit');
+  if (metaExit) metaExit.textContent = exitDate;
+
+  const metaEntry = document.getElementById('meta-sig-entry');
+  if (metaEntry) metaEntry.textContent = entryPr;
+
+  const acc = signal.historical_accuracy || {};
+  const metaAcc = document.getElementById('meta-sig-accuracy');
+  const fcAccPill = document.getElementById('fc-accuracy-pill');
+  if (acc && acc.available && acc.directional_accuracy_pct > 0) {
+    if (metaAcc) {
+      metaAcc.textContent = `${acc.directional_accuracy_pct.toFixed(1)}%`;
+      metaAcc.className = `exec-val ${acc.directional_accuracy_pct >= 60 ? 'text-emerald' : (acc.directional_accuracy_pct >= 50 ? 'text-amber' : 'text-rose')}`;
+      metaAcc.title = `Out-of-sample directional accuracy on ${acc.active_trades} trades (PF: ${acc.profit_factor})`;
+    }
+    if (fcAccPill) {
+      fcAccPill.textContent = `🎯 Causal Accuracy: ${acc.directional_accuracy_pct.toFixed(1)}% (PF: ${acc.profit_factor})`;
+    }
+  } else {
+    if (metaAcc) {
+      metaAcc.textContent = 'Calibrating...';
+      metaAcc.className = 'exec-val text-slate';
+    }
+    if (fcAccPill) {
+      fcAccPill.textContent = '🎯 Causal Accuracy: 21D Adaptive';
+    }
+  }
+
+  const metaStatus = document.getElementById('meta-sig-status');
+  if (metaStatus) {
+    if (signal.direction === 'LONG') {
+      metaStatus.textContent = 'Active LONG ▲';
+      metaStatus.className = 'exec-val text-emerald';
+    } else if (signal.direction === 'SHORT') {
+      metaStatus.textContent = 'Active SHORT ▼';
+      metaStatus.className = 'exec-val text-rose';
+    } else {
+      metaStatus.textContent = 'Abstaining (Safe)';
+      metaStatus.className = 'exec-val text-slate';
+    }
+  }
+
+  // 2. Render Fan Chart if in forecast mode
+  if (HubState.activeHorizon === 'forecast') {
+    renderForecastChart(signal);
+  }
+
+  // 3. Render ASCII Card
+  if (asciiDisplay) {
+    asciiDisplay.textContent = signal.card_text || 'No trade card available.';
+  }
+
+  // 4. Update Direction Badge & Glow
+  const dir = signal.direction || 'ABSTAIN';
+  if (dirBadge) {
+    dirBadge.textContent = `[${dir}]`;
+    dirBadge.className = `card-direction-badge ${dir === 'LONG' ? 'badge-long' : (dir === 'SHORT' ? 'badge-short' : 'badge-abstain')}`;
+  }
+  if (cardGlow) {
+    cardGlow.className = `card-glow-border ${dir === 'LONG' ? 'glow-long' : (dir === 'SHORT' ? 'glow-short' : '')}`;
+  }
+
+  // 5. Update Kelly Sizing Widget
+  const kelly = signal.kelly_sizing || {};
+  const elKPosUsd = document.getElementById('k-pos-usd');
+  if (elKPosUsd) elKPosUsd.textContent = `$${(kelly.recommended_position_usd || 0).toLocaleString()}`;
+  const elKPosPct = document.getElementById('k-pos-pct');
+  if (elKPosPct) elKPosPct.textContent = `${kelly.recommended_position_pct || 0}% of capital`;
+  const elKRiskUsd = document.getElementById('k-risk-usd');
+  if (elKRiskUsd) elKRiskUsd.textContent = `$${(kelly.max_dollar_risk || 0).toLocaleString()}`;
+  const elKRiskPct = document.getElementById('k-risk-pct');
+  if (elKRiskPct) elKRiskPct.textContent = `${kelly.account_risk_pct || 0}% account risk`;
+  const elKLev = document.getElementById('k-leverage');
+  if (elKLev) elKLev.textContent = `${kelly.effective_leverage || 1}x`;
+
+  // 6. Update Fakeout Radar
+  const fakeout = signal.fakeout_analysis || {};
+  const foBadge = document.getElementById('fakeout-badge');
+  const foDesc = document.getElementById('fakeout-desc');
+  if (foBadge) {
+    foBadge.textContent = fakeout.active ? fakeout.direction : 'NORMAL';
+    foBadge.className = `badge ${fakeout.active ? (fakeout.direction?.includes('BULLISH') ? 'badge-long' : 'badge-short') : 'badge-neutral'}`;
+  }
+  if (foDesc) {
+    foDesc.textContent = fakeout.description || 'Normal market structure.';
+  }
+  const elFoRsi = document.getElementById('fakeout-rsi');
+  if (elFoRsi) elFoRsi.textContent = `RSI(14): ${fakeout.rsi_14 || '--'}`;
+  const elFoBbUp = document.getElementById('fakeout-bb-up');
+  if (elFoBbUp) elFoBbUp.textContent = `Upper BB: $${(fakeout.upper_bb || 0).toLocaleString()}`;
+  const elFoBbDn = document.getElementById('fakeout-bb-dn');
+  if (elFoBbDn) elFoBbDn.textContent = `Lower BB: $${(fakeout.lower_bb || 0).toLocaleString()}`;
+
+  // 7. Update Top Analogs Table
+  const analogsTbody = document.getElementById('analogs-table-body');
+  if (analogsTbody && signal.primary_analogs) {
+    analogsTbody.innerHTML = '';
+    signal.primary_analogs.forEach(ana => {
+      const tr = document.createElement('tr');
+      const retCls = ana.terminal_return_pct >= 0 ? 'text-emerald' : 'text-rose';
+      const retSign = ana.terminal_return_pct >= 0 ? '+' : '';
+      const simVal = (ana.similarity > 1 ? ana.similarity : ana.similarity * 100).toFixed(1);
+      tr.innerHTML = `
+        <td><strong>#${ana.rank}</strong></td>
+        <td><strong>${ana.date}</strong></td>
+        <td><span class="text-indigo font-mono">${simVal}%</span></td>
+        <td class="${retCls} font-mono">${retSign}${ana.terminal_return_pct.toFixed(2)}%</td>
+        <td><span class="badge ${ana.terminal_return_pct >= 0 ? 'badge-long' : 'badge-short'}">${ana.terminal_return_pct >= 0 ? 'UP ↗' : 'DOWN ↘'}</span></td>
+      `;
+      analogsTbody.appendChild(tr);
+    });
+  }
+}
+
+async function loadForecast(assetId, forceRefresh = false) {
+  // If not forcing refresh and we already have a cached signal from startup, render immediately!
+  if (!forceRefresh && HubState.signalsCache[assetId]) {
+    renderForecastSignal(HubState.signalsCache[assetId]);
+    return;
+  }
+
+  const asciiDisplay = document.getElementById('ascii-card-display');
+  if (asciiDisplay) asciiDisplay.textContent = 'Triggering Native MATLAB Engine and generating 21-day analog trajectories...';
+
+  try {
+    const url = `/api/pipeline/run/${assetId}?force_refresh=${forceRefresh}`;
+    const res = await fetch(url, { method: 'POST' });
+    const data = await res.json();
+
+    if (!data.success || !data.signal) {
+      throw new Error(data.detail || 'Failed to generate forecast.');
+    }
+
+    const signal = data.signal;
+    HubState.signalsCache[assetId] = signal;
+    updateHeaderStats();
+    renderForecastSignal(signal);
+    renderAssetsGrid();
+    showToast(`Forecast generated for ${assetId}!`);
+  } catch (err) {
+    console.error('Forecast failed:', err);
+    if (asciiDisplay) asciiDisplay.textContent = `Error: ${err.message}`;
+    showToast(`Forecast failed for ${assetId}`, 'error');
+  }
+}
+
+// =========================================================================
+// Real-Time Live Price Board Engine
+// =========================================================================
+let liveBoardInterval = null;
+const previousPrices = {};
+
+async function initLivePriceBoard() {
+  const wrapper = document.getElementById('ticker-marquee-wrapper');
+  const track = document.getElementById('ticker-track');
+  if (wrapper && track) {
+    wrapper.addEventListener('mouseenter', () => { track.style.animationPlayState = 'paused'; });
+    wrapper.addEventListener('mouseleave', () => { track.style.animationPlayState = 'running'; });
+    wrapper.addEventListener('touchstart', () => { track.style.animationPlayState = 'paused'; }, { passive: true });
+    wrapper.addEventListener('touchend', () => { track.style.animationPlayState = 'running'; }, { passive: true });
+  }
+
+  await updateLivePriceBoard();
+  if (liveBoardInterval) clearInterval(liveBoardInterval);
+  liveBoardInterval = setInterval(updateLivePriceBoard, 8000);
+}
+
+function createTickerItemNode(item, flashClass = '') {
+  const chg = item.change_24h_pct || 0;
+  const chgClass = chg >= 0 ? 'text-emerald' : 'text-rose';
+  const chgSign = chg >= 0 ? '+' : '';
+  const formattedPrice = item.price > 1000 
+    ? `$${item.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : `$${item.price.toFixed(item.price < 1 ? 4 : 2)}`;
+
+  const tickerDiv = document.createElement('div');
+  tickerDiv.className = 'ticker-item';
+  tickerDiv.title = `Click to inspect ${item.id}`;
+  tickerDiv.dataset.asset = item.id;
+  tickerDiv.innerHTML = `
+    <span class="ticker-sym">${item.id}</span>
+    <span class="ticker-price ${flashClass}">${formattedPrice}</span>
+    <span class="ticker-chg ${chgClass}">${chgSign}${chg.toFixed(2)}%</span>
+    <span class="ticker-range">H: $${Math.round(item.high_24h)} L: $${Math.round(item.low_24h)}</span>
+  `;
+
+  tickerDiv.addEventListener('click', () => {
+    HubState.selectedAsset = item.id;
+    const sel = document.getElementById('forecast-asset-select');
+    if (sel) sel.value = item.id;
+    switchTab('tab-forecast');
+  });
+
+  return tickerDiv;
+}
+
+async function updateLivePriceBoard() {
+  const container = document.getElementById('ticker-items-container');
+  const cloneContainer = document.getElementById('ticker-items-clone');
+  const syncLabel = document.getElementById('ticker-last-sync');
+  if (!container) return;
+
+  try {
+    const res = await fetch('/api/live-prices');
+    const data = await res.json();
+    const board = data.board || [];
+
+    if (syncLabel) {
+      const now = new Date();
+      syncLabel.textContent = `Sync: ${now.toISOString().substring(11, 19)} UTC`;
+    }
+
+    // Check if we need initial build or in-place DOM update
+    const needsBuild = container.children.length !== board.length;
+
+    if (needsBuild) {
+      container.innerHTML = '';
+      if (cloneContainer) cloneContainer.innerHTML = '';
+
+      board.forEach(item => {
+        previousPrices[item.id] = item.price;
+        container.appendChild(createTickerItemNode(item, ''));
+        if (cloneContainer) {
+          cloneContainer.appendChild(createTickerItemNode(item, ''));
+        }
+      });
+    } else {
+      // In-place update to preserve seamless scrolling animation without DOM reset
+      board.forEach((item, idx) => {
+        const prevPrice = previousPrices[item.id];
+        let flashClass = '';
+        if (prevPrice !== undefined && item.price !== prevPrice) {
+          flashClass = item.price > prevPrice ? 'flash-up' : 'flash-down';
+        }
+        previousPrices[item.id] = item.price;
+
+        const chg = item.change_24h_pct || 0;
+        const chgClass = chg >= 0 ? 'text-emerald' : 'text-rose';
+        const chgSign = chg >= 0 ? '+' : '';
+        const formattedPrice = item.price > 1000 
+          ? `$${item.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+          : `$${item.price.toFixed(item.price < 1 ? 4 : 2)}`;
+
+        const targets = [container.children[idx]];
+        if (cloneContainer && cloneContainer.children[idx]) {
+          targets.push(cloneContainer.children[idx]);
+        }
+
+        targets.forEach(el => {
+          if (!el) return;
+          const priceEl = el.querySelector('.ticker-price');
+          const chgEl = el.querySelector('.ticker-chg');
+          const rangeEl = el.querySelector('.ticker-range');
+          if (priceEl) {
+            priceEl.textContent = formattedPrice;
+            if (flashClass) {
+              priceEl.className = `ticker-price ${flashClass}`;
+              setTimeout(() => { if (priceEl) priceEl.className = 'ticker-price'; }, 1200);
+            }
+          }
+          if (chgEl) {
+            chgEl.textContent = `${chgSign}${chg.toFixed(2)}%`;
+            chgEl.className = `ticker-chg ${chgClass}`;
+          }
+          if (rangeEl) {
+            rangeEl.textContent = `H: $${Math.round(item.high_24h)} L: $${Math.round(item.low_24h)}`;
+          }
+        });
+      });
+    }
+
+    // Flash and update corresponding Market Matrix Card Price
+    board.forEach(item => {
+      const prevPrice = previousPrices[item.id];
+      let flashClass = '';
+      if (prevPrice !== undefined && item.price !== prevPrice) {
+        flashClass = item.price > prevPrice ? 'flash-up' : 'flash-down';
+      }
+      const chg = item.change_24h_pct || 0;
+      const chgClass = chg >= 0 ? 'text-emerald' : 'text-rose';
+      const chgSign = chg >= 0 ? '+' : '';
+      const formattedPrice = item.price > 1000 
+        ? `$${item.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : `$${item.price.toFixed(item.price < 1 ? 4 : 2)}`;
+
+      const cardPriceEl = document.querySelector(`#card-asset-${item.id} .asset-price`);
+      const cardChgEl = document.querySelector(`#card-asset-${item.id} .asset-change`);
+      if (cardPriceEl) {
+        cardPriceEl.textContent = formattedPrice;
+        if (flashClass) {
+          cardPriceEl.classList.add(flashClass);
+          setTimeout(() => cardPriceEl.classList.remove(flashClass), 1200);
+        }
+      }
+      if (cardChgEl) {
+        cardChgEl.textContent = `${chgSign}${chg.toFixed(2)}%`;
+        cardChgEl.className = `asset-change ${chgClass}`;
+      }
+    });
+  } catch (err) {
+    console.error('Failed to update live price board:', err);
+  }
+}
+
+// =========================================================================
+// Multi-Timeframe Horizon Handlers (1D, 7D, 30D, 1Y, ALL)
+// =========================================================================
+let modalActiveAsset = 'BTC';
+
+function initHorizonToolbars() {
+  const pills = document.querySelectorAll('#forecast-tf-pills .tf-btn');
+  pills.forEach(btn => {
+    btn.addEventListener('click', async () => {
+      pills.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const tf = btn.getAttribute('data-tf');
+      HubState.activeHorizon = tf;
+      await switchForecastHorizon(tf);
+    });
+  });
+
+  const modalPills = document.querySelectorAll('#modal-tf-pills .tf-btn');
+  modalPills.forEach(btn => {
+    btn.addEventListener('click', async () => {
+      modalPills.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const tf = btn.getAttribute('data-tf');
+      await loadModalHistory(modalActiveAsset, tf);
+    });
+  });
+}
+
+async function switchForecastHorizon(tf) {
+  const statsBanner = document.getElementById('tf-stats-banner');
+  const legend = document.querySelector('.chart-legend-custom');
+  const assetId = HubState.selectedAsset;
+
+  if (tf === 'forecast') {
+    if (statsBanner) statsBanner.style.display = 'none';
+    if (legend) legend.style.display = 'flex';
+    const sig = HubState.signalsCache[assetId];
+    if (sig) {
+      renderForecastChart(sig);
+    } else {
+      loadForecast(assetId);
+    }
+    return;
+  }
+
+  // Display historical time series
+  if (statsBanner) statsBanner.style.display = 'flex';
+  if (legend) legend.style.display = 'none';
+
+  try {
+    const res = await fetch(`/api/assets/${assetId}/history?timeframe=${tf}`);
+    const data = await res.json();
+    if (data.success && data.history) {
+      const h = data.history;
+      renderHistoricalChart('forecastChart', h);
+
+      const labels = { '1d': 'Last 24 Hours (15m)', '7d': 'Last 7 Days (1h)', '30d': 'Last 30 Days', '1y': 'Last 1 Year', 'all': 'All History' };
+      document.getElementById('tf-stat-horizon').textContent = labels[tf] || tf.toUpperCase();
+      const chg = h.change_pct || 0;
+      const chgEl = document.getElementById('tf-stat-change');
+      chgEl.textContent = `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`;
+      chgEl.className = chg >= 0 ? 'text-emerald' : 'text-rose';
+      document.getElementById('tf-stat-high').textContent = `$${h.high.toLocaleString()}`;
+      document.getElementById('tf-stat-low').textContent = `$${h.low.toLocaleString()}`;
+      document.getElementById('tf-stat-volume').textContent = `$${Math.round(h.volume_total).toLocaleString()}`;
+    }
+  } catch (err) {
+    showToast(`Failed to load ${tf} history for ${assetId}`, 'error');
+  }
+}
+
+async function openHistoryModal(assetId) {
+  modalActiveAsset = assetId;
+  const modal = document.getElementById('modal-history-viewer');
+  const title = document.getElementById('hist-modal-title');
+  const sub = document.getElementById('hist-modal-sub');
+  if (title) title.textContent = `${assetId} Historical Price Action`;
+  if (sub) sub.textContent = `Multi-Timeframe OHLCV & Volume (${assetId})`;
+
+  document.querySelectorAll('#modal-tf-pills .tf-btn').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-tf') === '30d');
+  });
+
+  if (modal) modal.classList.add('active');
+  await loadModalHistory(assetId, '30d');
+}
+
+async function loadModalHistory(assetId, tf) {
+  try {
+    const res = await fetch(`/api/assets/${assetId}/history?timeframe=${tf}`);
+    const data = await res.json();
+    if (data.success && data.history) {
+      const h = data.history;
+      renderHistoricalChart('modalHistoryChart', h);
+
+      document.getElementById('modal-stat-price').textContent = `$${h.current_price.toLocaleString()}`;
+      const chg = h.change_pct || 0;
+      const chgEl = document.getElementById('modal-stat-change');
+      chgEl.textContent = `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`;
+      chgEl.className = chg >= 0 ? 'text-emerald' : 'text-rose';
+      document.getElementById('modal-stat-high').textContent = `$${h.high.toLocaleString()}`;
+      document.getElementById('modal-stat-low').textContent = `$${h.low.toLocaleString()}`;
+      document.getElementById('modal-stat-volume').textContent = `$${Math.round(h.volume_total).toLocaleString()}`;
+    }
+  } catch (err) {
+    showToast(`Failed to load history for ${assetId}`, 'error');
+  }
+}
+
+
+function copyTradeCardToClipboard() {
+  const cardText = document.getElementById('ascii-card-display').textContent;
+  if (!cardText || cardText.startsWith('Select an asset')) {
+    showToast('No trade card available to copy', 'error');
+    return;
+  }
+  navigator.clipboard.writeText(cardText).then(() => {
+    showToast('Trade Signal Card copied to clipboard!');
+  }).catch(() => {
+    showToast('Failed to copy to clipboard', 'error');
+  });
+}
+
+// --- Dispatch to Discord ---
+async function dispatchDiscord(assetId) {
+  showToast(`Dispatching ${assetId} signal to Discord...`);
+  try {
+    const res = await fetch(`/api/signals/dispatch/${assetId}`, { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`Signal successfully broadcast to Discord!`);
+    } else {
+      showToast(data.message || 'Discord dispatch failed', 'error');
+    }
+  } catch (err) {
+    showToast('Failed to connect to Discord endpoint', 'error');
+  }
+}
+
+// --- Run All Forecasts in Batch ---
+async function runAllForecasts() {
+  const btn = document.getElementById('btn-run-all');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner" style="width:14px;height:14px;margin:0 4px;"></span> Running...';
+  }
+  showToast('Starting batch forecast across all assets...');
+
+  try {
+    const res = await fetch('/api/pipeline/run-all', { method: 'POST' });
+    const data = await res.json();
+    if (data.success && data.signals) {
+      data.signals.forEach(sig => {
+        if (sig.asset_id && !sig.error) {
+          HubState.signalsCache[sig.asset_id] = sig;
+        }
+      });
+      renderAssetsGrid();
+      updateHeaderStats();
+      showToast(`Completed batch forecasts for ${data.signals.length} assets!`);
+    }
+  } catch (err) {
+    showToast('Batch execution encountered an issue', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<span class="btn-icon">▶</span> Run All Forecasts';
+    }
+  }
+}
+
+// --- Backtest Runner & Cached Loader ---
+async function loadCachedBacktest(assetId) {
+  if (!assetId) return;
+  try {
+    const res = await fetch(`/api/backtest/${assetId}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success && data.backtest) {
+        renderBacktestData(data.backtest);
+      }
+    }
+  } catch (err) {
+    // Non-blocking: no cached backtest exists yet
+  }
+}
+
+function renderBacktestData(bt) {
+  if (!bt) return;
+  const elWinRate = document.getElementById('bt-win-rate');
+  if (elWinRate) elWinRate.textContent = `${bt.win_rate_pct}%`;
+  const elWinCounts = document.getElementById('bt-win-counts');
+  if (elWinCounts) elWinCounts.textContent = `${bt.active_trades - Math.round(bt.active_trades * (1 - bt.win_rate_pct / 100))} Wins / ${bt.active_trades} Trades`;
+  const elPF = document.getElementById('bt-profit-factor');
+  if (elPF) elPF.textContent = bt.profit_factor;
+  const elMaxDD = document.getElementById('bt-max-dd');
+  if (elMaxDD) elMaxDD.textContent = `${bt.max_drawdown_pct}%`;
+  const elCov = document.getElementById('bt-coverage');
+  if (elCov) elCov.textContent = `${bt.coverage_pct}%`;
+  const elAbstain = document.getElementById('bt-abstain-counts');
+  if (elAbstain) elAbstain.textContent = `${bt.abstain_trades} Abstentions Filtered`;
+
+  // Render Equity Chart
+  renderBacktestChart(bt.equity_curve);
+
+  // Render Trades Table
+  const tbody = document.getElementById('bt-trades-tbody');
+  if (tbody && bt.recent_trades) {
+    tbody.innerHTML = '';
+    bt.recent_trades.forEach(t => {
+      const tr = document.createElement('tr');
+      const pnl = Number(t.pnl_pct || 0);
+      const pnlCls = pnl >= 0 ? 'text-emerald' : 'text-rose';
+      const pnlSign = pnl >= 0 ? '+' : '';
+      const regStr = t.regime !== undefined ? `Regime ${t.regime}` : 'Active';
+      const confStr = t.confidence !== undefined ? `${t.confidence}%` : '--%';
+      const threshStr = t.threshold !== undefined ? `${t.threshold}%` : '--%';
+      const dollarStr = (t.dollar_pnl !== undefined && t.dollar_pnl !== null) ? ` ($${Number(t.dollar_pnl).toFixed(2)})` : '';
+      tr.innerHTML = `
+        <td>${t.date || '--'}</td>
+        <td>${regStr}</td>
+        <td><span class="direction-badge ${t.direction === 'LONG' ? 'badge-long' : 'badge-short'}">${t.direction || '--'}</span></td>
+        <td>${confStr}</td>
+        <td>${threshStr}</td>
+        <td class="${pnlCls} font-mono">${pnlSign}${pnl.toFixed(2)}%${dollarStr}</td>
+        <td><span class="badge ${t.result === 'WIN' ? 'badge-long' : 'badge-short'}">${t.result || 'DONE'}</span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+}
+
+async function executeBacktest() {
+  const assetId = document.getElementById('bt-asset-select').value;
+  const testFrac = parseFloat(document.getElementById('bt-fraction-select').value);
+  const btn = document.getElementById('btn-run-backtest');
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner" style="width:14px;height:14px;margin:0 4px;"></span> Testing...';
+  }
+  showToast(`Running causal walk-forward backtest on ${assetId}...`);
+
+  try {
+    const res = await fetch(`/api/backtest/${assetId}?test_fraction=${testFrac}&force_rerun=true`, { method: 'POST' });
+    const data = await res.json();
+    if (!data.success || !data.backtest) {
+      throw new Error(data.detail || 'Backtest failed');
+    }
+
+    renderBacktestData(data.backtest);
+    showToast(`Backtest complete! Profit Factor: ${data.backtest.profit_factor}, Win Rate: ${data.backtest.win_rate_pct}%`);
+  } catch (err) {
+    console.error('Backtest error:', err);
+    showToast(`Backtest error: ${err.message}`, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<span class="btn-icon">⚡</span> Execute Backtest';
+    }
+  }
+}
+
+async function executeModelOptimization(targetAssetId = null) {
+  const assetId = targetAssetId || document.getElementById('bt-asset-select')?.value || document.getElementById('cfg-opt-asset-select')?.value || 'BTC';
+  
+  // Keep dropdowns in sync
+  const selBt = document.getElementById('bt-asset-select');
+  if (selBt) selBt.value = assetId;
+  const selOpt = document.getElementById('cfg-opt-asset-select');
+  if (selOpt) selOpt.value = assetId;
+
+  const btnStudio = document.getElementById('btn-optimize-model');
+  const btnSettings = document.getElementById('btn-settings-optimize-model');
+  const badge = document.getElementById('asset-tuning-status-badge');
+
+  [btnStudio, btnSettings].forEach(btn => {
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner" style="width:14px;height:14px;margin:0 4px;"></span> Optimizing 196 Features...';
+    }
+  });
+
+  if (badge) {
+    badge.textContent = `Model: Optimizing ${assetId} (~60-90s)...`;
+    badge.style.color = '#f59e0b';
+    badge.style.borderColor = 'rgba(245, 158, 11, 0.4)';
+    badge.style.background = 'rgba(245, 158, 11, 0.1)';
+  }
+
+  showToast(`Starting native feature screening & 63-model ensemble optimization for ${assetId}... This takes ~60-90s.`, 'info');
+
+  try {
+    const res = await fetch(`/api/pipeline/optimize/${assetId}`, { method: 'POST' });
+    const data = await res.json();
+    if (!data.success) {
+      throw new Error(data.detail || 'Model optimization failed');
+    }
+
+    if (data.backtest && Object.keys(data.backtest).length > 0) {
+      renderBacktestData(data.backtest);
+    }
+    showToast(`Native optimization for ${assetId} complete! New Accuracy: ${data.historical_accuracy?.directional_accuracy_pct || '--'}% (PF: ${data.historical_accuracy?.profit_factor || '--'})`);
+    
+    // Update tuning badge
+    if (badge) {
+      badge.textContent = `Model: ${assetId} Native Tuned (63 Models)`;
+      badge.style.color = 'var(--emerald)';
+      badge.style.borderColor = 'rgba(0, 230, 118, 0.3)';
+      badge.style.background = 'rgba(0, 230, 118, 0.1)';
+    }
+
+    // Refresh Market Matrix to display updated accuracy badges
+    loadAssetsMatrix();
+  } catch (err) {
+    console.error('Optimization error:', err);
+    showToast(`Optimization error: ${err.message}`, 'error');
+    if (badge) {
+      badge.textContent = `Model: Optimization Failed`;
+      badge.style.color = 'var(--rose)';
+      badge.style.borderColor = 'rgba(255, 23, 68, 0.3)';
+    }
+  } finally {
+    [btnStudio, btnSettings].forEach(btn => {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<span class="btn-icon">🔬</span> Optimize Native Features';
+      }
+    });
+  }
+}
+
+// --- Trade Journal ---
+async function loadJournal() {
+  const tbody = document.getElementById('journal-tbody');
+  if (!tbody) return;
+
+  try {
+    const res = await fetch('/api/journal?limit=50');
+    const data = await res.json();
+    const records = data.records || [];
+
+    if (records.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="10" class="text-center">No trades recorded yet. Run a forecast to log cards.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = '';
+    records.forEach(r => {
+      const tr = document.createElement('tr');
+      const dirCls = r.direction === 'LONG' ? 'badge-long' : (r.direction === 'SHORT' ? 'badge-short' : 'badge-abstain');
+      tr.innerHTML = `
+        <td>${r.date || r.logged_at.substring(0, 10)}</td>
+        <td><strong>${r.asset_id}</strong></td>
+        <td><span class="direction-badge ${dirCls}">${r.direction}</span></td>
+        <td>${r.confidence ? r.confidence.toFixed(1) + '%' : '--'}</td>
+        <td>${r.regime_name || 'Regime ' + r.regime}</td>
+        <td>$${(r.entry_price || 0).toLocaleString()}</td>
+        <td class="text-emerald">$${(r.take_profit || 0).toLocaleString()}</td>
+        <td class="text-rose">$${(r.stop_loss || 0).toLocaleString()}</td>
+        <td><span class="badge badge-neutral">${r.status.substring(0, 20)}...</span></td>
+        <td><button class="btn btn-outline btn-sm btn-view-journal-card" data-idx="${r.id}">View Card</button></td>
+      `;
+
+      tr.querySelector('.btn-view-journal-card').addEventListener('click', () => {
+        showCardViewerModal(r);
+      });
+
+      tbody.appendChild(tr);
+    });
+  } catch (err) {
+    tbody.innerHTML = '<tr><td colspan="10" class="text-center text-rose">Failed to load trade journal.</td></tr>';
+  }
+}
+
+function showCardViewerModal(record) {
+  const modal = document.getElementById('modal-card-viewer');
+  const title = document.getElementById('viewer-title');
+  const body = document.getElementById('viewer-card-text');
+
+  if (modal && title && body) {
+    title.textContent = `${record.asset_id} Trade Card (${record.date || ''})`;
+    body.textContent = record.card_text || 'Card text unavailable.';
+
+    // Populate metadata strip
+    const metaDate = document.getElementById('viewer-meta-date');
+    if (metaDate) metaDate.textContent = record.date || '--';
+
+    const metaDir = document.getElementById('viewer-meta-dir');
+    if (metaDir) {
+      metaDir.textContent = record.direction || 'ABSTAIN';
+      metaDir.className = `exec-val ${record.direction === 'LONG' ? 'text-emerald' : (record.direction === 'SHORT' ? 'text-rose' : 'text-slate')}`;
+    }
+
+    const metaEntry = document.getElementById('viewer-meta-entry');
+    if (metaEntry) {
+      metaEntry.textContent = record.entry_price ? `$${Number(record.entry_price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '$--';
+    }
+
+    const metaTp = document.getElementById('viewer-meta-tp');
+    if (metaTp) {
+      metaTp.textContent = (record.take_profit && record.direction !== 'ABSTAIN')
+        ? `$${Number(record.take_profit).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : '--';
+    }
+
+    const metaSl = document.getElementById('viewer-meta-sl');
+    if (metaSl) {
+      metaSl.textContent = (record.stop_loss && record.direction !== 'ABSTAIN')
+        ? `$${Number(record.stop_loss).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : '--';
+    }
+
+    const metaAcc = document.getElementById('viewer-meta-acc');
+    const acc = record.historical_accuracy || {};
+    if (metaAcc) {
+      if (acc && acc.available && acc.directional_accuracy_pct > 0) {
+        metaAcc.textContent = `${acc.directional_accuracy_pct.toFixed(1)}%`;
+        metaAcc.className = `exec-val ${acc.directional_accuracy_pct >= 60 ? 'text-emerald' : 'text-amber'}`;
+      } else {
+        metaAcc.textContent = '--%';
+        metaAcc.className = 'exec-val text-slate';
+      }
+    }
+
+    modal.classList.add('active');
+  }
+}
+
+// --- Settings & Webhooks ---
+async function loadSettings() {
+  try {
+    const res = await fetch('/api/settings');
+    const data = await res.json();
+    HubState.settings = data.settings || {};
+
+    const cfgCap = document.getElementById('cfg-capital');
+    const cfgLev = document.getElementById('cfg-leverage');
+    const cfgRisk = document.getElementById('cfg-risk-pct');
+    const cfgHook = document.getElementById('cfg-webhook-url');
+    const cfgBot = document.getElementById('cfg-bot-name');
+    const cfgAvatar = document.getElementById('cfg-avatar-url');
+
+    if (cfgCap && HubState.settings.capital) cfgCap.value = HubState.settings.capital;
+    if (cfgLev && HubState.settings.default_leverage) cfgLev.value = HubState.settings.default_leverage;
+    if (cfgRisk && HubState.settings.risk_per_trade_pct) cfgRisk.value = HubState.settings.risk_per_trade_pct;
+    if (cfgHook && HubState.settings.discord_webhook_url) cfgHook.value = HubState.settings.discord_webhook_url;
+    if (cfgBot && HubState.settings.discord_bot_name) cfgBot.value = HubState.settings.discord_bot_name;
+    if (cfgAvatar && HubState.settings.discord_avatar_url) cfgAvatar.value = HubState.settings.discord_avatar_url;
+  } catch (err) {
+    console.error('Failed to load settings:', err);
+  }
+}
+
+async function savePortfolioSettings(e) {
+  e.preventDefault();
+  const capital = parseFloat(document.getElementById('cfg-capital').value);
+  const leverage = parseFloat(document.getElementById('cfg-leverage').value);
+  const risk = parseFloat(document.getElementById('cfg-risk-pct').value);
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ capital, default_leverage: leverage, risk_per_trade_pct: risk }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      HubState.settings = data.settings;
+      showToast('Portfolio risk settings saved!');
+    }
+  } catch (err) {
+    showToast('Failed to save settings', 'error');
+  }
+}
+
+async function saveDiscordSettings(e) {
+  e.preventDefault();
+  const url = document.getElementById('cfg-webhook-url').value.trim();
+  const botName = document.getElementById('cfg-bot-name').value.trim();
+  const avatarUrl = document.getElementById('cfg-avatar-url').value.trim();
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        discord_webhook_url: url,
+        discord_bot_name: botName,
+        discord_avatar_url: avatarUrl,
+      }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      HubState.settings = data.settings;
+      showToast('Discord webhook settings updated!');
+    }
+  } catch (err) {
+    showToast('Failed to save Discord settings', 'error');
+  }
+}
+
+async function testDiscordWebhook() {
+  const url = document.getElementById('cfg-webhook-url').value.trim();
+  const resultDiv = document.getElementById('webhook-test-result');
+  if (!url) {
+    showToast('Please enter a Discord Webhook URL first', 'error');
+    return;
+  }
+
+  if (resultDiv) {
+    resultDiv.textContent = 'Testing webhook connection...';
+    resultDiv.className = 'test-feedback text-slate';
+  }
+
+  try {
+    const res = await fetch('/api/settings/test-webhook', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ webhook_url: url }),
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      if (resultDiv) {
+        resultDiv.textContent = '✅ Success! Verified test alert posted to Discord.';
+        resultDiv.className = 'test-feedback text-emerald';
+      }
+      showToast('Verified test ping delivered to Discord!');
+    } else {
+      if (resultDiv) {
+        resultDiv.textContent = `❌ Failed: ${data.error || 'Check webhook URL'}`;
+        resultDiv.className = 'test-feedback text-rose';
+      }
+      showToast('Webhook test failed', 'error');
+    }
+  } catch (err) {
+    if (resultDiv) {
+      resultDiv.textContent = '❌ Failed to reach API server.';
+      resultDiv.className = 'test-feedback text-rose';
+    }
+  }
+}
+
+// --- Add Asset Handler ---
+async function handleAddAsset(e) {
+  e.preventDefault();
+  const id = document.getElementById('add-id').value.trim().toUpperCase();
+  const name = document.getElementById('add-name').value.trim();
+  const symbol = document.getElementById('add-symbol').value.trim();
+  const category = document.getElementById('add-category').value;
+  const leverage = parseFloat(document.getElementById('add-leverage').value);
+
+  try {
+    const res = await fetch('/api/assets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, name, symbol, category, default_leverage: leverage }),
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      document.getElementById('modal-add-asset').classList.remove('active');
+      document.getElementById('form-add-asset').reset();
+      showToast(`Asset ${id} registered successfully!`);
+      loadAssetsMatrix();
+    } else {
+      showToast(data.detail || 'Failed to add asset', 'error');
+    }
+  } catch (err) {
+    showToast('Failed to add asset', 'error');
+  }
+}
+
+// --- Toast System ---
+function showToast(message, type = 'success') {
+  const toast = document.getElementById('toast');
+  if (!toast) return;
+
+  toast.textContent = message;
+  toast.style.borderColor = type === 'error' ? 'var(--crimson)' : 'var(--emerald)';
+  toast.classList.add('show');
+
+  setTimeout(() => {
+    toast.classList.remove('show');
+  }, 3500);
+}

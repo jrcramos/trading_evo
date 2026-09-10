@@ -1,0 +1,22 @@
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-10
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          57.8% (Agreement = 0.578, Threshold = 0.950)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     12/21 active models agree (57.1%)
+
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
+
+  Entry Price:     $154.05  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.4% asset (+1.6% leveraged) over 21 days
+  Forecast Range:  $148 (P5) -> $159 (P95)
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-01 if neither TP nor SL is hit
+========================================================================

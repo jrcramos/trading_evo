@@ -1,0 +1,57 @@
+# ==============================================================================
+# OmniKNN™ Quantitative Trading Platform - .gitignore
+# ==============================================================================
+
+# MATLAB Binary Model & Search Caches (>100MB, generated dynamically by matlab_engine)
+# GitHub strictly blocks files > 100MB. Model files are 200MB-580MB each.
+*.mat
+matlab_engine/*.mat
+matlab_engine/data/*.mat
+
+# Python bytecode and build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv/
+
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+
+# IDEs & System files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs & Temporary scratch files
+*.log
+scratch/

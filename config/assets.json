@@ -1,0 +1,88 @@
+{
+  "assets": [
+    {
+      "id": "BTC",
+      "name": "Bitcoin",
+      "symbol": "BTC-USD",
+      "category": "Crypto",
+      "fallback_symbol": "BTCUSDT",
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 5
+    },
+    {
+      "id": "MSTR",
+      "name": "MicroStrategy Inc.",
+      "symbol": "MSTR",
+      "category": "Equity",
+      "fallback_symbol": null,
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 2
+    },
+    {
+      "id": "SP500",
+      "name": "S&P 500 Index",
+      "symbol": "^GSPC",
+      "category": "Index",
+      "fallback_symbol": "SPY",
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 1
+    },
+    {
+      "id": "GOLD",
+      "name": "Gold Futures",
+      "symbol": "GC=F",
+      "category": "Commodity",
+      "fallback_symbol": "GLD",
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 3
+    },
+    {
+      "id": "JPY_USD",
+      "name": "JPY / USD Forex",
+      "symbol": "JPY=X",
+      "category": "Forex",
+      "fallback_symbol": "USDJPY=X",
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 4,
+      "currency": "USD",
+      "default_leverage": 10
+    },
+    {
+      "id": "ETH",
+      "name": "Ethereum",
+      "symbol": "ETH-USD",
+      "category": "Crypto",
+      "fallback_symbol": "ETHUSDT",
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 5
+    },
+    {
+      "id": "NVDA",
+      "name": "NVIDIA Corp.",
+      "symbol": "NVDA",
+      "category": "Equity",
+      "fallback_symbol": null,
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 2
+    }
+  ]
+}

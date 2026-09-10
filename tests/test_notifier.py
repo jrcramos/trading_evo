@@ -1,0 +1,147 @@
+"""
+Unit and integration tests for SignalNotifier.
+Tests color coding, embed schema, error handling, and payload construction.
+"""
+
+from pathlib import Path
+import sys
+import pytest
+from unittest.mock import patch, MagicMock
+
+root_dir = Path(__file__).resolve().parent.parent
+if str(root_dir) not in sys.path:
+    sys.path.insert(0, str(root_dir))
+
+from core.notifier import SignalNotifier, COLOR_LONG, COLOR_SHORT, COLOR_ABSTAIN
+
+
+def test_notifier_init_defaults():
+    notifier = SignalNotifier()
+    assert notifier.webhook_url is None
+    assert notifier.bot_name == "OmniKNN Trading Hub"
+    assert "btc.png" in notifier.avatar_url
+
+
+def test_notifier_no_url_returns_error():
+    notifier = SignalNotifier()
+    res = notifier.send_discord_signal({"direction": "LONG", "asset_id": "BTC"})
+    assert res["success"] is False
+    assert "No Discord webhook URL" in res["error"]
+
+
+def test_notifier_long_signal_embed_formatting():
+    notifier = SignalNotifier(webhook_url="https://discord.com/api/webhooks/dummy/123")
+    signal_data = {
+        "direction": "LONG",
+        "asset_id": "BTC",
+        "asset_name": "Bitcoin",
+        "date": "2026-09-10",
+        "entry_price": 77054.07,
+        "take_profit": 79569.06,
+        "stop_loss": 72183.66,
+        "tp_pct": 3.3,
+        "sl_pct": 6.3,
+        "risk_reward": 0.52,
+        "confidence": 88.9,
+        "abstention_threshold": 0.60,
+        "regime_name": "HIGH VOLATILITY",
+        "agreement_models": "14/21",
+        "agreement_pct": 66.7,
+        "status": "ACTIVE_TRADE_FOUND",
+        "exit_date": "2026-10-01",
+        "kelly_sizing": {
+            "recommended_position_usd": 168.60,
+            "recommended_position_pct": 16.9,
+            "max_dollar_risk": 20.00,
+            "account_risk_pct": 2.0,
+            "effective_leverage": 4.0
+        }
+    }
+
+    with patch("requests.post") as mock_post:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 204
+        mock_post.return_value = mock_resp
+
+        res = notifier.send_discord_signal(signal_data)
+        assert res["success"] is True
+        assert res["status_code"] == 204
+
+        mock_post.assert_called_once()
+        args, kwargs = mock_post.call_args
+        payload = kwargs["json"]
+        assert payload["username"] == "OmniKNN Trading Hub"
+        embed = payload["embeds"][0]
+        assert embed["color"] == COLOR_LONG
+        assert "BTC" in embed["title"]
+        assert "LONG" in embed["fields"][0]["value"]
+        assert len(embed["fields"]) >= 4  # Includes Kelly sizing
+
+
+def test_notifier_short_signal_color():
+    notifier = SignalNotifier(webhook_url="https://discord.com/api/webhooks/dummy/123")
+    signal_data = {
+        "direction": "SHORT",
+        "asset_id": "MSTR",
+        "asset_name": "MicroStrategy Inc.",
+        "date": "2026-09-10",
+        "entry_price": 129.44,
+        "take_profit": 97.78,
+        "stop_loss": 145.44,
+        "confidence": 100.0,
+        "status": "ACTIVE_TRADE_FOUND"
+    }
+
+    with patch("requests.post") as mock_post:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_post.return_value = mock_resp
+
+        res = notifier.send_discord_signal(signal_data)
+        assert res["success"] is True
+
+        args, kwargs = mock_post.call_args
+        embed = kwargs["json"]["embeds"][0]
+        assert embed["color"] == COLOR_SHORT
+
+
+def test_notifier_abstain_color():
+    notifier = SignalNotifier(webhook_url="https://discord.com/api/webhooks/dummy/123")
+    signal_data = {
+        "direction": "ABSTAIN",
+        "asset_id": "SP500",
+        "confidence": 33.4,
+        "status": "ABSTAIN"
+    }
+
+    with patch("requests.post") as mock_post:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 204
+        mock_post.return_value = mock_resp
+
+        res = notifier.send_discord_signal(signal_data)
+        assert res["success"] is True
+
+        args, kwargs = mock_post.call_args
+        embed = kwargs["json"]["embeds"][0]
+        assert embed["color"] == COLOR_ABSTAIN
+
+
+def test_notifier_network_failure_handling():
+    notifier = SignalNotifier(webhook_url="https://discord.com/api/webhooks/dummy/123")
+    with patch("requests.post", side_effect=Exception("Connection reset by peer")):
+        res = notifier.send_discord_signal({"direction": "LONG", "asset_id": "BTC"})
+        assert res["success"] is False
+        assert "Connection reset by peer" in res["error"]
+
+
+def test_notifier_test_connection():
+    notifier = SignalNotifier()
+    with patch("requests.post") as mock_post:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 204
+        mock_post.return_value = mock_resp
+
+        res = notifier.test_connection("https://discord.com/api/webhooks/dummy/123")
+        assert res["success"] is True
+        assert "verified successfully" in res["message"]

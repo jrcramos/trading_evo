@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OmniKNN™ Trading Prediction Hub</title>
+  <!-- Google Fonts: Outfit & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <!-- Favicon: Institutional KNN Vector Cluster Icon -->
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=1">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon.png?v=1">
+  <link rel="alternate icon" href="/static/favicon.ico?v=1">
+  <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="/static/css/style.css?v=3">
+</head>
+<body>
+  <div id="app" class="app-container">
+    <!-- Top Header -->
+    <header class="hub-header">
+      <div class="header-brand">
+        <div class="logo-badge" title="OmniKNN Multi-Asset Analog Cluster Engine">
+          <svg class="knn-logo-svg" viewBox="0 0 48 48" width="34" height="34" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="brandRay1" x1="24" y1="24" x2="35" y2="14" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#00F0FF" />
+                <stop offset="100%" stop-color="#00E676" />
+              </linearGradient>
+              <linearGradient id="brandRay2" x1="24" y1="24" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#00F0FF" />
+                <stop offset="100%" stop-color="#00E676" />
+              </linearGradient>
+              <linearGradient id="brandRay3" x1="24" y1="24" x2="14" y2="32" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#00F0FF" />
+                <stop offset="100%" stop-color="#00E676" />
+              </linearGradient>
+              <linearGradient id="brandRay4" x1="24" y1="24" x2="13" y2="16" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#00F0FF" />
+                <stop offset="100%" stop-color="#00E676" />
+              </linearGradient>
+              <filter id="brandCoreGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="2" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <!-- Metric Neighborhood Boundary -->
+            <circle cx="24" cy="24" r="14.5" stroke="#00E676" stroke-width="1.2" stroke-dasharray="2.5 2.5" stroke-opacity="0.45" fill="#00E676" fill-opacity="0.06" />
+            <!-- Distant Non-Neighbor Points -->
+            <circle cx="41" cy="22" r="1.6" fill="#64748B" fill-opacity="0.5" />
+            <circle cx="8" cy="27" r="1.6" fill="#64748B" fill-opacity="0.5" />
+            <circle cx="26" cy="6" r="1.6" fill="#64748B" fill-opacity="0.5" />
+            <circle cx="39" cy="40" r="1.6" fill="#64748B" fill-opacity="0.5" />
+            <!-- K Nearest Neighbor Distance Rays -->
+            <line x1="24" y1="24" x2="35" y2="14" stroke="url(#brandRay1)" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.9" />
+            <line x1="24" y1="24" x2="34" y2="34" stroke="url(#brandRay2)" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.9" />
+            <line x1="24" y1="24" x2="14" y2="32" stroke="url(#brandRay3)" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.9" />
+            <line x1="24" y1="24" x2="13" y2="16" stroke="url(#brandRay4)" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.9" />
+            <!-- K Nearest Neighbor Analog Nodes -->
+            <circle cx="35" cy="14" r="3.2" fill="#00E676" />
+            <circle cx="35" cy="14" r="1.3" fill="#FFFFFF" />
+            <circle cx="34" cy="34" r="3.0" fill="#00E676" />
+            <circle cx="34" cy="34" r="1.2" fill="#FFFFFF" />
+            <circle cx="14" cy="32" r="2.8" fill="#00E676" />
+            <circle cx="14" cy="32" r="1.1" fill="#FFFFFF" />
+            <circle cx="13" cy="16" r="3.0" fill="#00E676" />
+            <circle cx="13" cy="16" r="1.2" fill="#FFFFFF" />
+            <!-- Central Query Node x0 -->
+            <circle cx="24" cy="24" r="5" fill="#00F0FF" filter="url(#brandCoreGlow)" />
+            <circle cx="24" cy="24" r="2.2" fill="#FFFFFF" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>OmniKNN<span class="brand-sub">™ HUB</span></h1>
+          <span class="brand-tagline">Multi-Asset Analog Forecasting & Execution Engine</span>
+        </div>
+      </div>
+
+      <div class="header-center">
+        <div class="system-status-pill">
+          <span class="pulse-dot"></span>
+          <span class="status-text">SYSTEM ACTIVE</span>
+          <span class="status-sep">•</span>
+          <span class="status-utc" id="live-utc-clock">--:--:-- UTC</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-run-all" class="btn btn-primary btn-glow" title="Run 21-day forecast pipeline across all registered assets">
+          <span class="btn-icon">▶</span> Run All Forecasts
+        </button>
+        <button id="btn-add-asset-modal" class="btn btn-outline" title="Add a new ticker">
+          <span class="btn-icon">+</span> Add Asset
+        </button>
+      </div>
+    </header>
+
+    <!-- Real-Time Institutional Live Price Board Ribbon -->
+    <div class="live-ticker-ribbon" id="live-ticker-ribbon">
+      <div class="ticker-header-badge">
+        <span class="pulse-dot-green"></span>
+        <span class="ticker-label">LIVE PRICE BOARD</span>
+        <span class="ticker-refresh-info" id="ticker-last-sync">Auto-Sync: 8s</span>
+      </div>
+      <div class="ticker-marquee-wrapper" id="ticker-marquee-wrapper">
+        <div class="ticker-track" id="ticker-track">
+          <div class="ticker-items-container" id="ticker-items-container">
+            <!-- Populated in real-time via /api/live-prices -->
+          </div>
+          <div class="ticker-items-container ticker-items-clone" id="ticker-items-clone" aria-hidden="true">
+            <!-- Cloned identical items for seamless continuous repeating loop -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="hub-nav">
+      <button class="nav-tab active" data-tab="tab-dashboard" id="nav-tab-dashboard">
+        <span class="tab-icon">📊</span> Market Matrix
+      </button>
+      <button class="nav-tab" data-tab="tab-forecast" id="nav-tab-forecast">
+        <span class="tab-icon">🎯</span> Forecast & Trade Card
+      </button>
+      <button class="nav-tab" data-tab="tab-backtest" id="nav-tab-backtest">
+        <span class="tab-icon">🧪</span> Backtest & Model Studio
+      </button>
+      <button class="nav-tab" data-tab="tab-journal" id="nav-tab-journal">
+        <span class="tab-icon">📑</span> Trade Journal
+      </button>
+      <button class="nav-tab" data-tab="tab-settings" id="nav-tab-settings">
+        <span class="tab-icon">⚙️</span> Settings & Alerts
+      </button>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="hub-main">
+      <!-- TAB 1: DASHBOARD / MARKET MATRIX -->
+      <section id="tab-dashboard" class="tab-pane active">
+        <!-- Metric Summary Cards -->
+        <div class="stats-row">
+          <div class="stat-card">
+            <span class="stat-label">MONITORED ASSETS</span>
+            <span class="stat-value" id="stat-total-assets">7</span>
+            <span class="stat-sub">Crypto, Stocks, Commodities, Forex</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">ACTIVE SIGNALS</span>
+            <span class="stat-value text-emerald" id="stat-active-signals">--</span>
+            <span class="stat-sub">Passing regime selective threshold</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">ABSTAINING (SAFE)</span>
+            <span class="stat-value text-slate" id="stat-abstain-signals">--</span>
+            <span class="stat-sub">Capital preserved during chop</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">AVG MODEL ACCURACY</span>
+            <span class="stat-value text-emerald" id="stat-avg-accuracy">--%</span>
+            <span class="stat-sub">Walk-forward out-of-sample</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">KNN MODEL POOL</span>
+            <span class="stat-value text-indigo" id="stat-models-pool">63</span>
+            <span class="stat-sub">21 models / regime (No ties)</span>
+          </div>
+        </div>
+
+        <!-- Asset Matrix Header & Filter -->
+        <div class="section-toolbar">
+          <div class="toolbar-title">
+            <h2>Multi-Asset Directional Matrix</h2>
+            <p class="section-desc">21-day regime-conditional consensus forecasts with selective abstention filtering</p>
+          </div>
+          <div class="toolbar-filters">
+            <button class="filter-pill active" data-filter="all">All Assets</button>
+            <button class="filter-pill" data-filter="Crypto">Crypto</button>
+            <button class="filter-pill" data-filter="Equity">Equities</button>
+            <button class="filter-pill" data-filter="Index">Indices</button>
+            <button class="filter-pill" data-filter="Commodity">Commodities</button>
+            <button class="filter-pill" data-filter="Forex">Forex</button>
+          </div>
+        </div>
+
+        <!-- Asset Cards Grid -->
+        <div id="assets-grid" class="assets-grid">
+          <div class="loading-state">
+            <div class="spinner"></div>
+            <p>Loading market intelligence matrix...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: FORECAST & TRADE CARD VIEW -->
+      <section id="tab-forecast" class="tab-pane">
+        <div class="forecast-topbar">
+          <div class="asset-selector-wrap">
+            <label for="forecast-asset-select">Select Asset:</label>
+            <select id="forecast-asset-select" class="select-input">
+              <option value="BTC">BTC • Bitcoin</option>
+              <option value="ETH">ETH • Ethereum</option>
+              <option value="NVDA">NVDA • NVIDIA</option>
+              <option value="MSTR">MSTR • MicroStrategy</option>
+              <option value="SP500">SP500 • S&P 500 Index</option>
+              <option value="GOLD">GOLD • Gold Futures</option>
+              <option value="JPY_USD">JPY_USD • JPY / USD</option>
+            </select>
+          </div>
+
+          <div class="forecast-actions">
+            <button id="btn-refresh-forecast" class="btn btn-secondary">
+              <span class="btn-icon">↻</span> Refresh Live Forecast
+            </button>
+            <button id="btn-copy-trade-card" class="btn btn-outline" title="Copy ASCII card to clipboard">
+              <span class="btn-icon">📋</span> Copy Trade Card
+            </button>
+            <button id="btn-dispatch-discord-active" class="btn btn-discord" title="Post this Trade Card to Discord">
+              <span class="btn-icon">💬</span> Dispatch to Discord
+            </button>
+          </div>
+        </div>
+
+        <!-- Main Forecast Grid (Chart + Card) -->
+        <div class="forecast-workspace">
+          <!-- Left Column: Chart & Sizing -->
+          <div class="forecast-chart-panel">
+            <div class="panel-header">
+              <div class="panel-title-wrap">
+                <h3 id="fc-panel-title">BTC Analog Trajectory Projection</h3>
+                <span class="badge" id="fc-regime-badge">Regime --</span>
+                <span class="signal-timestamp-pill" id="fc-timestamp-pill">📅 Prediction: --</span>
+                <span class="signal-timestamp-pill pill-accuracy" id="fc-accuracy-pill">🎯 Causal Accuracy: --%</span>
+              </div>
+              <div class="chart-legend-custom">
+                <span class="legend-item"><span class="legend-color fan-95"></span> 90% Confidence (P5-P95)</span>
+                <span class="legend-item"><span class="legend-color fan-75"></span> 50% Core (P25-P75)</span>
+                <span class="legend-item"><span class="legend-color fan-median"></span> Median (P50)</span>
+              </div>
+            </div>
+
+            <!-- Multi-Timeframe Horizon Selector (1D, 7D, 30D, 1Y, ALL vs 21D FORECAST) -->
+            <div class="horizon-toolbar">
+              <div class="horizon-pills-group" id="forecast-tf-pills">
+                <span class="horizon-label">HORIZON:</span>
+                <button class="tf-btn" data-tf="1d" title="Last 24 hours intraday (15m bars)">24H / 1D</button>
+                <button class="tf-btn" data-tf="7d" title="Last 7 days (1h bars)">7 DAYS</button>
+                <button class="tf-btn" data-tf="30d" title="Last 30 daily bars">30 DAYS</button>
+                <button class="tf-btn" data-tf="1y" title="Last 1 year daily bars">1 YEAR</button>
+                <button class="tf-btn" data-tf="all" title="Full history">ALL DATA</button>
+                <span class="tf-divider"></span>
+                <button class="tf-btn active highlight-forecast" data-tf="forecast" title="Native MATLAB 21-Day Analog Fan Prediction">🎯 21D FORECAST</button>
+              </div>
+            </div>
+
+            <!-- Timeframe Summary Stats Banner (active when viewing 1D, 7D, 30D, 1Y) -->
+            <div class="tf-stats-banner" id="tf-stats-banner" style="display: none;">
+              <div class="tf-stat-cell"><span class="lbl">Range:</span><strong id="tf-stat-horizon">30 Days</strong></div>
+              <div class="tf-stat-cell"><span class="lbl">Period Move:</span><strong id="tf-stat-change" class="text-emerald">+0.00%</strong></div>
+              <div class="tf-stat-cell"><span class="lbl">Period High:</span><strong id="tf-stat-high">$0.00</strong></div>
+              <div class="tf-stat-cell"><span class="lbl">Period Low:</span><strong id="tf-stat-low">$0.00</strong></div>
+              <div class="tf-stat-cell"><span class="lbl">Total Volume:</span><strong id="tf-stat-volume">$0</strong></div>
+            </div>
+
+            <!-- Chart Canvas Container -->
+            <div class="chart-wrapper">
+              <canvas id="forecastChart"></canvas>
+            </div>
+
+            <!-- Kelly Sizing & Fakeout Radar Container -->
+            <div class="forecast-widgets-row">
+              <!-- Kelly Sizing Widget -->
+              <div class="widget-box">
+                <div class="widget-header">
+                  <h4>💼 Kelly Position Sizing (Half-Kelly)</h4>
+                  <span class="tooltip-icon" title="Institutional position sizing optimized for win rate and payoff ratio">ℹ️</span>
+                </div>
+                <div class="widget-body" id="kelly-widget-body">
+                  <div class="kelly-metrics-grid">
+                    <div class="k-metric">
+                      <span class="k-lbl">Optimal Position</span>
+                      <span class="k-val text-emerald" id="k-pos-usd">$0.00</span>
+                      <span class="k-sub" id="k-pos-pct">0% of capital</span>
+                    </div>
+                    <div class="k-metric">
+                      <span class="k-lbl">Max Dollar Risk</span>
+                      <span class="k-val text-rose" id="k-risk-usd">$0.00</span>
+                      <span class="k-sub" id="k-risk-pct">0% account risk</span>
+                    </div>
+                    <div class="k-metric">
+                      <span class="k-lbl">Rec. Leverage</span>
+                      <span class="k-val" id="k-leverage">0.0x</span>
+                      <span class="k-sub">Dynamic safety cap</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Fakeout Radar Widget -->
+              <div class="widget-box">
+                <div class="widget-header">
+                  <h4>⚠️ Liquidity Sweep & Fakeout Radar</h4>
+                  <span class="badge badge-neutral" id="fakeout-badge">NORMAL</span>
+                </div>
+                <div class="widget-body" id="fakeout-widget-body">
+                  <p class="fakeout-text" id="fakeout-desc">Analyzing order-flow traps and Bollinger Band reclaims...</p>
+                  <div class="fakeout-stats-row">
+                    <span id="fakeout-rsi">RSI(14): --</span>
+                    <span id="fakeout-bb-up">Upper BB: --</span>
+                    <span id="fakeout-bb-dn">Lower BB: --</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Top Analogs Table -->
+            <div class="analogs-section">
+              <h4>Top Historical Analog Matches (Spearman Rank Correlation)</h4>
+              <div class="table-responsive">
+                <table class="data-table" id="analogs-table">
+                  <thead>
+                    <tr>
+                      <th>Rank</th>
+                      <th>Historical Analog Date</th>
+                      <th>Similarity Score</th>
+                      <th>Terminal 21-Day Return</th>
+                      <th>Historical Trajectory</th>
+                    </tr>
+                  </thead>
+                  <tbody id="analogs-table-body">
+                    <tr><td colspan="5" class="text-center">Run forecast to display analog matches</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Institutional Trade Card -->
+          <div class="forecast-card-panel">
+            <div class="trade-card-container">
+              <div class="card-glow-border" id="trade-card-glow">
+                <div class="trade-card-header">
+                  <div class="trade-card-header-left">
+                    <span class="card-kicker">OFFICIAL TRADE SIGNAL</span>
+                    <span class="signal-timestamp-pill" id="card-timestamp-pill">📅 Prediction: --</span>
+                  </div>
+                  <div class="card-direction-badge" id="card-dir-badge">[SIGNAL]</div>
+                </div>
+
+                <!-- Signal Timeline & Execution Meta Strip -->
+                <div class="signal-execution-meta" id="signal-execution-meta">
+                  <div class="exec-cell">
+                    <span class="exec-lbl">Prediction Date</span>
+                    <strong class="exec-val" id="meta-sig-date">--</strong>
+                  </div>
+                  <div class="exec-cell">
+                    <span class="exec-lbl">Forecast Horizon</span>
+                    <strong class="exec-val" id="meta-sig-horizon">21 Days</strong>
+                  </div>
+                  <div class="exec-cell">
+                    <span class="exec-lbl">Target Exit</span>
+                    <strong class="exec-val text-indigo" id="meta-sig-exit">--</strong>
+                  </div>
+                  <div class="exec-cell">
+                    <span class="exec-lbl">Entry Baseline</span>
+                    <strong class="exec-val" id="meta-sig-entry">$0.00</strong>
+                  </div>
+                  <div class="exec-cell">
+                    <span class="exec-lbl">Causal Accuracy</span>
+                    <strong class="exec-val text-emerald" id="meta-sig-accuracy">--%</strong>
+                  </div>
+                  <div class="exec-cell">
+                    <span class="exec-lbl">Signal Status</span>
+                    <strong class="exec-val text-emerald" id="meta-sig-status">Active</strong>
+                  </div>
+                </div>
+
+                <div class="card-body">
+                  <pre class="ascii-card" id="ascii-card-display">Select an asset and click "Refresh Live Forecast" to generate the Trade Signal Card.</pre>
+                </div>
+
+                <div class="card-footer">
+                  <div class="card-copy-hint">Ready for instant distribution to members</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: BACKTEST & MODEL STUDIO -->
+      <section id="tab-backtest" class="tab-pane">
+        <!-- Model Studio Top Header & Institutional Architecture Strip -->
+        <div class="model-studio-hero-panel">
+          <div class="studio-hero-content">
+            <div class="studio-title-badge">
+              <span class="badge-icon">🔬</span>
+              <span class="badge-text">INSTITUTIONAL MODEL STUDIO</span>
+            </div>
+            <h2>Native Feature Selection & Ensemble Optimization</h2>
+            <p class="studio-subtitle">
+              Calibrate multi-asset 63-model KNN ensembles with 21-day invariant forecast horizons and Spearman rank correlation. Screen 196 technical, momentum, and volatility indicators natively via Information Coefficient (IC).
+            </p>
+          </div>
+
+          <div class="studio-specs-strip">
+            <div class="spec-pill">
+              <span class="spec-label">FORECAST HORIZON</span>
+              <strong class="spec-value text-indigo">21 Days (Fixed Invariant)</strong>
+            </div>
+            <div class="spec-pill">
+              <span class="spec-label">DISTANCE METRIC</span>
+              <strong class="spec-value text-emerald">Spearman Rank Correlation</strong>
+            </div>
+            <div class="spec-pill">
+              <span class="spec-label">ENSEMBLE CAPACITY</span>
+              <strong class="spec-value text-amber">63 KNN Models (3 Vol Regimes)</strong>
+            </div>
+            <div class="spec-pill">
+              <span class="spec-label">FEATURE SELECTION</span>
+              <strong class="spec-value text-cyan">Native Information Coeff (IC)</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Master Control Toolbar (Asset Selector & Actions) -->
+        <div class="model-studio-controls-bar">
+          <div class="studio-selector-group">
+            <label for="bt-asset-select" class="selector-label">
+              <span class="label-icon">🎯</span> Select Target Asset:
+            </label>
+            <select id="bt-asset-select" class="select-input select-lg">
+              <option value="BTC">BTC • Bitcoin</option>
+              <option value="ETH">ETH • Ethereum</option>
+              <option value="NVDA">NVDA • NVIDIA</option>
+              <option value="MSTR">MSTR • MicroStrategy</option>
+              <option value="SP500">SP500 • S&P 500</option>
+              <option value="GOLD">GOLD • Gold Futures</option>
+              <option value="JPY_USD">JPY_USD • JPY / USD</option>
+            </select>
+            <span class="asset-tuning-badge" id="asset-tuning-status-badge">Model: Ready</span>
+          </div>
+
+          <div class="studio-param-group">
+            <label for="bt-fraction-select">Validation Split:</label>
+            <select id="bt-fraction-select" class="select-input">
+              <option value="0.15">Last 15% (Held-Out)</option>
+              <option value="0.20" selected>Last 20% (Default)</option>
+              <option value="0.30">Last 30%</option>
+            </select>
+          </div>
+
+          <div class="studio-buttons-group">
+            <button id="btn-optimize-model" class="btn btn-primary btn-glow" title="Screen 196 features via Spearman IC, optimize 63-model ensemble and 3D thresholds">
+              <span class="btn-icon">🔬</span> Optimize Native Features
+            </button>
+            <button id="btn-run-backtest" class="btn btn-secondary" title="Execute causal walk-forward backtest">
+              <span class="btn-icon">⚡</span> Run Causal Backtest
+            </button>
+          </div>
+        </div>
+
+
+        <!-- Backtest Metrics Row -->
+        <div class="stats-row" id="bt-metrics-row">
+          <div class="stat-card">
+            <span class="stat-label">ACTIVE WIN RATE</span>
+            <span class="stat-value text-emerald" id="bt-win-rate">--%</span>
+            <span class="stat-sub" id="bt-win-counts">0 Wins / 0 Trades</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">PROFIT FACTOR</span>
+            <span class="stat-value text-indigo" id="bt-profit-factor">--</span>
+            <span class="stat-sub">Gross Gains / Gross Losses</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">MAX DRAWDOWN</span>
+            <span class="stat-value text-rose" id="bt-max-dd">--%</span>
+            <span class="stat-sub">Peak to trough decline</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">MARKET COVERAGE</span>
+            <span class="stat-value text-amber" id="bt-coverage">--%</span>
+            <span class="stat-sub" id="bt-abstain-counts">0 Abstentions</span>
+          </div>
+        </div>
+
+        <!-- Equity Curve Chart Panel -->
+        <div class="panel-box">
+          <div class="panel-header">
+            <h3>Cumulative Equity Growth (Strategy vs Buy & Hold)</h3>
+          </div>
+          <div class="chart-wrapper chart-lg">
+            <canvas id="backtestChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Recent Backtest Trades Table -->
+        <div class="panel-box">
+          <div class="panel-header">
+            <h3>Sample Out-of-Sample Executions</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="bt-trades-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Regime</th>
+                  <th>Direction</th>
+                  <th>Confidence</th>
+                  <th>Selective Threshold</th>
+                  <th>PnL %</th>
+                  <th>Outcome</th>
+                </tr>
+              </thead>
+              <tbody id="bt-trades-tbody">
+                <tr><td colspan="7" class="text-center">Run a backtest above to view simulated trade logs</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: TRADE JOURNAL -->
+      <section id="tab-journal" class="tab-pane">
+        <div class="section-toolbar">
+          <div class="toolbar-title">
+            <h2>Trade Signal Audit Journal</h2>
+            <p class="section-desc">Historical log of all generated trade cards and verification records</p>
+          </div>
+          <div class="toolbar-actions">
+            <button id="btn-refresh-journal" class="btn btn-secondary">↻ Refresh Journal</button>
+          </div>
+        </div>
+
+        <div class="panel-box">
+          <div class="table-responsive">
+            <table class="data-table" id="journal-table">
+              <thead>
+                <tr>
+                  <th>Logged Date</th>
+                  <th>Asset</th>
+                  <th>Direction</th>
+                  <th>Confidence</th>
+                  <th>Regime</th>
+                  <th>Entry Price</th>
+                  <th>Take-Profit</th>
+                  <th>Stop-Loss</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="journal-tbody">
+                <tr><td colspan="10" class="text-center">Loading trade journal...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: SETTINGS & ALERTS -->
+      <section id="tab-settings" class="tab-pane">
+        <div class="settings-grid">
+          <!-- Portfolio Risk Settings -->
+          <div class="panel-box">
+            <div class="panel-header">
+              <h3>Portfolio & Risk Configuration</h3>
+            </div>
+            <form id="form-settings-portfolio" class="settings-form">
+              <div class="form-group">
+                <label for="cfg-capital">Base Trading Capital (USD):</label>
+                <input type="number" id="cfg-capital" class="text-input" min="100" step="50" value="1000">
+                <small class="form-help">Total capital base for Kelly sizing calculations.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-leverage">Default Max Leverage:</label>
+                <input type="number" id="cfg-leverage" class="text-input" min="1" max="50" step="1" value="3">
+                <small class="form-help">Upper safety ceiling for suggested leverage.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-risk-pct">Max Account Risk per Trade (%):</label>
+                <input type="number" id="cfg-risk-pct" class="text-input" min="0.5" max="10" step="0.5" value="2.0">
+                <small class="form-help">Maximum fractional equity risked on adverse tail stops.</small>
+              </div>
+
+              <button type="submit" class="btn btn-primary">Save Risk Settings</button>
+            </form>
+          </div>
+
+          <!-- Discord Webhook Settings -->
+          <div class="panel-box">
+            <div class="panel-header">
+              <h3>Discord Webhook & Member Alerts</h3>
+            </div>
+            <form id="form-settings-discord" class="settings-form">
+              <div class="form-group">
+                <label for="cfg-webhook-url">Discord Webhook URL:</label>
+                <input type="url" id="cfg-webhook-url" class="text-input" placeholder="https://discord.com/api/webhooks/...">
+                <small class="form-help">Paste your Discord channel webhook to send Rich Embed cards.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-bot-name">Bot Display Name:</label>
+                <input type="text" id="cfg-bot-name" class="text-input" value="OmniKNN Trading Hub">
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-avatar-url">Bot Avatar Icon URL:</label>
+                <input type="url" id="cfg-avatar-url" class="text-input" value="https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color/btc.png">
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">Save Discord Settings</button>
+                <button type="button" id="btn-test-webhook" class="btn btn-secondary">⚡ Test Connection</button>
+              </div>
+              <div id="webhook-test-result" class="test-feedback"></div>
+            </form>
+          </div>
+
+          <!-- Institutional Model Optimization & Feature Tuning Panel -->
+          <div class="panel-box" id="settings-model-optimization-panel">
+            <div class="panel-header">
+              <h3>Institutional Model Studio & Feature Tuning</h3>
+            </div>
+            <div class="settings-form">
+              <p class="section-desc" style="margin-bottom: 14px; line-height: 1.5;">
+                Re-screen all 196 candidate indicators via Information Coefficient (IC) and rebuild the 63-model ensemble natively in MATLAB R2025b.
+                Horizon (<strong>21 days</strong>) and Distance Metric (<strong>Spearman Rank Correlation</strong>) remain fixed invariants.
+              </p>
+              <div class="form-group">
+                <label for="cfg-opt-asset-select">Select Asset to Tune & Optimize:</label>
+                <select id="cfg-opt-asset-select" class="select-input select-lg">
+                  <option value="BTC">BTC • Bitcoin</option>
+                  <option value="ETH">ETH • Ethereum</option>
+                  <option value="NVDA">NVDA • NVIDIA</option>
+                  <option value="MSTR">MSTR • MicroStrategy</option>
+                  <option value="SP500">SP500 • S&P 500</option>
+                  <option value="GOLD">GOLD • Gold Futures</option>
+                  <option value="JPY_USD">JPY_USD • JPY / USD</option>
+                </select>
+                <small class="form-help">Optimizes feature selection, regime volatility boundaries, and 3D selective thresholds.</small>
+              </div>
+              <div class="btn-row" style="margin-top: 16px;">
+                <button type="button" id="btn-settings-optimize-model" class="btn btn-primary btn-glow">
+                  <span class="btn-icon">🔬</span> Optimize Native Features
+                </button>
+                <button type="button" id="btn-settings-go-studio" class="btn btn-secondary">
+                  <span class="btn-icon">🧪</span> Open Backtest & Model Studio
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Modal: Add New Asset -->
+    <div id="modal-add-asset" class="modal-overlay">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Register New Asset Ticker</h3>
+          <button class="modal-close" id="btn-close-modal">&times;</button>
+        </div>
+        <form id="form-add-asset" class="modal-body">
+          <div class="form-group">
+            <label for="add-id">Asset Identifier (e.g. ETH, SOL, TSLA):</label>
+            <input type="text" id="add-id" class="text-input" required placeholder="TSLA">
+          </div>
+          <div class="form-group">
+            <label for="add-name">Display Name:</label>
+            <input type="text" id="add-name" class="text-input" required placeholder="Tesla Inc.">
+          </div>
+          <div class="form-group">
+            <label for="add-symbol">Yahoo Finance / Trading Symbol:</label>
+            <input type="text" id="add-symbol" class="text-input" required placeholder="TSLA (or ETH-USD, CL=F)">
+          </div>
+          <div class="form-group">
+            <label for="add-category">Category:</label>
+            <select id="add-category" class="select-input">
+              <option value="Crypto">Crypto</option>
+              <option value="Equity" selected>Equity</option>
+              <option value="Index">Index</option>
+              <option value="Commodity">Commodity</option>
+              <option value="Forex">Forex</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="add-leverage">Default Max Leverage:</label>
+            <input type="number" id="add-leverage" class="text-input" value="2" min="1" max="50">
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" id="btn-cancel-add">Cancel</button>
+            <button type="submit" class="btn btn-primary">Register Asset</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: Trade Card Full Text Viewer -->
+    <div id="modal-card-viewer" class="modal-overlay">
+      <div class="modal-card modal-lg">
+        <div class="modal-header">
+          <h3 id="viewer-title">Trade Signal Card</h3>
+          <button class="modal-close" id="btn-close-viewer">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="signal-execution-meta" id="viewer-execution-meta" style="margin-bottom: 1rem;">
+            <div class="exec-cell">
+              <span class="exec-lbl">Prediction Date</span>
+              <strong class="exec-val" id="viewer-meta-date">--</strong>
+            </div>
+            <div class="exec-cell">
+              <span class="exec-lbl">Direction</span>
+              <strong class="exec-val text-emerald" id="viewer-meta-dir">--</strong>
+            </div>
+            <div class="exec-cell">
+              <span class="exec-lbl">Entry Baseline</span>
+              <strong class="exec-val" id="viewer-meta-entry">$0.00</strong>
+            </div>
+            <div class="exec-cell">
+              <span class="exec-lbl">Target (TP)</span>
+              <strong class="exec-val text-emerald" id="viewer-meta-tp">--</strong>
+            </div>
+            <div class="exec-cell">
+              <span class="exec-lbl">Stop-Loss (SL)</span>
+              <strong class="exec-val text-rose" id="viewer-meta-sl">--</strong>
+            </div>
+            <div class="exec-cell">
+              <span class="exec-lbl">Causal Accuracy</span>
+              <strong class="exec-val text-emerald" id="viewer-meta-acc">--%</strong>
+            </div>
+          </div>
+          <pre class="ascii-card" id="viewer-card-text"></pre>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" id="btn-copy-viewer">📋 Copy Card</button>
+          <button class="btn btn-primary" id="btn-close-viewer-btn">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Multi-Timeframe Historical Price Explorer -->
+    <div id="modal-history-viewer" class="modal-overlay">
+      <div class="modal-card modal-lg">
+        <div class="modal-header">
+          <div>
+            <h3 id="hist-modal-title">BTC Historical Price Action</h3>
+            <span class="text-muted" id="hist-modal-sub">Multi-Timeframe Inspection (1D, 7D, 30D, 1Y)</span>
+          </div>
+          <button class="modal-close" id="btn-close-hist-modal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="horizon-toolbar" style="margin-bottom: 12px;">
+            <div class="horizon-pills-group" id="modal-tf-pills">
+              <button class="tf-btn" data-tf="1d">24H / 1D</button>
+              <button class="tf-btn" data-tf="7d">7 DAYS</button>
+              <button class="tf-btn active" data-tf="30d">30 DAYS</button>
+              <button class="tf-btn" data-tf="1y">1 YEAR</button>
+              <button class="tf-btn" data-tf="all">ALL</button>
+            </div>
+          </div>
+          <div class="tf-stats-banner" id="modal-tf-stats">
+            <div class="tf-stat-cell"><span class="lbl">Current Price:</span><strong id="modal-stat-price">$0.00</strong></div>
+            <div class="tf-stat-cell"><span class="lbl">Period Move:</span><strong id="modal-stat-change" class="text-emerald">+0.00%</strong></div>
+            <div class="tf-stat-cell"><span class="lbl">High:</span><strong id="modal-stat-high">$0.00</strong></div>
+            <div class="tf-stat-cell"><span class="lbl">Low:</span><strong id="modal-stat-low">$0.00</strong></div>
+            <div class="tf-stat-cell"><span class="lbl">Volume:</span><strong id="modal-stat-volume">$0</strong></div>
+          </div>
+          <div class="chart-wrapper" style="height: 380px; margin-top: 14px;">
+            <canvas id="modalHistoryChart"></canvas>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" id="btn-jump-to-forecast">🎯 View 21-Day Forecast</button>
+          <button class="btn btn-outline" id="btn-close-hist-modal-btn">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Global Toast Notification -->
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="/static/js/charts.js?v=2"></script>
+  <script src="/static/js/app.js?v=2"></script>
+</body>
+</html>

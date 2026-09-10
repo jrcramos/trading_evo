@@ -1,0 +1,1550 @@
+% trade_signal.m
+% Production Trade Signal Advisor
+% Loads the latest forecast signal from data/last_signal.mat (produced by
+% future_forecast_knn.m) and outputs an actionable Trade Card with entry,
+% take-profit, stop-loss, risk/reward, and confidence metrics.
+% Also appends each signal to the trade journal CSV.
+
+clearvars -except asset_name scenario; 
+if ~exist('asset_name', 'var')
+    try
+        asset_name = evalin('base', 'asset_name');
+    catch
+        asset_name = 'BTC';
+    end
+end
+if isempty(asset_name), asset_name = 'BTC'; end
+asset_name = upper(char(asset_name));
+
+% =========================================================================
+% Load Latest Signal
+% =========================================================================
+signal_file = fullfile('data', [asset_name '_last_signal.mat']);
+if ~exist(signal_file, 'file')
+    signal_file = fullfile('data', 'last_signal.mat');
+end
+if ~exist(signal_file, 'file')
+    error('No signal file found for %s. Run the forecast pipeline first (run_pipeline.m).', asset_name);
+end
+load(signal_file, 'signal');
+signal.asset = asset_name;
+
+% =========================================================================
+% Extract Core Signal Data
+% =========================================================================
+entry_price   = signal.entry_price;
+forecast_len  = signal.forecast_len;
+signal_date   = signal.date;
+exit_date     = signal.exit_date;
+
+% Price levels at end of horizon (day 21)
+p5_end   = signal.predicted_p5(end);
+p25_end  = signal.predicted_p25(end);
+p50_end  = signal.predicted_p50(end);   % Median forecast = Take-Profit target
+p75_end  = signal.predicted_p75(end);
+p95_end  = signal.predicted_p95(end);
+mean_end = signal.predicted_mean(end);
+
+% Worst-case price along the ENTIRE path (not just endpoint)
+p5_worst  = min(signal.predicted_p5);    % Lowest point on the P5 path
+p95_worst = max(signal.predicted_p95);   % Highest point on the P95 path
+
+% Direction and confidence
+v_sum       = signal.v_sum;
+confidence  = signal.confidence;
+conf_name   = signal.conf_name;
+threshold   = signal.abstention_threshold;
+regime      = signal.current_regime;
+num_models  = signal.num_models;
+num_active  = signal.num_active;
+num_agree   = signal.num_agree;
+
+regime_names = {'LOW VOLATILITY', 'MEDIUM VOLATILITY', 'HIGH VOLATILITY'};
+if regime >= 1 && regime <= 3
+    regime_str = sprintf('%s (Regime %d)', regime_names{regime}, regime);
+else
+    regime_str = 'UNKNOWN';
+end
+
+% =========================================================================
+% Dynamic Liquidity Sweep & Fakeout Advisor (Independent Side-System)
+% =========================================================================
+fakeout_active = false;
+fakeout_dir = '';
+fakeout_desc = '';
+fakeout_entry = 0;
+fakeout_tp = 0;
+fakeout_sl = 0;
+fo_rr = 0;
+fo_tp_pct = 0;
+fo_sl_pct = 0;
+
+try
+    if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+        hist_file = fullfile('data', 'BTCUSDT_1d.csv');
+        if ~exist(hist_file, 'file')
+            hist_file = fullfile('data', 'BTC_1d.csv');
+        end
+    else
+        hist_file = fullfile('data', [asset_name '_1d.csv']);
+    end
+    if exist(hist_file, 'file')
+        hist_opts = detectImportOptions(hist_file);
+        hist_data = readtable(hist_file, hist_opts);
+        
+        hist_close = hist_data.Close;
+        hist_high = hist_data.High;
+        hist_low = hist_data.Low;
+        
+        % 1. Local 20-day Range Boundaries (Bollinger-style Support/Resistance)
+        sma_20 = mean(hist_close(end-19:end));
+        std_20 = std(hist_close(end-19:end));
+        upper_bb = sma_20 + 2 * std_20;
+        lower_bb = sma_20 - 2 * std_20;
+        
+        % 2. 14-day RSI (Exhaustion Filter)
+        delta_p = diff(hist_close(end-30:end));
+        gains = max(delta_p, 0);
+        losses = abs(min(delta_p, 0));
+        
+        % Simple EWMA for RSI
+        alpha_rsi_local = 1 / 14;
+        avg_gain = mean(gains(1:14));
+        avg_loss = mean(losses(1:14));
+        for r_idx = 15:length(gains)
+            avg_gain = alpha_rsi_local * gains(r_idx) + (1 - alpha_rsi_local) * avg_gain;
+            avg_loss = alpha_rsi_local * losses(r_idx) + (1 - alpha_rsi_local) * avg_loss;
+        end
+        rs_val = avg_gain / (avg_loss + 1e-10);
+        rsi_14 = 100 - (100 / (1 + rs_val));
+        
+        current_close_p = hist_close(end);
+        current_high_p = hist_high(end);
+        current_low_p = hist_low(end);
+        
+        % 3. Check for Sweep / Fakeout (Only relevant in Low Volatility Regime 1)
+        if regime == 1
+            % A. Bearish Fakeout (Sweep above Upper BB / Resistance, RSI Overbought)
+            if current_high_p >= upper_bb - (upper_bb * 0.005) && rsi_14 >= 62
+                fakeout_active = true;
+                fakeout_dir = 'SHORT';
+                fakeout_entry = current_high_p;
+                fakeout_tp = min(sma_20, current_high_p * 0.99); % Target range mean, at least 1% below entry
+                fakeout_sl = max(upper_bb * 1.015, current_high_p * 1.015); % Safe stop loss above upper BB and deviation peak
+                
+                fakeout_desc = sprintf('BEARISH FAKEOUT (Short Deviation sweep above upper boundary $%s | RSI = %.1f overbought). High probability wick rejection back to the 20-day mean range target of $%s.', ...
+                    sprintf('%.0f', upper_bb), rsi_14, sprintf('%.0f', sma_20));
+                    
+            % B. Bullish Fakeout (Sweep below Lower BB / Support, RSI Oversold)
+            elseif current_low_p <= lower_bb + (lower_bb * 0.005) && rsi_14 <= 38
+                fakeout_active = true;
+                fakeout_dir = 'LONG';
+                fakeout_entry = current_low_p;
+                fakeout_tp = max(sma_20, current_low_p * 1.01); % Target range mean, at least 1% above entry
+                fakeout_sl = min(lower_bb * 0.985, current_low_p * 0.985); % Safe stop loss below lower BB and deviation trough
+                
+                fakeout_desc = sprintf('BULLISH SWEEP (Long Liquidity sweep below lower boundary $%s | RSI = %.1f oversold). High probability spring rejection back to the 20-day mean range target of $%s.', ...
+                    sprintf('%.0f', lower_bb), rsi_14, sprintf('%.0f', sma_20));
+            end
+            
+            if fakeout_active
+                fo_reward = abs(fakeout_tp - fakeout_entry);
+                fo_risk = abs(fakeout_entry - fakeout_sl);
+                fo_rr = fo_reward / max(fo_risk, 1e-8);
+                fo_tp_pct = abs(fakeout_tp - fakeout_entry) / fakeout_entry * 100;
+                fo_sl_pct = abs(fakeout_sl - fakeout_entry) / fakeout_entry * 100;
+            end
+        end
+    end
+catch ME
+    % Silently fail to not block main signal execution
+end
+
+% =========================================================================
+% 21-Day Integrated Path & Risk Analysis
+% =========================================================================
+path_p50_returns = (signal.predicted_p50 - entry_price) / entry_price * 100;
+average_path_p50 = mean(path_p50_returns);
+min_path_p50     = min(path_p50_returns);
+max_path_p50     = max(path_p50_returns);
+
+% =========================================================================
+% Determine Trade Direction
+% =========================================================================
+if confidence < threshold
+    direction = 0;       % ABSTAIN
+    dir_str   = 'ABSTAIN';
+    dir_icon  = '⊘';
+elseif v_sum > 0
+    direction = 1;       % LONG
+    dir_str   = 'LONG';
+    dir_icon  = '▲';
+elseif v_sum < 0
+    direction = -1;      % SHORT
+    dir_str   = 'SHORT';
+    dir_icon  = '▼';
+else
+    direction = 0;       % TIE
+    dir_str   = 'NEUTRAL';
+    dir_icon  = '—';
+end
+
+% =========================================================================
+% Leverage, Capital & Funding Parameters (Configurable or Overridden by App)
+% =========================================================================
+% Default parameters
+capital = 10000;
+leverage = 5;
+daily_funding = 0.03;
+
+% Load settings from app_settings.txt if it exists
+settings_file = fullfile('data', 'app_settings.txt');
+if exist(settings_file, 'file')
+    try
+        fid = fopen(settings_file, 'r');
+        if fid ~= -1
+            while ~feof(fid)
+                line_str = strtrim(fgetl(fid));
+                if isempty(line_str) || startsWith(line_str, '%') || startsWith(line_str, '#'), continue; end
+                parts = strsplit(line_str, '=');
+                if length(parts) == 2
+                    key = strtrim(parts{1});
+                    val = strtrim(parts{2});
+                    switch key
+                        case 'capital'
+                            capital = str2double(val);
+                        case 'leverage'
+                            leverage = str2double(val);
+                        case 'daily_funding'
+                            daily_funding = str2double(val);
+                    end
+                end
+            end
+            fclose(fid);
+        end
+    catch
+    end
+end
+
+% Overrides from base workspace (highest priority, e.g. for GUI callbacks/testing)
+if evalin('base', "exist('app_capital', 'var')")
+    capital = evalin('base', 'app_capital');
+end
+if evalin('base', "exist('app_leverage', 'var')")
+    leverage = evalin('base', 'app_leverage');
+end
+if evalin('base', "exist('app_daily_funding_rate', 'var')")
+    daily_funding = evalin('base', 'app_daily_funding_rate');
+end
+
+max_leveraged_risk = 15.0;   % Maximum tolerated loss in % on leveraged position
+mmr                = 0.005;  % Maintenance Margin Ratio (0.5% for BTC)
+
+
+% =========================================================================
+% Compute Price Targets and Risk/Reward (Unleveraged and Leveraged)
+% =========================================================================
+if direction == 1  % LONG
+    tp_price = max(p50_end, entry_price * 1.01);         % Median forecast = TP, min 1% above entry
+    sl_price = min(p5_worst, entry_price * 0.99);        % Worst-case downside along entire path, max 1% below entry
+    reward   = tp_price - entry_price;
+    risk     = entry_price - sl_price;
+    
+    % Raw asset percent changes
+    tp_pct     = (tp_price - entry_price) / entry_price * 100;
+    sl_pct     = (sl_price - entry_price) / entry_price * 100;
+    
+    % Directional trade returns (unleveraged)
+    unleveraged_tp = tp_pct;
+    unleveraged_sl = sl_pct;
+    
+    % Isolated margin liquidation price (exact exchange formula: IM + UPnL = MM)
+    liq_price = entry_price * (1 - 1/leverage) / (1 - mmr);
+    liq_dist_pct = (liq_price - entry_price) / entry_price * 100;
+    sl_cushion_pct = (sl_price - liq_price) / entry_price * 100;
+    
+    % Leverage-safe stop loss (caps leveraged loss at max_leveraged_risk %)
+    safe_sl_price = entry_price * (1 - (max_leveraged_risk / 100) / leverage);
+    
+    % Maximum safe leverage where stop-loss is triggered before liquidation
+    max_safe_lev = max(1, floor(1 / max(1e-6, 1 - (sl_price / entry_price) * (1 - mmr))));
+    
+    % Liquidation hazard check (active leverage)
+    liq_hazard = (sl_price <= liq_price);
+    
+elseif direction == -1  % SHORT
+    tp_price = min(p50_end, entry_price * 0.99);         % Median forecast = TP, max 1% below entry
+    sl_price = max(p95_worst, entry_price * 1.01);       % Worst-case upside along entire path, min 1% above entry
+    reward   = entry_price - tp_price;
+    risk     = sl_price - entry_price;
+    
+    % Raw asset percent changes
+    tp_pct     = (tp_price - entry_price) / entry_price * 100;
+    sl_pct     = (sl_price - entry_price) / entry_price * 100;
+    
+    % Directional trade returns (unleveraged)
+    unleveraged_tp = -tp_pct;
+    unleveraged_sl = -sl_pct;
+    
+    % Isolated margin liquidation price (exact exchange formula: IM + UPnL = MM)
+    liq_price = entry_price * (1 + 1/leverage) / (1 + mmr);
+    liq_dist_pct = (liq_price - entry_price) / entry_price * 100;
+    sl_cushion_pct = (liq_price - sl_price) / entry_price * 100;
+    
+    % Leverage-safe stop loss (caps leveraged loss at max_leveraged_risk %)
+    safe_sl_price = entry_price * (1 + (max_leveraged_risk / 100) / leverage);
+    
+    % Maximum safe leverage where stop-loss is triggered before liquidation
+    max_safe_lev = max(1, floor(1 / max(1e-6, (sl_price / entry_price) * (1 + mmr) - 1)));
+    
+    % Liquidation hazard check (active leverage)
+    liq_hazard = (sl_price >= liq_price);
+    
+else  % ABSTAIN / NEUTRAL
+    tp_price = p50_end;
+    sl_price = entry_price;
+    reward   = 0;
+    risk     = 0;
+    tp_pct   = 0;
+    sl_pct   = 0;
+    unleveraged_tp = 0;
+    unleveraged_sl = 0;
+    liq_price = 0;
+    liq_dist_pct = 0;
+    sl_cushion_pct = 0;
+    safe_sl_price = entry_price;
+    max_safe_lev = 10;
+    liq_hazard = false;
+    
+    % Micro-scalp setup calculations are now deferred to the consolidated block below.
+end
+
+mean_pct = (mean_end - entry_price) / entry_price * 100;
+leveraged_mean = mean_pct * leverage;
+
+if direction == -1
+    leveraged_mean = -mean_pct * leverage;
+end
+
+leveraged_tp = unleveraged_tp * leverage;
+leveraged_sl = unleveraged_sl * leverage;
+
+if risk > 0
+    rr_ratio = reward / risk;
+else
+    rr_ratio = Inf;
+end
+
+% =========================================================================
+% Actionable Recommendation & Path Trajectory-Aware Overrides
+% =========================================================================
+actionable_recommendation = dir_str;
+actionable_icon = dir_icon;
+actionable_reason = 'Meets all risk management and trend alignment parameters.';
+
+if direction == 1 % Raw model says LONG
+    % TACTICAL OVERRIDE: If the 21-day integrated path has a strong bearish bias
+    % (average return < -1.0%) and the peak upside is extremely capped (max < 0.5%),
+    % a SHORT is tactically superior as the price spends the vast majority of its lifecycle in decline.
+    if average_path_p50 < -1.0 && max_path_p50 < 0.5
+        actionable_recommendation = 'SHORT';
+        actionable_icon = '▼';
+        actionable_reason = sprintf('TACTICAL OVERRIDE (LONG -> SHORT): Despite raw endpoint consensus being positive, the 21-day integrated path is heavily Bearish-Biased (average return = %.2f%%) with capped upside (max = %.2f%%). The price spends the vast majority of its lifecycle in decline. Reversing to SHORT is safer and highly profitable.', average_path_p50, max_path_p50);
+        
+        % Re-compute trade levels as a SHORT trade
+        direction = -1; % Operational override
+        tp_price = min(min(signal.predicted_p50), entry_price * 0.99); % Target expected path trough, max 1% below entry
+        sl_price = max(p95_worst, entry_price * 1.01);                 % Worst-case upside along entire path, min 1% above entry
+        reward   = entry_price - tp_price;
+        risk     = sl_price - entry_price;
+        
+        tp_pct     = (tp_price - entry_price) / entry_price * 100;
+        sl_pct     = (sl_price - entry_price) / entry_price * 100;
+        unleveraged_tp = -tp_pct;
+        unleveraged_sl = -sl_pct;
+        liq_price = entry_price * (1 + 1/leverage) / (1 + mmr);
+        liq_dist_pct = (liq_price - entry_price) / entry_price * 100;
+        sl_cushion_pct = (liq_price - sl_price) / entry_price * 100;
+        safe_sl_price = entry_price * (1 + (max_leveraged_risk / 100) / leverage);
+        max_safe_lev = max(1, floor(1 / max(1e-6, (sl_price / entry_price) * (1 + mmr) - 1)));
+        liq_hazard = (sl_price >= liq_price);
+        
+        % Recalculate leverage metrics
+        leveraged_tp = unleveraged_tp * leverage;
+        leveraged_sl = unleveraged_sl * leverage;
+        leveraged_mean = -mean_pct * leverage;
+        if risk > 0
+            rr_ratio = reward / risk;
+        else
+            rr_ratio = Inf;
+        end
+        
+    % Standard skip/abstain rules for bad risk/reward or mild bearish bias
+    elseif rr_ratio < 0.5 || average_path_p50 < -0.5
+        actionable_recommendation = 'ABSTAIN / SKIP';
+        actionable_icon = '⊘';
+        if rr_ratio < 0.5 && average_path_p50 < -0.5
+            actionable_reason = sprintf('CRITICAL: Violates Risk Management (Risk:Reward = 1:%.2f < 1:0.5) & Trajectory is heavily Bearish-Biased (average path return = %.2f%%). Price spends the vast majority of the 21 days in drawdown. Skip LONG trade.', rr_ratio, average_path_p50);
+        elseif rr_ratio < 0.5
+            actionable_reason = sprintf('WARNING: Violates Risk Management (Risk:Reward = 1:%.2f < 1:0.5). Downside tail risk is highly disproportionate to the target reward. Skip LONG trade.', rr_ratio);
+        else
+            actionable_reason = sprintf('WARNING: Trajectory is Bearish-Biased (average path return = %.2f%%). Price is expected to spend the vast majority of the 21 days in drawdown. Risk of early stop-out is extremely high. Skip LONG trade.', average_path_p50);
+        end
+    end
+    
+elseif direction == -1 % Raw model says SHORT
+    % TACTICAL OVERRIDE: If the 21-day integrated path has a strong bullish bias
+    % (average return > 1.0%) and the drawdown downside is extremely capped (min > -0.5%),
+    % a LONG is tactically superior as the price spends the vast majority of its lifecycle in profit.
+    if average_path_p50 > 1.0 && min_path_p50 > -0.5
+        actionable_recommendation = 'LONG';
+        actionable_icon = '▲';
+        actionable_reason = sprintf('TACTICAL OVERRIDE (SHORT -> LONG): Despite raw endpoint consensus being negative, the 21-day integrated path is heavily Bullish-Biased (average return = %.2f%%) with capped downside (min = %.2f%%). The price spends the vast majority of its lifecycle in upward expansion. Reversing to LONG is safer and highly profitable.', average_path_p50, min_path_p50);
+        
+        % Re-compute trade levels as a LONG trade
+        direction = 1; % Operational override
+        tp_price = max(max(signal.predicted_p50), entry_price * 1.01); % Target expected path peak, min 1% above entry
+        sl_price = min(p5_worst, entry_price * 0.99);                  % Worst-case downside along entire path, max 1% below entry
+        reward   = tp_price - entry_price;
+        risk     = entry_price - sl_price;
+        
+        tp_pct     = (tp_price - entry_price) / entry_price * 100;
+        sl_pct     = (sl_price - entry_price) / entry_price * 100;
+        unleveraged_tp = tp_pct;
+        unleveraged_sl = sl_pct;
+        liq_price = entry_price * (1 - 1/leverage) / (1 - mmr);
+        liq_dist_pct = (liq_price - entry_price) / entry_price * 100;
+        sl_cushion_pct = (sl_price - liq_price) / entry_price * 100;
+        safe_sl_price = entry_price * (1 - (max_leveraged_risk / 100) / leverage);
+        max_safe_lev = max(1, floor(1 / max(1e-6, 1 - (sl_price / entry_price) * (1 - mmr))));
+        liq_hazard = (sl_price <= liq_price);
+        
+        % Recalculate leverage metrics
+        leveraged_tp = unleveraged_tp * leverage;
+        leveraged_sl = unleveraged_sl * leverage;
+        leveraged_mean = mean_pct * leverage;
+        if risk > 0
+            rr_ratio = reward / risk;
+        else
+            rr_ratio = Inf;
+        end
+        
+    % Standard skip/abstain rules for bad risk/reward or mild bullish bias
+    elseif rr_ratio < 0.5 || average_path_p50 > 0.5
+        actionable_recommendation = 'ABSTAIN / SKIP';
+        actionable_icon = '⊘';
+        if rr_ratio < 0.5 && average_path_p50 > 0.5
+            actionable_reason = sprintf('CRITICAL: Violates Risk Management (Risk:Reward = 1:%.2f < 1:0.5) & Trajectory is heavily Bullish-Biased (average path return = %.2f%%). Price spends the vast majority of the 21 days in drawdown for SHORT. Skip SHORT trade.', rr_ratio, average_path_p50);
+        elseif rr_ratio < 0.5
+            actionable_reason = sprintf('WARNING: Violates Risk Management (Risk:Reward = 1:%.2f < 1:0.5). Upside tail risk is highly disproportionate to the target reward. Skip SHORT trade.', rr_ratio);
+        else
+            actionable_reason = sprintf('WARNING: Trajectory is Bullish-Biased (average path return = %.2f%%). Price is expected to spend the vast majority of the 21 days in drawdown for SHORT. Risk of early stop-out is extremely high. Skip SHORT trade.', average_path_p50);
+        end
+    end
+end
+
+% Trade quality assessment (Leverage-Aware status overrides)
+if direction == 0
+    status = 'NO TRADE — Model abstains (low confidence)';
+elseif strcmp(actionable_recommendation, 'ABSTAIN / SKIP')
+    status = ['NO TRADE — ', actionable_reason];
+elseif liq_hazard
+    status = sprintf('CRITICAL LEVERAGE HAZARD — %dx leverage liquidates before Stop-Loss! Cap leverage at ≤%dx.', leverage, max_safe_lev);
+elseif rr_ratio >= 2.0
+    status = 'STRONG TRADE — Excellent risk/reward';
+elseif rr_ratio >= 1.5
+    status = 'GOOD TRADE — Favorable risk/reward';
+elseif rr_ratio >= 1.0
+    status = 'MARGINAL — Risk/reward is acceptable but not ideal';
+else
+    status = 'CAUTION — Risk exceeds reward, consider skipping';
+end
+
+% Append drawdown advisory if leveraged stop-loss loss is heavy (>50% margin)
+if direction ~= 0 && ~liq_hazard && abs(leveraged_sl) > 50.0 && ~strcmp(actionable_recommendation, 'ABSTAIN / SKIP')
+    status = sprintf('%s (Drawdown Advisory: Consider ≤%dx leverage for capital protection)', status, min(3, max_safe_lev));
+end
+
+% =========================================================================
+% Kelly Criterion Sizing & Funding Rate Calculations
+% =========================================================================
+% Win probability p mapped to model confidence
+% Win probability p mapped to model confidence
+p_win = max(0.50, min(0.99, confidence));
+b_payoff = rr_ratio;
+if isinf(b_payoff) || isnan(b_payoff) || b_payoff <= 0
+    kelly_f = 0;
+else
+    kelly_f = p_win - (1 - p_win) / b_payoff;
+    kelly_f = max(0, kelly_f);
+end
+
+% Safety fractions
+kelly_full = kelly_f;
+kelly_half = 0.5 * kelly_f;
+kelly_quarter = 0.25 * kelly_f;
+
+% USD Margins
+margin_full = capital * kelly_full;
+margin_half = capital * kelly_half;
+margin_quarter = capital * kelly_quarter;
+
+% USD Notional Sizing
+notional_full = margin_full * leverage;
+notional_half = margin_half * leverage;
+notional_quarter = margin_quarter * leverage;
+
+% Position Size (BTC)
+btc_size_full = notional_full / entry_price;
+btc_size_half = notional_half / entry_price;
+btc_size_quarter = notional_quarter / entry_price;
+
+% Funding accumulation (for 21-day horizon)
+D_horizon = forecast_len;
+funding_acc_pct = daily_funding * D_horizon; % In % of position value
+funding_acc_val = entry_price * (funding_acc_pct / 100);
+
+if direction == 1 % LONG
+    % LONG pays positive funding
+    net_unleveraged_tp = unleveraged_tp - funding_acc_pct;
+    net_unleveraged_sl = unleveraged_sl - funding_acc_pct;
+    net_tp_price = tp_price - funding_acc_val;
+    net_sl_price = sl_price - funding_acc_val;
+elseif direction == -1 % SHORT
+    % SHORT receives positive funding
+    net_unleveraged_tp = unleveraged_tp + funding_acc_pct;
+    net_unleveraged_sl = unleveraged_sl + funding_acc_pct;
+    net_tp_price = tp_price + funding_acc_val;
+    net_sl_price = sl_price + funding_acc_val;
+else
+    net_unleveraged_tp = 0;
+    net_unleveraged_sl = 0;
+    net_tp_price = entry_price;
+    net_sl_price = entry_price;
+end
+
+net_leveraged_tp = net_unleveraged_tp * leverage;
+net_leveraged_sl = net_unleveraged_sl * leverage;
+
+% =========================================================================
+% Sizing & Funding Calculations for Optional Setups
+% =========================================================================
+
+% 1. Optional Limit-Entry Setup (Dip-Buying / Rally-Selling)
+dip_direction = 0;
+dip_entry = 0;
+dip_tp = 0;
+dip_sl = 0;
+dip_reward = 0;
+dip_risk = 0;
+dip_rr = 0;
+dip_tp_pct = 0;
+dip_sl_pct = 0;
+dip_net_unleveraged_tp = 0;
+dip_net_unleveraged_sl = 0;
+dip_net_tp_price = 0;
+dip_net_sl_price = 0;
+dip_leveraged_tp = 0;
+dip_leveraged_sl = 0;
+dip_net_leveraged_tp = 0;
+dip_net_leveraged_sl = 0;
+dip_liq_price = 0;
+dip_funding_acc_val = 0;
+dip_kelly_f = 0;
+dip_margin_full = 0; dip_margin_half = 0; dip_margin_quarter = 0;
+dip_notional_full = 0; dip_notional_half = 0; dip_notional_quarter = 0;
+dip_btc_size_full = 0; dip_btc_size_half = 0; dip_btc_size_quarter = 0;
+
+if strcmp(actionable_recommendation, 'ABSTAIN / SKIP')
+    if v_sum > 0 % Raw LONG skipped
+        dip_direction = 1;
+        dip_entry = p5_end;
+        dip_tp = p50_end;
+        dip_sl = p5_worst;
+        dip_reward = dip_tp - dip_entry;
+        dip_risk = dip_entry - dip_sl;
+    elseif v_sum < 0 % Raw SHORT skipped
+        dip_direction = -1;
+        dip_entry = p95_end;
+        dip_tp = p50_end;
+        dip_sl = p95_worst;
+        dip_reward = dip_entry - dip_tp;
+        dip_risk = dip_sl - dip_entry;
+    end
+    
+    if dip_direction ~= 0
+        dip_rr = dip_reward / max(dip_risk, 1e-8);
+        dip_tp_pct = dip_reward / dip_entry * 100;
+        dip_sl_pct = -dip_risk / dip_entry * 100;
+        dip_funding_acc_val = dip_entry * (funding_acc_pct / 100);
+        
+        if dip_direction == 1
+            dip_net_unleveraged_tp = dip_tp_pct - funding_acc_pct;
+            dip_net_unleveraged_sl = dip_sl_pct - funding_acc_pct;
+            dip_net_tp_price = dip_tp - dip_funding_acc_val;
+            dip_net_sl_price = dip_sl - dip_funding_acc_val;
+            dip_liq_price = dip_entry * (1 - 1/leverage) / (1 - mmr);
+        else
+            dip_net_unleveraged_tp = dip_tp_pct + funding_acc_pct;
+            dip_net_unleveraged_sl = dip_sl_pct + funding_acc_pct;
+            dip_net_tp_price = dip_tp + dip_funding_acc_val;
+            dip_net_sl_price = dip_sl + dip_funding_acc_val;
+            dip_liq_price = dip_entry * (1 + 1/leverage) / (1 + mmr);
+        end
+        
+        dip_leveraged_tp = dip_tp_pct * leverage;
+        dip_leveraged_sl = dip_sl_pct * leverage;
+        dip_net_leveraged_tp = dip_net_unleveraged_tp * leverage;
+        dip_net_leveraged_sl = dip_net_unleveraged_sl * leverage;
+        
+        % Kelly Position Sizing for Limit-Entry
+        dip_p_win = max(0.50, min(0.99, confidence));
+        if isinf(dip_rr) || isnan(dip_rr) || dip_rr <= 0
+            dip_kelly_f = 0;
+        else
+            dip_kelly_f = dip_p_win - (1 - dip_p_win) / dip_rr;
+            dip_kelly_f = max(0, dip_kelly_f);
+        end
+        
+        dip_margin_full = capital * dip_kelly_f;
+        dip_margin_half = 0.5 * dip_margin_full;
+        dip_margin_quarter = 0.25 * dip_margin_full;
+        
+        dip_notional_full = dip_margin_full * leverage;
+        dip_notional_half = dip_margin_half * leverage;
+        dip_notional_quarter = dip_margin_quarter * leverage;
+        
+        dip_btc_size_full = dip_notional_full / dip_entry;
+        dip_btc_size_half = dip_notional_half / dip_entry;
+        dip_btc_size_quarter = dip_notional_quarter / dip_entry;
+    end
+end
+
+% 2. Optional Range-Bound Micro-Scalp Setup
+scalp_direction = 0;
+scalp_dir_str = '';
+scalp_tp = 0;
+scalp_sl = 0;
+scalp_reward = 0;
+scalp_risk = 0;
+scalp_rr = 0;
+scalp_tp_pct = 0;
+scalp_sl_pct = 0;
+scalp_net_unleveraged_tp = 0;
+scalp_net_unleveraged_sl = 0;
+scalp_net_tp_price = 0;
+scalp_net_sl_price = 0;
+scalp_leveraged_tp = 0;
+scalp_leveraged_sl = 0;
+scalp_net_leveraged_tp = 0;
+scalp_net_leveraged_sl = 0;
+scalp_liq_price = 0;
+scalp_funding_acc_val = 0;
+scalp_kelly_f = 0;
+scalp_margin_full = 0; scalp_margin_half = 0; scalp_margin_quarter = 0;
+scalp_notional_full = 0; scalp_notional_half = 0; scalp_notional_quarter = 0;
+scalp_btc_size_full = 0; scalp_btc_size_half = 0; scalp_btc_size_quarter = 0;
+
+if direction == 0
+    if v_sum >= 0
+        scalp_direction = 1;
+        scalp_dir_str = 'LONG ▲';
+        scalp_tp = max(p75_end, entry_price * 1.005); % Target expected range high, min 0.5% above entry
+        scalp_sl = min(p25_end, entry_price * 0.995); % Invalidation range low, max 0.5% below entry
+        scalp_reward = scalp_tp - entry_price;
+        scalp_risk = entry_price - scalp_sl;
+    else
+        scalp_direction = -1;
+        scalp_dir_str = 'SHORT ▼';
+        scalp_tp = min(p25_end, entry_price * 0.995); % Target expected range low, max 0.5% below entry
+        scalp_sl = max(p75_end, entry_price * 1.005); % Invalidation range high, min 0.5% above entry
+        scalp_reward = entry_price - scalp_tp;
+        scalp_risk = scalp_sl - entry_price;
+    end
+    
+    scalp_rr = scalp_reward / max(scalp_risk, 1e-8);
+    scalp_tp_pct = scalp_reward / entry_price * 100;
+    scalp_sl_pct = -scalp_risk / entry_price * 100;
+    scalp_funding_acc_val = entry_price * (funding_acc_pct / 100);
+    
+    if scalp_direction == 1
+        scalp_net_unleveraged_tp = scalp_tp_pct - funding_acc_pct;
+        scalp_net_unleveraged_sl = scalp_sl_pct - funding_acc_pct;
+        scalp_net_tp_price = scalp_tp - scalp_funding_acc_val;
+        scalp_net_sl_price = scalp_sl - scalp_funding_acc_val;
+        scalp_liq_price = entry_price * (1 - 1/leverage) / (1 - mmr);
+    else
+        scalp_net_unleveraged_tp = scalp_tp_pct + funding_acc_pct;
+        scalp_net_unleveraged_sl = scalp_sl_pct + funding_acc_pct;
+        scalp_net_tp_price = scalp_tp + scalp_funding_acc_val;
+        scalp_net_sl_price = scalp_sl + scalp_funding_acc_val;
+        scalp_liq_price = entry_price * (1 + 1/leverage) / (1 + mmr);
+    end
+    
+    scalp_leveraged_tp = scalp_tp_pct * leverage;
+    scalp_leveraged_sl = scalp_sl_pct * leverage;
+    scalp_net_leveraged_tp = scalp_net_unleveraged_tp * leverage;
+    scalp_net_leveraged_sl = scalp_net_unleveraged_sl * leverage;
+    
+    % Kelly Position Sizing for Micro-Scalp (Baseline win rate = 55%)
+    scalp_p_win = 0.55;
+    if isinf(scalp_rr) || isnan(scalp_rr) || scalp_rr <= 0
+        scalp_kelly_f = 0;
+    else
+        scalp_kelly_f = scalp_p_win - (1 - scalp_p_win) / scalp_rr;
+        scalp_kelly_f = max(0, scalp_kelly_f);
+    end
+    
+    scalp_margin_full = capital * scalp_kelly_f;
+    scalp_margin_half = 0.5 * scalp_margin_full;
+    scalp_margin_quarter = 0.25 * scalp_margin_full;
+    
+    scalp_notional_full = scalp_margin_full * leverage;
+    scalp_notional_half = scalp_margin_half * leverage;
+    scalp_notional_quarter = scalp_margin_quarter * leverage;
+    
+    scalp_btc_size_full = scalp_notional_full / entry_price;
+    scalp_btc_size_half = scalp_notional_half / entry_price;
+    scalp_btc_size_quarter = scalp_notional_quarter / entry_price;
+end
+
+% 3. Complementary Liquidity Sweep & Fakeout Advisor Setup
+fo_net_unleveraged_tp = 0;
+fo_net_unleveraged_sl = 0;
+fo_net_tp_price = 0;
+fo_net_sl_price = 0;
+fo_leveraged_tp = 0;
+fo_leveraged_sl = 0;
+fo_net_leveraged_tp = 0;
+fo_net_leveraged_sl = 0;
+fo_liq_price = 0;
+fo_funding_acc_val = 0;
+fo_kelly_f = 0;
+fo_margin_full = 0; fo_margin_half = 0; fo_margin_quarter = 0;
+fo_notional_full = 0; fo_notional_half = 0; fo_notional_quarter = 0;
+fo_btc_size_full = 0; fo_btc_size_half = 0; fo_btc_size_quarter = 0;
+
+if fakeout_active
+    fo_tp_pct_net = fo_tp_pct;
+    fo_sl_pct_net = -fo_sl_pct;
+    fo_funding_acc_val = fakeout_entry * (funding_acc_pct / 100);
+    
+    if strcmp(fakeout_dir, 'LONG')
+        fo_net_unleveraged_tp = fo_tp_pct_net - funding_acc_pct;
+        fo_net_unleveraged_sl = fo_sl_pct_net - funding_acc_pct;
+        fo_net_tp_price = fakeout_tp - fo_funding_acc_val;
+        fo_net_sl_price = fakeout_sl - fo_funding_acc_val;
+        fo_liq_price = fakeout_entry * (1 - 1/leverage) / (1 - mmr);
+        
+        fo_leveraged_tp = fo_tp_pct_net * leverage;
+        fo_leveraged_sl = fo_sl_pct_net * leverage;
+    else % SHORT
+        fo_net_unleveraged_tp = fo_tp_pct_net + funding_acc_pct;
+        fo_net_unleveraged_sl = fo_sl_pct_net + funding_acc_pct;
+        fo_net_tp_price = fakeout_tp + fo_funding_acc_val;
+        fo_net_sl_price = fakeout_sl + fo_funding_acc_val;
+        fo_liq_price = fakeout_entry * (1 + 1/leverage) / (1 + mmr);
+        
+        fo_leveraged_tp = fo_tp_pct_net * leverage;
+        fo_leveraged_sl = fo_sl_pct_net * leverage;
+    end
+    
+    fo_net_leveraged_tp = fo_net_unleveraged_tp * leverage;
+    fo_net_leveraged_sl = fo_net_unleveraged_sl * leverage;
+    
+    % Kelly Position Sizing for Liquidity Sweep (Baseline win rate = 55%)
+    fo_p_win = 0.55;
+    if isinf(fo_rr) || isnan(fo_rr) || fo_rr <= 0
+        fo_kelly_f = 0;
+    else
+        fo_kelly_f = fo_p_win - (1 - fo_p_win) / fo_rr;
+        fo_kelly_f = max(0, fo_kelly_f);
+    end
+    
+    fo_margin_full = capital * fo_kelly_f;
+    fo_margin_half = 0.5 * fo_margin_full;
+    fo_margin_quarter = 0.25 * fo_margin_full;
+    
+    fo_notional_full = fo_margin_full * leverage;
+    fo_notional_half = fo_margin_half * leverage;
+    fo_notional_quarter = fo_margin_quarter * leverage;
+    
+    fo_btc_size_full = fo_notional_full / fakeout_entry;
+    fo_btc_size_half = fo_notional_half / fakeout_entry;
+    fo_btc_size_quarter = fo_notional_quarter / fakeout_entry;
+end
+
+% =========================================================================
+% Print Trade Card
+% =========================================================================
+fprintf('\n');
+card_buf = {};
+card_buf{end+1} = '========================================================================';
+card_buf{end+1} = sprintf('  TRADE SIGNAL CARD — %s', signal_date);
+card_buf{end+1} = '========================================================================';
+card_buf{end+1} = sprintf('  Raw Model Consensus: %s %s', dir_str, dir_icon);
+card_buf{end+1} = sprintf('  Confidence:          %.1f%% (%s = %.3f, Threshold = %.3f)', ...
+    confidence * 100, conf_name, confidence, threshold);
+card_buf{end+1} = sprintf('  Regime:              %s', regime_str);
+card_buf{end+1} = sprintf('  Model Agreement:     %d/%d active models agree (%.1f%%)', ...
+    num_agree, num_active, num_agree / max(num_active, 1) * 100);
+card_buf{end+1} = '';
+card_buf{end+1} = sprintf('  ACTIONABLE ADVICE:   %s %s', actionable_recommendation, actionable_icon);
+if ~strcmp(actionable_recommendation, dir_str)
+    card_buf{end+1} = sprintf('  Advice Reason:       %s', actionable_reason);
+end
+card_buf{end+1} = '';
+card_buf{end+1} = sprintf('  Entry Price:     %s  (current close)', format_usd(entry_price));
+if direction ~= 0
+    card_buf{end+1} = sprintf('  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged)', ...
+        format_usd(tp_price), tp_pct, leveraged_tp);
+    card_buf{end+1} = sprintf('  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged)', ...
+        format_usd(sl_price), sl_pct, leveraged_sl);
+    card_buf{end+1} = sprintf('  Risk:Reward:     1 : %.2f', rr_ratio);
+    
+    card_buf{end+1} = '';
+    card_buf{end+1} = sprintf('  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):', forecast_len, daily_funding);
+    card_buf{end+1} = sprintf('  Accumulated Funding:  %+.2f%% asset (%+.2f%% leveraged at %dx)', ...
+        ternary(direction == 1, -funding_acc_pct, funding_acc_pct), ...
+        ternary(direction == 1, -funding_acc_pct * leverage, funding_acc_pct * leverage), leverage);
+    card_buf{end+1} = sprintf('  Net Take-Profit PnL:  %+.1f%% leveraged (Funding Discounted)', net_leveraged_tp);
+    card_buf{end+1} = sprintf('  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)', net_leveraged_sl);
+    
+    card_buf{end+1} = '';
+    card_buf{end+1} = sprintf('  KELLY CRITERION POSITION SIZING (Capital = %s):', format_usd(capital));
+    if kelly_f > 0
+        card_buf{end+1} = sprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC', ...
+            format_usd(margin_quarter), format_usd(notional_quarter), btc_size_quarter);
+        card_buf{end+1} = sprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC', ...
+            format_usd(margin_half), format_usd(notional_half), btc_size_half);
+        card_buf{end+1} = sprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC', ...
+            format_usd(margin_full), format_usd(notional_full), btc_size_full);
+    else
+        card_buf{end+1} = '  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.';
+    end
+    
+    card_buf{end+1} = '';
+    card_buf{end+1} = sprintf('  Liquidation:     %s  (%+.1f%% from entry, at %dx leverage with %.1f%% MMR)', ...
+        format_usd(liq_price), liq_dist_pct, leverage, mmr * 100);
+else
+    card_buf{end+1} = '  Take-Profit:     N/A (no trade)';
+    card_buf{end+1} = '  Stop-Loss:       N/A (no trade)';
+    card_buf{end+1} = '  Risk:Reward:     N/A';
+    card_buf{end+1} = '  Liquidation:     N/A';
+end
+card_buf{end+1} = '';
+card_buf{end+1} = sprintf('  Expected Move:   %+.1f%% asset (%+.1f%% leveraged) over %d days', ...
+    mean_pct, leveraged_mean, forecast_len);
+card_buf{end+1} = sprintf('  Forecast Range:  %s (P5) -> %s (P95)', format_usd_int(p5_end), format_usd_int(p95_end));
+card_buf{end+1} = '';
+
+if direction ~= 0
+    card_buf{end+1} = '========================================================================';
+    card_buf{end+1} = '  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)';
+    card_buf{end+1} = '========================================================================';
+    card_buf{end+1} = '  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment';
+    card_buf{end+1} = '  ----------  ------------  ------------  -----------------  --------  ----------  ---------------';
+    for lev = [2, 3, 4, 5, 6, 7]
+        if direction == 1
+            lev_liq = entry_price * (1 - 1/lev) / (1 - mmr);
+            lev_tp = tp_pct * lev;
+            lev_sl = sl_pct * lev;
+            lev_hazard = (sl_price <= lev_liq);
+            lev_dist_pct = (lev_liq - entry_price) / entry_price * 100;
+            lev_cushion_pct = (sl_price - lev_liq) / entry_price * 100;
+        else
+            lev_liq = entry_price * (1 + 1/lev) / (1 + mmr);
+            lev_tp = -tp_pct * lev;
+            lev_sl = -sl_pct * lev;
+            lev_hazard = (sl_price >= lev_liq);
+            lev_dist_pct = (lev_liq - entry_price) / entry_price * 100;
+            lev_cushion_pct = (lev_liq - sl_price) / entry_price * 100;
+        end
+        
+        dist_str = sprintf('%+6.1f%%', lev_dist_pct);
+        cushion_str = sprintf('%+6.1f%%', lev_cushion_pct);
+        
+        if lev_hazard
+            risk_label = '💀 LIQ HAZARD (Liquidates before SL!)';
+        elseif lev_cushion_pct < 2.0
+            risk_label = '⚠️ TIGHT CUSHION (<2% SL to Liq)';
+        elseif abs(lev_sl) > 50.0
+            risk_label = sprintf('⚠️ HIGH DRAWDOWN (%.0f%% loss)', abs(lev_sl));
+        else
+            risk_label = '✅ SAFE';
+        end
+        
+        active_tag = '';
+        if lev == leverage
+            active_tag = ' (Active)';
+        end
+        
+        lev_str = sprintf('%dx', lev);
+        card_buf{end+1} = sprintf('     %-10s    %+9.1f%%    %9.1f%%     %17s    %8s  %10s  %s%s', ...
+            lev_str, lev_tp, lev_sl, format_usd(lev_liq), dist_str, cushion_str, risk_label, active_tag);
+    end
+    card_buf{end+1} = '========================================================================';
+    card_buf{end+1} = '  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:';
+    card_buf{end+1} = sprintf('     Trade Stop-Loss:       %s  (%+.1f%% asset move)', ...
+        format_usd(sl_price), ternary(direction == 1, sl_pct, -sl_pct));
+    card_buf{end+1} = sprintf('     Maximum Safe Leverage: %dx  (At >%dx leverage, liquidation occurs BEFORE Stop-Loss!)', ...
+        max_safe_lev, max_safe_lev);
+    
+    if max_safe_lev < leverage
+        card_buf{end+1} = sprintf('     🚨 HAZARD ALERT:       Active leverage (%dx) exceeds max safe leverage (%dx)!', ...
+            leverage, max_safe_lev);
+        card_buf{end+1} = sprintf('                            Downgrade leverage to ≤%dx to ensure Stop-Loss protection.', ...
+            max_safe_lev);
+    elseif max_safe_lev <= 3
+        card_buf{end+1} = sprintf('     Recommended Leverage:  %dx  (Wide volatility stop restricts viable leverage to %dx)', ...
+            max_safe_lev, max_safe_lev);
+    else
+        rec_lev_high = min(5, max_safe_lev);
+        card_buf{end+1} = sprintf('     Recommended Leverage:  2x - %dx  (Maintains safe liquidation buffer & capital protection)', ...
+            rec_lev_high);
+    end
+    card_buf{end+1} = '========================================================================';
+    card_buf{end+1} = '';
+end
+
+card_buf{end+1} = sprintf('  STATUS:          %s', status);
+card_buf{end+1} = sprintf('  HORIZON:         Exit by %s if neither TP nor SL is hit', exit_date);
+card_buf{end+1} = '========================================================================';
+
+card_text_str = strjoin(card_buf, sprintf('\n'));
+
+% Print to console
+fprintf('\n%s\n\n', card_text_str);
+
+% Save card text to file
+card_file_path = fullfile('data', 'last_card_text.txt');
+fid_card = fopen(card_file_path, 'w', 'native', 'UTF-8');
+if fid_card ~= -1
+    fprintf(fid_card, '%s', card_text_str);
+    fclose(fid_card);
+end
+signal.card_text = card_text_str;
+
+if direction == 0
+    fprintf('========================================================================\n');
+    fprintf('  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP\n');
+    fprintf('  (For active traders wishing to trade the range despite ABSTAIN status)\n');
+    fprintf('========================================================================\n');
+    fprintf('  Scalp Direction: %s\n', scalp_dir_str);
+    fprintf('  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+        format_usd(scalp_tp), scalp_tp_pct, scalp_leveraged_tp, leverage);
+    fprintf('  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+        format_usd(scalp_sl), scalp_sl_pct, scalp_leveraged_sl, leverage);
+    fprintf('  Risk:Reward:     1 : %.2f\n', scalp_rr);
+    fprintf('  Liquidation:     %s  (estimated at %dx leverage)\n', format_usd(scalp_liq_price), leverage);
+    
+    % Funding discounting metrics
+    fprintf('\n  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):\n', forecast_len, daily_funding);
+    fprintf('  Accumulated Funding:  %+.2f%% asset (%+.2f%% leveraged at %dx)\n', ...
+        ternary(scalp_direction == 1, -funding_acc_pct, funding_acc_pct), ...
+        ternary(scalp_direction == 1, -funding_acc_pct * leverage, funding_acc_pct * leverage), leverage);
+    fprintf('  Net Take-Profit PnL:  %+.1f%% leveraged (Funding Discounted)\n', scalp_net_leveraged_tp);
+    fprintf('  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', scalp_net_leveraged_sl);
+    
+    % Kelly Sizing recommendations
+    fprintf('\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = 55.0%%):\n', format_usd(capital));
+    if scalp_kelly_f > 0
+        fprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(scalp_margin_quarter), format_usd(scalp_notional_quarter), scalp_btc_size_quarter);
+        fprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(scalp_margin_half), format_usd(scalp_notional_half), scalp_btc_size_half);
+        fprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(scalp_margin_full), format_usd(scalp_notional_full), scalp_btc_size_full);
+    else
+        fprintf('  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.\n');
+    end
+    
+    fprintf('\n  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable\n');
+    fprintf('     to random noise hunt. Trade with reduced size and high caution!\n');
+    fprintf('========================================================================\n');
+    fprintf('\n');
+end
+
+if strcmp(actionable_recommendation, 'ABSTAIN / SKIP')
+    if v_sum > 0 % Raw LONG skipped
+        fprintf('========================================================================\n');
+        fprintf('  💡 OPTIONAL LIMIT-ENTRY DIP-BUYING SETUP (Buy-The-Dip)\n');
+        fprintf('  (Designed to turn high drawdown risk into a premium Risk:Reward setup)\n');
+        fprintf('========================================================================\n');
+        fprintf('  Limit Entry:     %s  (P5 Forecast support / expected drop level)\n', format_usd(dip_entry));
+        fprintf('  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+            format_usd(dip_tp), dip_tp_pct, dip_leveraged_tp, leverage);
+        fprintf('  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+            format_usd(dip_sl), dip_sl_pct, dip_leveraged_sl, leverage);
+        fprintf('  Risk:Reward:     1 : %.2f  (Premium high-yield setup!)\n', dip_rr);
+        fprintf('  Liquidation:     %s  (estimated at %dx leverage)\n', format_usd(dip_liq_price), leverage);
+        
+        % Funding discounting metrics
+        fprintf('\n  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):\n', forecast_len, daily_funding);
+        fprintf('  Accumulated Funding:  %+.2f%% asset (%+.2f%% leveraged at %dx)\n', ...
+            -funding_acc_pct, -funding_acc_pct * leverage, leverage);
+        fprintf('  Net Take-Profit PnL:  %+.1f%% leveraged (Funding Discounted)\n', dip_net_leveraged_tp);
+        fprintf('  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', dip_net_leveraged_sl);
+        
+        % Kelly Sizing recommendations
+        fprintf('\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = %.1f%%):\n', format_usd(capital), dip_p_win * 100);
+        if dip_kelly_f > 0
+            fprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+                format_usd(dip_margin_quarter), format_usd(dip_notional_quarter), dip_btc_size_quarter);
+            fprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+                format_usd(dip_margin_half), format_usd(dip_notional_half), dip_btc_size_half);
+            fprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+                format_usd(dip_margin_full), format_usd(dip_notional_full), dip_btc_size_full);
+        else
+            fprintf('  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.\n');
+        end
+        fprintf('========================================================================\n');
+        fprintf('\n');
+        
+    elseif v_sum < 0 % Raw SHORT skipped
+        fprintf('========================================================================\n');
+        fprintf('  💡 OPTIONAL LIMIT-ENTRY RALLY-SELLING SETUP (Short-The-Rally)\n');
+        fprintf('  (Designed to turn high upside risk into a premium Risk:Reward setup)\n');
+        fprintf('========================================================================\n');
+        fprintf('  Limit Entry:     %s  (P95 Forecast resistance / expected spike level)\n', format_usd(dip_entry));
+        fprintf('  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+            format_usd(dip_tp), dip_tp_pct, dip_leveraged_tp, leverage);
+        fprintf('  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+            format_usd(dip_sl), dip_sl_pct, dip_leveraged_sl, leverage);
+        fprintf('  Risk:Reward:     1 : %.2f  (Premium high-yield setup!)\n', dip_rr);
+        fprintf('  Liquidation:     %s  (estimated at %dx leverage)\n', format_usd(dip_liq_price), leverage);
+        
+        % Funding discounting metrics
+        fprintf('\n  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):\n', forecast_len, daily_funding);
+        fprintf('  Accumulated Funding:  %+.2f%% asset (%+.2f%% leveraged at %dx)\n', ...
+            funding_acc_pct, funding_acc_pct * leverage, leverage);
+        fprintf('  Net Take-Profit PnL:  %+.1f%% leveraged (Funding Discounted)\n', dip_net_leveraged_tp);
+        fprintf('  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', dip_net_leveraged_sl);
+        
+        % Kelly Sizing recommendations
+        fprintf('\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = %.1f%%):\n', format_usd(capital), dip_p_win * 100);
+        if dip_kelly_f > 0
+            fprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+                format_usd(dip_margin_quarter), format_usd(dip_notional_quarter), dip_btc_size_quarter);
+            fprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+                format_usd(dip_margin_half), format_usd(dip_notional_half), dip_btc_size_half);
+            fprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+                format_usd(dip_margin_full), format_usd(dip_notional_full), dip_btc_size_full);
+        else
+            fprintf('  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.\n');
+        end
+        fprintf('========================================================================\n');
+        fprintf('\n');
+    end
+end
+
+if fakeout_active
+    fprintf('========================================================================\n');
+    fprintf('  💡 COMPLEMENTARY LIQUIDITY SWEEP & FAKEOUT ADVISOR (Side-Setup)\n');
+    fprintf('  (Designed to catch highly profitable counter-trend wick deviations)\n');
+    fprintf('========================================================================\n');
+    fprintf('  Sweep Direction: %s %s\n', fakeout_dir, ternary(strcmp(fakeout_dir, 'LONG'), '▲', '▼'));
+    fprintf('  Condition:       %s\n', fakeout_desc);
+    fprintf('  Ideal Entry:     %s  (Sweep peak / wick boundary)\n', format_usd(fakeout_entry));
+    fprintf('  Take-Profit:     %s  (Range mean target / 20-day SMA)\n', format_usd(fakeout_tp));
+    fprintf('  Stop-Loss:       %s  (Deviation invalidation level)\n', format_usd(fakeout_sl));
+    fprintf('  Risk:Reward:     1 : %.2f\n', fo_rr);
+    fprintf('  Target PnL:      %+.1f%% asset (%+.1f%% leveraged at %dx)\n', ...
+        fo_tp_pct_net, fo_leveraged_tp, leverage);
+    fprintf('  Stop-Loss PnL:   %+.1f%% asset (%+.1f%% leveraged at %dx)\n', ...
+        fo_sl_pct_net, fo_leveraged_sl, leverage);
+    fprintf('  Liquidation:     %s  (estimated at %dx leverage)\n', format_usd(fo_liq_price), leverage);
+    
+    % Funding discounting metrics
+    fprintf('\n  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):\n', forecast_len, daily_funding);
+    fprintf('  Accumulated Funding:  %+.2f%% asset (%+.2f%% leveraged at %dx)\n', ...
+        ternary(strcmp(fakeout_dir, 'LONG'), -funding_acc_pct, funding_acc_pct), ...
+        ternary(strcmp(fakeout_dir, 'LONG'), -funding_acc_pct * leverage, funding_acc_pct * leverage), leverage);
+    fprintf('  Net Take-Profit PnL:  %+.1f%% leveraged (Funding Discounted)\n', fo_net_leveraged_tp);
+    fprintf('  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', fo_net_leveraged_sl);
+    
+    % Kelly Sizing recommendations
+    fprintf('\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = 55.0%%):\n', format_usd(capital));
+    if fo_kelly_f > 0
+        fprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(fo_margin_quarter), format_usd(fo_notional_quarter), fo_btc_size_quarter);
+        fprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(fo_margin_half), format_usd(fo_notional_half), fo_btc_size_half);
+        fprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(fo_margin_full), format_usd(fo_notional_full), fo_btc_size_full);
+    else
+        fprintf('  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.\n');
+    end
+    
+    fprintf('\n  ⚠️  WARNING: Counter-trend scalps require razor-sharp execution.\n');
+    fprintf('     Always use tight limit orders and a hard stop loss above the wick!\n');
+    fprintf('========================================================================\n');
+    fprintf('\n');
+end
+
+% =========================================================================
+% Append to Trade Journal Text File
+% =========================================================================
+journal_file = fullfile('data', 'trade_journal.txt');
+
+fid = fopen(journal_file, 'a', 'native', 'UTF-8');
+fprintf(fid, '========================================================================\n');
+fprintf(fid, '  TRADE SIGNAL JOURNAL ENTRY — %s\n', signal_date);
+fprintf(fid, '========================================================================\n');
+fprintf(fid, '  Raw Model Consensus: %s %s\n', dir_str, dir_icon);
+fprintf(fid, '  Confidence:          %.1f%% (%s = %.3f, Threshold = %.3f)\n', ...
+    confidence * 100, conf_name, confidence, threshold);
+fprintf(fid, '  Regime:              %s\n', regime_str);
+fprintf(fid, '  Model Agreement:     %d/%d active models agree (%.1f%%)\n', ...
+    num_agree, num_active, num_agree / max(num_active, 1) * 100);
+fprintf(fid, '\n');
+fprintf(fid, '  ACTIONABLE ADVICE:   %s %s\n', actionable_recommendation, actionable_icon);
+if ~strcmp(actionable_recommendation, dir_str)
+    fprintf(fid, '  Advice Reason:       %s\n', actionable_reason);
+end
+fprintf(fid, '\n');
+fprintf(fid, '  Entry Price:     %s  (current close)\n', format_usd(entry_price));
+if direction ~= 0
+    fprintf(fid, '  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged)\n', ...
+        format_usd(tp_price), tp_pct, leveraged_tp);
+    fprintf(fid, '  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged)\n', ...
+        format_usd(sl_price), sl_pct, leveraged_sl);
+    fprintf(fid, '  Risk:Reward:     1 : %.2f\n', rr_ratio);
+    
+    % Print funding discounting metrics to journal
+    fprintf(fid, '\n  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):\n', forecast_len, daily_funding);
+    fprintf(fid, '  Accumulated Funding:  %+.2f%% asset (%+.2f%% leveraged at %dx)\n', ...
+        ternary(direction == 1, -funding_acc_pct, funding_acc_pct), ...
+        ternary(direction == 1, -funding_acc_pct * leverage, funding_acc_pct * leverage), leverage);
+    fprintf(fid, '  Net Take-Profit PnL:  %+.1f%% leveraged (Funding Discounted)\n', net_leveraged_tp);
+    fprintf(fid, '  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', net_leveraged_sl);
+    
+    % Print Kelly Sizing recommendations to journal
+    fprintf(fid, '\n  KELLY CRITERION POSITION SIZING (Capital = %s):\n', format_usd(capital));
+    if kelly_f > 0
+        fprintf(fid, '  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(margin_quarter), format_usd(notional_quarter), btc_size_quarter);
+        fprintf(fid, '  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(margin_half), format_usd(notional_half), btc_size_half);
+        fprintf(fid, '  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(margin_full), format_usd(notional_full), btc_size_full);
+    else
+        fprintf(fid, '  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.\n');
+    end
+    
+    fprintf(fid, '\n  Liquidation:     %s  (%+.1f%% from entry, at %dx leverage with %.1f%% MMR)\n', ...
+        format_usd(liq_price), liq_dist_pct, leverage, mmr * 100);
+else
+    fprintf(fid, '  Take-Profit:     N/A (no trade)\n');
+    fprintf(fid, '  Stop-Loss:       N/A (no trade)\n');
+    fprintf(fid, '  Risk:Reward:     N/A\n');
+    fprintf(fid, '  Liquidation:     N/A\n');
+end
+fprintf(fid, '\n');
+fprintf(fid, '  Expected Move:   %+.1f%% asset (%+.1f%% leveraged) over %d days\n', ...
+    mean_pct, leveraged_mean, forecast_len);
+fprintf(fid, '  Forecast Range:  %s (P5) -> %s (P95)\n', format_usd_int(p5_end), format_usd_int(p95_end));
+fprintf(fid, '  STATUS:          %s\n', status);
+
+if direction ~= 0
+    fprintf(fid, '========================================================================\n');
+    fprintf(fid, '  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)\n');
+    fprintf(fid, '========================================================================\n');
+    fprintf(fid, '  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment\n');
+    fprintf(fid, '  ----------  ------------  ------------  -----------------  --------  ----------  ---------------\n');
+    for lev = [2, 3, 4, 5, 6, 7]
+        if direction == 1
+            lev_liq = entry_price * (1 - 1/lev) / (1 - mmr);
+            lev_tp = tp_pct * lev;
+            lev_sl = sl_pct * lev;
+            lev_hazard = (sl_price <= lev_liq);
+            lev_dist_pct = (lev_liq - entry_price) / entry_price * 100;
+            lev_cushion_pct = (sl_price - lev_liq) / entry_price * 100;
+        else
+            lev_liq = entry_price * (1 + 1/lev) / (1 + mmr);
+            lev_tp = -tp_pct * lev;
+            lev_sl = -sl_pct * lev;
+            lev_hazard = (sl_price >= lev_liq);
+            lev_dist_pct = (lev_liq - entry_price) / entry_price * 100;
+            lev_cushion_pct = (lev_liq - sl_price) / entry_price * 100;
+        end
+        
+        dist_str = sprintf('%+6.1f%%', lev_dist_pct);
+        cushion_str = sprintf('%+6.1f%%', lev_cushion_pct);
+        
+        if lev_hazard
+            risk_label = '💀 LIQ HAZARD (Liquidates before SL!)';
+        elseif lev_cushion_pct < 2.0
+            risk_label = '⚠️ TIGHT CUSHION (<2% SL to Liq)';
+        elseif abs(lev_sl) > 50.0
+            risk_label = sprintf('⚠️ HIGH DRAWDOWN (%.0f%% loss)', abs(lev_sl));
+        else
+            risk_label = '✅ SAFE';
+        end
+        
+        active_tag = '';
+        if lev == leverage
+            active_tag = ' (Active)';
+        end
+        
+        lev_str = sprintf('%dx', lev);
+        fprintf(fid, '     %-10s    %+9.1f%%    %9.1f%%     %17s    %8s  %10s  %s%s\n', ...
+            lev_str, lev_tp, lev_sl, format_usd(lev_liq), dist_str, cushion_str, risk_label, active_tag);
+    end
+    fprintf(fid, '========================================================================\n');
+    fprintf(fid, '  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:\n');
+    fprintf(fid, '     Trade Stop-Loss:       %s  (%+.1f%% asset move)\n', ...
+        format_usd(sl_price), ternary(direction == 1, sl_pct, -sl_pct));
+    fprintf(fid, '     Maximum Safe Leverage: %dx  (At >%dx leverage, liquidation occurs BEFORE Stop-Loss!)\n', ...
+        max_safe_lev, max_safe_lev);
+    
+    if max_safe_lev < leverage
+        fprintf(fid, '     🚨 HAZARD ALERT:       Active leverage (%dx) exceeds max safe leverage (%dx)!\n', ...
+            leverage, max_safe_lev);
+        fprintf(fid, '                            Downgrade leverage to ≤%dx to ensure Stop-Loss protection.\n', ...
+            max_safe_lev);
+    elseif max_safe_lev <= 3
+        fprintf(fid, '     Recommended Leverage:  %dx  (Wide volatility stop restricts viable leverage to %dx)\n', ...
+            max_safe_lev, max_safe_lev);
+    else
+        rec_lev_high = min(5, max_safe_lev);
+        fprintf(fid, '     Recommended Leverage:  2x - %dx  (Maintains safe liquidation buffer & capital protection)\n', ...
+            rec_lev_high);
+    end
+    fprintf(fid, '========================================================================\n');
+end
+
+if direction == 0
+    fprintf(fid, '========================================================================\n');
+    fprintf(fid, '  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP\n');
+    fprintf(fid, '  (For active traders wishing to trade the range despite ABSTAIN status)\n');
+    fprintf(fid, '========================================================================\n');
+    fprintf(fid, '  Scalp Direction: %s\n', scalp_dir_str);
+    fprintf(fid, '  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+        format_usd(scalp_tp), scalp_tp_pct, scalp_leveraged_tp, leverage);
+    fprintf(fid, '  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+        format_usd(scalp_sl), scalp_sl_pct, scalp_leveraged_sl, leverage);
+    fprintf(fid, '  Risk:Reward:     1 : %.2f\n', scalp_rr);
+    fprintf(fid, '  Liquidation:     %s  (estimated at %dx leverage)\n', format_usd(scalp_liq_price), leverage);
+    
+    % Funding discounting metrics to journal
+    fprintf(fid, '\n  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):\n', forecast_len, daily_funding);
+    fprintf(fid, '  Accumulated Funding:  %+.2f%% asset (%+.2f%% leveraged at %dx)\n', ...
+        ternary(scalp_direction == 1, -funding_acc_pct, funding_acc_pct), ...
+        ternary(scalp_direction == 1, -funding_acc_pct * leverage, funding_acc_pct * leverage), leverage);
+    fprintf(fid, '  Net Take-Profit PnL:  %+.1f%% leveraged (Funding Discounted)\n', scalp_net_leveraged_tp);
+    fprintf(fid, '  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', scalp_net_leveraged_sl);
+    
+    % Kelly Sizing recommendations to journal
+    fprintf(fid, '\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = 55.0%%):\n', format_usd(capital));
+    if scalp_kelly_f > 0
+        fprintf(fid, '  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(scalp_margin_quarter), format_usd(scalp_notional_quarter), scalp_btc_size_quarter);
+        fprintf(fid, '  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(scalp_margin_half), format_usd(scalp_notional_half), scalp_btc_size_half);
+        fprintf(fid, '  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(scalp_margin_full), format_usd(scalp_notional_full), scalp_btc_size_full);
+    else
+        fprintf(fid, '  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.\n');
+    end
+    
+    fprintf(fid, '\n  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable\n');
+    fprintf(fid, '     to random noise hunt. Trade with reduced size and high caution!\n');
+    fprintf(fid, '========================================================================\n');
+end
+
+if strcmp(actionable_recommendation, 'ABSTAIN / SKIP')
+    if v_sum > 0 % Raw LONG skipped
+        fprintf(fid, '\n');
+        fprintf(fid, '========================================================================\n');
+        fprintf(fid, '  💡 OPTIONAL LIMIT-ENTRY DIP-BUYING SETUP (Buy-The-Dip)\n');
+        fprintf(fid, '========================================================================\n');
+        fprintf(fid, '  Limit Entry:     %s  (P5 Forecast support / expected drop level)\n', format_usd(dip_entry));
+        fprintf(fid, '  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+            format_usd(dip_tp), dip_tp_pct, dip_leveraged_tp, leverage);
+        fprintf(fid, '  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+            format_usd(dip_sl), dip_sl_pct, dip_leveraged_sl, leverage);
+        fprintf(fid, '  Risk:Reward:     1 : %.2f  (Premium high-yield setup!)\n', dip_rr);
+        fprintf(fid, '  Liquidation:     %s  (estimated at %dx leverage)\n', format_usd(dip_liq_price), leverage);
+        
+        % Funding discounting metrics to journal
+        fprintf(fid, '\n  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):\n', forecast_len, daily_funding);
+        fprintf(fid, '  Accumulated Funding:  %+.2f%% asset (%+.2f%% leveraged at %dx)\n', ...
+            -funding_acc_pct, -funding_acc_pct * leverage, leverage);
+        fprintf(fid, '  Net Take-Profit PnL:  %+.1f%% leveraged (Funding Discounted)\n', dip_net_leveraged_tp);
+        fprintf(fid, '  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', dip_net_leveraged_sl);
+        
+        % Kelly Sizing recommendations to journal
+        fprintf(fid, '\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = %.1f%%):\n', format_usd(capital), dip_p_win * 100);
+        if dip_kelly_f > 0
+            fprintf(fid, '  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+                format_usd(dip_margin_quarter), format_usd(dip_notional_quarter), dip_btc_size_quarter);
+            fprintf(fid, '  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+                format_usd(dip_margin_half), format_usd(dip_notional_half), dip_btc_size_half);
+            fprintf(fid, '  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+                format_usd(dip_margin_full), format_usd(dip_notional_full), dip_btc_size_full);
+        else
+            fprintf(fid, '  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.\n');
+        end
+        fprintf(fid, '========================================================================\n');
+        
+    elseif v_sum < 0 % Raw SHORT skipped
+        fprintf(fid, '\n');
+        fprintf(fid, '========================================================================\n');
+        fprintf(fid, '  💡 OPTIONAL LIMIT-ENTRY RALLY-SELLING SETUP (Short-The-Rally)\n');
+        fprintf(fid, '========================================================================\n');
+        fprintf(fid, '  Limit Entry:     %s  (P95 Forecast resistance / expected spike level)\n', format_usd(dip_entry));
+        fprintf(fid, '  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+            format_usd(dip_tp), dip_tp_pct, dip_leveraged_tp, leverage);
+        fprintf(fid, '  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+            format_usd(dip_sl), dip_sl_pct, dip_leveraged_sl, leverage);
+        fprintf(fid, '  Risk:Reward:     1 : %.2f  (Premium high-yield setup!)\n', dip_rr);
+        fprintf(fid, '  Liquidation:     %s  (estimated at %dx leverage)\n', format_usd(dip_liq_price), leverage);
+        
+        % Funding discounting metrics to journal
+        fprintf(fid, '\n  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):\n', forecast_len, daily_funding);
+        fprintf(fid, '  Accumulated Funding:  %+.2f%% asset (%+.2f%% leveraged at %dx)\n', ...
+            funding_acc_pct, funding_acc_pct * leverage, leverage);
+        fprintf(fid, '  Net Take-Profit PnL:  %+.1f%% leveraged (Funding Discounted)\n', dip_net_leveraged_tp);
+        fprintf(fid, '  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', dip_net_leveraged_sl);
+        
+        % Kelly Sizing recommendations to journal
+        fprintf(fid, '\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = %.1f%%):\n', format_usd(capital), dip_p_win * 100);
+        if dip_kelly_f > 0
+            fprintf(fid, '  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+                format_usd(dip_margin_quarter), format_usd(dip_notional_quarter), dip_btc_size_quarter);
+            fprintf(fid, '  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+                format_usd(dip_margin_half), format_usd(dip_notional_half), dip_btc_size_half);
+            fprintf(fid, '  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+                format_usd(dip_margin_full), format_usd(dip_notional_full), dip_btc_size_full);
+        else
+            fprintf(fid, '  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.\n');
+        end
+        fprintf(fid, '========================================================================\n');
+    end
+end
+
+if fakeout_active
+    fprintf(fid, '========================================================================\n');
+    fprintf(fid, '  💡 COMPLEMENTARY LIQUIDITY SWEEP & FAKEOUT ADVISOR (Side-Setup)\n');
+    fprintf(fid, '========================================================================\n');
+    fprintf(fid, '  Sweep Direction: %s %s\n', fakeout_dir, ternary(strcmp(fakeout_dir, 'LONG'), '▲', '▼'));
+    fprintf(fid, '  Condition:       %s\n', fakeout_desc);
+    fprintf(fid, '  Ideal Entry:     %s  (Sweep peak / wick boundary)\n', format_usd(fakeout_entry));
+    fprintf(fid, '  Take-Profit:     %s  (Range mean target / 20-day SMA)\n', format_usd(fakeout_tp));
+    fprintf(fid, '  Stop-Loss:       %s  (Deviation invalidation level)\n', format_usd(fakeout_sl));
+    fprintf(fid, '  Risk:Reward:     1 : %.2f\n', fo_rr);
+    fprintf(fid, '  Target PnL:      %+.1f%% asset (%+.1f%% leveraged at %dx)\n', ...
+        fo_tp_pct_net, fo_leveraged_tp, leverage);
+    fprintf(fid, '  Stop-Loss PnL:   %+.1f%% asset (%+.1f%% leveraged at %dx)\n', ...
+        fo_sl_pct_net, fo_leveraged_sl, leverage);
+    fprintf(fid, '  Liquidation:     %s  (estimated at %dx leverage)\n', format_usd(fo_liq_price), leverage);
+    
+    % Funding discounting metrics to journal
+    fprintf(fid, '\n  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):\n', forecast_len, daily_funding);
+    fprintf(fid, '  Accumulated Funding:  %+.2f%% asset (%+.2f%% leveraged at %dx)\n', ...
+        ternary(strcmp(fakeout_dir, 'LONG'), -funding_acc_pct, funding_acc_pct), ...
+        ternary(strcmp(fakeout_dir, 'LONG'), -funding_acc_pct * leverage, funding_acc_pct * leverage), leverage);
+    fprintf(fid, '  Net Take-Profit PnL:  %+.1f%% leveraged (Funding Discounted)\n', fo_net_leveraged_tp);
+    fprintf(fid, '  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', fo_net_leveraged_sl);
+    
+    % Kelly Sizing recommendations to journal
+    fprintf(fid, '\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = 55.0%%):\n', format_usd(capital));
+    if fo_kelly_f > 0
+        fprintf(fid, '  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(fo_margin_quarter), format_usd(fo_notional_quarter), fo_btc_size_quarter);
+        fprintf(fid, '  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(fo_margin_half), format_usd(fo_notional_half), fo_btc_size_half);
+        fprintf(fid, '  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
+            format_usd(fo_margin_full), format_usd(fo_notional_full), fo_btc_size_full);
+    else
+        fprintf(fid, '  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.\n');
+    end
+    fprintf(fid, '========================================================================\n');
+end
+
+fprintf(fid, '\n');
+fprintf(fid, '  HORIZON:         Exit by %s\n', exit_date);
+fprintf(fid, '========================================================================\n\n\n');
+fclose(fid);
+fprintf('Signal appended to %s\n', journal_file);
+
+% =========================================================================
+% Update & Save Signal Struct with sizing & funding metrics for App
+% =========================================================================
+signal.capital = capital;
+signal.leverage = leverage;
+signal.max_safe_leverage = max_safe_lev;
+signal.leverage_hazard = liq_hazard;
+signal.recommended_leverage = min(5, max_safe_lev);
+signal.daily_funding = daily_funding;
+signal.mmr = mmr;
+signal.liq_price = liq_price;
+signal.liq_dist_pct = liq_dist_pct;
+signal.sl_cushion_pct = sl_cushion_pct;
+signal.kelly_f = kelly_f;
+signal.kelly_full = kelly_full;
+signal.kelly_half = kelly_half;
+signal.kelly_quarter = kelly_quarter;
+signal.margin_quarter = margin_quarter;
+signal.notional_quarter = notional_quarter;
+signal.btc_size_quarter = btc_size_quarter;
+signal.margin_half = margin_half;
+signal.notional_half = notional_half;
+signal.btc_size_half = btc_size_half;
+signal.margin_full = margin_full;
+signal.notional_full = notional_full;
+signal.btc_size_full = btc_size_full;
+signal.net_unleveraged_tp = net_unleveraged_tp;
+signal.net_unleveraged_sl = net_unleveraged_sl;
+signal.net_leveraged_tp = net_leveraged_tp;
+signal.net_leveraged_sl = net_leveraged_sl;
+signal.funding_acc_pct = funding_acc_pct;
+signal.direction_final = direction;
+signal.actionable_recommendation = actionable_recommendation;
+signal.actionable_reason = actionable_reason;
+signal.status_str = status;
+if strcmp(actionable_recommendation, 'ABSTAIN / SKIP')
+    signal.actionable_direction = 0;
+else
+    signal.actionable_direction = direction;
+end
+
+% Save optional setup details for tracking/UI if needed
+signal.dip_direction = dip_direction;
+signal.dip_entry = dip_entry;
+signal.dip_tp = dip_tp;
+signal.dip_sl = dip_sl;
+signal.dip_rr = dip_rr;
+signal.dip_liq_price = dip_liq_price;
+signal.dip_net_leveraged_tp = dip_net_leveraged_tp;
+signal.dip_net_leveraged_sl = dip_net_leveraged_sl;
+signal.dip_kelly_f = dip_kelly_f;
+signal.dip_margin_quarter = dip_margin_quarter;
+signal.dip_btc_size_quarter = dip_btc_size_quarter;
+
+signal.scalp_direction = scalp_direction;
+signal.scalp_tp = scalp_tp;
+signal.scalp_sl = scalp_sl;
+signal.scalp_rr = scalp_rr;
+signal.scalp_liq_price = scalp_liq_price;
+signal.scalp_net_leveraged_tp = scalp_net_leveraged_tp;
+signal.scalp_net_leveraged_sl = scalp_net_leveraged_sl;
+signal.scalp_kelly_f = scalp_kelly_f;
+signal.scalp_margin_quarter = scalp_margin_quarter;
+signal.scalp_btc_size_quarter = scalp_btc_size_quarter;
+
+signal.fo_active = fakeout_active;
+signal.fo_dir = fakeout_dir;
+signal.fo_entry = fakeout_entry;
+signal.fo_tp = fakeout_tp;
+signal.fo_sl = fakeout_sl;
+signal.fo_rr = fo_rr;
+signal.fo_liq_price = fo_liq_price;
+signal.fo_net_leveraged_tp = fo_net_leveraged_tp;
+signal.fo_net_leveraged_sl = fo_net_leveraged_sl;
+signal.fo_kelly_f = fo_kelly_f;
+signal.fo_margin_quarter = fo_margin_quarter;
+signal.fo_btc_size_quarter = fo_btc_size_quarter;
+
+if evalin('base', "exist('scenario', 'var')")
+    scenario_val = evalin('base', 'scenario');
+else
+    scenario_val = 1;
+end
+signal.scenario = scenario_val;
+
+save(signal_file, 'signal');
+if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+    save(fullfile('data', 'last_signal.mat'), 'signal');
+end
+fprintf('Updated signal details saved to %s\n', signal_file);
+
+% Save last_card_text.txt
+card_file = fullfile('data', [asset_name '_last_card_text.txt']);
+fid_c = fopen(card_file, 'w', 'native', 'UTF-8');
+if fid_c ~= -1
+    fprintf(fid_c, '%s\n', card_text_str);
+    fclose(fid_c);
+end
+if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+    fid_c0 = fopen(fullfile('data', 'last_card_text.txt'), 'w', 'native', 'UTF-8');
+    if fid_c0 ~= -1
+        fprintf(fid_c0, '%s\n', card_text_str);
+        fclose(fid_c0);
+    end
+end
+
+% Export JSON for Hub UI and API
+try
+    json_path = fullfile('data', [asset_name '_last_signal.json']);
+    jstr = jsonencode(signal);
+    fid_j = fopen(json_path, 'w');
+    if fid_j ~= -1
+        fwrite(fid_j, jstr, 'char');
+        fclose(fid_j);
+        fprintf('Signal JSON exported to %s\n', json_path);
+    end
+    if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+        fid_j0 = fopen(fullfile('data', 'last_signal.json'), 'w');
+        if fid_j0 ~= -1
+            fwrite(fid_j0, jstr, 'char');
+            fclose(fid_j0);
+        end
+    end
+catch ME_json
+    fprintf('[JSON Export] Notice: %s\n', ME_json.message);
+end
+
+% Post signal card and forecast image to Discord
+try
+    send_discord_signal(asset_name);
+catch ME_disc
+    fprintf('[Discord] Notice: %s\n', ME_disc.message);
+end
+
+% =========================================================================
+% Helpers
+% =========================================================================
+function out = ternary(cond, a, b)
+    if cond, out = a; else, out = b; end
+end
+
+function str = format_usd(val)
+    if isinf(val) || isnan(val) || val <= 0
+        str = 'N/A';
+        return;
+    end
+    parts = regexp(sprintf('%.2f', val), '\.', 'split');
+    integer_part = parts{1};
+    decimal_part = parts{2};
+    
+    len = length(integer_part);
+    formatted_int = '';
+    for i = 1:len
+        formatted_int = [integer_part(end-i+1), formatted_int];
+        if mod(i, 3) == 0 && i < len
+            formatted_int = [',', formatted_int];
+        end
+    end
+    str = ['$', formatted_int, '.', decimal_part];
+end
+
+function str = format_usd_int(val)
+    if isinf(val) || isnan(val) || val <= 0
+        str = 'N/A';
+        return;
+    end
+    parts = regexp(sprintf('%.0f', val), '\.', 'split');
+    integer_part = parts{1};
+    
+    len = length(integer_part);
+    formatted_int = '';
+    for i = 1:len
+        formatted_int = [integer_part(end-i+1), formatted_int];
+        if mod(i, 3) == 0 && i < len
+            formatted_int = [',', formatted_int];
+        end
+    end
+    str = ['$', formatted_int];
+end

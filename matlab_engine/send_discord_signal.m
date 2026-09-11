@@ -276,7 +276,8 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
     embed.fields = fields;
 
     if exist(img_file, 'file')
-        embed.image = struct('url', sprintf('attachment://%s', img_file));
+        [~, img_bname, img_bext] = fileparts(img_file);
+        embed.image = struct('url', sprintf('attachment://%s%s', img_bname, img_bext));
     end
 
     footer_text = sprintf('BTC-bot KNN Analog v2 • AI Multi-Exchange Volume Pipeline');

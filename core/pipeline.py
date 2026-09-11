@@ -299,6 +299,27 @@ class OmniKNNPipeline:
 
         conf_val = round(float(s.get("confidence", 0.5)) * 100, 1)
 
+        # Thresholds & model agreement
+        raw_th = float(s.get("abstention_threshold", 0.0))
+        if raw_th == 0.0 and "Threshold =" in card_text:
+            try:
+                raw_th = float(card_text.split("Threshold =")[1].split(")")[0].strip())
+            except Exception:
+                pass
+
+        num_agree = int(s.get("num_agree", 0))
+        num_active = int(s.get("num_active", 0))
+        if num_active > 0:
+            agree_pct = round((num_agree / num_active) * 100, 1)
+            agree_str = f"{num_agree}/{num_active} models"
+        else:
+            agree_pct = conf_val
+            agree_str = s.get("consensus_str", f"{conf_val}% Agree")
+
+        tp_pct_val = round(abs(tp_val - entry_pr) / max(1e-4, entry_pr) * 100, 1) if entry_pr > 0 else 0.0
+        sl_pct_val = round(abs(entry_pr - sl_val) / max(1e-4, entry_pr) * 100, 1) if entry_pr > 0 else 0.0
+        exit_d_val = s.get("exit_date") or (fc_dates[-1] if fc_dates else "+21 Days")
+
         signal = {
             "asset_id": asset_id.upper(),
             "asset_name": asset_info.get("name", asset_id),
@@ -307,6 +328,14 @@ class OmniKNNPipeline:
             "entry_price": entry_pr,
             "take_profit": round(tp_val, 2),
             "stop_loss": round(sl_val, 2),
+            "tp_pct": tp_pct_val,
+            "sl_pct": sl_pct_val,
+            "abstention_threshold": raw_th,
+            "exit_date": exit_d_val,
+            "num_agree": num_agree,
+            "num_active": num_active,
+            "agreement_models": agree_str,
+            "agreement_pct": agree_pct,
             "risk_reward": rr_ratio,
             "confidence": conf_val,
             "direction": direction_str,
@@ -386,7 +415,7 @@ class OmniKNNPipeline:
         if scenario == 1:
             batch_cmd = f"cd('{m_dir_str}'); asset_name = '{asset_clean}'; scenario = 1; future_forecast_knn; trade_signal; exit;"
         elif scenario == 2:
-            batch_cmd = f"cd('{m_dir_str}'); asset_name = '{asset_clean}'; test_fraction = {float(test_fraction)}; backtest_knn; exit;"
+            batch_cmd = f"cd('{m_dir_str}'); run_pipeline('{asset_clean}', 2); exit;"
         elif scenario == 3:
             batch_cmd = f"cd('{m_dir_str}'); run_pipeline('{asset_clean}', 3); exit;"
         else:
@@ -397,7 +426,7 @@ class OmniKNNPipeline:
                 ["matlab", "-batch", batch_cmd],
                 capture_output=True,
                 text=True,
-                timeout=300,
+                timeout=600,
             )
             logger.info(f"MATLAB run completed with return code {res.returncode}")
             if res.returncode != 0:
@@ -405,8 +434,6 @@ class OmniKNNPipeline:
         except Exception as e:
             logger.error(f"Failed to execute MATLAB batch process: {e}")
 
-        if scenario == 2:
-            return self.load_matlab_backtest(asset_clean)
         return self.load_matlab_signal(asset_clean)
 
     def load_matlab_backtest(self, asset_id: str) -> Dict[str, Any]:
@@ -434,9 +461,11 @@ class OmniKNNPipeline:
         force_refresh: bool = False,
         force_rebuild_model: bool = False,
         dispatch_discord: bool = False,
+        scenario: int = 1,
     ) -> Dict[str, Any]:
         """
         Executes forecasting pipeline for an asset natively via MATLAB R2025b.
+        scenario: 1 (Daily Forecast), 2 (Refinement & Backtest), 3 (Full Rebuild)
         """
         clean_id = asset_id.strip().upper()
         asset_info = get_asset_by_id(clean_id)
@@ -444,9 +473,9 @@ class OmniKNNPipeline:
             raise ValueError(f"Asset '{clean_id}' not found in registry.")
 
         # Step 1: Ensure latest sanitized OHLCV data & macro indicators are synced to MATLAB data directory
-        df, asset_info = self.data_engine.get_asset_data(clean_id, force_refresh=force_refresh)
+        df, asset_info = self.data_engine.get_asset_data(clean_id, force_refresh=force_refresh or (scenario > 1))
         try:
-            self.data_engine.sync_macro_indicators(force_refresh=force_refresh)
+            self.data_engine.sync_macro_indicators(force_refresh=force_refresh or (scenario > 1))
         except Exception as e:
             logger.warning(f"Macro indicators sync notice: {e}")
 
@@ -459,8 +488,8 @@ class OmniKNNPipeline:
             logger.info(f"Asset '{clean_id}' lacks calibrated model/backtest. Auto-optimizing features from scratch...")
             force_rebuild_model = True
 
-        # Check existing cached signal if refresh not requested
-        if not force_refresh and not force_rebuild_model:
+        # Check existing cached signal if refresh not requested and scenario == 1
+        if not force_refresh and not force_rebuild_model and scenario == 1:
             cached_sig = self.load_matlab_signal(clean_id, df)
             if cached_sig:
                 if dispatch_discord:
@@ -468,8 +497,11 @@ class OmniKNNPipeline:
                     cached_sig["discord_dispatched"] = res.get("success", False)
                 return cached_sig
 
-        # Step 2: Execute Native MATLAB Engine
-        mat_sig = self.run_matlab_pipeline(clean_id, scenario=3 if force_rebuild_model else 1)
+        # Step 2: Execute Native MATLAB Engine with chosen scenario
+        eff_scenario = scenario
+        if force_rebuild_model:
+            eff_scenario = 3
+        mat_sig = self.run_matlab_pipeline(clean_id, scenario=eff_scenario)
         if not mat_sig:
             raise RuntimeError(f"Native MATLAB engine execution did not produce a signal for {clean_id}.")
 
@@ -570,7 +602,12 @@ class OmniKNNPipeline:
                 results.append({"success": False, "asset_id": clean_id, "error": str(e)})
         return results
 
-    def run_all_pipelines(self, force_refresh: bool = False, dispatch_discord: bool = False) -> List[Dict[str, Any]]:
+    def run_all_pipelines(
+        self,
+        force_refresh: bool = False,
+        dispatch_discord: bool = False,
+        scenario: int = 1,
+    ) -> List[Dict[str, Any]]:
         """Runs the MATLAB forecasting pipeline across all enabled assets in the registry."""
         assets = load_assets_registry()
         results = []
@@ -580,8 +617,9 @@ class OmniKNNPipeline:
             try:
                 sig = self.run_pipeline(
                     asset_id=a["id"],
-                    force_refresh=force_refresh,
+                    force_refresh=force_refresh or (scenario > 1),
                     dispatch_discord=dispatch_discord,
+                    scenario=scenario,
                 )
                 results.append(sig)
             except Exception as e:

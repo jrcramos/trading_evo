@@ -222,21 +222,22 @@ def run_asset_pipeline(
     force_refresh: bool = Query(False),
     force_rebuild_model: bool = Query(False),
     dispatch_discord: bool = Query(False),
+    scenario: int = Query(1, ge=1, le=3, description="Execution scenario (1: Daily Forecast, 2: Refinement & Backtest, 3: Full Rebuild)"),
 ) -> Dict[str, Any]:
     """
-    Executes complete pipeline for a single asset:
-    fetches data, infers regime KNN ensemble, calculates quantiles & trade card.
+    Executes pipeline for a single asset with scenario 1, 2, or 3.
     """
     try:
         signal = pipeline.run_pipeline(
             asset_id=asset_id,
-            force_refresh=force_refresh,
-            force_rebuild_model=force_rebuild_model,
+            force_refresh=force_refresh or (scenario > 1),
+            force_rebuild_model=force_rebuild_model or (scenario == 3),
             dispatch_discord=dispatch_discord,
+            scenario=scenario,
         )
-        return {"success": True, "signal": signal}
+        return {"success": True, "signal": signal, "scenario": scenario}
     except Exception as e:
-        logger.error(f"Pipeline execution failed for {asset_id}: {e}", exc_info=True)
+        logger.error(f"Pipeline execution failed for {asset_id} (Scenario {scenario}): {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -264,16 +265,18 @@ def optimize_asset_endpoint(asset_id: str) -> Dict[str, Any]:
 def run_all_assets_pipeline(
     force_refresh: bool = Query(False),
     dispatch_discord: bool = Query(False),
+    scenario: int = Query(1, ge=1, le=3, description="Execution scenario (1: Daily Forecast, 2: Refinement & Backtest, 3: Full Rebuild)"),
 ) -> Dict[str, Any]:
-    """Executes the pipeline across all registered assets."""
+    """Executes the pipeline across all registered assets with scenario 1, 2, or 3."""
     try:
         results = pipeline.run_all_pipelines(
-            force_refresh=force_refresh,
+            force_refresh=force_refresh or (scenario > 1),
             dispatch_discord=dispatch_discord,
+            scenario=scenario,
         )
-        return {"success": True, "signals": results}
+        return {"success": True, "signals": results, "scenario": scenario}
     except Exception as e:
-        logger.error(f"Batch pipeline execution failed: {e}", exc_info=True)
+        logger.error(f"Batch pipeline execution failed (Scenario {scenario}): {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 

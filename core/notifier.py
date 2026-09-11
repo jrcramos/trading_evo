@@ -12,6 +12,8 @@ from typing import Any, Dict, Optional
 
 import requests
 
+from pathlib import Path
+
 logger = logging.getLogger(__name__)
 
 COLOR_LONG = 0x00E676    # Vibrant Emerald Green
@@ -38,72 +40,149 @@ class SignalNotifier:
         webhook_url_override: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
-        Sends a Discord Rich Embed formatted trade signal card.
+        Sends an institutional-grade Discord Rich Embed trade signal card
+        with embedded native MATLAB forecast chart image and comprehensive metrics.
         """
         url = webhook_url_override or self.webhook_url
         if not url:
             return {"success": False, "error": "No Discord webhook URL configured."}
 
-        direction = signal_data.get("direction", "ABSTAIN")
-        asset_id = signal_data.get("asset_id", "ASSET")
+        raw_dir = str(signal_data.get("direction", "ABSTAIN")).upper()
+        asset_id = str(signal_data.get("asset_id", "ASSET")).upper().strip()
         asset_name = signal_data.get("asset_name", asset_id)
         signal_date = signal_data.get("date", "")
-        entry = signal_data.get("entry_price", 0.0)
-        tp = signal_data.get("take_profit", 0.0)
-        sl = signal_data.get("stop_loss", 0.0)
-        tp_pct = signal_data.get("tp_pct", 0.0)
-        sl_pct = signal_data.get("sl_pct", 0.0)
-        rr = signal_data.get("risk_reward", 0.0)
-        conf = signal_data.get("confidence", 0.0)
-        th = signal_data.get("abstention_threshold", 0.0)
-        regime_name = signal_data.get("regime_name", "UNKNOWN")
-        models_agree = signal_data.get("agreement_models", "")
-        models_pct = signal_data.get("agreement_pct", 0.0)
-        status = signal_data.get("status", "")
-        exit_date = signal_data.get("exit_date", "")
+        entry = float(signal_data.get("entry_price", 0.0))
+        tp = float(signal_data.get("take_profit", 0.0))
+        sl = float(signal_data.get("stop_loss", 0.0))
 
-        # Embed color
-        if direction == "LONG":
+        # Percentage moves with rock-solid mathematical calculation
+        tp_pct = float(signal_data.get("tp_pct", 0.0))
+        if tp_pct == 0.0 and entry > 0 and tp > 0:
+            tp_pct = round(abs(tp - entry) / entry * 100, 1)
+
+        sl_pct = float(signal_data.get("sl_pct", 0.0))
+        if sl_pct == 0.0 and entry > 0 and sl > 0:
+            sl_pct = round(abs(entry - sl) / entry * 100, 1)
+
+        rr = float(signal_data.get("risk_reward", 1.0))
+        conf = float(signal_data.get("confidence", 0.0))
+
+        card_text = signal_data.get("card_text", "")
+
+        # Abstention threshold calculation
+        th = float(signal_data.get("abstention_threshold", 0.0))
+        if th == 0.0 and "Threshold =" in card_text:
+            try:
+                th_part = card_text.split("Threshold =")[1].split(")")[0].strip()
+                th = float(th_part)
+            except Exception:
+                pass
+        th_pct = th * 100 if 0 < th <= 1.0 else th
+
+        regime_name = signal_data.get("regime_name", "UNKNOWN")
+
+        # Consensus & Agreement
+        models_agree = str(signal_data.get("agreement_models", ""))
+        models_pct = float(signal_data.get("agreement_pct", 0.0))
+        if not models_agree or models_pct == 0.0:
+            if "Model Agreement:" in card_text:
+                try:
+                    models_agree = card_text.split("Model Agreement:")[1].split("\n")[0].strip()
+                except Exception:
+                    pass
+            if not models_agree:
+                models_agree = signal_data.get("consensus_str", f"{conf:.1f}% Agreement")
+            if models_pct == 0.0:
+                models_pct = conf
+
+        status = signal_data.get("status", "")
+
+        # Horizon
+        exit_date = signal_data.get("exit_date", "")
+        if not exit_date:
+            dates = signal_data.get("dates", [])
+            if dates and len(dates) > 0:
+                exit_date = dates[-1]
+            elif "Exit by" in card_text:
+                try:
+                    exit_date = card_text.split("Exit by")[1].split()[0].strip()
+                except Exception:
+                    exit_date = "+21 Days"
+            else:
+                exit_date = "+21 Days"
+        horizon_str = f"21 Days ({exit_date})" if exit_date and "21" not in exit_date else (exit_date or "21 Days")
+
+        # Embed color & Icon
+        if "LONG" in raw_dir:
             color = COLOR_LONG
             icon_emoji = "🟢"
-        elif direction == "SHORT":
+            direction_label = "LONG ▲"
+        elif "SHORT" in raw_dir:
             color = COLOR_SHORT
             icon_emoji = "🔴"
+            direction_label = "SHORT ▼"
         else:
             color = COLOR_ABSTAIN
             icon_emoji = "⚪"
+            direction_label = "ABSTAIN ⊘"
+
+        consensus_field_val = f"`{models_agree}`" if "(" in models_agree else f"`{models_agree}` ({models_pct:.1f}%)"
+
+        if "ABSTAIN" in raw_dir:
+            exec_levels_val = f"**Entry:** `${entry:,.2f}`\n**TP (P50):** `N/A (Abstaining)`\n**SL (Tail):** `N/A (Abstaining)`"
+            rr_field_val = f"**Ratio:** `N/A`\n**Consensus:** {consensus_field_val}\n**Horizon:** `{horizon_str}`"
+        else:
+            exec_levels_val = f"**Entry:** `${entry:,.2f}`\n**TP (P50):** `${tp:,.2f}` *(+{tp_pct:.1f}%)*\n**SL (Tail):** `${sl:,.2f}` *(-{sl_pct:.1f}%)*"
+            rr_field_val = f"**Ratio:** `1 : {rr:.2f}`\n**Consensus:** {consensus_field_val}\n**Horizon:** `{horizon_str}`"
 
         # Construct embed fields
         fields = [
             {
                 "name": "📊 Signal & Regime",
-                "value": f"**{direction}** {icon_emoji}\n**Regime:** {regime_name}\n**Confidence:** {conf:.1f}% *(Threshold: {th*100:.1f}%)*",
+                "value": f"**{direction_label}**\n**Regime:** {regime_name}\n**Confidence:** {conf:.1f}% *(Threshold: {th_pct:.1f}%)*",
                 "inline": True,
             },
             {
                 "name": "🎯 Execution Levels",
-                "value": f"**Entry:** `${entry:,.2f}`\n**TP (P50):** `${tp:,.2f}` *(+{tp_pct:.1f}%)*\n**SL (Tail):** `${sl:,.2f}` *(-{sl_pct:.1f}%)*",
+                "value": exec_levels_val,
                 "inline": True,
             },
             {
                 "name": "⚖️ Risk : Reward",
-                "value": f"**Ratio:** `1 : {rr:.2f}`\n**Consensus:** `{models_agree}` ({models_pct:.1f}%)\n**Horizon:** `{exit_date}`",
+                "value": rr_field_val,
                 "inline": True,
             },
         ]
 
         # Sizing recommendations
         kelly = signal_data.get("kelly_sizing", {})
-        if kelly:
+        if kelly and kelly.get("recommended_position_usd", 0) > 0 and "ABSTAIN" not in raw_dir:
+            rec_usd = kelly.get("recommended_position_usd", 0)
+            rec_pct = kelly.get("recommended_position_pct", 0)
+            half_usd = rec_usd * 2
+            half_pct = round(rec_pct * 2, 1)
             fields.append({
-                "name": "💼 Position Sizing (Half-Kelly)",
+                "name": "💼 Position Sizing (Kelly Allocation)",
                 "value": (
-                    f"**Rec. Allocation:** `${kelly.get('recommended_position_usd', 0):,.2f}` "
-                    f"(*{kelly.get('recommended_position_pct', 0)}% of capital*)\n"
-                    f"**Max Risk:** `${kelly.get('max_dollar_risk', 0):,.2f}` "
-                    f"(*{kelly.get('account_risk_pct', 0)}%*)\n"
-                    f"**Leverage:** `{kelly.get('effective_leverage', 1)}x`"
+                    f"• **Quarter Kelly (Conservative):** `${rec_usd:,.2f}` (*{rec_pct}% capital*)\n"
+                    f"• **Half Kelly (Standard):** `${half_usd:,.2f}` (*{half_pct}% capital*)\n"
+                    f"• **Effective Leverage:** `{kelly.get('effective_leverage', 1)}x` | **Max Account Risk:** `${kelly.get('max_dollar_risk', 0):,.2f}`"
                 ),
+                "inline": False,
+            })
+        elif "ABSTAIN" in raw_dir:
+            fields.append({
+                "name": "🛡️ Risk Management Note",
+                "value": "Model abstains from trade entry due to low directional consensus or noisy regime. Capital preserved at 100% in collateral.",
+                "inline": False,
+            })
+
+        # Historical Accuracy validation badge if available
+        acc = signal_data.get("historical_accuracy", {})
+        if acc and acc.get("available") and acc.get("directional_accuracy_pct", 0) > 0:
+            fields.append({
+                "name": "🎯 Causal Walk-Forward Validation",
+                "value": f"**Accuracy:** `{acc['directional_accuracy_pct']:.1f}%` | **Profit Factor:** `{acc['profit_factor']:.2f}` | **Sharpe:** `{acc['sharpe']:.2f}` ({acc.get('active_trades', 0)} trades)",
                 "inline": False,
             })
 
@@ -127,6 +206,34 @@ class SignalNotifier:
             "timestamp": f"{signal_date}T18:00:00.000Z",
         }
 
+        # Locate forecast chart image on disk
+        matlab_dir = Path(__file__).resolve().parent.parent / "matlab_engine"
+        image_candidates = [
+            matlab_dir / "data" / f"{asset_id}_forecast.png",
+            matlab_dir / "data" / f"{asset_id}USDT_forecast.png",
+            matlab_dir / f"{asset_id}_forecast.png",
+            matlab_dir / "future_forecast.png",
+        ]
+        image_path = None
+        for cand in image_candidates:
+            if cand.exists() and cand.stat().st_size > 1000:
+                image_path = cand
+                break
+
+        files = {}
+        if image_path:
+            img_filename = f"{asset_id}_forecast.png"
+            embed["image"] = {"url": f"attachment://{img_filename}"}
+            try:
+                with open(image_path, "rb") as f:
+                    img_bytes = f.read()
+                files = {
+                    "files[0]": (img_filename, img_bytes, "image/png")
+                }
+                logger.info(f"Attaching forecast chart image from {image_path} ({len(img_bytes)} bytes)")
+            except Exception as e:
+                logger.warning(f"Could not read image file {image_path}: {e}")
+
         payload = {
             "username": self.bot_name,
             "avatar_url": self.avatar_url,
@@ -134,10 +241,25 @@ class SignalNotifier:
         }
 
         try:
-            resp = requests.post(url, json=payload, headers={"Content-Type": "application/json"}, timeout=10)
+            if files:
+                resp = requests.post(
+                    url,
+                    data={"payload_json": json.dumps(payload)},
+                    files=files,
+                    timeout=20,
+                )
+            else:
+                resp = requests.post(
+                    url,
+                    json=payload,
+                    headers={"Content-Type": "application/json"},
+                    timeout=10,
+                )
+
             if resp.status_code in [200, 204]:
                 return {"success": True, "status_code": resp.status_code}
             else:
+                logger.error(f"Discord rejected payload (HTTP {resp.status_code}): {resp.text}")
                 return {"success": False, "status_code": resp.status_code, "error": resp.text}
         except Exception as e:
             logger.error(f"Failed to post to Discord webhook: {e}")

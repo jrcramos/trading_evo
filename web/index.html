@@ -108,8 +108,17 @@
           </button>
           <div class="theme-dropdown-menu" id="themeDropdownMenu"></div>
         </div>
+        <!-- Pipeline Execution Scenario Selector -->
+        <div class="scenario-selector-wrap" id="headerScenarioWrap">
+          <label for="global-scenario-select" class="scenario-label" title="Choose pipeline execution mode">MODE:</label>
+          <select id="global-scenario-select" class="select-input scenario-select-input" title="Select Pipeline Execution Scenario">
+            <option value="1" selected>⚡ Scenario 1: Daily Forecast</option>
+            <option value="2">🔬 Scenario 2: Refine & Backtest</option>
+            <option value="3">🚀 Scenario 3: Full Rebuild (Scratch)</option>
+          </select>
+        </div>
         <button id="btn-run-all" class="btn btn-primary btn-glow" title="Run 21-day forecast pipeline across all registered assets">
-          <span class="btn-icon">▶</span> Run All Forecasts
+          <span class="btn-icon">▶</span> <span id="btn-run-all-label">Run All Forecasts</span>
         </button>
         <button id="btn-add-asset-modal" class="btn btn-outline" title="Add a new ticker">
           <span class="btn-icon">+</span> Add Asset
@@ -230,8 +239,16 @@
           </div>
 
           <div class="forecast-actions">
-            <button id="btn-refresh-forecast" class="btn btn-secondary">
-              <span class="btn-icon">↻</span> Refresh Live Forecast
+            <div class="scenario-selector-wrap" id="forecastScenarioWrap">
+              <label for="forecast-scenario-select" class="scenario-label" title="Pipeline scenario for this asset">MODE:</label>
+              <select id="forecast-scenario-select" class="select-input scenario-select-input" title="Select Execution Scenario for this Asset">
+                <option value="1" selected>⚡ Scenario 1: Daily Forecast</option>
+                <option value="2">🔬 Scenario 2: Refine & Backtest</option>
+                <option value="3">🚀 Scenario 3: Full Rebuild (Scratch)</option>
+              </select>
+            </div>
+            <button id="btn-refresh-forecast" class="btn btn-secondary" title="Execute selected scenario for this asset">
+              <span class="btn-icon">↻</span> <span id="btn-refresh-forecast-label">Refresh Forecast</span>
             </button>
             <button id="btn-copy-trade-card" class="btn btn-outline" title="Copy ASCII card to clipboard">
               <span class="btn-icon">📋</span> Copy Trade Card

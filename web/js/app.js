@@ -9,6 +9,7 @@ const HubState = {
   signalsCache: {},
   activeTab: 'tab-dashboard',
   selectedAsset: 'BTC',
+  selectedScenario: 1,
   activeHorizon: 'forecast',
   settings: {},
   activeFilter: 'all',
@@ -189,8 +190,64 @@ function switchTab(targetId) {
   }
 }
 
+// --- Scenario Synchronization ---
+function syncScenarioSelectors(scenario) {
+  const scNum = parseInt(scenario) || 1;
+  HubState.selectedScenario = scNum;
+
+  const globalSel = document.getElementById('global-scenario-select');
+  if (globalSel && parseInt(globalSel.value) !== scNum) {
+    globalSel.value = String(scNum);
+  }
+
+  const fcSel = document.getElementById('forecast-scenario-select');
+  if (fcSel && parseInt(fcSel.value) !== scNum) {
+    fcSel.value = String(scNum);
+  }
+
+  const runAllLabel = document.getElementById('btn-run-all-label');
+  const runAllBtn = document.getElementById('btn-run-all');
+  const refreshLabel = document.getElementById('btn-refresh-forecast-label');
+  const refreshBtn = document.getElementById('btn-refresh-forecast');
+
+  if (scNum === 1) {
+    if (runAllLabel) runAllLabel.textContent = 'Run All (Daily)';
+    if (runAllBtn) runAllBtn.title = 'Run Scenario 1: Daily 21-day forecast pipeline across all registered assets (~5-10s)';
+    if (refreshLabel) refreshLabel.textContent = 'Refresh Forecast';
+    if (refreshBtn) refreshBtn.title = 'Execute Scenario 1: Daily 21-day forecast for this asset';
+  } else if (scNum === 2) {
+    if (runAllLabel) runAllLabel.textContent = 'Run All (Refine & Backtest)';
+    if (runAllBtn) runAllBtn.title = 'Run Scenario 2: Ensemble feature refinement + walk-forward backtest + forecast across all assets';
+    if (refreshLabel) refreshLabel.textContent = 'Refine & Backtest';
+    if (refreshBtn) refreshBtn.title = 'Execute Scenario 2: Ensemble feature refinement + walk-forward backtest + forecast for this asset';
+  } else if (scNum === 3) {
+    if (runAllLabel) runAllLabel.textContent = 'Run All (Full Rebuild)';
+    if (runAllBtn) runAllBtn.title = 'Run Scenario 3: Full 63-model ensemble rebuild from scratch across all assets';
+    if (refreshLabel) refreshLabel.textContent = 'Full Rebuild (Scratch)';
+    if (refreshBtn) refreshBtn.title = 'Execute Scenario 3: Full 63-model ensemble rebuild from scratch for this asset';
+  }
+}
+
 // --- Event Listeners ---
 function initEventListeners() {
+  // Scenario Selectors
+  const globalScenarioSel = document.getElementById('global-scenario-select');
+  if (globalScenarioSel) {
+    globalScenarioSel.addEventListener('change', (e) => {
+      syncScenarioSelectors(e.target.value);
+    });
+  }
+
+  const fcScenarioSel = document.getElementById('forecast-scenario-select');
+  if (fcScenarioSel) {
+    fcScenarioSel.addEventListener('change', (e) => {
+      syncScenarioSelectors(e.target.value);
+    });
+  }
+
+  // Initialize button labels according to default scenario
+  syncScenarioSelectors(HubState.selectedScenario || 1);
+
   // Run All Pipelines
   const btnRunAll = document.getElementById('btn-run-all');
   if (btnRunAll) {
@@ -833,18 +890,27 @@ function renderForecastSignal(signal) {
   }
 }
 
-async function loadForecast(assetId, forceRefresh = false) {
-  // If not forcing refresh and we already have a cached signal from startup, render immediately!
-  if (!forceRefresh && HubState.signalsCache[assetId]) {
+async function loadForecast(assetId, forceRefresh = false, scenario = null) {
+  const chosenScenario = scenario !== null ? parseInt(scenario) : (HubState.selectedScenario || 1);
+
+  // If not forcing refresh, scenario is 1, and we already have a cached signal from startup, render immediately!
+  if (!forceRefresh && chosenScenario === 1 && HubState.signalsCache[assetId]) {
     renderForecastSignal(HubState.signalsCache[assetId]);
     return;
   }
 
   const asciiDisplay = document.getElementById('ascii-card-display');
-  if (asciiDisplay) asciiDisplay.textContent = 'Triggering Native MATLAB Engine and generating 21-day analog trajectories...';
+  const scenarioNames = {
+    1: 'Scenario 1: Daily forecast update...',
+    2: 'Scenario 2: Full ensemble refinement, backtesting & forecast...',
+    3: 'Scenario 3: Full 63-model ensemble rebuild, parameter search & backtest...'
+  };
+  if (asciiDisplay) {
+    asciiDisplay.textContent = `Triggering Native MATLAB Engine (${scenarioNames[chosenScenario] || 'Processing...'})`;
+  }
 
   try {
-    const url = `/api/pipeline/run/${assetId}?force_refresh=${forceRefresh}`;
+    const url = `/api/pipeline/run/${assetId}?force_refresh=${forceRefresh || chosenScenario > 1}&scenario=${chosenScenario}`;
     const res = await fetch(url, { method: 'POST' });
     const data = await res.json();
 
@@ -857,11 +923,14 @@ async function loadForecast(assetId, forceRefresh = false) {
     updateHeaderStats();
     renderForecastSignal(signal);
     renderAssetsGrid();
-    showToast(`Forecast generated for ${assetId}!`);
+    if (chosenScenario > 1) {
+      loadCachedBacktest(assetId);
+    }
+    showToast(`Scenario ${chosenScenario} completed for ${assetId}!`);
   } catch (err) {
     console.error('Forecast failed:', err);
     if (asciiDisplay) asciiDisplay.textContent = `Error: ${err.message}`;
-    showToast(`Forecast failed for ${assetId}`, 'error');
+    showToast(`Forecast failed for ${assetId}: ${err.message}`, 'error');
   }
 }
 
@@ -1164,15 +1233,25 @@ async function dispatchDiscord(assetId) {
 
 // --- Run All Forecasts in Batch ---
 async function runAllForecasts() {
+  const scenario = HubState.selectedScenario || parseInt(document.getElementById('global-scenario-select')?.value || '1');
   const btn = document.getElementById('btn-run-all');
+  const btnLabel = document.getElementById('btn-run-all-label');
+  const originalText = btnLabel ? btnLabel.textContent : 'Run All Forecasts';
+
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner" style="width:14px;height:14px;margin:0 4px;"></span> Running...';
+    btn.innerHTML = `<span class="spinner" style="width:14px;height:14px;margin:0 4px;"></span> Running (Scen ${scenario})...`;
   }
-  showToast('Starting batch forecast across all assets...');
+
+  const toastMsgs = {
+    1: 'Starting daily forecast update across all assets...',
+    2: 'Starting ensemble refinement & backtesting across all assets...',
+    3: 'Starting full 63-model ensemble rebuild across all assets (may take 2-3 min)...'
+  };
+  showToast(toastMsgs[scenario] || 'Starting batch execution...');
 
   try {
-    const res = await fetch('/api/pipeline/run-all', { method: 'POST' });
+    const res = await fetch(`/api/pipeline/run-all?scenario=${scenario}&force_refresh=${scenario > 1}`, { method: 'POST' });
     const data = await res.json();
     if (data.success && data.signals) {
       data.signals.forEach(sig => {
@@ -1182,14 +1261,19 @@ async function runAllForecasts() {
       });
       renderAssetsGrid();
       updateHeaderStats();
-      showToast(`Completed batch forecasts for ${data.signals.length} assets!`);
+      if (scenario > 1 && HubState.selectedAsset) {
+        loadCachedBacktest(HubState.selectedAsset);
+      }
+      showToast(`Completed Scenario ${scenario} across ${data.signals.length} assets!`);
+    } else {
+      throw new Error(data.detail || 'Execution failed');
     }
   } catch (err) {
-    showToast('Batch execution encountered an issue', 'error');
+    showToast(`Batch execution encountered an issue: ${err.message}`, 'error');
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '<span class="btn-icon">▶</span> Run All Forecasts';
+      btn.innerHTML = `<span class="btn-icon">▶</span> <span id="btn-run-all-label">${originalText}</span>`;
     }
   }
 }

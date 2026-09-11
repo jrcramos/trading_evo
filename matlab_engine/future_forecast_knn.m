@@ -205,7 +205,11 @@ fprintf('Starting recursive %d-day forecasting for %d iterations...\n', forecast
 
 for f = 1:num_forecasts
     % Rebuild features with current expanding prices (including appended forecasts)
-    [X_current_raw, ~, current_vol_live, ~, ~, ~, ~] = make_inputs(current_prices);
+    if f == 1 && exist('data', 'var') && istable(data)
+        [X_current_raw, ~, current_vol_live, ~, ~, ~, ~] = make_inputs(data);
+    else
+        [X_current_raw, ~, current_vol_live, ~, ~, ~, ~] = make_inputs(current_prices);
+    end
     
     % Dynamically classify current volatility regime for the forecast step
     current_regime = 0;

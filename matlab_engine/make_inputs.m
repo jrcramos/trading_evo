@@ -30,8 +30,34 @@ if istable(prices)
     end
 else
     % Backward compatibility with double vector
-    % Check if we can dynamically load the CSV to reconstruct OHLCV
-    csv_file = [cd '\data\' 'BTCUSDT_1d.csv'];
+    % Check if we can dynamically load the CSV to reconstruct OHLCV and dates
+    target_asset = '';
+    try
+        if exist('asset_name', 'var') && ~isempty(asset_name)
+            target_asset = asset_name;
+        elseif evalin('caller', 'exist(''asset_name'', ''var'')')
+            target_asset = evalin('caller', 'asset_name');
+        elseif evalin('base', 'exist(''asset_name'', ''var'')')
+            target_asset = evalin('base', 'asset_name');
+        end
+    catch
+    end
+    
+    csv_file = '';
+    if ~isempty(target_asset)
+        cand_f1 = fullfile('data', [target_asset '_1d.csv']);
+        cand_f2 = fullfile(cd, 'data', [target_asset '_1d.csv']);
+        if exist(cand_f1, 'file'), csv_file = cand_f1;
+        elseif exist(cand_f2, 'file'), csv_file = cand_f2;
+        end
+    end
+    if isempty(csv_file)
+        cand_btc = fullfile('data', 'BTCUSDT_1d.csv');
+        if exist(cand_btc, 'file'), csv_file = cand_btc;
+        else, csv_file = fullfile(cd, 'data', 'BTCUSDT_1d.csv');
+        end
+    end
+
     if exist(csv_file, 'file')
         try
             opts = detectImportOptions(csv_file);
@@ -51,6 +77,32 @@ else
             highs(1:use_len) = hist_data.High(1:use_len);
             lows(1:use_len) = hist_data.Low(1:use_len);
             volumes(1:use_len) = hist_data.Volume(1:use_len);
+            
+            % Extract dates if present
+            raw_d = [];
+            if ismember('Date', hist_data.Properties.VariableNames)
+                raw_d = string(hist_data.Date);
+            elseif ismember('OpenTime', hist_data.Properties.VariableNames)
+                raw_d = string(hist_data.OpenTime);
+            end
+            if ~isempty(raw_d)
+                try
+                    d_parsed = datetime(extractBefore(raw_d, 11), 'InputFormat', 'yyyy-MM-dd');
+                catch
+                    try
+                        d_parsed = datetime(raw_d);
+                    catch
+                        d_parsed = [];
+                    end
+                end
+                if ~isempty(d_parsed) && length(d_parsed) >= use_len
+                    asset_dates = d_parsed(1:use_len);
+                    if N_curr > use_len
+                        extra_days = (1:(N_curr - use_len))';
+                        asset_dates = [asset_dates; asset_dates(end) + caldays(extra_days)];
+                    end
+                end
+            end
             
             % Handle any appended forecast elements (t > N_hist)
             if N_curr > N_hist

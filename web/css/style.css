@@ -1189,10 +1189,10 @@ body {
 }
 
 /* Utilities */
-.text-emerald { color: var(--emerald) !important; }
-.text-rose { color: var(--crimson) !important; }
-.text-indigo { color: var(--indigo) !important; }
-.text-amber { color: var(--amber) !important; }
+.text-emerald { color: var(--emerald) !important; font-weight: 700 !important; }
+.text-rose { color: var(--crimson) !important; font-weight: 700 !important; }
+.text-indigo { color: var(--indigo) !important; font-weight: 700 !important; }
+.text-amber { color: var(--amber) !important; font-weight: 700 !important; }
 .text-slate { color: var(--slate) !important; }
 .text-center { text-align: center; }
 
@@ -2146,22 +2146,83 @@ html[data-theme="studio-white"] .hub-header {
   border-bottom: 1px solid #E2E8F0 !important;
 }
 
-/* Deep Black Headings & Primary Values */
+/* Deep Black Headings & Primary Values (Excludes Semantic Directional & Accuracy Colors) */
 html[data-theme="studio-white"] .brand-text h1,
 html[data-theme="studio-white"] .toolbar-title h2,
 html[data-theme="studio-white"] .panel-header h3,
 html[data-theme="studio-white"] .modal-header h3,
 html[data-theme="studio-white"] .asset-title-group h3,
-html[data-theme="studio-white"] .stat-value,
 html[data-theme="studio-white"] .asset-price,
-html[data-theme="studio-white"] .data-table td,
 html[data-theme="studio-white"] .ticker-price,
 html[data-theme="studio-white"] .ticker-sym,
-html[data-theme="studio-white"] .lvl-val,
-html[data-theme="studio-white"] .acc-value,
-html[data-theme="studio-white"] .exec-val,
-html[data-theme="studio-white"] strong {
+html[data-theme="studio-white"] .stat-value:not(.text-emerald):not(.text-rose):not(.text-indigo):not(.text-amber),
+html[data-theme="studio-white"] .data-table td:not(.text-emerald):not(.text-rose):not(.text-indigo):not(.text-amber),
+html[data-theme="studio-white"] .lvl-val:not(.text-emerald):not(.text-rose),
+html[data-theme="studio-white"] .acc-value:not(.text-emerald):not(.text-rose):not(.text-amber),
+html[data-theme="studio-white"] .exec-val:not(.text-emerald):not(.text-rose):not(.text-indigo):not(.text-amber),
+html[data-theme="studio-white"] strong:not(.text-emerald):not(.text-rose):not(.text-indigo):not(.text-amber) {
   color: #000000 !important;
+}
+
+/* Bold Semantic Trading Performance Colors (Green Win-Rate, Emerald Accuracy, Crimson Drawdown) */
+html[data-theme="studio-white"] .text-emerald,
+html[data-theme="studio-white"] strong.text-emerald,
+html[data-theme="studio-white"] span.text-emerald,
+html[data-theme="studio-white"] .stat-value.text-emerald,
+html[data-theme="studio-white"] .acc-value.text-emerald,
+html[data-theme="studio-white"] .exec-val.text-emerald,
+html[data-theme="studio-white"] .lvl-val.text-emerald,
+html[data-theme="studio-white"] .conf-val.text-emerald,
+html[data-theme="studio-white"] .asset-change.text-emerald {
+  color: #059669 !important;
+  font-weight: 800 !important;
+}
+
+html[data-theme="studio-white"] .text-rose,
+html[data-theme="studio-white"] strong.text-rose,
+html[data-theme="studio-white"] span.text-rose,
+html[data-theme="studio-white"] .stat-value.text-rose,
+html[data-theme="studio-white"] .acc-value.text-rose,
+html[data-theme="studio-white"] .exec-val.text-rose,
+html[data-theme="studio-white"] .lvl-val.text-rose,
+html[data-theme="studio-white"] .conf-val.text-rose,
+html[data-theme="studio-white"] .asset-change.text-rose {
+  color: #E11D48 !important;
+  font-weight: 800 !important;
+}
+
+html[data-theme="studio-white"] .text-indigo,
+html[data-theme="studio-white"] strong.text-indigo,
+html[data-theme="studio-white"] span.text-indigo,
+html[data-theme="studio-white"] .stat-value.text-indigo,
+html[data-theme="studio-white"] .acc-value.text-indigo,
+html[data-theme="studio-white"] .exec-val.text-indigo {
+  color: #0284C7 !important;
+  font-weight: 800 !important;
+}
+
+html[data-theme="studio-white"] .text-amber,
+html[data-theme="studio-white"] strong.text-amber,
+html[data-theme="studio-white"] span.text-amber,
+html[data-theme="studio-white"] .stat-value.text-amber,
+html[data-theme="studio-white"] .acc-value.text-amber,
+html[data-theme="studio-white"] .exec-val.text-amber {
+  color: #D97706 !important;
+  font-weight: 800 !important;
+}
+
+html[data-theme="studio-white"] .badge-long {
+  background: rgba(5, 150, 105, 0.12) !important;
+  color: #059669 !important;
+  border: 1px solid rgba(5, 150, 105, 0.3) !important;
+  font-weight: 800 !important;
+}
+
+html[data-theme="studio-white"] .badge-short {
+  background: rgba(225, 29, 72, 0.12) !important;
+  color: #E11D48 !important;
+  border: 1px solid rgba(225, 29, 72, 0.3) !important;
+  font-weight: 800 !important;
 }
 
 /* Crisp Dark Slate for Labels, Subtitles, and Descriptors (No Pale Grey) */

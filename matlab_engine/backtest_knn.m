@@ -288,6 +288,9 @@ for i = 1:num_samples
                 active_weights(active_models_mask) = 1 / sum(active_models_mask);
             end
             
+            all_paths_returns_pooled = [];
+            all_paths_weights_pooled = [];
+            
             for mi = 1:num_models
                 if ~active_models_mask(mi), continue; end
                 
@@ -356,12 +359,24 @@ for i = 1:num_samples
                     scaled_past_Y(j, :) = Y_traj(neigh_idx, :) * vol_scale;
                 end
                 
+                all_paths_returns_pooled = [all_paths_returns_pooled; scaled_past_Y];
+                all_paths_weights_pooled = [all_paths_weights_pooled; active_weights(mi) * weights];
+                
                 Y_pred_models(mi, :) = sum(weights .* scaled_past_Y, 1);
                 model_dirs(mi) = sign(sum(Y_pred_models(mi, :)));
             end
             
             % Weighted average predicted trajectory
             Y_pred_traj(i, :) = sum(active_weights .* Y_pred_models, 1);
+            
+            % Intra-neighbor analog coherence
+            if ~isempty(all_paths_returns_pooled)
+                path_endpoints = sum(all_paths_returns_pooled, 2);
+                norm_w = all_paths_weights_pooled / (sum(all_paths_weights_pooled) + 1e-8);
+                analog_coherence = abs(sum(norm_w .* sign(path_endpoints)));
+            else
+                analog_coherence = 1.0;
+            end
             
             % Weighted voting
             v_sum = sum(active_weights .* model_dirs);
@@ -375,13 +390,17 @@ for i = 1:num_samples
                 Y_pred_raw_vote_dirs(i) = sign(sum(Y_pred_traj(i, :)));
             end
             
-            % Phase 9b: Selective Trading Confidence calculation
+            % Phase 9b: Selective Trading Confidence & Coherence calculation
             abstention_threshold = 0.0;
+            coherence_threshold = 0.0;
             conf_type = 1;
             if has_regime_info && current_regime > 0
                 abstention_threshold = regime_ensemble_results.abstention_thresholds(current_regime);
                 if isfield(regime_ensemble_results, 'regime_best_conf_types')
                     conf_type = regime_ensemble_results.regime_best_conf_types(current_regime);
+                end
+                if isfield(regime_ensemble_results, 'coherence_thresholds')
+                    coherence_threshold = regime_ensemble_results.coherence_thresholds(current_regime);
                 end
             end
             
@@ -406,7 +425,7 @@ for i = 1:num_samples
             end
             
             % Selective Trading Decision
-            if confidence < abstention_threshold
+            if confidence < abstention_threshold || analog_coherence < coherence_threshold
                 Y_pred_vote_dirs(i) = 0; % Abstain
             else
                 Y_pred_vote_dirs(i) = Y_pred_raw_vote_dirs(i);

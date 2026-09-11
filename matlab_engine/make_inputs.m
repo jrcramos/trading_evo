@@ -3,19 +3,46 @@ function [X, Y, current_volatility, current_prices, actual_prices, target_return
 % Scale-Invariant State Space Transformation for Neural Network Training
 % =========================================================================
 
-if istable(prices)
-    % Extract columns from table
-    close_prices = prices.Close;
-    if ismember('Volume', prices.Properties.VariableNames), volumes = prices.Volume; else volumes = ones(size(close_prices)); end
-    if ismember('High', prices.Properties.VariableNames), highs = prices.High; else highs = close_prices; end
-    if ismember('Low', prices.Properties.VariableNames), lows = prices.Low; else lows = close_prices; end
-    if ismember('Open', prices.Properties.VariableNames), opens = prices.Open; else opens = close_prices; end
-    raw_d = [];
-    if ismember('Date', prices.Properties.VariableNames)
-        raw_d = string(prices.Date);
-    elseif ismember('OpenTime', prices.Properties.VariableNames)
-        raw_d = string(prices.OpenTime);
+% Detect target asset from caller or base workspace
+target_asset = '';
+try
+    if exist('asset_name', 'var') && ~isempty(asset_name)
+        target_asset = upper(char(asset_name));
+    elseif evalin('caller', 'exist(''asset_name'', ''var'')')
+        target_asset = upper(char(evalin('caller', 'asset_name')));
+    elseif evalin('base', 'exist(''asset_name'', ''var'')')
+        target_asset = upper(char(evalin('base', 'asset_name')));
     end
+catch
+end
+
+if istable(prices)
+    % Extract columns from table robustly
+    varnames = prices.Properties.VariableNames;
+    c_idx = find(strcmpi(varnames, 'Close'), 1);
+    if isempty(c_idx), c_idx = find(strcmpi(varnames, 'AdjClose') | strcmpi(varnames, 'Adj_Close'), 1); end
+    if ~isempty(c_idx), close_prices = prices{:, c_idx}; else, close_prices = prices{:, end}; end
+    if iscell(close_prices), close_prices = str2double(string(close_prices)); else, close_prices = double(close_prices); end
+    
+    v_idx = find(strcmpi(varnames, 'Volume'), 1);
+    if ~isempty(v_idx), volumes = prices{:, v_idx}; else, volumes = ones(size(close_prices)); end
+    if iscell(volumes), volumes = str2double(string(volumes)); else, volumes = double(volumes); end
+    
+    h_idx = find(strcmpi(varnames, 'High'), 1);
+    if ~isempty(h_idx), highs = prices{:, h_idx}; else, highs = close_prices; end
+    if iscell(highs), highs = str2double(string(highs)); else, highs = double(highs); end
+    
+    l_idx = find(strcmpi(varnames, 'Low'), 1);
+    if ~isempty(l_idx), lows = prices{:, l_idx}; else, lows = close_prices; end
+    if iscell(lows), lows = str2double(string(lows)); else, lows = double(lows); end
+    
+    o_idx = find(strcmpi(varnames, 'Open'), 1);
+    if ~isempty(o_idx), opens = prices{:, o_idx}; else, opens = close_prices; end
+    if iscell(opens), opens = str2double(string(opens)); else, opens = double(opens); end
+    
+    raw_d = [];
+    d_idx = find(strcmpi(varnames, 'Date') | strcmpi(varnames, 'OpenTime') | strcmpi(varnames, 'Time'), 1);
+    if ~isempty(d_idx), raw_d = string(prices{:, d_idx}); end
     asset_dates = [];
     if ~isempty(raw_d)
         try
@@ -31,18 +58,6 @@ if istable(prices)
 else
     % Backward compatibility with double vector
     % Check if we can dynamically load the CSV to reconstruct OHLCV and dates
-    target_asset = '';
-    try
-        if exist('asset_name', 'var') && ~isempty(asset_name)
-            target_asset = asset_name;
-        elseif evalin('caller', 'exist(''asset_name'', ''var'')')
-            target_asset = evalin('caller', 'asset_name');
-        elseif evalin('base', 'exist(''asset_name'', ''var'')')
-            target_asset = evalin('base', 'asset_name');
-        end
-    catch
-    end
-    
     csv_file = '';
     if ~isempty(target_asset)
         cand_f1 = fullfile('data', [target_asset '_1d.csv']);
@@ -134,7 +149,10 @@ else
     end
 end
 
-prices = close_prices;
+prices = double(close_prices);
+highs = double(highs);
+lows = double(lows);
+opens = double(opens);
 volumes = max(double(volumes), 1e-4);
 N = length(prices);
 
@@ -1184,9 +1202,9 @@ if exist(macro_file, 'file')
             use_len = min(N_p, n_m);
             raw_m_arr = table2array(macro_data(end-use_len+1 : end, 2:end));
             aligned_macro(end-use_len+1 : end, :) = raw_m_arr;
-            aligned_macro = fillmissing(aligned_macro, 'previous');
-            aligned_macro = fillmissing(aligned_macro, 'next');
         end
+        aligned_macro = fillmissing(aligned_macro, 'previous');
+        aligned_macro = fillmissing(aligned_macro, 'next');
         
         % 1. 10-Year Yield Features (^TNX)
         y10_idx = find(strcmp(macro_vars, 'TNX_10Y'), 1);
@@ -1261,6 +1279,66 @@ if exist(macro_file, 'file')
 end
 
 % =========================================================================
+% Phase 14: Scale-Invariant Cross-Asset Crypto Features (BTC Ingestion for MSTR)
+% =========================================================================
+btc_feats_all = [];
+if strcmp(target_asset, 'MSTR')
+    btc_file = fullfile(cd, 'data', 'BTCUSDT_1d.csv');
+    if ~exist(btc_file, 'file'), btc_file = fullfile('data', 'BTCUSDT_1d.csv'); end
+    if ~exist(btc_file, 'file'), btc_file = fullfile('data', 'BTC_1d.csv'); end
+    
+    if exist(btc_file, 'file')
+        try
+            btc_t = readtable(btc_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
+            if ismember('OpenTime', btc_t.Properties.VariableNames)
+                raw_bt = string(btc_t.OpenTime);
+            else
+                raw_bt = string(btc_t.Date);
+            end
+            try
+                btc_dates = datetime(raw_bt, 'InputFormat', 'dd-MMM-yyyy');
+            catch
+                try
+                    btc_dates = datetime(extractBefore(raw_bt, 11), 'InputFormat', 'yyyy-MM-dd');
+                catch
+                    btc_dates = datetime(raw_bt);
+                end
+            end
+            btc_close = btc_t.Close;
+            
+            N_p = length(prices);
+            aligned_btc = nan(N_p, 1);
+            if exist('asset_dates', 'var') && ~isempty(asset_dates) && length(asset_dates) >= N_p
+                b_idx = 1;
+                for t = 1:N_p
+                    target_d = asset_dates(t);
+                    while b_idx <= height(btc_t) && btc_dates(b_idx) <= target_d
+                        aligned_btc(t) = btc_close(b_idx);
+                        b_idx = b_idx + 1;
+                    end
+                end
+            else
+                use_len = min(N_p, height(btc_t));
+                aligned_btc(end-use_len+1 : end) = btc_close(end-use_len+1 : end);
+            end
+            aligned_btc = fillmissing(aligned_btc, 'previous');
+            aligned_btc = fillmissing(aligned_btc, 'next');
+            
+            btc_roc21 = [zeros(21, 1); log(max(aligned_btc(22:end), 1.0) ./ max(aligned_btc(1:end-21), 1.0))];
+            btc_roc55 = [zeros(55, 1); log(max(aligned_btc(56:end), 1.0) ./ max(aligned_btc(1:end-55), 1.0))];
+            btc_dist55 = (aligned_btc - movmean(aligned_btc, [54 0])) ./ (movmean(aligned_btc, [54 0]) + 1e-6);
+            
+            ratio_mstr_btc = prices ./ (aligned_btc + 1e-6);
+            ratio_roc21 = [zeros(21, 1); log(max(ratio_mstr_btc(22:end), 1e-6) ./ max(ratio_mstr_btc(1:end-21), 1e-6))];
+            
+            btc_feats_all = real([btc_roc21, btc_roc55, btc_dist55, ratio_roc21]);
+            feature_names = [feature_names, {'BTC_Cross_ROC_21', 'BTC_Cross_ROC_55', 'BTC_Cross_Dist_55', 'MSTR_to_BTC_Ratio_ROC_21'}];
+        catch
+        end
+    end
+end
+
+% =========================================================================
 % Step 7: Construct Final Training Matrices
 % =========================================================================
 
@@ -1318,6 +1396,9 @@ X_raw = [ema_dist_all(valid_idx, :), rsi_norm(valid_idx), macro_pos(valid_idx), 
 
 if ~isempty(macro_feats_all)
     X_raw = [X_raw, macro_feats_all(valid_idx, :)];
+end
+if ~isempty(btc_feats_all)
+    X_raw = [X_raw, btc_feats_all(valid_idx, :)];
 end
 
 % Causal expanding z-score starting from index 30 of sliced matrix

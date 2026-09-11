@@ -124,13 +124,19 @@ for f = 1:num_features
         if is_vol, continue; end
     end
     
-    % Asset-Selective Macro Gatekeeper (Rule: "Nothing that hurts it should be kept")
-    % On BTC, GOLD, and SP500, pure price action and internal liquidity are empirically superior
+    % Asset-Selective Feature Gatekeepers
+    % On BTC, ETH, GOLD, and SP500, pure price action and internal liquidity are empirically superior
     if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT') || ...
+       strcmp(asset_name, 'ETH') || strcmp(asset_name, 'ETHUSDT') || ...
        strcmp(asset_name, 'GOLD') || strcmp(asset_name, 'SP500') || strcmp(asset_name, '^GSPC')
         if startsWith(fn, 'Macro_')
             continue;
         end
+    end
+    
+    % Cross-Asset Bitcoin Gatekeeper (Only MSTR uses BTC cross-asset features)
+    if ~strcmp(asset_name, 'MSTR') && (startsWith(fn, 'BTC_Cross_') || startsWith(fn, 'MSTR_to_BTC_'))
+        continue;
     end
     
     col = real(X_raw(train_idx, f));

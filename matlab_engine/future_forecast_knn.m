@@ -356,6 +356,15 @@ for f = 1:num_forecasts
             pred_path_returns = sum(active_weights .* Y_pred_models, 1);
             all_paths_weights_pooled = all_paths_weights_pooled / sum(all_paths_weights_pooled);
             
+            % Intra-neighbor analog coherence (agreement among historical analog endpoints)
+            if ~isempty(all_paths_returns_pooled)
+                path_endpoints = sum(all_paths_returns_pooled, 2);
+                norm_w = all_paths_weights_pooled / (sum(all_paths_weights_pooled) + 1e-8);
+                analog_coherence = abs(sum(norm_w .* sign(path_endpoints)));
+            else
+                analog_coherence = 1.0;
+            end
+            
             % Generate bands using pooled paths
             all_paths_returns = all_paths_returns_pooled;
             
@@ -439,13 +448,17 @@ for f = 1:num_forecasts
         end
         v_sum = sum(active_weights .* model_dirs);
         
-        % Check for abstention threshold in the current regime
+        % Check for abstention and coherence thresholds in the current regime
         abstention_threshold = 0.0;
+        coherence_threshold = 0.0;
         conf_type = 1;  % Default to VoteMagnitude
         if has_regime_info && current_regime > 0
             abstention_threshold = regime_ensemble_results.abstention_thresholds(current_regime);
             if isfield(regime_ensemble_results, 'regime_best_conf_types')
                 conf_type = regime_ensemble_results.regime_best_conf_types(current_regime);
+            end
+            if isfield(regime_ensemble_results, 'coherence_thresholds')
+                coherence_threshold = regime_ensemble_results.coherence_thresholds(current_regime);
             end
         end
         
@@ -477,14 +490,14 @@ for f = 1:num_forecasts
         
         vote_consensus_pct = abs(v_sum) * 100;
         
-        if confidence < abstention_threshold
-            vote_dir_str = sprintf('ABSTAIN (Low %s Confidence: %.3f < Thresh: %.3f | Consensus: %.1f%%)', ...
-                conf_name, confidence, abstention_threshold, vote_consensus_pct);
+        if confidence < abstention_threshold || analog_coherence < coherence_threshold
+            vote_dir_str = sprintf('ABSTAIN (Low Conf: %.3f/%.3f | Coherence: %.1f%%/%.1f%%)', ...
+                confidence, abstention_threshold, analog_coherence*100, coherence_threshold*100);
         else
             if v_sum > 0
-                vote_dir_str = sprintf('UP (Consensus: %.1f%% | %s Conf: %.3f)', vote_consensus_pct, conf_name, confidence);
+                vote_dir_str = sprintf('UP (Consensus: %.1f%% | %s Conf: %.3f | Coherence: %.1f%%)', vote_consensus_pct, conf_name, confidence, analog_coherence*100);
             elseif v_sum < 0
-                vote_dir_str = sprintf('DOWN (Consensus: %.1f%% | %s Conf: %.3f)', vote_consensus_pct, conf_name, confidence);
+                vote_dir_str = sprintf('DOWN (Consensus: %.1f%% | %s Conf: %.3f | Coherence: %.1f%%)', vote_consensus_pct, conf_name, confidence, analog_coherence*100);
             else
                 vote_dir_str = 'NEUTRAL / TIE';
             end
@@ -642,6 +655,8 @@ if has_ensemble
     signal.conf_name = conf_name;
     signal.abstention_threshold = abstention_threshold;
     signal.current_regime = current_regime;
+    signal.analog_coherence = analog_coherence;
+    signal.coherence_threshold = coherence_threshold;
 else
     signal.num_models = 1;
     signal.num_active = 1;

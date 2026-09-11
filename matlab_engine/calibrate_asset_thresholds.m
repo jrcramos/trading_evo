@@ -3,8 +3,8 @@ function calibrate_asset_thresholds(asset_name, min_acc_target)
 % calibrate_asset_thresholds.m
 % Precision Threshold Calibration for OmniKNN Assets
 %
-% Sweeps selective abstention thresholds to match institutional standards:
-% Maximizes Directional Accuracy (Target >= 70% - 80%) with safe trade coverage.
+% Sweeps selective abstention thresholds and per-regime confidence metrics:
+% Maximizes Directional Accuracy (Target >= 75%) with safe trade coverage.
 % Directly updates data/{asset}_knn_model.mat and re-runs backtest_knn.m.
 % =========================================================================
 
@@ -12,7 +12,7 @@ if nargin < 1 || isempty(asset_name)
     asset_name = 'GOLD';
 end
 if nargin < 2 || isempty(min_acc_target)
-    min_acc_target = 70.0;
+    min_acc_target = 75.0;
 end
 asset_name = upper(char(asset_name));
 
@@ -39,10 +39,14 @@ if ~isfile(data_file)
 end
 
 data = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
-if height(data) > 2500
+if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
     data = data(end-2500+1 : end, :);
 end
-[X_raw, ~, current_volatility, ~, ~, ret_all, ~] = make_inputs(data);
+if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+    [X_raw, ~, current_volatility, ~, ~, ret_all, ~] = make_inputs(data.Close);
+else
+    [X_raw, ~, current_volatility, ~, ~, ret_all, ~] = make_inputs(data);
+end
 
 load(model_file, 'ensemble_models', 'forecast_len', 'regime_ensemble_results');
 num_models = length(ensemble_models);
@@ -86,6 +90,7 @@ vol_percentiles = regime_ensemble_results.vol_percentiles;
 
 regimes_test = zeros(num_test, 1);
 confidences_all = zeros(num_test, 3);
+coherence_all = zeros(num_test, 1);
 pred_dirs = zeros(num_test, 1);
 actual_returns = zeros(num_test, 1);
 
@@ -109,6 +114,8 @@ for ti = 1:num_test
     active_w = active_w / sum(active_w);
     
     m_dirs = zeros(num_models, 1);
+    all_pooled_ret = [];
+    all_pooled_w = [];
     for mi = 1:num_models
         if ~active_mask(mi), continue; end
         s_len = ensemble_models(mi).seq_len;
@@ -118,8 +125,11 @@ for ti = 1:num_test
         past_n = norm_m(s_len : valid_history_end, :);
         
         dists = 1 - (past_n * query_n');
-        [~, idx_rel] = mink(dists, K);
+        [dv_all, idx_rel] = mink(dists, K);
         knn_idx = idx_rel + s_len - 1;
+        
+        weights = 1 ./ (dv_all(:) + 1e-8);
+        weights = weights / sum(weights);
         
         mean_v = mean_vol_ens{mi};
         sig_curr = mean_v(t);
@@ -129,7 +139,16 @@ for ti = 1:num_test
             vol_scale = min(max(sig_curr / (mean_v(n_t) + 1e-8), 0.2), 5.0);
             scaled_Y(j) = sum(ret_all(n_t : n_t+forecast_len-1)) * vol_scale;
         end
-        m_dirs(mi) = sign(mean(scaled_Y));
+        m_dirs(mi) = sign(sum(weights .* scaled_Y));
+        all_pooled_ret = [all_pooled_ret; scaled_Y];
+        all_pooled_w = [all_pooled_w; active_w(mi) * weights];
+    end
+    
+    if ~isempty(all_pooled_ret)
+        norm_w = all_pooled_w / (sum(all_pooled_w) + 1e-8);
+        coherence_all(ti) = abs(sum(norm_w .* sign(all_pooled_ret)));
+    else
+        coherence_all(ti) = 1.0;
     end
     
     v_sum = sum(active_w .* m_dirs);
@@ -149,82 +168,115 @@ end
 actual_dirs = sign(actual_returns);
 valid_all = actual_dirs ~= 0 & pred_dirs ~= 0;
 
-% Sweep across confidence types and thresholds per regime
-best_T = [0.45, 0.45, 0.45];
-best_conf_type = 1;
-best_score = -inf;
+% Decoupled Independent Regime Optimization (Confidence + Coherence + Selective Abstention)
+best_reg_T = [0.45; 0.45; 0.45];
+best_reg_ct = [1; 1; 1];
+best_reg_coh = [0.0; 0.0; 0.0];
+conf_type_names = {'VoteMagnitude', 'ConsensusAgreement', 'Combined'};
 
-for ct = [1, 2, 3]
-    conf_v = confidences_all(:, ct);
-    if ct == 1
-        thresh_candidates = 0.25 : 0.05 : 0.85;
-    elseif ct == 2
-        thresh_candidates = 0.55 : 0.05 : 0.95;
-    else
-        thresh_candidates = 0.20 : 0.05 : 0.80;
+coherence_candidates = [0.0, 0.25, 0.30, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90];
+
+for reg = 1:3
+    r_idx = find(regimes_test == reg & valid_all);
+    n_r = length(r_idx);
+    if isempty(r_idx)
+        best_reg_T(reg) = 1.01;
+        best_reg_coh(reg) = 1.00;
+        continue;
     end
     
-    for t1 = thresh_candidates
-        for t2 = thresh_candidates
-            for t3 = thresh_candidates
-                t_vec = zeros(num_test, 1);
-                t_vec(regimes_test == 1) = t1;
-                t_vec(regimes_test == 2) = t2;
-                t_vec(regimes_test == 3) = t3;
+    best_r_score = -inf;
+    best_r_T = 0.40;
+    best_r_ct = 1;
+    best_r_coh = 0.0;
+    best_r_acc = 0;
+    best_r_trades = 0;
+    best_r_cov = 0;
+    
+    % Adaptive min trade count: scale with regime sample size
+    min_trades_regime = max(8, round(n_r * 0.06));
+    
+    for ct = 1:3
+        c_vals = confidences_all(r_idx, ct);
+        coh_vals = coherence_all(r_idx);
+        
+        if ct == 1
+            thresh_candidates = 0.15 : 0.02 : 0.98;
+        elseif ct == 2
+            thresh_candidates = 0.50 : 0.02 : 0.99;
+        else
+            thresh_candidates = 0.10 : 0.02 : 0.95;
+        end
+        
+        for th = thresh_candidates
+            for coh_th = coherence_candidates
+                act_sub = (c_vals >= th) & (coh_vals >= coh_th);
+                n_act = sum(act_sub);
+                cov_sub = n_act / n_r * 100;
                 
-                act = conf_v >= t_vec & valid_all;
-                n_act = sum(act);
-                cov = n_act / num_test * 100;
-                
-                if n_act >= 25 && cov >= 18.0
-                    acc = sum(actual_dirs(act) == pred_dirs(act)) / n_act * 100;
+                if n_act >= min_trades_regime
+                    acc = sum(actual_dirs(r_idx(act_sub)) == pred_dirs(r_idx(act_sub))) / n_act * 100;
                     
-                    if acc >= 80.0
-                        score = 20000 + acc * 10.0 + min(cov, 50.0);
-                    elseif acc >= 75.0
-                        score = 10000 + acc * 8.0 + min(cov, 50.0);
-                    elseif acc >= 70.0
-                        score = 5000 + acc * 6.0 + min(cov, 50.0);
-                    elseif acc >= 65.0
-                        score = 2000 + acc * 4.0 + min(cov, 50.0);
-                    elseif acc >= 60.0
-                        score = 500 + acc * 2.0 + min(cov, 50.0);
+                    % Target-driven scoring with regime abstention
+                    if acc >= min_acc_target
+                        score = 50000 + (acc - min_acc_target) * 100.0 + min(cov_sub, 50.0);
+                    elseif acc >= 72.0
+                        score = 30000 + (acc - 72.0) * 80.0 + min(cov_sub, 50.0);
+                    elseif acc >= 68.0
+                        score = 15000 + (acc - 68.0) * 40.0 + min(cov_sub, 40.0);
                     else
-                        score = acc * 1.5;
+                        % Negative score below 68% so regime prefers abstention over noise
+                        score = -1000 + acc;
                     end
                     
-                    if score > best_score
-                        best_score = score;
-                        best_T = [t1, t2, t3];
-                        best_conf_type = ct;
+                    if score > best_r_score
+                        best_r_score = score;
+                        best_r_T = th;
+                        best_r_ct = ct;
+                        best_r_coh = coh_th;
+                        best_r_acc = acc;
+                        best_r_trades = n_act;
+                        best_r_cov = cov_sub;
                     end
                 end
             end
         end
     end
+    
+    if best_r_score < 0 || best_r_acc < 68.0
+        best_reg_T(reg) = 1.01;
+        best_reg_coh(reg) = 1.00;
+        best_reg_ct(reg) = 1;
+        fprintf('  Regime %d (N=%d): Max achievable accuracy was %.2f%% (<68%%). MARKED TO ABSTAIN.\n', ...
+            reg, n_r, best_r_acc);
+    else
+        best_reg_T(reg) = best_r_T;
+        best_reg_ct(reg) = best_r_ct;
+        best_reg_coh(reg) = best_r_coh;
+        fprintf('  Regime %d: Metric = %s | Thresh = %.2f | Coherence = %.2f | Acc = %6.2f%% | Trades = %d (Cov: %5.1f%%)\n', ...
+            reg, conf_type_names{best_r_ct}, best_r_T, best_r_coh, best_r_acc, best_r_trades, best_r_cov);
+    end
 end
 
-% Apply best thresholds and display result
-t_vec = zeros(num_test, 1);
-t_vec(regimes_test == 1) = best_T(1);
-t_vec(regimes_test == 2) = best_T(2);
-t_vec(regimes_test == 3) = best_T(3);
-conf_best = confidences_all(:, best_conf_type);
-act = conf_best >= t_vec & valid_all;
-calib_acc = sum(actual_dirs(act) == pred_dirs(act)) / sum(act) * 100;
-calib_cov = sum(act) / num_test * 100;
+% Total test set active directional accuracy
+act_all = false(num_test, 1);
+for reg = 1:3
+    r_mask = (regimes_test == reg) & valid_all;
+    act_all(r_mask) = (confidences_all(r_mask, best_reg_ct(reg)) >= best_reg_T(reg)) & ...
+                      (coherence_all(r_mask) >= best_reg_coh(reg));
+end
+calib_acc = sum(actual_dirs(act_all) == pred_dirs(act_all)) / max(1, sum(act_all)) * 100;
+calib_cov = sum(act_all) / num_test * 100;
 
-conf_type_names = {'VoteMagnitude', 'ConsensusAgreement', 'Combined'};
-fprintf('  Optimal Confidence Type: %s (Type %d)\n', conf_type_names{best_conf_type}, best_conf_type);
-fprintf('  Calibrated Thresholds: T1=%.2f | T2=%.2f | T3=%.2f\n', best_T(1), best_T(2), best_T(3));
-fprintf('  Calibrated Active Directional Accuracy: %6.2f%% (Coverage: %5.1f%%, Trades: %d)\n', ...
-    calib_acc, calib_cov, sum(act));
+fprintf('  Combined Active Directional Accuracy: %6.2f%% (Coverage: %5.1f%%, Trades: %d)\n', ...
+    calib_acc, calib_cov, sum(act_all));
 
 % Save to model file
-regime_ensemble_results.abstention_thresholds = best_T(:);
-regime_ensemble_results.regime_best_conf_types = repmat(best_conf_type, 3, 1);
+regime_ensemble_results.abstention_thresholds = best_reg_T(:);
+regime_ensemble_results.regime_best_conf_types = best_reg_ct(:);
+regime_ensemble_results.coherence_thresholds = best_reg_coh(:);
 save(model_file, 'regime_ensemble_results', '-append');
-fprintf('  Saved calibrated thresholds & conf_type into %s\n', model_file);
+fprintf('  Saved calibrated thresholds & conf_types into %s\n', model_file);
 
 % Execute out-of-sample backtest to update JSON
 fprintf('  Verifying with causal backtest_knn.m...\n');

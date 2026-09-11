@@ -54,6 +54,14 @@ v_sum       = signal.v_sum;
 confidence  = signal.confidence;
 conf_name   = signal.conf_name;
 threshold   = signal.abstention_threshold;
+analog_coherence = 1.0;
+if isfield(signal, 'analog_coherence') && ~isempty(signal.analog_coherence)
+    analog_coherence = signal.analog_coherence;
+end
+coherence_threshold = 0.0;
+if isfield(signal, 'coherence_threshold') && ~isempty(signal.coherence_threshold)
+    coherence_threshold = signal.coherence_threshold;
+end
 regime      = signal.current_regime;
 num_models  = signal.num_models;
 num_active  = signal.num_active;
@@ -171,7 +179,7 @@ max_path_p50     = max(path_p50_returns);
 % =========================================================================
 % Determine Trade Direction
 % =========================================================================
-if confidence < threshold
+if confidence < threshold || analog_coherence < coherence_threshold
     direction = 0;       % ABSTAIN
     dir_str   = 'ABSTAIN';
     dir_icon  = '⊘';

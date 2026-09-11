@@ -134,7 +134,7 @@ class OmniKNNPipeline:
         df: Optional[pd.DataFrame] = None,
         lookback: int = 28,
         forecast_len: int = 21,
-        n_top: int = 5,
+        n_top: int = 10,
     ) -> List[Dict[str, Any]]:
         """
         Calculates genuine top historical analogs using Spearman Rank Correlation
@@ -350,7 +350,7 @@ class OmniKNNPipeline:
                 if s.get("primary_analogs")
                 and isinstance(s.get("primary_analogs"), list)
                 and not any("Top Analog" in str(a.get("date", "")) for a in s.get("primary_analogs"))
-                else self.compute_spearman_analogs(asset_id, df=df)
+                else self.compute_spearman_analogs(asset_id, df=df, n_top=10)
             ),
             "historical_accuracy": accuracy_info,
             "discord_dispatched": False,

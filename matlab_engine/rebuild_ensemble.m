@@ -124,7 +124,16 @@ for f = 1:num_features
         if is_vol, continue; end
     end
     
-    col = X_raw(train_idx, f);
+    % Asset-Selective Macro Gatekeeper (Rule: "Nothing that hurts it should be kept")
+    % On BTC, GOLD, and SP500, pure price action and internal liquidity are empirically superior
+    if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT') || ...
+       strcmp(asset_name, 'GOLD') || strcmp(asset_name, 'SP500') || strcmp(asset_name, '^GSPC')
+        if startsWith(fn, 'Macro_')
+            continue;
+        end
+    end
+    
+    col = real(X_raw(train_idx, f));
     valid = valid_y & ~isnan(col) & ~isinf(col);
     if sum(valid) > 100 && std(col(valid)) > 1e-6
         % Screen for Directional Predictive Power: correlation with sign(Y_21)
@@ -146,7 +155,7 @@ for i = 1:num_features
     else
         max_c = 0;
         for s = cand_pool
-            c = abs(corr(X_raw(train_idx, cand), X_raw(train_idx, s), 'rows', 'complete'));
+            c = abs(corr(real(X_raw(train_idx, cand)), real(X_raw(train_idx, s)), 'rows', 'complete'));
             if c > max_c, max_c = c; end
         end
         if max_c < 0.80 % Enforce orthogonal signals

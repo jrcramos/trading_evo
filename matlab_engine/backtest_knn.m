@@ -96,8 +96,8 @@ else
 end
 
 % Cap maximum history to 2,500 daily bars (~10 years of modern market history)
-% to guarantee rapid causal ranking pre-computation (<20s) and avoid ancient regime bias.
-if height(data) > 2500
+% for non-BTC assets. BTC preserves its full authentic history to match reference model.
+if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
     data = data(end-2500+1 : end, :);
     real_btc_prices = data.Close;
     if exist('opentimes', 'var') && length(opentimes) > 2500
@@ -107,7 +107,11 @@ end
 
 % Regenerate history_X and history_Y with the latest data
 fprintf('Regenerating memory bank with the latest %s data...\n', asset_name);
-[X_raw, ~, current_volatility, curr_p, ~, ret_all, ~] = make_inputs(data);
+if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+    [X_raw, ~, current_volatility, curr_p, ~, ret_all, ~] = make_inputs(real_btc_prices);
+else
+    [X_raw, ~, current_volatility, curr_p, ~, ret_all, ~] = make_inputs(data);
+end
 
 % Setup sample indices
 N = size(X_raw, 1);

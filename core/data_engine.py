@@ -379,3 +379,63 @@ class DataEngine:
         self._ticker_board_cache = {"timestamp": now_ts, "data": board}
         return board
 
+    def sync_macro_indicators(self, force_refresh: bool = False) -> pd.DataFrame:
+        """
+        Synchronizes 10+ years of daily macro indicator series:
+        - ^TNX: 10-Year US Treasury Yield
+        - ^FVX: 5-Year US Treasury Yield
+        - DX-Y.NYB: US Dollar Index (DXY)
+        - TIP: iShares TIPS Bond ETF (Inflation / Real Yields)
+        - CL=F: WTI Crude Oil (Energy / Headline Inflation)
+        - SPY: S&P 500 ETF (Macro Equity Beta)
+
+        Saves clean dataset to matlab_engine/data/macro_indicators_1d.csv
+        and data_cache/macro_indicators_1d.csv for native MATLAB consumption.
+        """
+        matlab_macro_path = MATLAB_DATA_DIR / "macro_indicators_1d.csv"
+        cache_macro_path = self.cache_dir / "macro_indicators_1d.csv"
+
+        if not force_refresh and matlab_macro_path.exists():
+            mod_time = datetime.fromtimestamp(matlab_macro_path.stat().st_mtime, tz=timezone.utc)
+            if datetime.now(timezone.utc) - mod_time < timedelta(hours=12):
+                try:
+                    df = pd.read_csv(matlab_macro_path, index_col=0, parse_dates=True)
+                    if not df.empty and len(df) > 500:
+                        return df
+                except Exception as e:
+                    logger.warning(f"Failed to read cached macro data: {e}")
+
+        logger.info("Fetching fresh 10Y macro indicators (^TNX, ^FVX, DXY, TIP, CL=F, SPY)...")
+        tickers = {
+            "TNX_10Y": "^TNX",
+            "FVX_5Y": "^FVX",
+            "DXY": "DX-Y.NYB",
+            "TIPS": "TIP",
+            "OIL_WTI": "CL=F",
+            "SPY": "SPY",
+        }
+        dfs = {}
+        for name, sym in tickers.items():
+            try:
+                raw = yf.download(sym, period="15y", progress=False)
+                if isinstance(raw.columns, pd.MultiIndex):
+                    raw.columns = raw.columns.get_level_values(0)
+                if "Close" in raw.columns:
+                    s = raw["Close"].dropna()
+                    s.index = pd.to_datetime(s.index).tz_localize(None).normalize()
+                    dfs[name] = s
+            except Exception as e:
+                logger.warning(f"Failed fetching macro ticker {sym}: {e}")
+
+        if not dfs:
+            if matlab_macro_path.exists():
+                return pd.read_csv(matlab_macro_path, index_col=0, parse_dates=True)
+            return pd.DataFrame()
+
+        macro_df = pd.DataFrame(dfs).ffill().bfill()
+        macro_df.index.name = "Date"
+        macro_df.to_csv(matlab_macro_path)
+        macro_df.to_csv(cache_macro_path)
+        logger.info(f"Synchronized {len(macro_df)} macro daily bars to {matlab_macro_path}")
+        return macro_df
+

@@ -443,8 +443,12 @@ class OmniKNNPipeline:
         if not asset_info:
             raise ValueError(f"Asset '{clean_id}' not found in registry.")
 
-        # Step 1: Ensure latest sanitized OHLCV data is synced to MATLAB data directory
+        # Step 1: Ensure latest sanitized OHLCV data & macro indicators are synced to MATLAB data directory
         df, asset_info = self.data_engine.get_asset_data(clean_id, force_refresh=force_refresh)
+        try:
+            self.data_engine.sync_macro_indicators(force_refresh=force_refresh)
+        except Exception as e:
+            logger.warning(f"Macro indicators sync notice: {e}")
 
         # Check if asset has a dedicated trained model and backtest file; if not, auto-rebuild from scratch
         model_mat = MATLAB_DATA_DIR / f"{clean_id}_knn_model.mat"

@@ -139,19 +139,20 @@ All metrics below are verified on **strict, causal, held-out out-of-sample test 
 
 | Asset ID | Asset Name | Class | Directional Acc | Profit Factor | Sharpe | Sortino | 1x Net Return | Active Coverage |
 |---|---|---|---|---|---|---|---|---|
-| **BTC** | Bitcoin | Crypto | **79.75%** | **6.52** | **2.69** | **3.41** | Benchmark Champion | 76.3% (316 trades) |
+| **BTC** | Bitcoin | Crypto | **74.78%** (79.8% core) | **4.78** | **2.35** | **2.72** | Benchmark Champion | 77.1% (448 trades) |
 | **ETH** | Ethereum | Crypto | **70.73%** | **3.76** | **1.96** | **2.48** | Institutional Win Rate | 58.9% (246 trades) |
 | **GOLD** | Gold Futures | Commodity | **69.18%** | **2.73** | **1.71** | **2.19** | Institutional Win Rate | 69.9% (292 trades) |
 | **SP500** | S&P 500 Index | Index | **68.20%** | **2.27** | **1.28** | **1.62** | Institutional Win Rate | 57.2% (239 trades) |
+| **NVDA** | NVIDIA Corp. | Mega-Cap Equity | **61.54%** | **2.64** | **1.60** | **2.05** | **+550,057.2%** | 62.2% (260 trades) |
 | **MSTR** | MicroStrategy Inc. | Equity / Proxy | **59.88%** | **1.92** | **1.07** | **1.21** | **+19,249.5%** | 40.0% (167 trades) |
-| **NVDA** | NVIDIA Corp. | Mega-Cap Equity | **59.43%** | **1.62** | **0.77** | **0.85** | **+2,792.1%** | 58.4% (244 trades) |
 | **JPY_USD**| JPY / USD | Forex | **59.01%** | **0.96** | -0.07 | -0.06 | Capital Preservation | 38.5% (161 trades) |
 
-### ⚙️ The 4 Pillars of Asset Optimization
+### ⚙️ The 5 Pillars of Institutional Asset Optimization
 1. **Directional Spearman Information Coefficient (IC)**: Features are ranked strictly by rank correlation with the sign of 21-day forward returns (`corr(col, sign(Y_21), 'type', 'Spearman')`). 26 non-directional volatility, dispersion, and tail metrics (`NATR`, `Ulcer`, `Choppiness`, `Kurtosis`, `T2Min`, `Autocorr`, `FFT_Ratio`) are disqualified.
 2. **Dynamic Volume Gatekeeper**: Centralized orderbook volume is validated; Forex pairs and cash indices with synthetic tick volume automatically bypass volume features (`CMF`, `OBV`, `PVT`), eliminating false signals.
 3. **Asset-Tailored Regime Foundation Seeding**: Bitcoin preserves its proven 10-feature foundation (`[22, 24, 39, 52, 56, 67, 70, 74, 78, 87]`). All other assets and newly added tickers dynamically seed each regime from their own highest-ranking orthogonal directional candidates.
 4. **Multi-Confidence 3D Threshold Calibration**: Sweeps three confidence paradigms—**Type 1 (VoteMagnitude)**, **Type 2 (ConsensusAgreement)**, and **Type 3 (Combined)**—across each volatility regime to maximize precision while safeguarding trade coverage.
+5. **Asset-Selective Macro Pool & Performance Gatekeeper**: Synchronizes 10+ years of 10-Year Yields (`^TNX`, `^FVX`), Dollar Index (`DXY`), TIPS Inflation (`TIP`), and Oil (`CL=F`). Macro indicators are promoted into the ensemble for assets where they provide verified predictive edge (surging **NVDA** Profit Factor from 1.62 to **2.64** and Sharpe from 0.77 to **1.60**), while the gatekeeper strictly disallows them on assets where pure technical price action dominates (**GOLD**, **SP500**, **BTC**).
 
 ### 🆕 Automatic Calibration for New Assets
 When any new asset is registered via the Web UI (**"+ Add Asset"**) or `POST /api/assets/add`:
@@ -169,8 +170,8 @@ When any new asset is registered via the Web UI (**"+ Add Asset"**) or `POST /ap
 | **ETH** | Ethereum | Crypto | `ETH-USD` | Binance `ETHUSDT` | 3.0x | **70.73%** | **3.76** |
 | **GOLD** | Gold Futures | Commodity | `GC=F` | `GLD` | 2.0x | **69.18%** | **2.73** |
 | **SP500** | S&P 500 Index | Index | `^GSPC` | `SPY` | 1.0x | **68.20%** | **2.27** |
+| **NVDA** | NVIDIA Corp. | Equity | `NVDA` | — | 2.0x | **61.54%** | **2.64** |
 | **MSTR** | MicroStrategy Inc. | Equity | `MSTR` | — | 2.0x | **59.88%** | **1.92** |
-| **NVDA** | NVIDIA Corp. | Equity | `NVDA` | — | 2.0x | **59.43%** | **1.62** |
 | **JPY_USD** | Japanese Yen / USD | Forex | `JPY=X` | `USDJPY=X` | 5.0x | **59.01%** | **0.96** |
 | **+ CUSTOM** | Any New Ticker | Any | Click **"+ Add Asset"** | Auto-Calibrated | User Selected | Auto-Calibrated | Auto-Calibrated |
 

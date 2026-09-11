@@ -10,6 +10,24 @@ if istable(prices)
     if ismember('High', prices.Properties.VariableNames), highs = prices.High; else highs = close_prices; end
     if ismember('Low', prices.Properties.VariableNames), lows = prices.Low; else lows = close_prices; end
     if ismember('Open', prices.Properties.VariableNames), opens = prices.Open; else opens = close_prices; end
+    raw_d = [];
+    if ismember('Date', prices.Properties.VariableNames)
+        raw_d = string(prices.Date);
+    elseif ismember('OpenTime', prices.Properties.VariableNames)
+        raw_d = string(prices.OpenTime);
+    end
+    asset_dates = [];
+    if ~isempty(raw_d)
+        try
+            asset_dates = datetime(extractBefore(raw_d, 11), 'InputFormat', 'yyyy-MM-dd');
+        catch
+            try
+                asset_dates = datetime(raw_d);
+            catch
+                asset_dates = [];
+            end
+        end
+    end
 else
     % Backward compatibility with double vector
     % Check if we can dynamically load the CSV to reconstruct OHLCV
@@ -1076,6 +1094,119 @@ ad_ema10 = calc_ema(ad_line, 10);
 chaikin_osc_norm = (ad_ema3 - ad_ema10) ./ (vol_sma_21 + 1e-8);
 feature_names{end+1} = 'Chaikin_Osc_Norm';
 
+% =========================================================================
+% Phase 13: Scale-Invariant Macro Features (Yields, Curve, DXY, TIPS, Oil)
+% =========================================================================
+macro_feats_all = [];
+macro_file = fullfile(cd, 'data', 'macro_indicators_1d.csv');
+if ~exist(macro_file, 'file')
+    macro_file = fullfile('data', 'macro_indicators_1d.csv');
+end
+
+if exist(macro_file, 'file')
+    try
+        macro_data = readtable(macro_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
+        raw_md = string(macro_data{:, 1});
+        macro_dates = datetime(extractBefore(raw_md, 11), 'InputFormat', 'yyyy-MM-dd');
+        macro_vars = macro_data.Properties.VariableNames(2:end);
+        
+        N_p = length(prices);
+        aligned_macro = nan(N_p, numel(macro_vars));
+        
+        if exist('asset_dates', 'var') && ~isempty(asset_dates) && length(asset_dates) >= N_p
+            last_known = nan(1, numel(macro_vars));
+            m_idx = 1;
+            for t = 1:N_p
+                target_d = asset_dates(t);
+                while m_idx <= height(macro_data) && macro_dates(m_idx) <= target_d
+                    row_vals = table2array(macro_data(m_idx, 2:end));
+                    valid_m = ~isnan(row_vals);
+                    last_known(valid_m) = row_vals(valid_m);
+                    m_idx = m_idx + 1;
+                end
+                aligned_macro(t, :) = last_known;
+            end
+        else
+            % Robust fallback for double vector inputs without explicit date column
+            n_m = height(macro_data);
+            use_len = min(N_p, n_m);
+            raw_m_arr = table2array(macro_data(end-use_len+1 : end, 2:end));
+            aligned_macro(end-use_len+1 : end, :) = raw_m_arr;
+            aligned_macro = fillmissing(aligned_macro, 'previous');
+            aligned_macro = fillmissing(aligned_macro, 'next');
+        end
+        
+        % 1. 10-Year Yield Features (^TNX)
+        y10_idx = find(strcmp(macro_vars, 'TNX_10Y'), 1);
+        if ~isempty(y10_idx)
+            y10 = fillmissing(fillmissing(aligned_macro(:, y10_idx), 'previous'), 'next');
+            ema21 = movmean(y10, [20 0]);
+            ema89 = movmean(y10, [88 0]);
+            dist21 = (y10 - ema21) ./ (ema21 + 1e-6);
+            dist89 = (y10 - ema89) ./ (ema89 + 1e-6);
+            roc21 = [zeros(21, 1); log(max(y10(22:end), 1e-4) ./ max(y10(1:end-21), 1e-4))];
+            roc55 = [zeros(55, 1); log(max(y10(56:end), 1e-4) ./ max(y10(1:end-55), 1e-4))];
+            z55 = (y10 - movmean(y10, [54 0])) ./ (movstd(y10, [54 0]) + 1e-6);
+            
+            macro_feats_all = [macro_feats_all, dist21, dist89, roc21, roc55, z55];
+            feature_names = [feature_names, {'Macro_Yield_10Y_EMA21_Dist', 'Macro_Yield_10Y_EMA89_Dist', ...
+                'Macro_Yield_10Y_ROC_21', 'Macro_Yield_10Y_ROC_55', 'Macro_Yield_10Y_Z_55'}];
+        end
+        
+        % 2. Yield Curve Slope (10Y - 5Y)
+        fvx_idx = find(strcmp(macro_vars, 'FVX_5Y'), 1);
+        if ~isempty(y10_idx) && ~isempty(fvx_idx)
+            y5 = fillmissing(fillmissing(aligned_macro(:, fvx_idx), 'previous'), 'next');
+            slope = (y10 - y5) / 10.0;
+            slope_steep21 = [zeros(21, 1); slope(22:end) - slope(1:end-21)];
+            slope_dist21 = slope - movmean(slope, [20 0]);
+            
+            macro_feats_all = [macro_feats_all, slope, slope_steep21, slope_dist21];
+            feature_names = [feature_names, {'Macro_Yield_Curve_Slope', 'Macro_Yield_Curve_Steep_21', 'Macro_Yield_Curve_EMA_Dist_21'}];
+        end
+        
+        % 3. US Dollar Index (DXY)
+        dxy_idx = find(strcmp(macro_vars, 'DXY'), 1);
+        if ~isempty(dxy_idx)
+            dxy = fillmissing(fillmissing(aligned_macro(:, dxy_idx), 'previous'), 'next');
+            dxy_dist21 = (dxy - movmean(dxy, [20 0])) ./ (movmean(dxy, [20 0]) + 1e-6);
+            dxy_dist55 = (dxy - movmean(dxy, [54 0])) ./ (movmean(dxy, [54 0]) + 1e-6);
+            dxy_roc21 = [zeros(21, 1); log(dxy(22:end) ./ dxy(1:end-21))];
+            dxy_roc55 = [zeros(55, 1); log(dxy(56:end) ./ dxy(1:end-55))];
+            
+            macro_feats_all = [macro_feats_all, dxy_dist21, dxy_dist55, dxy_roc21, dxy_roc55];
+            feature_names = [feature_names, {'Macro_DXY_EMA21_Dist', 'Macro_DXY_EMA55_Dist', 'Macro_DXY_ROC_21', 'Macro_DXY_ROC_55'}];
+        end
+        
+        % 4. TIPS / Inflation Expectations
+        tips_idx = find(strcmp(macro_vars, 'TIPS'), 1);
+        if ~isempty(tips_idx)
+            tips = fillmissing(fillmissing(aligned_macro(:, tips_idx), 'previous'), 'next');
+            tips_roc21 = [zeros(21, 1); log(tips(22:end) ./ tips(1:end-21))];
+            tips_roc55 = [zeros(55, 1); log(tips(56:end) ./ tips(1:end-55))];
+            tips_dist21 = (tips - movmean(tips, [20 0])) ./ (movmean(tips, [20 0]) + 1e-6);
+            
+            macro_feats_all = [macro_feats_all, tips_roc21, tips_roc55, tips_dist21];
+            feature_names = [feature_names, {'Macro_TIPS_ROC_21', 'Macro_TIPS_ROC_55', 'Macro_TIPS_EMA21_Dist'}];
+        end
+        
+        % 5. Oil / Energy Commodity Inflation (Guarded against April 2020 negative oil prices)
+        oil_idx = find(strcmp(macro_vars, 'OIL_WTI'), 1);
+        if ~isempty(oil_idx)
+            oil = fillmissing(fillmissing(aligned_macro(:, oil_idx), 'previous'), 'next');
+            oil = max(oil, 0.1); % Clamp negative oil prices
+            oil_roc21 = [zeros(21, 1); log(max(oil(22:end), 0.1) ./ max(oil(1:end-21), 0.1))];
+            oil_roc55 = [zeros(55, 1); log(max(oil(56:end), 0.1) ./ max(oil(1:end-55), 0.1))];
+            oil_dist21 = (oil - movmean(oil, [20 0])) ./ (movmean(oil, [20 0]) + 1e-6);
+            
+            macro_feats_all = [macro_feats_all, oil_roc21, oil_roc55, oil_dist21];
+            feature_names = [feature_names, {'Macro_Oil_ROC_21', 'Macro_Oil_ROC_55', 'Macro_Oil_EMA21_Dist'}];
+        end
+        macro_feats_all = real(macro_feats_all);
+    catch ME
+        % Graceful fallback
+    end
+end
 
 % =========================================================================
 % Step 7: Construct Final Training Matrices
@@ -1132,6 +1263,10 @@ X_raw = [ema_dist_all(valid_idx, :), rsi_norm(valid_idx), macro_pos(valid_idx), 
     pvt_norm_21(valid_idx), pvt_norm_55(valid_idx), ...
     fi_norm_13(valid_idx), fi_norm_34(valid_idx), ...
     vol_z_21(valid_idx), vol_z_55(valid_idx), price_vol_inter_21(valid_idx), chaikin_osc_norm(valid_idx)];
+
+if ~isempty(macro_feats_all)
+    X_raw = [X_raw, macro_feats_all(valid_idx, :)];
+end
 
 % Causal expanding z-score starting from index 30 of sliced matrix
 X = X_raw;

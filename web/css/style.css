@@ -79,6 +79,8 @@ body {
 
 /* Header */
 .hub-header {
+  position: relative;
+  z-index: 5000;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1692,6 +1694,7 @@ body {
 
 .theme-selector-wrapper {
   position: relative;
+  z-index: 5001;
   display: inline-block;
 }
 
@@ -1729,18 +1732,18 @@ body {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  background: var(--bg-card);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  background: rgba(14, 20, 32, 0.98);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
   border: 1px solid var(--slate-border);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), var(--glass-shadow);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.75), 0 0 25px rgba(0, 240, 255, 0.12);
   border-radius: 12px;
   padding: 6px;
   width: 250px;
   display: none;
   flex-direction: column;
   gap: 3px;
-  z-index: 3000;
+  z-index: 99999;
   max-height: 420px;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -2247,9 +2250,9 @@ html[data-theme="studio-white"] .card-glow-border {
 }
 
 html[data-theme="studio-white"] .theme-dropdown-menu {
-  background: #FFFFFF;
-  border-color: rgba(0, 0, 0, 0.12);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
+  background: #FFFFFF !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12) !important;
 }
 
 html[data-theme="studio-white"] .theme-item {

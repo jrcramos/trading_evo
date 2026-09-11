@@ -43,6 +43,17 @@ pipeline = OmniKNNPipeline()
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 
+# Cache-control middleware to prevent browser stale-cache issues
+@app.middleware("http")
+async def add_no_cache_headers(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/static") or request.url.path == "/" or request.url.path.endswith(".html"):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
+
 # Pydantic models for request bodies
 class AssetCreateRequest(BaseModel):
     id: str

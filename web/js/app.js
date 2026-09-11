@@ -32,8 +32,15 @@ const THEMES = [
   { id: 'abyssal-ocean', name: 'Abyssal Ocean', icon: '🌊', swatches: ['#2dd4bf', '#0284c7', '#020912'] }
 ];
 
+// Expose themes to window for direct access
+window.THEMES = THEMES;
+window.setTheme = setTheme;
+window.initTheme = initTheme;
+
 // --- Initialization ---
-document.addEventListener('DOMContentLoaded', () => {
+function bootstrapApp() {
+  if (window._hubAppInitialized) return;
+  window._hubAppInitialized = true;
   initTheme();
   initLiveClock();
   initTabs();
@@ -43,7 +50,13 @@ document.addEventListener('DOMContentLoaded', () => {
   loadSettings();
   loadAssetsMatrix();
   loadJournal();
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootstrapApp);
+} else {
+  bootstrapApp();
+}
 
 // --- Theme Selector Management ---
 function initTheme() {
@@ -55,7 +68,8 @@ function initTheme() {
   const menu = document.getElementById('themeDropdownMenu');
   const wrapper = document.getElementById('themeSelectorWrapper');
 
-  if (btnToggle && menu) {
+  if (btnToggle && menu && !btnToggle._themeBound) {
+    btnToggle._themeBound = true;
     btnToggle.addEventListener('click', (e) => {
       e.stopPropagation();
       const isOpen = menu.classList.toggle('open');

@@ -1,5 +1,5 @@
 capital=1000.00
-leverage=4
+leverage=7
 daily_funding=0.0300
 scenario=1
 discord_webhook_url=https://discord.com/api/webhooks/1545482976702238787/b3lOdHEkXuCmdeVArwlbDxu1N9t14QkxpiUzs0tdqD4canyBoGMoYneYJ1F_8vY3arAN

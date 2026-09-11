@@ -16,7 +16,14 @@
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=3">
+  <link rel="stylesheet" href="/static/css/style.css?v=4">
+  <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
+  <script>
+    (function preApplyTheme() {
+      var saved = localStorage.getItem('omniknn_theme') || localStorage.getItem('ideiahub_theme') || 'cyberpunk-neon';
+      document.documentElement.setAttribute('data-theme', saved);
+    })();
+  </script>
 </head>
 <body>
   <div id="app" class="app-container">
@@ -92,6 +99,15 @@
       </div>
 
       <div class="header-actions">
+        <!-- Visual Theme Selector (14 Institutional Themes) -->
+        <div class="theme-selector-wrapper" id="themeSelectorWrapper">
+          <button class="btn btn-outline theme-toggle-btn" id="btnThemeToggle" title="Select Visual Theme (14 Themes Available)">
+            <span id="themeCurrentIcon">⚡</span>
+            <span id="themeCurrentName">Cyberpunk Neon</span>
+            <span class="dropdown-chevron">▼</span>
+          </button>
+          <div class="theme-dropdown-menu" id="themeDropdownMenu"></div>
+        </div>
         <button id="btn-run-all" class="btn btn-primary btn-glow" title="Run 21-day forecast pipeline across all registered assets">
           <span class="btn-icon">▶</span> Run All Forecasts
         </button>

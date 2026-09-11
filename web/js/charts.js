@@ -348,3 +348,38 @@ function renderHistoricalChart(canvasId, historyData) {
   }
 }
 
+/**
+ * Updates active Chart.js instances with theme-specific grid, tick, and tooltip colors
+ */
+function updateChartsTheme(themeId) {
+  const isLight = themeId === 'studio-white';
+  const gridColor = isLight ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.04)';
+  const tickColor = isLight ? '#475569' : '#64748B';
+  const ttBg = isLight ? '#FFFFFF' : '#0E131F';
+  const ttTitle = isLight ? '#0F172A' : '#F8FAFC';
+  const ttBody = isLight ? '#475569' : '#94A3B8';
+  const ttBorder = isLight ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.1)';
+
+  [forecastChartInstance, backtestChartInstance].forEach(chart => {
+    if (!chart || !chart.options) return;
+    if (chart.options.scales) {
+      if (chart.options.scales.x) {
+        chart.options.scales.x.grid.color = gridColor;
+        chart.options.scales.x.ticks.color = tickColor;
+      }
+      if (chart.options.scales.y) {
+        chart.options.scales.y.grid.color = gridColor;
+        chart.options.scales.y.ticks.color = tickColor;
+      }
+    }
+    if (chart.options.plugins && chart.options.plugins.tooltip) {
+      chart.options.plugins.tooltip.backgroundColor = ttBg;
+      chart.options.plugins.tooltip.titleColor = ttTitle;
+      chart.options.plugins.tooltip.bodyColor = ttBody;
+      chart.options.plugins.tooltip.borderColor = ttBorder;
+    }
+    chart.update();
+  });
+}
+
+

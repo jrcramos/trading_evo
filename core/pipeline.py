@@ -652,7 +652,20 @@ class OmniKNNPipeline:
         # Check existing backtest cache or execute MATLAB backtest
         json_path = MATLAB_DATA_DIR / f"{clean_id}_backtest.json"
         if force_rerun or not json_path.exists():
-            self.run_matlab_pipeline(clean_id, scenario=2, test_fraction=test_fraction)
+            m_dir_str = str(MATLAB_DIR).replace("\\", "/")
+            batch_cmd = f"cd('{m_dir_str}'); asset_name = '{clean_id}'; test_fraction = {test_fraction}; backtest_knn; exit;"
+            try:
+                logger.info(f"Running dedicated backtest_knn for {clean_id} (test_fraction={test_fraction})...")
+                res = subprocess.run(
+                    ["matlab", "-batch", batch_cmd],
+                    capture_output=True,
+                    text=True,
+                    timeout=600,
+                )
+                if res.returncode != 0:
+                    logger.warning(f"Backtest batch command warning:\n{res.stdout}\n{res.stderr}")
+            except Exception as e:
+                logger.error(f"Direct backtest execution failed for {clean_id}: {e}")
 
         return self.load_matlab_backtest(clean_id)
 

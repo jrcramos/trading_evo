@@ -1,51 +1,22 @@
 ========================================================================
   TRADE SIGNAL CARD — 2026-09-11
 ========================================================================
-  Raw Model Consensus: LONG ▲
-  Confidence:          84.7% (VoteMagnitude = 0.847, Threshold = 0.100)
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          87.0% (Agreement = 0.870, Threshold = 0.950)
   Regime:              HIGH VOLATILITY (Regime 3)
-  Model Agreement:     20/21 active models agree (95.2%)
+  Model Agreement:     17/21 active models agree (81.0%)
 
-  ACTIONABLE ADVICE:   LONG ▲
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
 
-  Entry Price:     $4,394.80  (current close)
-  Take-Profit:     $4,526.48  (+3.0% asset, +12.0% leveraged)
-  Stop-Loss:       $4,219.70  (-4.0% asset, -15.9% leveraged)
-  Risk:Reward:     1 : 0.75
+  Entry Price:     $4,366.20  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
 
-  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
-  Accumulated Funding:  -0.63% asset (-2.52% leveraged at 4x)
-  Net Take-Profit PnL:  +9.5% leveraged (Funding Discounted)
-  Net Stop-Loss PnL:    -18.5% leveraged (Funding Discounted)
+  Expected Move:   -2.1% asset (-14.9% leveraged) over 21 days
+  Forecast Range:  $4,091 (P5) -> $4,583 (P95)
 
-  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
-  - Quarter Kelly (25%): Margin: $160.91     | Notional: $643.64     | Size: 0.1465 BTC
-  - Half Kelly (50%):    Margin: $321.82     | Notional: $1,287.29   | Size: 0.2929 BTC
-  - Full Kelly (100%):   Margin: $643.64     | Notional: $2,574.57   | Size: 0.5858 BTC
-
-  Liquidation:     $3,312.66  (-24.6% from entry, at 4x leverage with 0.5% MMR)
-
-  Expected Move:   +2.9% asset (+11.8% leveraged) over 21 days
-  Forecast Range:  $4,372 (P5) -> $4,708 (P95)
-
-========================================================================
-  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
-========================================================================
-  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
-  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
-     2x                 +6.0%         -8.0%             $2,208.44      -49.7%      +45.8%  ✅ SAFE
-     3x                 +9.0%        -12.0%             $2,944.59      -33.0%      +29.0%  ✅ SAFE
-     4x                +12.0%        -15.9%             $3,312.66      -24.6%      +20.6%  ✅ SAFE (Active)
-     5x                +15.0%        -19.9%             $3,533.51      -19.6%      +15.6%  ✅ SAFE
-     6x                +18.0%        -23.9%             $3,680.74      -16.2%      +12.3%  ✅ SAFE
-     7x                +21.0%        -27.9%             $3,785.90      -13.9%       +9.9%  ✅ SAFE
-========================================================================
-  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
-     Trade Stop-Loss:       $4,219.70  (-4.0% asset move)
-     Maximum Safe Leverage: 22x  (At >22x leverage, liquidation occurs BEFORE Stop-Loss!)
-     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
-========================================================================
-
-  STATUS:          CAUTION — Risk exceeds reward, consider skipping
+  STATUS:          NO TRADE — Model abstains (low confidence)
   HORIZON:         Exit by 2026-10-02 if neither TP nor SL is hit
 ========================================================================

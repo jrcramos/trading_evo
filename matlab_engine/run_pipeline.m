@@ -80,23 +80,28 @@ if scenario == 1
     fprintf('========================================================================\n');
     
     if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
-        fprintf('\n--- Step 1/5: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---\n');
-        run_isolated('get_historical_data');
+        fprintf('\n--- Step 1/3: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---\n');
+        run_isolated('get_historical_data', asset_name, 1);
     else
-        fprintf('\n--- Step 1/5: Using synced market data for %s ---\n', asset_name);
+        fprintf('\n--- Step 1/3: Using synced market data for %s ---\n', asset_name);
     end
     
-    fprintf('\n--- Step 2/5: Re-assembling memory banks with latest multi-source data ---\n');
-    run_isolated('train_knn');
+    % Ensure calibrated model exists; if missing, train and calibrate
+    model_file = fullfile('data', [asset_name '_knn_model.mat']);
+    if (strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')) && ~isfile(model_file)
+        model_file = 'knn_model.mat';
+    end
+    if ~isfile(model_file)
+        fprintf('\n--- Auto-training missing model for %s ---\n', asset_name);
+        run_isolated('train_knn', asset_name, 1);
+        calibrate_asset_thresholds(asset_name);
+    end
     
-    fprintf('\n--- Step 3/5: Re-optimizing 3D selective thresholds ---\n');
-    run_isolated('phase10_grid_search_thresholds');
+    fprintf('\n--- Step 2/3: Generating live 21-day future forecast ---\n');
+    run_isolated('future_forecast_knn', asset_name, 1);
     
-    fprintf('\n--- Step 4/5: Generating live 21-day future forecast ---\n');
-    run_isolated('future_forecast_knn');
-    
-    fprintf('\n--- Step 5/5: Generating Trade Signal Card ---\n');
-    run_isolated('trade_signal');
+    fprintf('\n--- Step 3/3: Generating Trade Signal Card ---\n');
+    run_isolated('trade_signal', asset_name, 1);
     
     fprintf('\n========================================================================\n');
     fprintf('  SCENARIO 1 COMPLETED SUCCESSFULLY in %.1f seconds!\n', toc(tic_id));
@@ -111,26 +116,23 @@ elseif scenario == 2
     fprintf('========================================================================\n');
     
     if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
-        fprintf('\n--- Step 1/6: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---\n');
-        run_isolated('get_historical_data');
+        fprintf('\n--- Step 1/5: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---\n');
+        run_isolated('get_historical_data', asset_name, 2);
     else
-        fprintf('\n--- Step 1/6: Using synced market data for %s ---\n', asset_name);
+        fprintf('\n--- Step 1/5: Using synced market data for %s ---\n', asset_name);
     end
         
-    fprintf('\n--- Step 2/6: Auto-refining features and assembling ensemble models ---\n');
-    run_isolated('train_knn');
+    fprintf('\n--- Step 2/5: Auto-refining features and assembling ensemble models ---\n');
+    run_isolated('train_knn', asset_name, 2);
     
-    fprintf('\n--- Step 3/6: Optimizing 3D Selective Thresholds ---\n');
-    run_isolated('phase10_grid_search_thresholds');
+    fprintf('\n--- Step 3/5: Calibrating 5-Pillar Selective Thresholds & Backtesting ---\n');
+    calibrate_asset_thresholds(asset_name, 72.0);
     
-    fprintf('\n--- Step 4/6: Running Parallel Out-of-Sample Backtester ---\n');
-    run_isolated('backtest_knn');
+    fprintf('\n--- Step 4/5: Generating live 21-day future forecast ---\n');
+    run_isolated('future_forecast_knn', asset_name, 2);
     
-    fprintf('\n--- Step 5/6: Generating live 21-day future forecast ---\n');
-    run_isolated('future_forecast_knn');
-    
-    fprintf('\n--- Step 6/6: Generating Trade Signal Card ---\n');
-    run_isolated('trade_signal');
+    fprintf('\n--- Step 5/5: Generating Trade Signal Card ---\n');
+    run_isolated('trade_signal', asset_name, 2);
     
     fprintf('\n========================================================================\n');
     fprintf('  SCENARIO 2 COMPLETED SUCCESSFULLY in %.1f seconds!\n', toc(tic_id));
@@ -145,29 +147,26 @@ else % Scenario 3
     fprintf('========================================================================\n');
     
     if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
-        fprintf('\n--- Step 1/7: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---\n');
-        run_isolated('get_historical_data');
+        fprintf('\n--- Step 1/6: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---\n');
+        run_isolated('get_historical_data', asset_name, 3);
     else
-        fprintf('\n--- Step 1/7: Using synced market data for %s ---\n', asset_name);
+        fprintf('\n--- Step 1/6: Using synced market data for %s ---\n', asset_name);
     end
     
-    fprintf('\n--- Step 2/7: Rebuilding entire 33-model ensemble from scratch (Search All Parameters) ---\n');
-    run_isolated('rebuild_ensemble');
+    fprintf('\n--- Step 2/6: Rebuilding entire 63-model ensemble from scratch ---\n');
+    rebuild_ensemble([], [], [], asset_name);
     
-    fprintf('\n--- Step 3/7: Compiling memory banks with new champion configurations ---\n');
-    run_isolated('train_knn');
+    fprintf('\n--- Step 3/6: Compiling memory banks with new champion configurations ---\n');
+    run_isolated('train_knn', asset_name, 3);
     
-    fprintf('\n--- Step 4/7: Optimizing 3D Selective Thresholds ---\n');
-    run_isolated('phase10_grid_search_thresholds');
+    fprintf('\n--- Step 4/6: Calibrating 5-Pillar Selective Thresholds & Backtesting ---\n');
+    calibrate_asset_thresholds(asset_name, 72.0);
     
-    fprintf('\n--- Step 5/7: Running Parallel Out-of-Sample Backtester ---\n');
-    run_isolated('backtest_knn');
+    fprintf('\n--- Step 5/6: Generating live 21-day future forecast ---\n');
+    run_isolated('future_forecast_knn', asset_name, 3);
     
-    fprintf('\n--- Step 6/7: Generating live 21-day future forecast ---\n');
-    run_isolated('future_forecast_knn');
-    
-    fprintf('\n--- Step 7/7: Generating Trade Signal Card ---\n');
-    run_isolated('trade_signal');
+    fprintf('\n--- Step 6/6: Generating Trade Signal Card ---\n');
+    run_isolated('trade_signal', asset_name, 3);
     
     fprintf('\n========================================================================\n');
     fprintf('  SCENARIO 3 COMPLETED SUCCESSFULLY in %.1f seconds!\n', toc(tic_id));
@@ -194,6 +193,14 @@ end
 % Helper: Run a script in its own isolated workspace so that clearvars
 % inside the sub-script does not destroy our pipeline variables.
 % =========================================================================
-function run_isolated(script_name)
+function run_isolated(script_name, a_name, sc_num)
+    if nargin >= 2 && ~isempty(a_name)
+        asset_name = a_name; %#ok<NASGU>
+        assignin('base', 'asset_name', a_name);
+    end
+    if nargin >= 3 && ~isempty(sc_num)
+        scenario = sc_num; %#ok<NASGU>
+        assignin('base', 'scenario', sc_num);
+    end
     eval(script_name);
 end

@@ -1,7 +1,7 @@
 % calibrate_all_thresholds.m
 % Calibrates selective thresholds for all non-BTC assets to reach institutional accuracy
 
-assets = {'SP500', 'MSTR', 'NVDA', 'JPY_USD'};
+assets = {'BTC', 'ETH', 'NVDA', 'MSTR', 'SP500', 'GOLD', 'JPY_USD'};
 
 fprintf('========================================================================\n');
 fprintf('  CALIBRATING SELECTIVE THRESHOLDS FOR %d ASSETS\n', length(assets));

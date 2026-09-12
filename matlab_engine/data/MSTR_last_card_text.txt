@@ -1,51 +1,53 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-10
+  TRADE SIGNAL CARD — 2026-09-11
 ========================================================================
   Raw Model Consensus: LONG ▲
-  Confidence:          97.2% (VoteMagnitude = 0.972, Threshold = 0.920)
+  Confidence:          86.9% (VoteMagnitude = 0.869, Threshold = 0.750)
   Regime:              HIGH VOLATILITY (Regime 3)
-  Model Agreement:     13/21 active models agree (61.9%)
+  Model Agreement:     12/21 active models agree (57.1%)
 
-  ACTIONABLE ADVICE:   LONG ▲
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       WARNING: Violates Risk Management (Risk:Reward = 1:0.38 < 1:0.5). Downside tail risk is highly disproportionate to the target reward. Skip LONG trade.
 
-  Entry Price:     $128.56  (current close)
-  Take-Profit:     $141.61  (+10.2% asset, +71.1% leveraged)
-  Stop-Loss:       $116.18  (-9.6% asset, -67.4% leveraged)
-  Risk:Reward:     1 : 1.05
+  Entry Price:     $130.97  (current close)
+  Take-Profit:     $144.44  (+10.3% asset, +72.0% leveraged)
+  Stop-Loss:       $95.16  (-27.3% asset, -191.4% leveraged)
+  Risk:Reward:     1 : 0.38
 
   FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
   Accumulated Funding:  -0.63% asset (-4.41% leveraged at 7x)
-  Net Take-Profit PnL:  +66.6% leveraged (Funding Discounted)
-  Net Stop-Loss PnL:    -71.8% leveraged (Funding Discounted)
+  Net Take-Profit PnL:  +67.6% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -195.8% leveraged (Funding Discounted)
 
   KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
-  - Quarter Kelly (25%): Margin: $236.25     | Notional: $1,653.77   | Size: 12.8638 BTC
-  - Half Kelly (50%):    Margin: $472.51     | Notional: $3,307.54   | Size: 25.7276 BTC
-  - Full Kelly (100%):   Margin: $945.01     | Notional: $6,615.07   | Size: 51.4551 BTC
+  - Quarter Kelly (25%): Margin: $130.31     | Notional: $912.19     | Size: 6.9648 BTC
+  - Half Kelly (50%):    Margin: $260.62     | Notional: $1,824.37   | Size: 13.9297 BTC
+  - Full Kelly (100%):   Margin: $521.25     | Notional: $3,648.74   | Size: 27.8594 BTC
 
-  Liquidation:     $110.75  (-13.9% from entry, at 7x leverage with 0.5% MMR)
+  Liquidation:     $112.82  (-13.9% from entry, at 7x leverage with 0.5% MMR)
 
-  Expected Move:   +7.9% asset (+55.4% leveraged) over 21 days
-  Forecast Range:  $123 (P5) -> $148 (P95)
+  Expected Move:   +8.5% asset (+59.2% leveraged) over 21 days
+  Forecast Range:  $101 (P5) -> $151 (P95)
 
 ========================================================================
   LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
 ========================================================================
   Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
   ----------  ------------  ------------  -----------------  --------  ----------  ---------------
-     2x                +20.3%        -19.3%                $64.60      -49.7%      +40.1%  ✅ SAFE
-     3x                +30.5%        -28.9%                $86.14      -33.0%      +23.4%  ✅ SAFE
-     4x                +40.6%        -38.5%                $96.90      -24.6%      +15.0%  ✅ SAFE
-     5x                +50.8%        -48.1%               $103.36      -19.6%      +10.0%  ✅ SAFE
-     6x                +60.9%        -57.8%               $107.67      -16.2%       +6.6%  ⚠️ HIGH DRAWDOWN (58% loss)
-     7x                +71.1%        -67.4%               $110.75      -13.9%       +4.2%  ⚠️ HIGH DRAWDOWN (67% loss) (Active)
+     2x                +20.6%        -54.7%                $65.81      -49.7%      +22.4%  ⚠️ HIGH DRAWDOWN (55% loss)
+     3x                +30.9%        -82.0%                $87.75      -33.0%       +5.7%  ⚠️ HIGH DRAWDOWN (82% loss)
+     4x                +41.1%       -109.4%                $98.72      -24.6%       -2.7%  💀 LIQ HAZARD (Liquidates before SL!)
+     5x                +51.4%       -136.7%               $105.30      -19.6%       -7.7%  💀 LIQ HAZARD (Liquidates before SL!)
+     6x                +61.7%       -164.0%               $109.69      -16.2%      -11.1%  💀 LIQ HAZARD (Liquidates before SL!)
+     7x                +72.0%       -191.4%               $112.82      -13.9%      -13.5%  💀 LIQ HAZARD (Liquidates before SL!) (Active)
 ========================================================================
   🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
-     Trade Stop-Loss:       $116.18  (-9.6% asset move)
-     Maximum Safe Leverage: 9x  (At >9x leverage, liquidation occurs BEFORE Stop-Loss!)
-     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+     Trade Stop-Loss:       $95.16  (-27.3% asset move)
+     Maximum Safe Leverage: 3x  (At >3x leverage, liquidation occurs BEFORE Stop-Loss!)
+     🚨 HAZARD ALERT:       Active leverage (7x) exceeds max safe leverage (3x)!
+                            Downgrade leverage to ≤3x to ensure Stop-Loss protection.
 ========================================================================
 
-  STATUS:          MARGINAL — Risk/reward is acceptable but not ideal (Drawdown Advisory: Consider ≤3x leverage for capital protection)
-  HORIZON:         Exit by 2026-10-01 if neither TP nor SL is hit
+  STATUS:          NO TRADE — WARNING: Violates Risk Management (Risk:Reward = 1:0.38 < 1:0.5). Downside tail risk is highly disproportionate to the target reward. Skip LONG trade.
+  HORIZON:         Exit by 2026-10-02 if neither TP nor SL is hit
 ========================================================================

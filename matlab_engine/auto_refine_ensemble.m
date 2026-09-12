@@ -1,4 +1,4 @@
-function [final_ensemble, num_improved, top_features_selected] = auto_refine_ensemble(X_raw, ret_all, feature_names_all)
+function [final_ensemble, num_improved, top_features_selected] = auto_refine_ensemble(X_raw, ret_all, feature_names_all, asset_name)
 % =========================================================================
 % auto_refine_ensemble.m
 % Automated Vectorized Causal Feature Screener & Ensemble Optimizer
@@ -8,18 +8,35 @@ function [final_ensemble, num_improved, top_features_selected] = auto_refine_ens
 % and upgrades the ensemble models with top performers in seconds.
 % =========================================================================
 
+if nargin < 4 || isempty(asset_name)
+    try
+        asset_name = evalin('base', 'asset_name');
+    catch
+        asset_name = 'BTC';
+    end
+end
+asset_name = upper(char(asset_name));
+
 if nargin < 1 || isempty(X_raw)
-    filename = [cd '\data\' 'BTCUSDT_1d.csv'];
-    data = readtable(filename);
-    [X_raw, ~, ~, ~, ~, ret_all, feature_names_all] = make_inputs(data.Close);
+    if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+        data_file = fullfile('data', 'BTCUSDT_1d.csv');
+        if ~isfile(data_file), data_file = fullfile('data', 'BTC_1d.csv'); end
+    else
+        data_file = fullfile('data', [asset_name '_1d.csv']);
+    end
+    data = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
+    [X_raw, ~, ~, ~, ~, ret_all, feature_names_all] = make_inputs(data);
 end
 
 fprintf('\n========================================================================\n');
-fprintf('  AUTOMATED CAUSAL FEATURE SCREENER & ENSEMBLE OPTIMIZER\n');
+fprintf('  AUTOMATED CAUSAL FEATURE SCREENER & ENSEMBLE OPTIMIZER FOR %s\n', asset_name);
 fprintf('========================================================================\n');
 
 % Load current ensemble configuration
-ens_file = 'heterogeneous_search_results.mat';
+ens_file = fullfile('data', [asset_name '_heterogeneous_search_results.mat']);
+if ~exist(ens_file, 'file') && (strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT'))
+    ens_file = 'heterogeneous_search_results.mat';
+end
 if exist(ens_file, 'file')
     loaded = load(ens_file);
     final_ensemble = loaded.final_ensemble;
@@ -46,12 +63,19 @@ num_samples_max = N - 35 - forecast_len + 1;
 val_start = round(num_samples_max * (1 - test_frac));
 val_idx = val_start : num_samples_max;
 
-% Step 1: Screen all features across the universe by Information Coefficient (IC)
-fprintf('Step 1: Screening %d features for Information Coefficient (IC)...\n', num_features);
+% Step 1: Screen all features across the universe by Directional Information Coefficient (IC)
+fprintf('Step 1: Screening %d features for Directional Information Coefficient (IC)...\n', num_features);
 ic_scores = zeros(num_features, 1);
 valid_len = min(length(Y_21), N);
+sign_Y = sign(Y_21(1:valid_len));
 for f = 1:num_features
-    ic_scores(f) = abs(corr(X_raw(1:valid_len, f), Y_21(1:valid_len), 'type', 'Spearman', 'rows', 'complete'));
+    col = real(X_raw(1:valid_len, f));
+    valid = ~isnan(col) & ~isinf(col) & ~isnan(sign_Y) & sign_Y ~= 0;
+    if sum(valid) > 50 && std(col(valid)) > 1e-6
+        ic_scores(f) = abs(corr(col(valid), sign_Y(valid), 'type', 'Spearman'));
+    else
+        ic_scores(f) = 0;
+    end
 end
 [sorted_ic, ic_rank] = sort(ic_scores, 'descend');
 cand_top_ic = ic_rank(1:min(20, num_features)); % Top 20 overall IC candidates
@@ -134,9 +158,13 @@ if ~isempty(top_features_selected)
     end
 end
 
-% Save updated results to heterogeneous_search_results.mat
-save(ens_file, 'final_ensemble', 'regime_ensemble_results');
-fprintf('\nSaved optimized ensemble configuration to %s.\n', ens_file);
+% Save updated results to asset-specific and master heterogeneous_search_results.mat
+target_ens = fullfile('data', [asset_name '_heterogeneous_search_results.mat']);
+save(target_ens, 'final_ensemble', 'regime_ensemble_results');
+if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+    save('heterogeneous_search_results.mat', 'final_ensemble', 'regime_ensemble_results');
+end
+fprintf('\nSaved optimized ensemble configuration to %s.\n', target_ens);
 fprintf('========================================================================\n\n');
 
 end

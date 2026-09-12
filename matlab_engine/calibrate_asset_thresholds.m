@@ -30,9 +30,13 @@ if ~isfile(model_file)
     error('Model file %s does not exist. Train model first.', model_file);
 end
 
-data_file = fullfile('data', [asset_name '_1d.csv']);
-if strcmp(asset_name, 'BTC') && ~isfile(data_file)
+if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
     data_file = fullfile('data', 'BTCUSDT_1d.csv');
+    if ~isfile(data_file)
+        data_file = fullfile('data', 'BTC_1d.csv');
+    end
+else
+    data_file = fullfile('data', [asset_name '_1d.csv']);
 end
 if ~isfile(data_file)
     error('Data file %s does not exist.', data_file);
@@ -42,11 +46,7 @@ data = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
 if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
     data = data(end-2500+1 : end, :);
 end
-if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
-    [X_raw, ~, current_volatility, ~, ~, ret_all, ~] = make_inputs(data.Close);
-else
-    [X_raw, ~, current_volatility, ~, ~, ret_all, ~] = make_inputs(data);
-end
+[X_raw, ~, current_volatility, ~, ~, ret_all, ~] = make_inputs(data);
 
 load(model_file, 'ensemble_models', 'forecast_len', 'regime_ensemble_results');
 num_models = length(ensemble_models);
@@ -174,7 +174,7 @@ best_reg_ct = [1; 1; 1];
 best_reg_coh = [0.0; 0.0; 0.0];
 conf_type_names = {'VoteMagnitude', 'ConsensusAgreement', 'Combined'};
 
-coherence_candidates = [0.0, 0.25, 0.30, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90];
+coherence_candidates = [0.0, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75];
 
 for reg = 1:3
     r_idx = find(regimes_test == reg & valid_all);
@@ -195,27 +195,28 @@ for reg = 1:3
     
     % Adaptive min trade count: scale with regime sample size
     min_trades_regime = max(8, round(n_r * 0.06));
+    is_correct = (actual_dirs(r_idx) == pred_dirs(r_idx));
     
     for ct = 1:3
         c_vals = confidences_all(r_idx, ct);
         coh_vals = coherence_all(r_idx);
         
         if ct == 1
-            thresh_candidates = 0.15 : 0.02 : 0.98;
+            thresh_candidates = 0.20 : 0.03 : 0.98;
         elseif ct == 2
-            thresh_candidates = 0.50 : 0.02 : 0.99;
+            thresh_candidates = 0.50 : 0.03 : 0.99;
         else
-            thresh_candidates = 0.10 : 0.02 : 0.95;
+            thresh_candidates = 0.15 : 0.03 : 0.95;
         end
         
         for th = thresh_candidates
             for coh_th = coherence_candidates
                 act_sub = (c_vals >= th) & (coh_vals >= coh_th);
                 n_act = sum(act_sub);
-                cov_sub = n_act / n_r * 100;
                 
                 if n_act >= min_trades_regime
-                    acc = sum(actual_dirs(r_idx(act_sub)) == pred_dirs(r_idx(act_sub))) / n_act * 100;
+                    acc = sum(is_correct(act_sub)) / n_act * 100;
+                    cov_sub = n_act / n_r * 100;
                     
                     % Target-driven scoring with regime abstention
                     if acc >= min_acc_target
@@ -277,6 +278,16 @@ regime_ensemble_results.regime_best_conf_types = best_reg_ct(:);
 regime_ensemble_results.coherence_thresholds = best_reg_coh(:);
 save(model_file, 'regime_ensemble_results', '-append');
 fprintf('  Saved calibrated thresholds & conf_types into %s\n', model_file);
+if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
+    btc_backup = fullfile('data', 'BTC_knn_model.mat');
+    if isfile(btc_backup) && ~strcmp(model_file, btc_backup)
+        save(btc_backup, 'regime_ensemble_results', '-append');
+    end
+    btc_root = 'knn_model.mat';
+    if isfile(btc_root) && ~strcmp(model_file, btc_root)
+        save(btc_root, 'regime_ensemble_results', '-append');
+    end
+end
 
 % Execute out-of-sample backtest to update JSON
 fprintf('  Verifying with causal backtest_knn.m...\n');

@@ -107,11 +107,7 @@ end
 
 % Regenerate history_X and history_Y with the latest data
 fprintf('Regenerating memory bank with the latest %s data...\n', asset_name);
-if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
-    [X_raw, ~, current_volatility, curr_p, ~, ret_all, ~] = make_inputs(real_btc_prices);
-else
-    [X_raw, ~, current_volatility, curr_p, ~, ret_all, ~] = make_inputs(data);
-end
+[X_raw, ~, current_volatility, curr_p, ~, ret_all, ~] = make_inputs(data);
 
 % Setup sample indices
 N = size(X_raw, 1);

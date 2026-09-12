@@ -1,52 +1,22 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-11
+  TRADE SIGNAL CARD — 2026-09-12
 ========================================================================
-  Raw Model Consensus: LONG ▲
-  Confidence:          100.0% (VoteMagnitude = 1.000, Threshold = 0.150)
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          82.4% (VoteMagnitude = 0.824, Threshold = 0.800)
   Regime:              LOW VOLATILITY (Regime 1)
-  Model Agreement:     21/21 active models agree (100.0%)
+  Model Agreement:     17/21 active models agree (81.0%)
 
-  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       CRITICAL: Violates Risk Management (Risk:Reward = 1:0.23 < 1:0.5) & Trajectory is heavily Bearish-Biased (average path return = -0.77%). Price spends the vast majority of the 21 days in drawdown. Skip LONG trade.
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
 
-  Entry Price:     $77,284.64  (current close)
-  Take-Profit:     $78,721.75  (+1.9% asset, +7.4% leveraged)
-  Stop-Loss:       $71,139.97  (-8.0% asset, -31.8% leveraged)
-  Risk:Reward:     1 : 0.23
+  Entry Price:     $77,143.77  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
 
-  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
-  Accumulated Funding:  -0.63% asset (-2.52% leveraged at 4x)
-  Net Take-Profit PnL:  +4.9% leveraged (Funding Discounted)
-  Net Stop-Loss PnL:    -34.3% leveraged (Funding Discounted)
+  Expected Move:   -1.4% asset (-10.0% leveraged) over 21 days
+  Forecast Range:  $71,070 (P5) -> $79,126 (P95)
 
-  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
-  - Quarter Kelly (25%): Margin: $236.81     | Notional: $947.24     | Size: 0.0123 BTC
-  - Half Kelly (50%):    Margin: $473.62     | Notional: $1,894.49   | Size: 0.0245 BTC
-  - Full Kelly (100%):   Margin: $947.24     | Notional: $3,788.97   | Size: 0.0490 BTC
-
-  Liquidation:     $58,254.75  (-24.6% from entry, at 4x leverage with 0.5% MMR)
-
-  Expected Move:   +3.1% asset (+12.4% leveraged) over 21 days
-  Forecast Range:  $76,597 (P5) -> $83,007 (P95)
-
-========================================================================
-  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
-========================================================================
-  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
-  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
-     2x                 +3.7%        -15.9%            $38,836.50      -49.7%      +41.8%  ✅ SAFE
-     3x                 +5.6%        -23.9%            $51,782.00      -33.0%      +25.0%  ✅ SAFE
-     4x                 +7.4%        -31.8%            $58,254.75      -24.6%      +16.7%  ✅ SAFE (Active)
-     5x                 +9.3%        -39.8%            $62,138.40      -19.6%      +11.6%  ✅ SAFE
-     6x                +11.2%        -47.7%            $64,727.50      -16.2%       +8.3%  ✅ SAFE
-     7x                +13.0%        -55.7%            $66,576.86      -13.9%       +5.9%  ⚠️ HIGH DRAWDOWN (56% loss)
-========================================================================
-  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
-     Trade Stop-Loss:       $71,139.97  (-8.0% asset move)
-     Maximum Safe Leverage: 11x  (At >11x leverage, liquidation occurs BEFORE Stop-Loss!)
-     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
-========================================================================
-
-  STATUS:          NO TRADE — CRITICAL: Violates Risk Management (Risk:Reward = 1:0.23 < 1:0.5) & Trajectory is heavily Bearish-Biased (average path return = -0.77%). Price spends the vast majority of the 21 days in drawdown. Skip LONG trade.
-  HORIZON:         Exit by 2026-10-02 if neither TP nor SL is hit
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-03 if neither TP nor SL is hit
 ========================================================================

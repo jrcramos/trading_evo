@@ -552,7 +552,7 @@ end
 % =========================================================================
 % Step 3: Visualization
 % =========================================================================
-fig = figure('Name', 'Multi-Block Future Analog Forecast', 'Position', [100, 100, 950, 520], 'Renderer', 'painters', 'Visible', 'on');
+fig = figure('Name', 'Multi-Block Future Analog Forecast', 'Position', [100, 100, 950, 520], 'Renderer', 'painters', 'Visible', 'off');
 
 % Plot the last 90 days of the REAL price
 plot_start = max(1, length(real_btc_prices) - 90);
@@ -625,12 +625,7 @@ if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
     saveas(fig, 'future_forecast.png');
 end
 fprintf('Figure saved as %s\n', plot_file);
-if feature('ShowFigureWindows')
-    set(fig, 'Visible', 'on');
-    drawnow;
-else
-    set(fig, 'Visible', 'off');
-end
+close(fig);
 
 % Save trade signal data for trade_signal.m
 signal = struct();

@@ -1,0 +1,426 @@
+"""
+OmniKNN Trading Hub — Server-Side Persistent Job Manager
+Provides asynchronous background job execution for Scenario 1, 2, and 3 pipelines.
+Maintains job state across browser refreshes, tracks per-step and per-asset progress,
+stores live execution logs, and supports clean process cancellation.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import subprocess
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
+
+logger = logging.getLogger("OmniKNN-JobManager")
+
+CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
+CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+STATE_FILE = CONFIG_DIR / "jobs_state.json"
+
+
+class Job:
+    """Represents a single pipeline execution task."""
+
+    def __init__(
+        self,
+        job_id: str,
+        scenario: int,
+        target_asset: str = "ALL",
+        force_refresh: bool = True,
+        dispatch_discord: bool = False,
+    ):
+        self.id = job_id
+        self.scenario = scenario
+        self.target_asset = target_asset.upper()
+        self.force_refresh = force_refresh
+        self.dispatch_discord = dispatch_discord
+        self.status = "PENDING"  # PENDING, RUNNING, COMPLETED, FAILED, CANCELLED
+        self.progress_pct: float = 0.0
+        self.current_asset: Optional[str] = None
+        self.asset_index: int = 0
+        self.total_assets: int = 1
+        self.current_step: str = "Initialized"
+        self.step_number: int = 0
+        self.total_steps: int = 5
+        self.started_at: str = datetime.now(timezone.utc).isoformat()
+        self.completed_at: Optional[str] = None
+        self.error: Optional[str] = None
+        self.logs: List[Dict[str, str]] = []
+        self.results: List[Dict[str, Any]] = []
+        self.child_pid: Optional[int] = None
+
+    def add_log(self, text: str) -> None:
+        ts = datetime.now(timezone.utc).strftime("%H:%M:%S")
+        clean_text = text.strip()
+        if clean_text:
+            self.logs.append({"time": ts, "message": clean_text})
+            if len(self.logs) > 500:
+                self.logs.pop(0)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "id": self.id,
+            "scenario": self.scenario,
+            "target_asset": self.target_asset,
+            "force_refresh": self.force_refresh,
+            "dispatch_discord": self.dispatch_discord,
+            "status": self.status,
+            "progress_pct": round(self.progress_pct, 1),
+            "current_asset": self.current_asset,
+            "asset_index": self.asset_index,
+            "total_assets": self.total_assets,
+            "current_step": self.current_step,
+            "step_number": self.step_number,
+            "total_steps": self.total_steps,
+            "started_at": self.started_at,
+            "completed_at": self.completed_at,
+            "error": self.error,
+            "logs": self.logs[-100:],  # Return latest 100 log lines to frontend
+            "results_count": len(self.results),
+            "results": [
+                {
+                    "asset_id": r.get("asset_id"),
+                    "direction": r.get("direction"),
+                    "status_badge": r.get("status_badge"),
+                    "date": r.get("date"),
+                    "entry_price": r.get("entry_price"),
+                    "confidence": r.get("confidence"),
+                }
+                for r in self.results
+                if isinstance(r, dict) and "asset_id" in r
+            ],
+        }
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> Job:
+        job = cls(
+            job_id=data.get("id", "job_unknown"),
+            scenario=data.get("scenario", 1),
+            target_asset=data.get("target_asset", "ALL"),
+            force_refresh=data.get("force_refresh", True),
+            dispatch_discord=data.get("dispatch_discord", False),
+        )
+        job.status = data.get("status", "COMPLETED")
+        job.progress_pct = float(data.get("progress_pct", 0.0))
+        job.current_asset = data.get("current_asset")
+        job.asset_index = int(data.get("asset_index", 0))
+        job.total_assets = int(data.get("total_assets", 1))
+        job.current_step = data.get("current_step", "Done")
+        job.started_at = data.get("started_at", "")
+        job.completed_at = data.get("completed_at")
+        job.error = data.get("error")
+        job.logs = data.get("logs", [])
+        job.results = data.get("results", [])
+        return job
+
+
+class JobManager:
+    """Coordinates background job runs, persistence, progress updates, and process lifetime."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._active_job: Optional[Job] = None
+        self._recent_jobs: List[Job] = []
+        self._worker_thread: Optional[threading.Thread] = None
+        self._load_state()
+
+    def _load_state(self) -> None:
+        if not STATE_FILE.exists():
+            return
+        try:
+            with open(STATE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            recent_raw = data.get("recent_jobs", [])
+            self._recent_jobs = [Job.from_dict(d) for d in recent_raw if isinstance(d, dict)]
+            active_raw = data.get("active_job")
+            if active_raw and isinstance(active_raw, dict):
+                loaded_job = Job.from_dict(active_raw)
+                # If a job was marked RUNNING when the server was killed/reloaded, mark it FAILED
+                if loaded_job.status == "RUNNING":
+                    loaded_job.status = "FAILED"
+                    loaded_job.error = "Server reloaded while job was in progress."
+                    loaded_job.completed_at = datetime.now(timezone.utc).isoformat()
+                    self._recent_jobs.insert(0, loaded_job)
+                else:
+                    self._active_job = loaded_job
+        except Exception as e:
+            logger.warning(f"Failed to load jobs state from {STATE_FILE}: {e}")
+
+    def _save_state(self) -> None:
+        try:
+            payload = {
+                "active_job": self._active_job.to_dict() if self._active_job else None,
+                "recent_jobs": [j.to_dict() for j in self._recent_jobs[:10]],
+            }
+            with open(STATE_FILE, "w", encoding="utf-8") as f:
+                json.dump(payload, f, indent=2)
+        except Exception as e:
+            logger.warning(f"Failed to save jobs state to {STATE_FILE}: {e}")
+
+    def get_active_job(self) -> Optional[Job]:
+        with self._lock:
+            if self._active_job:
+                # If active job is completed or failed and older than 10 minutes, archive it
+                if self._active_job.status in ("COMPLETED", "FAILED", "CANCELLED"):
+                    if self._active_job.completed_at:
+                        try:
+                            comp_dt = datetime.fromisoformat(self._active_job.completed_at)
+                            now_dt = datetime.now(timezone.utc)
+                            if (now_dt - comp_dt).total_seconds() > 600:
+                                self._recent_jobs.insert(0, self._active_job)
+                                self._active_job = None
+                                self._save_state()
+                        except Exception:
+                            pass
+                return self._active_job
+            # If no active job, check the most recent completed job within last 2 minutes
+            if self._recent_jobs:
+                most_recent = self._recent_jobs[0]
+                if most_recent.completed_at:
+                    try:
+                        comp_dt = datetime.fromisoformat(most_recent.completed_at)
+                        now_dt = datetime.now(timezone.utc)
+                        if (now_dt - comp_dt).total_seconds() < 120:
+                            return most_recent
+                    except Exception:
+                        pass
+            return None
+
+    def get_job(self, job_id: str) -> Optional[Job]:
+        with self._lock:
+            if self._active_job and self._active_job.id == job_id:
+                return self._active_job
+            for j in self._recent_jobs:
+                if j.id == job_id:
+                    return j
+            return None
+
+    def start_job(
+        self,
+        scenario: int,
+        asset_id: str = "ALL",
+        force_refresh: bool = True,
+        dispatch_discord: bool = False,
+    ) -> Job:
+        with self._lock:
+            if self._active_job and self._active_job.status == "RUNNING":
+                raise RuntimeError(
+                    f"Another job ({self._active_job.id}) is currently running for {self._active_job.target_asset} (Scenario {self._active_job.scenario})."
+                )
+
+            now_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+            clean_target = asset_id.strip().upper()
+            job_id = f"job_{now_str}_{clean_target.lower()}_s{scenario}"
+
+            new_job = Job(
+                job_id=job_id,
+                scenario=scenario,
+                target_asset=clean_target,
+                force_refresh=force_refresh,
+                dispatch_discord=dispatch_discord,
+            )
+            self._active_job = new_job
+            self._save_state()
+
+        # Start worker thread
+        self._worker_thread = threading.Thread(
+            target=self._run_job_worker,
+            args=(new_job,),
+            daemon=True,
+            name=f"Worker-{new_job.id}",
+        )
+        self._worker_thread.start()
+        return new_job
+
+    def cancel_job(self, job_id: str) -> bool:
+        with self._lock:
+            target_job = None
+            if self._active_job and self._active_job.id == job_id:
+                target_job = self._active_job
+            else:
+                for j in self._recent_jobs:
+                    if j.id == job_id:
+                        target_job = j
+                        break
+
+            if not target_job or target_job.status != "RUNNING":
+                return False
+
+            target_job.status = "CANCELLED"
+            target_job.completed_at = datetime.now(timezone.utc).isoformat()
+            target_job.add_log("Job cancellation requested by user.")
+
+            # Terminate active child process tree if recorded
+            if target_job.child_pid:
+                try:
+                    logger.info(f"Killing child process tree PID {target_job.child_pid} for cancelled job {job_id}...")
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(target_job.child_pid)], capture_output=True)
+                except Exception as e:
+                    logger.warning(f"Error terminating process PID {target_job.child_pid}: {e}")
+
+            self._save_state()
+            return True
+
+    def register_child_pid(self, job_id: str, pid: Optional[int]) -> None:
+        with self._lock:
+            if self._active_job and self._active_job.id == job_id:
+                self._active_job.child_pid = pid
+
+    def update_job_progress(
+        self,
+        job_id: str,
+        asset_id: str,
+        asset_index: int,
+        total_assets: int,
+        step_name: str,
+        step_num: int,
+        total_steps: int,
+        pct: float,
+        log_msg: Optional[str] = None,
+    ) -> None:
+        with self._lock:
+            if not self._active_job or self._active_job.id != job_id:
+                return
+            job = self._active_job
+            if job.status != "RUNNING":
+                return
+            job.current_asset = asset_id
+            job.asset_index = asset_index
+            job.total_assets = total_assets
+            job.current_step = step_name
+            job.step_number = step_num
+            job.total_steps = total_steps
+            job.progress_pct = min(100.0, max(0.0, pct))
+            if log_msg:
+                job.add_log(log_msg)
+            self._save_state()
+
+    def _run_job_worker(self, job: Job) -> None:
+        from core.data_engine import load_assets_registry
+        from core.pipeline import get_pipeline
+
+        pipeline = get_pipeline()
+        job.status = "RUNNING"
+        job.add_log(f"Job {job.id} started. Scenario: {job.scenario}, Target: {job.target_asset}")
+        self._save_state()
+
+        try:
+            # Determine target assets
+            if job.target_asset == "ALL":
+                reg = load_assets_registry()
+                target_assets = [a["id"] for a in reg if a.get("enabled", True)]
+            else:
+                target_assets = [job.target_asset]
+
+            total_assets = len(target_assets)
+            job.total_assets = total_assets
+
+            for idx, asset_id in enumerate(target_assets):
+                if job.status == "CANCELLED":
+                    job.add_log("Job loop aborted due to cancellation.")
+                    break
+
+                job.current_asset = asset_id
+                job.asset_index = idx + 1
+                base_pct = (idx / total_assets) * 100.0
+                asset_span = 100.0 / total_assets
+
+                job.add_log(f"[{idx + 1}/{total_assets}] Starting {asset_id} (Scenario {job.scenario})...")
+                self.update_job_progress(
+                    job.id,
+                    asset_id=asset_id,
+                    asset_index=idx + 1,
+                    total_assets=total_assets,
+                    step_name="Step 1/5: Syncing Market Data",
+                    step_num=1,
+                    total_steps=5,
+                    pct=base_pct + asset_span * 0.15,
+                    log_msg=f"Ingesting latest prices & indicators for {asset_id}...",
+                )
+
+                # Execute pipeline with active tracking
+                def _pipeline_step_cb(step_desc: str, sub_pct: float, log_text: Optional[str] = None):
+                    if job.status == "CANCELLED":
+                        return
+                    calc_pct = base_pct + asset_span * min(0.95, sub_pct)
+                    self.update_job_progress(
+                        job.id,
+                        asset_id=asset_id,
+                        asset_index=idx + 1,
+                        total_assets=total_assets,
+                        step_name=step_desc,
+                        step_num=int(sub_pct * 5),
+                        total_steps=5,
+                        pct=calc_pct,
+                        log_msg=log_text,
+                    )
+
+                try:
+                    # Register progress callback with pipeline
+                    sig = pipeline.run_pipeline(
+                        asset_id=asset_id,
+                        force_refresh=job.force_refresh,
+                        dispatch_discord=job.dispatch_discord,
+                        scenario=job.scenario,
+                        job_id=job.id,
+                        step_callback=_pipeline_step_cb,
+                    )
+                    job.results.append(sig)
+                    job.add_log(
+                        f"[{idx + 1}/{total_assets}] {asset_id} completed successfully! Signal: {sig.get('direction')} [{sig.get('status_badge')}]."
+                    )
+                except Exception as asset_err:
+                    job.add_log(f"[{idx + 1}/{total_assets}] Error running {asset_id}: {asset_err}")
+                    logger.error(f"Job {job.id} asset error ({asset_id}): {asset_err}", exc_info=True)
+                    job.results.append({
+                        "asset_id": asset_id,
+                        "error": str(asset_err),
+                        "direction": "ERROR",
+                        "status_badge": "ERROR",
+                    })
+
+                self.update_job_progress(
+                    job.id,
+                    asset_id=asset_id,
+                    asset_index=idx + 1,
+                    total_assets=total_assets,
+                    step_name="Asset Completed",
+                    step_num=5,
+                    total_steps=5,
+                    pct=(idx + 1) / total_assets * 100.0,
+                )
+
+            if job.status != "CANCELLED":
+                job.status = "COMPLETED"
+                job.progress_pct = 100.0
+                job.current_step = f"Completed Scenario {job.scenario} across {total_assets} assets."
+                job.completed_at = datetime.now(timezone.utc).isoformat()
+                job.add_log(f"Job {job.id} finished successfully with {len(job.results)} results.")
+
+        except Exception as e:
+            job.status = "FAILED"
+            job.error = str(e)
+            job.completed_at = datetime.now(timezone.utc).isoformat()
+            job.add_log(f"Job failed with critical error: {e}")
+            logger.error(f"Job {job.id} fatal error: {e}", exc_info=True)
+
+        finally:
+            with self._lock:
+                self._save_state()
+
+
+_job_manager_instance: Optional[JobManager] = None
+
+
+def get_job_manager() -> JobManager:
+    """Singleton getter for JobManager."""
+    global _job_manager_instance
+    if _job_manager_instance is None:
+        _job_manager_instance = JobManager()
+    return _job_manager_instance

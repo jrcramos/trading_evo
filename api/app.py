@@ -299,7 +299,65 @@ def optimize_all_assets_endpoint(
         return {"success": True, "results": results}
     except Exception as e:
         logger.error(f"Batch optimization failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))# --- Background Job Execution Engine (Persistent Across Refreshes) ---
+
+@app.post("/api/jobs/start")
+def start_job_endpoint(
+    scenario: int = Query(1, ge=1, le=3, description="Execution scenario (1: Daily, 2: Refine & Backtest, 3: Full Rebuild)"),
+    asset_id: str = Query("ALL", description="Target asset ticker (e.g. BTC, ETH) or ALL"),
+    force_refresh: bool = Query(True),
+    dispatch_discord: bool = Query(False),
+) -> Dict[str, Any]:
+    """Starts a background pipeline scenario job and returns immediately with job ID."""
+    from core.job_manager import get_job_manager
+    jm = get_job_manager()
+    try:
+        job = jm.start_job(
+            scenario=scenario,
+            asset_id=asset_id,
+            force_refresh=force_refresh,
+            dispatch_discord=dispatch_discord,
+        )
+        return {"success": True, "job": job.to_dict()}
+    except RuntimeError as re:
+        raise HTTPException(status_code=409, detail=str(re))
+    except Exception as e:
+        logger.error(f"Failed to start job: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/jobs/active")
+def get_active_job_endpoint() -> Dict[str, Any]:
+    """Returns the currently active job or recent job for persistent UI reconnection."""
+    from core.job_manager import get_job_manager
+    jm = get_job_manager()
+    job = jm.get_active_job()
+    return {
+        "active": bool(job and job.status == "RUNNING"),
+        "job": job.to_dict() if job else None,
+    }
+
+
+@app.get("/api/jobs/{job_id}")
+def get_job_endpoint(job_id: str) -> Dict[str, Any]:
+    """Returns status, progress, and logs for a specific job."""
+    from core.job_manager import get_job_manager
+    jm = get_job_manager()
+    job = jm.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found.")
+    return {"success": True, "job": job.to_dict()}
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+def cancel_job_endpoint(job_id: str) -> Dict[str, Any]:
+    """Cancels a running background pipeline job and terminates its process tree."""
+    from core.job_manager import get_job_manager
+    jm = get_job_manager()
+    cancelled = jm.cancel_job(job_id)
+    if not cancelled:
+        raise HTTPException(status_code=400, detail=f"Job '{job_id}' could not be cancelled or is not running.")
+    return {"success": True, "message": f"Job '{job_id}' cancelled successfully."}
 
 
 @app.get("/api/backtest/{asset_id}")

@@ -145,6 +145,50 @@
       </div>
     </div>
 
+    <!-- Persistent Background Job Progress Banner (Survives Browser Refreshes) -->
+    <div class="job-progress-banner" id="job-progress-banner" style="display: none;">
+      <div class="job-banner-inner">
+        <div class="job-banner-top">
+          <div class="job-status-meta">
+            <span class="job-pulse-dot" id="job-status-dot"></span>
+            <span class="job-badge" id="job-scenario-badge">SCENARIO 1</span>
+            <span class="job-title" id="job-banner-title">Pipeline Execution in Progress</span>
+            <span class="job-asset-tag" id="job-banner-asset-tag">[1/7] BTC</span>
+          </div>
+          <div class="job-banner-actions">
+            <button class="btn btn-xs btn-outline" id="btn-toggle-job-logs" title="Toggle Live Execution Logs">
+              <span class="btn-icon">📜</span> <span id="btn-toggle-logs-text">Logs</span>
+            </button>
+            <button class="btn btn-xs btn-danger" id="btn-cancel-job" title="Cancel this running job">
+              <span class="btn-icon">✕</span> Cancel
+            </button>
+            <button class="btn btn-xs btn-outline" id="btn-dismiss-job" style="display: none;" title="Dismiss banner">
+              Dismiss
+            </button>
+          </div>
+        </div>
+        <div class="job-banner-progress-row">
+          <div class="job-step-info">
+            <span class="job-step-label" id="job-step-label">Step 1/5: Ingesting Market Data</span>
+            <span class="job-pct-label" id="job-pct-label">0%</span>
+          </div>
+          <div class="job-progress-track">
+            <div class="job-progress-fill" id="job-progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+        <!-- Expandable Real-Time Console Logs Drawer -->
+        <div class="job-logs-drawer" id="job-logs-drawer" style="display: none;">
+          <div class="job-logs-header">
+            <span>LIVE QUANTITATIVE ENGINE STREAM</span>
+            <span id="job-logs-count">0 lines</span>
+          </div>
+          <div class="job-logs-terminal" id="job-logs-terminal">
+            <!-- Populated dynamically via /api/jobs/active logs -->
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Navigation Tabs -->
     <nav class="hub-nav">
       <button class="nav-tab active" data-tab="tab-dashboard" id="nav-tab-dashboard">

@@ -399,12 +399,17 @@ class OmniKNNPipeline:
         return signal
 
     def run_matlab_pipeline(
-        self, asset_id: str, scenario: int = 1, test_fraction: float = 0.20
+        self,
+        asset_id: str,
+        scenario: int = 1,
+        test_fraction: float = 0.20,
+        job_id: Optional[str] = None,
+        step_callback: Optional[Callable[[str, float, Optional[str]], None]] = None,
     ) -> Optional[Dict[str, Any]]:
         """
         Executes native MATLAB script for the asset via batch command line.
         Scenario 1: future_forecast_knn + trade_signal
-        Scenario 2: backtest_knn
+        Scenario 2: run_pipeline(asset, 2)
         Scenario 3: run_pipeline(asset, 3)
         """
         asset_clean = asset_id.strip().upper()
@@ -421,20 +426,61 @@ class OmniKNNPipeline:
         else:
             batch_cmd = f"cd('{m_dir_str}'); run_pipeline('{asset_clean}', {scenario}); exit;"
 
+        timeout_sec = 300 if scenario == 1 else (1800 if scenario == 2 else 2400)
+        proc = None
         try:
-            res = subprocess.run(
+            if step_callback:
+                step_callback("Step 2/5: Executing MATLAB Engine", 0.35, f"Launched MATLAB R2025b batch worker for {asset_clean}...")
+            
+            proc = subprocess.Popen(
                 ["matlab", "-batch", batch_cmd],
-                capture_output=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
                 text=True,
-                timeout=600,
             )
-            logger.info(f"MATLAB run completed with return code {res.returncode}")
-            if res.returncode != 0:
-                logger.warning(f"MATLAB output:\n{res.stdout}\n{res.stderr}")
-        except Exception as e:
-            logger.error(f"Failed to execute MATLAB batch process: {e}")
+            
+            if job_id:
+                try:
+                    from core.job_manager import get_job_manager
+                    get_job_manager().register_child_pid(job_id, proc.pid)
+                except Exception:
+                    pass
 
-        return self.load_matlab_signal(asset_clean)
+            stdout, stderr = proc.communicate(timeout=timeout_sec)
+            logger.info(f"MATLAB run completed with return code {proc.returncode}")
+            if proc.returncode != 0:
+                logger.warning(f"MATLAB output:\n{stdout}\n{stderr}")
+        except subprocess.TimeoutExpired:
+            logger.error(f"MATLAB process timed out after {timeout_sec}s for {asset_clean} (Scenario {scenario})")
+            if proc:
+                try:
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+                except Exception:
+                    proc.kill()
+            raise RuntimeError(f"MATLAB pipeline execution timed out after {timeout_sec}s for {asset_clean} (Scenario {scenario}).")
+        except Exception as e:
+            logger.error(f"Failed to execute MATLAB batch process for {asset_clean}: {e}")
+            if proc:
+                try:
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+                except Exception:
+                    pass
+            raise
+        finally:
+            if job_id:
+                try:
+                    from core.job_manager import get_job_manager
+                    get_job_manager().register_child_pid(job_id, None)
+                except Exception:
+                    pass
+
+        if step_callback:
+            step_callback("Step 3/5: Loading Signal Output", 0.75, f"Reading generated trade signal for {asset_clean}...")
+
+        sig = self.load_matlab_signal(asset_clean)
+        if not sig:
+            raise RuntimeError(f"MATLAB pipeline finished but did not produce a signal file for {asset_clean}.")
+        return sig
 
     def load_matlab_backtest(self, asset_id: str) -> Dict[str, Any]:
         """Loads structured backtest output exported by MATLAB backtest_knn.m."""
@@ -462,6 +508,8 @@ class OmniKNNPipeline:
         force_rebuild_model: bool = False,
         dispatch_discord: bool = False,
         scenario: int = 1,
+        job_id: Optional[str] = None,
+        step_callback: Optional[Callable[[str, float, Optional[str]], None]] = None,
     ) -> Dict[str, Any]:
         """
         Executes forecasting pipeline for an asset natively via MATLAB R2025b.
@@ -471,6 +519,9 @@ class OmniKNNPipeline:
         asset_info = get_asset_by_id(clean_id)
         if not asset_info:
             raise ValueError(f"Asset '{clean_id}' not found in registry.")
+
+        if step_callback:
+            step_callback("Step 1/5: Ingesting Market Data", 0.15, f"Fetching OHLCV & macro data for {clean_id}...")
 
         # Step 1: Ensure latest sanitized OHLCV data & macro indicators are synced to MATLAB data directory
         df, asset_info = self.data_engine.get_asset_data(clean_id, force_refresh=force_refresh or (scenario > 1))
@@ -501,9 +552,17 @@ class OmniKNNPipeline:
         eff_scenario = scenario
         if force_rebuild_model:
             eff_scenario = 3
-        mat_sig = self.run_matlab_pipeline(clean_id, scenario=eff_scenario)
+        mat_sig = self.run_matlab_pipeline(
+            clean_id,
+            scenario=eff_scenario,
+            job_id=job_id,
+            step_callback=step_callback,
+        )
         if not mat_sig:
             raise RuntimeError(f"Native MATLAB engine execution did not produce a signal for {clean_id}.")
+
+        if step_callback:
+            step_callback("Step 4/5: Chart History & Journal", 0.85, f"Populating trajectory data and journal for {clean_id}...")
 
         # Step 3: Populate chart history if missing
         if df is not None and "chart_history" not in mat_sig:
@@ -654,18 +713,34 @@ class OmniKNNPipeline:
         if force_rerun or not json_path.exists():
             m_dir_str = str(MATLAB_DIR).replace("\\", "/")
             batch_cmd = f"cd('{m_dir_str}'); asset_name = '{clean_id}'; test_fraction = {test_fraction}; backtest_knn; exit;"
+            proc = None
             try:
                 logger.info(f"Running dedicated backtest_knn for {clean_id} (test_fraction={test_fraction})...")
-                res = subprocess.run(
+                proc = subprocess.Popen(
                     ["matlab", "-batch", batch_cmd],
-                    capture_output=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
                     text=True,
-                    timeout=600,
                 )
-                if res.returncode != 0:
-                    logger.warning(f"Backtest batch command warning:\n{res.stdout}\n{res.stderr}")
+                stdout, stderr = proc.communicate(timeout=1800)
+                if proc.returncode != 0:
+                    logger.warning(f"Backtest batch command warning:\n{stdout}\n{stderr}")
+            except subprocess.TimeoutExpired:
+                logger.error(f"Backtest timed out after 1800s for {clean_id}")
+                if proc:
+                    try:
+                        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+                    except Exception:
+                        proc.kill()
+                raise RuntimeError(f"Backtest timed out for {clean_id}.")
             except Exception as e:
                 logger.error(f"Direct backtest execution failed for {clean_id}: {e}")
+                if proc:
+                    try:
+                        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+                    except Exception:
+                        pass
+                raise
 
         return self.load_matlab_backtest(clean_id)
 

@@ -893,9 +893,10 @@ function renderForecastSignal(signal) {
 async function loadForecast(assetId, forceRefresh = false, scenario = null) {
   const chosenScenario = scenario !== null ? parseInt(scenario) : (HubState.selectedScenario || 1);
 
-  // If not forcing refresh, scenario is 1, and we already have a cached signal from startup, render immediately!
-  if (!forceRefresh && chosenScenario === 1 && HubState.signalsCache[assetId]) {
+  // If not explicitly forcing refresh and we already have a cached signal, render immediately
+  if (!forceRefresh && HubState.signalsCache[assetId]) {
     renderForecastSignal(HubState.signalsCache[assetId]);
+    loadCachedBacktest(assetId);
     return;
   }
 
@@ -1231,42 +1232,80 @@ async function dispatchDiscord(assetId) {
   }
 }
 
-// --- Run All Forecasts in Batch ---
+// --- Run All Forecasts in Batch (Iterative with Live Progress) ---
 async function runAllForecasts() {
   const scenario = HubState.selectedScenario || parseInt(document.getElementById('global-scenario-select')?.value || '1');
   const btn = document.getElementById('btn-run-all');
   const btnLabel = document.getElementById('btn-run-all-label');
   const originalText = btnLabel ? btnLabel.textContent : 'Run All Forecasts';
 
+  const assetsToRun = (HubState.assets && HubState.assets.length > 0)
+    ? HubState.assets.filter(a => a.enabled !== false)
+    : [{ id: 'BTC' }];
+  const total = assetsToRun.length;
+
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = `<span class="spinner" style="width:14px;height:14px;margin:0 4px;"></span> Running (Scen ${scenario})...`;
+    btn.innerHTML = `<span class="spinner" style="width:14px;height:14px;margin:0 4px;"></span> Starting (0/${total})...`;
   }
 
   const toastMsgs = {
-    1: 'Starting daily forecast update across all assets...',
-    2: 'Starting ensemble refinement & backtesting across all assets...',
-    3: 'Starting full 63-model ensemble rebuild across all assets (may take 2-3 min)...'
+    1: `Starting daily forecast update across ${total} assets...`,
+    2: `Starting ensemble refinement & backtesting across ${total} assets (runs sequentially)...`,
+    3: `Starting full 63-model ensemble rebuild across ${total} assets...`
   };
-  showToast(toastMsgs[scenario] || 'Starting batch execution...');
+  showToast(toastMsgs[scenario] || `Starting batch execution across ${total} assets...`);
+
+  let successCount = 0;
+  let failCount = 0;
 
   try {
-    const res = await fetch(`/api/pipeline/run-all?scenario=${scenario}&force_refresh=${scenario > 1}`, { method: 'POST' });
-    const data = await res.json();
-    if (data.success && data.signals) {
-      data.signals.forEach(sig => {
-        if (sig.asset_id && !sig.error) {
-          HubState.signalsCache[sig.asset_id] = sig;
-        }
-      });
-      renderAssetsGrid();
-      updateHeaderStats();
-      if (scenario > 1 && HubState.selectedAsset) {
-        loadCachedBacktest(HubState.selectedAsset);
+    for (let i = 0; i < total; i++) {
+      const a = assetsToRun[i];
+      const assetId = a.id;
+      if (btn) {
+        btn.innerHTML = `<span class="spinner" style="width:14px;height:14px;margin:0 4px;"></span> ${assetId} (${i + 1}/${total})...`;
       }
-      showToast(`Completed Scenario ${scenario} across ${data.signals.length} assets!`);
+      showToast(`[${i + 1}/${total}] Running Scenario ${scenario} for ${assetId}...`);
+
+      try {
+        const url = `/api/pipeline/run/${assetId}?force_refresh=true&scenario=${scenario}`;
+        const res = await fetch(url, { method: 'POST' });
+        const data = await res.json();
+
+        if (data.success && data.signal) {
+          HubState.signalsCache[assetId] = data.signal;
+          renderAssetsGrid();
+          updateHeaderStats();
+
+          if (assetId === HubState.selectedAsset) {
+            renderForecastSignal(data.signal);
+            if (scenario > 1) {
+              loadCachedBacktest(assetId);
+            }
+          }
+          successCount++;
+        } else {
+          failCount++;
+          console.warn(`Asset ${assetId} failed:`, data.detail || 'No signal');
+        }
+      } catch (assetErr) {
+        failCount++;
+        console.error(`Error running ${assetId}:`, assetErr);
+      }
+    }
+
+    // After all assets run, refresh selected asset display to ensure latest state
+    if (HubState.selectedAsset && HubState.signalsCache[HubState.selectedAsset]) {
+      renderForecastSignal(HubState.signalsCache[HubState.selectedAsset]);
+    }
+    renderAssetsGrid();
+    updateHeaderStats();
+
+    if (failCount === 0) {
+      showToast(`✅ Successfully completed Scenario ${scenario} for all ${successCount} assets!`);
     } else {
-      throw new Error(data.detail || 'Execution failed');
+      showToast(`Completed Scenario ${scenario}: ${successCount} succeeded, ${failCount} failed.`, 'error');
     }
   } catch (err) {
     showToast(`Batch execution encountered an issue: ${err.message}`, 'error');

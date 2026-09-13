@@ -177,14 +177,10 @@ else % Scenario 3
     fprintf('========================================================================\n');
 end
 
-% Restore default figure visibility
-set(0, 'DefaultFigureVisible', 'on');
-
-% Ensure generated plot figures are displayed
-forecast_fig = findobj('Type', 'figure', 'Name', 'Multi-Block Future Analog Forecast');
-if ~isempty(forecast_fig)
-    set(forecast_fig, 'Visible', 'on');
-    figure(forecast_fig);
+% Ensure all figures remain off and are cleanly closed before exit to prevent batch execution hangs
+all_figs = findall(groot, 'Type', 'figure');
+if ~isempty(all_figs)
+    close(all_figs);
 end
 
 end

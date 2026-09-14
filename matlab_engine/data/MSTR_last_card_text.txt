@@ -1,53 +1,22 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-11
+  TRADE SIGNAL CARD — 2026-09-14
 ========================================================================
-  Raw Model Consensus: LONG ▲
-  Confidence:          86.9% (VoteMagnitude = 0.869, Threshold = 0.750)
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          34.3% (VoteMagnitude = 0.343, Threshold = 0.200)
   Regime:              HIGH VOLATILITY (Regime 3)
-  Model Agreement:     12/21 active models agree (57.1%)
+  Model Agreement:     16/21 active models agree (76.2%)
 
-  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       WARNING: Violates Risk Management (Risk:Reward = 1:0.38 < 1:0.5). Downside tail risk is highly disproportionate to the target reward. Skip LONG trade.
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
 
-  Entry Price:     $130.97  (current close)
-  Take-Profit:     $144.44  (+10.3% asset, +72.0% leveraged)
-  Stop-Loss:       $95.16  (-27.3% asset, -191.4% leveraged)
-  Risk:Reward:     1 : 0.38
+  Entry Price:     $136.00  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
 
-  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
-  Accumulated Funding:  -0.63% asset (-4.41% leveraged at 7x)
-  Net Take-Profit PnL:  +67.6% leveraged (Funding Discounted)
-  Net Stop-Loss PnL:    -195.8% leveraged (Funding Discounted)
+  Expected Move:   -15.4% asset (-108.0% leveraged) over 21 days
+  Forecast Range:  $74 (P5) -> $156 (P95)
 
-  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
-  - Quarter Kelly (25%): Margin: $130.31     | Notional: $912.19     | Size: 6.9648 BTC
-  - Half Kelly (50%):    Margin: $260.62     | Notional: $1,824.37   | Size: 13.9297 BTC
-  - Full Kelly (100%):   Margin: $521.25     | Notional: $3,648.74   | Size: 27.8594 BTC
-
-  Liquidation:     $112.82  (-13.9% from entry, at 7x leverage with 0.5% MMR)
-
-  Expected Move:   +8.5% asset (+59.2% leveraged) over 21 days
-  Forecast Range:  $101 (P5) -> $151 (P95)
-
-========================================================================
-  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
-========================================================================
-  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
-  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
-     2x                +20.6%        -54.7%                $65.81      -49.7%      +22.4%  ⚠️ HIGH DRAWDOWN (55% loss)
-     3x                +30.9%        -82.0%                $87.75      -33.0%       +5.7%  ⚠️ HIGH DRAWDOWN (82% loss)
-     4x                +41.1%       -109.4%                $98.72      -24.6%       -2.7%  💀 LIQ HAZARD (Liquidates before SL!)
-     5x                +51.4%       -136.7%               $105.30      -19.6%       -7.7%  💀 LIQ HAZARD (Liquidates before SL!)
-     6x                +61.7%       -164.0%               $109.69      -16.2%      -11.1%  💀 LIQ HAZARD (Liquidates before SL!)
-     7x                +72.0%       -191.4%               $112.82      -13.9%      -13.5%  💀 LIQ HAZARD (Liquidates before SL!) (Active)
-========================================================================
-  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
-     Trade Stop-Loss:       $95.16  (-27.3% asset move)
-     Maximum Safe Leverage: 3x  (At >3x leverage, liquidation occurs BEFORE Stop-Loss!)
-     🚨 HAZARD ALERT:       Active leverage (7x) exceeds max safe leverage (3x)!
-                            Downgrade leverage to ≤3x to ensure Stop-Loss protection.
-========================================================================
-
-  STATUS:          NO TRADE — WARNING: Violates Risk Management (Risk:Reward = 1:0.38 < 1:0.5). Downside tail risk is highly disproportionate to the target reward. Skip LONG trade.
-  HORIZON:         Exit by 2026-10-02 if neither TP nor SL is hit
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-05 if neither TP nor SL is hit
 ========================================================================

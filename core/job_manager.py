@@ -91,6 +91,7 @@ class Job:
                     "date": r.get("date"),
                     "entry_price": r.get("entry_price"),
                     "confidence": r.get("confidence"),
+                    "signal": r if "dates" in r else None,
                 }
                 for r in self.results
                 if isinstance(r, dict) and "asset_id" in r

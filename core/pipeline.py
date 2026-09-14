@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import subprocess
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -446,10 +447,55 @@ class OmniKNNPipeline:
                 except Exception:
                     pass
 
-            stdout, stderr = proc.communicate(timeout=timeout_sec)
+            stdout_lines = []
+            stderr_lines = []
+
+            def _stream_pipe(pipe, accum, is_err=False):
+                try:
+                    for line in iter(pipe.readline, ""):
+                        clean_l = line.strip()
+                        if clean_l:
+                            accum.append(clean_l)
+                            if not is_err and step_callback:
+                                if "--- Step 1/" in clean_l:
+                                    step_callback("Step 2/5: Syncing Market Data", 0.30, clean_l)
+                                elif "--- Step 2/" in clean_l:
+                                    step_callback("Step 2/5: Rebuilding 63-Model Ensemble", 0.45, clean_l)
+                                elif "--- Step 3/" in clean_l:
+                                    step_callback("Step 2/5: Compiling Memory Banks", 0.55, clean_l)
+                                elif "--- Step 4/" in clean_l:
+                                    step_callback("Step 2/5: Calibrating Thresholds & Backtest", 0.65, clean_l)
+                                elif "--- Step 5/" in clean_l:
+                                    step_callback("Step 2/5: Generating 21-Day Forecast", 0.70, clean_l)
+                                elif "--- Step 6/" in clean_l:
+                                    step_callback("Step 2/5: Generating Trade Signal", 0.75, clean_l)
+                                elif "SCENARIO" in clean_l:
+                                    step_callback("Step 2/5: MATLAB Completed", 0.80, clean_l)
+                                else:
+                                    step_callback("Step 2/5: Executing MATLAB Engine", 0.40, clean_l)
+                except Exception:
+                    pass
+                finally:
+                    try:
+                        pipe.close()
+                    except Exception:
+                        pass
+
+            t_out = threading.Thread(target=_stream_pipe, args=(proc.stdout, stdout_lines, False), daemon=True)
+            t_err = threading.Thread(target=_stream_pipe, args=(proc.stderr, stderr_lines, True), daemon=True)
+            t_out.start()
+            t_err.start()
+
+            try:
+                proc.wait(timeout=timeout_sec)
+                t_out.join(timeout=5)
+                t_err.join(timeout=5)
+            except subprocess.TimeoutExpired:
+                raise
+
             logger.info(f"MATLAB run completed with return code {proc.returncode}")
             if proc.returncode != 0:
-                logger.warning(f"MATLAB output:\n{stdout}\n{stderr}")
+                logger.warning(f"MATLAB output:\n" + "\n".join(stdout_lines) + "\n" + "\n".join(stderr_lines))
         except subprocess.TimeoutExpired:
             logger.error(f"MATLAB process timed out after {timeout_sec}s for {asset_clean} (Scenario {scenario})")
             if proc:

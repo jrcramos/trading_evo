@@ -30,9 +30,11 @@ function metrics = simulate_model_trades(pred_dirs, actual_returns, forecast_len
         metrics.profit_factor  = 0;
         metrics.sharpe         = 0;
         metrics.sortino        = 0;
-        metrics.max_drawdown   = 1.0;
+        metrics.max_drawdown   = 0;
         metrics.composite_score= 0;
-        metrics.lev_metrics    = [];
+        metrics.lev_metrics    = struct('leverage', num2cell(leverage_levels), ...
+            'total_return', 0, 'cagr', 0, 'sharpe', 0, 'sortino', 0, ...
+            'max_drawdown', 0, 'profit_factor', 0, 'win_rate', 0, 'liquidation_count', 0);
         return;
     end
 
@@ -86,8 +88,8 @@ function metrics = simulate_model_trades(pred_dirs, actual_returns, forecast_len
         metrics.sortino = metrics.sharpe * 1.5; % Fallback when no downside
     end
     
-    % Equity Curve & Max Drawdown
-    equity = cumprod(1 + trade_returns);
+    % Equity Curve & Max Drawdown (Continuous Compounding for Log Returns)
+    equity = exp(cumsum(trade_returns));
     metrics.total_return = (equity(end) - 1) * 100;
     
     peaks = cummax(equity);
@@ -95,8 +97,8 @@ function metrics = simulate_model_trades(pred_dirs, actual_returns, forecast_len
     metrics.max_drawdown = max(drawdowns);
     
     total_days = N;
-    if total_days > 0 && equity(end) > 0
-        metrics.cagr = ((equity(end)) ^ (365 / total_days) - 1) * 100;
+    if total_days > 0 && equity(end) > 0 && ~isnan(equity(end))
+        metrics.cagr = real(((equity(end)) ^ (365 / total_days) - 1) * 100);
     else
         metrics.cagr = -100;
     end
@@ -118,7 +120,7 @@ function metrics = simulate_model_trades(pred_dirs, actual_returns, forecast_len
         liq_mask = (trade_actual .* (-trade_preds)) >= liq_threshold;
         lev_r(liq_mask) = -1.0; % Total margin loss
         
-        lev_equity = cumprod(1 + max(lev_r, -1.0));
+        lev_equity = exp(cumsum(min(max(lev_r, -4.0), 4.0)));
         lev_peaks  = cummax(lev_equity);
         lev_dd     = max((lev_peaks - lev_equity) ./ lev_peaks);
         
@@ -143,8 +145,8 @@ function metrics = simulate_model_trades(pred_dirs, actual_returns, forecast_len
         end
         
         l_tot_ret = (lev_equity(end) - 1) * 100;
-        if total_days > 0 && lev_equity(end) > 0
-            l_cagr = ((lev_equity(end)) ^ (365 / total_days) - 1) * 100;
+        if total_days > 0 && lev_equity(end) > 0 && ~isnan(lev_equity(end))
+            l_cagr = real(((lev_equity(end)) ^ (365 / total_days) - 1) * 100);
         else
             l_cagr = -100;
         end

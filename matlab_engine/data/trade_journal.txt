@@ -3295,3 +3295,185 @@
 ========================================================================
 
 
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-09-14
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          72.2% (Agreement = 0.722, Threshold = 0.500)
+  Regime:              LOW VOLATILITY (Regime 1)
+  Model Agreement:     12/21 active models agree (57.1%)
+
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
+
+  Entry Price:     $78,992.21  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -0.1% asset (-0.8% leveraged) over 21 days
+  Forecast Range:  $73,724 (P5) -> $81,298 (P95)
+  STATUS:          NO TRADE — Model abstains (low confidence)
+========================================================================
+  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP
+  (For active traders wishing to trade the range despite ABSTAIN status)
+========================================================================
+  Scalp Direction: SHORT ▼
+  Take-Profit:     $78,127.05  (+1.1% asset, +7.7% leveraged at 7x)
+  Stop-Loss:       $81,116.46  (-2.7% asset, -18.8% leveraged at 7x)
+  Risk:Reward:     1 : 0.41
+  Liquidation:     $89,827.67  (estimated at 7x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  +0.63% asset (+4.41% leveraged at 7x)
+  Net Take-Profit PnL:  +12.1% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -14.4% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 55.0%):
+  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.
+
+  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable
+     to random noise hunt. Trade with reduced size and high caution!
+========================================================================
+
+  HORIZON:         Exit by 2026-10-05
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-09-14
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          15.0% (Combined = 0.150, Threshold = 0.870)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     16/21 active models agree (76.2%)
+
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
+
+  Entry Price:     $136.94  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.2% asset (+1.1% leveraged) over 21 days
+  Forecast Range:  $92 (P5) -> $157 (P95)
+  STATUS:          NO TRADE — Model abstains (low confidence)
+========================================================================
+  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP
+  (For active traders wishing to trade the range despite ABSTAIN status)
+========================================================================
+  Scalp Direction: SHORT ▼
+  Take-Profit:     $136.26  (+0.5% asset, +3.5% leveraged at 7x)
+  Stop-Loss:       $147.16  (-7.5% asset, -52.2% leveraged at 7x)
+  Risk:Reward:     1 : 0.07
+  Liquidation:     $155.72  (estimated at 7x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  +0.63% asset (+4.41% leveraged at 7x)
+  Net Take-Profit PnL:  +7.9% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -47.8% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 55.0%):
+  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.
+
+  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable
+     to random noise hunt. Trade with reduced size and high caution!
+========================================================================
+
+  HORIZON:         Exit by 2026-10-05
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-09-14
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          69.2% (Agreement = 0.692, Threshold = 0.500)
+  Regime:              LOW VOLATILITY (Regime 1)
+  Model Agreement:     12/21 active models agree (57.1%)
+
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
+
+  Entry Price:     $78,852.14  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -0.3% asset (-2.3% leveraged) over 21 days
+  Forecast Range:  $71,324 (P5) -> $81,275 (P95)
+  STATUS:          NO TRADE — Model abstains (low confidence)
+========================================================================
+  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP
+  (For active traders wishing to trade the range despite ABSTAIN status)
+========================================================================
+  Scalp Direction: SHORT ▼
+  Take-Profit:     $77,955.34  (+1.1% asset, +8.0% leveraged at 7x)
+  Stop-Loss:       $80,828.12  (-2.5% asset, -17.5% leveraged at 7x)
+  Risk:Reward:     1 : 0.45
+  Liquidation:     $89,668.39  (estimated at 7x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  +0.63% asset (+4.41% leveraged at 7x)
+  Net Take-Profit PnL:  +12.4% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -13.1% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 55.0%):
+  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.
+
+  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable
+     to random noise hunt. Trade with reduced size and high caution!
+========================================================================
+
+  HORIZON:         Exit by 2026-10-05
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-09-13
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          97.8% (Agreement = 0.978, Threshold = 0.980)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     17/21 active models agree (81.0%)
+
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
+
+  Entry Price:     $153.42  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -2.9% asset (-20.4% leveraged) over 21 days
+  Forecast Range:  $145 (P5) -> $155 (P95)
+  STATUS:          NO TRADE — Model abstains (low confidence)
+========================================================================
+  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP
+  (For active traders wishing to trade the range despite ABSTAIN status)
+========================================================================
+  Scalp Direction: SHORT ▼
+  Take-Profit:     $145.78  (+5.0% asset, +34.9% leveraged at 7x)
+  Stop-Loss:       $154.19  (-0.5% asset, -3.5% leveraged at 7x)
+  Risk:Reward:     1 : 9.96
+  Liquidation:     $174.47  (estimated at 7x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  +0.63% asset (+4.41% leveraged at 7x)
+  Net Take-Profit PnL:  +39.3% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    +0.9% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 55.0%):
+  - Quarter Kelly (25%): Margin: $126.21     | Notional: $883.44     | Size: 5.7582 BTC
+  - Half Kelly (50%):    Margin: $252.41     | Notional: $1,766.88   | Size: 11.5163 BTC
+  - Full Kelly (100%):   Margin: $504.82     | Notional: $3,533.76   | Size: 23.0327 BTC
+
+  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable
+     to random noise hunt. Trade with reduced size and high caution!
+========================================================================
+
+  HORIZON:         Exit by 2026-10-04
+========================================================================
+
+

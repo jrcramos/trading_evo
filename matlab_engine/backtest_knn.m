@@ -578,23 +578,28 @@ fprintf('=======================================================================
 fprintf('\n====================================================================================================\n');
 fprintf('  ACTIVE ENSEMBLE FINANCIAL TRADE PERFORMANCE (Out-of-Sample Held-Out Test Set)\n');
 fprintf('====================================================================================================\n');
-fprintf('  %-18s | %-12s | %-12s | %-12s | %-12s | %-12s\n', 'Metric', 'Unleveraged 1x', '2x Leverage', '3x Leverage', '5x Leverage', '7x Leverage');
-fprintf('  -------------------|--------------|--------------|--------------|--------------|--------------\n');
-fprintf('  %-18s | %11.2f%% | %11.2f%% | %11.2f%% | %11.2f%% | %11.2f%%\n', 'Directional Acc', tm_active_test.dir_acc, tm_active_test.dir_acc, tm_active_test.dir_acc, tm_active_test.dir_acc, tm_active_test.dir_acc);
-fprintf('  %-18s | %11.2f%% | %11.2f%% | %11.2f%% | %11.2f%% | %11.2f%%\n', 'Win Rate', tm_active_test.win_rate, tm_active_test.lev_metrics(1).win_rate, tm_active_test.lev_metrics(2).win_rate, tm_active_test.lev_metrics(3).win_rate, tm_active_test.lev_metrics(4).win_rate);
-fprintf('  %-18s | %12.2f | %12.2f | %12.2f | %12.2f | %12.2f\n', 'Profit Factor', tm_active_test.profit_factor, tm_active_test.lev_metrics(1).profit_factor, tm_active_test.lev_metrics(2).profit_factor, tm_active_test.lev_metrics(3).profit_factor, tm_active_test.lev_metrics(4).profit_factor);
-fprintf('  %-18s | %12.2f | %12.2f | %12.2f | %12.2f | %12.2f\n', 'Sharpe Ratio', tm_active_test.sharpe, tm_active_test.lev_metrics(1).sharpe, tm_active_test.lev_metrics(2).sharpe, tm_active_test.lev_metrics(3).sharpe, tm_active_test.lev_metrics(4).sharpe);
-fprintf('  %-18s | %12.2f | %12.2f | %12.2f | %12.2f | %12.2f\n', 'Sortino Ratio', tm_active_test.sortino, tm_active_test.lev_metrics(1).sortino, tm_active_test.lev_metrics(2).sortino, tm_active_test.lev_metrics(3).sortino, tm_active_test.lev_metrics(4).sortino);
-fprintf('  %-18s | %+11.1f%% | %+11.1f%% | %+11.1f%% | %+11.1f%% | %+11.1f%%\n', 'Total Return', tm_active_test.total_return, tm_active_test.lev_metrics(1).total_return, tm_active_test.lev_metrics(2).total_return, tm_active_test.lev_metrics(3).total_return, tm_active_test.lev_metrics(4).total_return);
-fprintf('  %-18s | %+11.1f%% | %+11.1f%% | %+11.1f%% | %+11.1f%% | %+11.1f%%\n', 'CAGR', tm_active_test.cagr, tm_active_test.lev_metrics(1).cagr, tm_active_test.lev_metrics(2).cagr, tm_active_test.lev_metrics(3).cagr, tm_active_test.lev_metrics(4).cagr);
-fprintf('  %-18s | %11.1f%% | %11.1f%% | %11.1f%% | %11.1f%% | %11.1f%%\n', 'Max Drawdown', tm_active_test.max_drawdown*100, tm_active_test.lev_metrics(1).max_drawdown*100, tm_active_test.lev_metrics(2).max_drawdown*100, tm_active_test.lev_metrics(3).max_drawdown*100, tm_active_test.lev_metrics(4).max_drawdown*100);
-fprintf('  %-18s | %12d | %12d | %12d | %12d | %12d\n', 'Liquidations', 0, tm_active_test.lev_metrics(1).liquidation_count, tm_active_test.lev_metrics(2).liquidation_count, tm_active_test.lev_metrics(3).liquidation_count, tm_active_test.lev_metrics(4).liquidation_count);
+if ~isempty(tm_active_test.lev_metrics) && numel(tm_active_test.lev_metrics) >= 4
+    fprintf('  %-18s | %-12s | %-12s | %-12s | %-12s | %-12s\n', 'Metric', 'Unleveraged 1x', '2x Leverage', '3x Leverage', '5x Leverage', '7x Leverage');
+    fprintf('  -------------------|--------------|--------------|--------------|--------------|--------------\n');
+    fprintf('  %-18s | %11.2f%% | %11.2f%% | %11.2f%% | %11.2f%% | %11.2f%%\n', 'Directional Acc', tm_active_test.dir_acc, tm_active_test.dir_acc, tm_active_test.dir_acc, tm_active_test.dir_acc, tm_active_test.dir_acc);
+    fprintf('  %-18s | %11.2f%% | %11.2f%% | %11.2f%% | %11.2f%% | %11.2f%%\n', 'Win Rate', tm_active_test.win_rate, tm_active_test.lev_metrics(1).win_rate, tm_active_test.lev_metrics(2).win_rate, tm_active_test.lev_metrics(3).win_rate, tm_active_test.lev_metrics(4).win_rate);
+    fprintf('  %-18s | %12.2f | %12.2f | %12.2f | %12.2f | %12.2f\n', 'Profit Factor', tm_active_test.profit_factor, tm_active_test.lev_metrics(1).profit_factor, tm_active_test.lev_metrics(2).profit_factor, tm_active_test.lev_metrics(3).profit_factor, tm_active_test.lev_metrics(4).profit_factor);
+    fprintf('  %-18s | %12.2f | %12.2f | %12.2f | %12.2f | %12.2f\n', 'Sharpe Ratio', tm_active_test.sharpe, tm_active_test.lev_metrics(1).sharpe, tm_active_test.lev_metrics(2).sharpe, tm_active_test.lev_metrics(3).sharpe, tm_active_test.lev_metrics(4).sharpe);
+    fprintf('  %-18s | %12.2f | %12.2f | %12.2f | %12.2f | %12.2f\n', 'Sortino Ratio', tm_active_test.sortino, tm_active_test.lev_metrics(1).sortino, tm_active_test.lev_metrics(2).sortino, tm_active_test.lev_metrics(3).sortino, tm_active_test.lev_metrics(4).sortino);
+    fprintf('  %-18s | %+11.1f%% | %+11.1f%% | %+11.1f%% | %+11.1f%% | %+11.1f%%\n', 'Total Return', tm_active_test.total_return, tm_active_test.lev_metrics(1).total_return, tm_active_test.lev_metrics(2).total_return, tm_active_test.lev_metrics(3).total_return, tm_active_test.lev_metrics(4).total_return);
+    fprintf('  %-18s | %+11.1f%% | %+11.1f%% | %+11.1f%% | %+11.1f%% | %+11.1f%%\n', 'CAGR', tm_active_test.cagr, tm_active_test.lev_metrics(1).cagr, tm_active_test.lev_metrics(2).cagr, tm_active_test.lev_metrics(3).cagr, tm_active_test.lev_metrics(4).cagr);
+    fprintf('  %-18s | %11.1f%% | %11.1f%% | %11.1f%% | %11.1f%% | %11.1f%%\n', 'Max Drawdown', tm_active_test.max_drawdown*100, tm_active_test.lev_metrics(1).max_drawdown*100, tm_active_test.lev_metrics(2).max_drawdown*100, tm_active_test.lev_metrics(3).max_drawdown*100, tm_active_test.lev_metrics(4).max_drawdown*100);
+    fprintf('  %-18s | %12d | %12d | %12d | %12d | %12d\n', 'Liquidations', 0, tm_active_test.lev_metrics(1).liquidation_count, tm_active_test.lev_metrics(2).liquidation_count, tm_active_test.lev_metrics(3).liquidation_count, tm_active_test.lev_metrics(4).liquidation_count);
+else
+    fprintf('  Note: No active trades triggered on held-out test partition.\n');
+end
 fprintf('====================================================================================================\n');
 
 % =========================================================================
 % Plotting: Predicted vs Actual
 % =========================================================================
-fig = figure('Name', 'Analog Forecasting Backtest Results', 'Position', [100, 100, 1200, 600], 'Visible', 'on');
+fig_visible = get(0, 'DefaultFigureVisible');
+fig = figure('Name', 'Analog Forecasting Backtest Results', 'Position', [100, 100, 1200, 600], 'Visible', fig_visible);
 
 % Subplot 1: Scatter of Returns (Actual vs Predicted)
 subplot(1, 2, 1);
@@ -659,8 +664,13 @@ xlabel('Date');
 ylabel('Price (USDT)');
 legend('Location', 'best');
 grid on;
-set(fig, 'Visible', 'on');
-drawnow;
+if ~strcmp(get(0, 'DefaultFigureVisible'), 'off')
+    set(fig, 'Visible', 'on');
+    drawnow;
+else
+    set(fig, 'Visible', 'off');
+    close(fig);
+end
 
 % =========================================================================
 % Export Structured JSON for OmniKNN Web Hub & API

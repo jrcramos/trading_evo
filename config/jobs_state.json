@@ -1,0 +1,269 @@
+{
+  "active_job": null,
+  "recent_jobs": [
+    {
+      "id": "job_20260914_210252_btc_s1",
+      "scenario": 1,
+      "target_asset": "BTC",
+      "force_refresh": true,
+      "dispatch_discord": false,
+      "status": "COMPLETED",
+      "progress_pct": 100.0,
+      "current_asset": "BTC",
+      "asset_index": 1,
+      "total_assets": 1,
+      "current_step": "Completed Scenario 1 across 1 assets.",
+      "step_number": 0,
+      "total_steps": 5,
+      "started_at": "2026-09-14T21:02:52.955834+00:00",
+      "completed_at": "2026-09-14T21:06:09.011452+00:00",
+      "error": null,
+      "logs": [
+        {
+          "time": "21:02:52",
+          "message": "Job job_20260914_210252_btc_s1 started. Scenario: 1, Target: BTC"
+        },
+        {
+          "time": "21:02:52",
+          "message": "[1/1] Starting BTC (Scenario 1)..."
+        },
+        {
+          "time": "21:02:52",
+          "message": "Ingesting latest prices & indicators for BTC..."
+        },
+        {
+          "time": "21:02:52",
+          "message": "Fetching OHLCV & macro data for BTC..."
+        },
+        {
+          "time": "21:03:02",
+          "message": "Launched MATLAB R2025b batch worker for BTC..."
+        },
+        {
+          "time": "21:03:26",
+          "message": "Loading KNN parameters for BTC from data\\BTC_knn_model.mat..."
+        },
+        {
+          "time": "21:03:33",
+          "message": "Ensemble Mode: seq_len=28 | K=6 | distance=spearman | forecast_len=21 | 63 models loaded."
+        },
+        {
+          "time": "21:03:39",
+          "message": "Regenerating memory bank with the latest BTC data..."
+        },
+        {
+          "time": "21:04:23",
+          "message": "Global ranking pre-computation completed for 63 ensemble models (1000x Speedup enabled)."
+        },
+        {
+          "time": "21:04:23",
+          "message": "Starting recursive 21-day forecasting for 1 iterations..."
+        },
+        {
+          "time": "21:04:48",
+          "message": "Forecast Iteration 1: Current Volatility = 0.017582 (Classified as LOW VOLATILITY Regime 1)"
+        },
+        {
+          "time": "21:04:49",
+          "message": "Forecast block 1 (Days 1 to 21) complete."
+        },
+        {
+          "time": "21:05:51",
+          "message": "Figure saved as data\\BTC_forecast.png"
+        },
+        {
+          "time": "21:05:52",
+          "message": "Trade signal data saved to data\\BTC_last_signal.mat"
+        },
+        {
+          "time": "21:05:56",
+          "message": "========================================================================"
+        },
+        {
+          "time": "21:05:56",
+          "message": "TRADE SIGNAL CARD \u007f 2026-09-14"
+        },
+        {
+          "time": "21:05:56",
+          "message": "========================================================================"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Raw Model Consensus: ABSTAIN \u007f"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Confidence:          69.2% (Agreement = 0.692, Threshold = 0.500)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Regime:              LOW VOLATILITY (Regime 1)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Model Agreement:     12/21 active models agree (57.1%)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "ACTIONABLE ADVICE:   ABSTAIN \u007f"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Entry Price:     $78,852.14  (current close)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Take-Profit:     N/A (no trade)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Stop-Loss:       N/A (no trade)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Risk:Reward:     N/A"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Liquidation:     N/A"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Expected Move:   -0.3% asset (-2.3% leveraged) over 21 days"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Forecast Range:  $71,324 (P5) -> $81,275 (P95)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "STATUS:          NO TRADE \u007f Model abstains (low confidence)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "HORIZON:         Exit by 2026-10-05 if neither TP nor SL is hit"
+        },
+        {
+          "time": "21:05:56",
+          "message": "========================================================================"
+        },
+        {
+          "time": "21:05:56",
+          "message": "========================================================================"
+        },
+        {
+          "time": "21:05:56",
+          "message": "\u007f OPTIONAL RANGE-BOUND MICRO-SCALP SETUP"
+        },
+        {
+          "time": "21:05:56",
+          "message": "(For active traders wishing to trade the range despite ABSTAIN status)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "========================================================================"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Scalp Direction: SHORT \u007f"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Take-Profit:     $77,955.34  (+1.1% asset, +8.0% leveraged at 7x)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Stop-Loss:       $80,828.12  (-2.5% asset, -17.5% leveraged at 7x)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Risk:Reward:     1 : 0.45"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Liquidation:     $89,668.39  (estimated at 7x leverage)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Accumulated Funding:  +0.63% asset (+4.41% leveraged at 7x)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Net Take-Profit PnL:  +12.4% leveraged (Funding Discounted)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Net Stop-Loss PnL:    -13.1% leveraged (Funding Discounted)"
+        },
+        {
+          "time": "21:05:56",
+          "message": "KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 55.0%):"
+        },
+        {
+          "time": "21:05:56",
+          "message": "- No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation."
+        },
+        {
+          "time": "21:05:56",
+          "message": "\u007f\u007f  WARNING: In a sideways chop, tight stop-losses are highly vulnerable"
+        },
+        {
+          "time": "21:05:56",
+          "message": "to random noise hunt. Trade with reduced size and high caution!"
+        },
+        {
+          "time": "21:05:56",
+          "message": "========================================================================"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Signal appended to data\\trade_journal.txt"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Updated signal details saved to data\\BTC_last_signal.mat"
+        },
+        {
+          "time": "21:05:56",
+          "message": "Signal JSON exported to data\\BTC_last_signal.json"
+        },
+        {
+          "time": "21:05:59",
+          "message": "[Discord] Rich Embed signal card and forecast image posted successfully to Discord."
+        },
+        {
+          "time": "21:06:08",
+          "message": "Reading generated trade signal for BTC..."
+        },
+        {
+          "time": "21:06:08",
+          "message": "Populating trajectory data and journal for BTC..."
+        },
+        {
+          "time": "21:06:09",
+          "message": "[1/1] BTC completed successfully! Signal: ABSTAIN [ABSTAIN]."
+        },
+        {
+          "time": "21:06:09",
+          "message": "Job job_20260914_210252_btc_s1 finished successfully with 1 results."
+        }
+      ],
+      "results_count": 1,
+      "results": [
+        {
+          "asset_id": "BTC",
+          "direction": "ABSTAIN",
+          "status_badge": "ABSTAIN",
+          "date": "2026-09-14",
+          "entry_price": 78852.140625,
+          "confidence": 69.2,
+          "signal": null
+        }
+      ]
+    }
+  ]
+}

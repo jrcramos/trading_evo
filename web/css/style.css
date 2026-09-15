@@ -912,7 +912,7 @@ body {
   color: var(--slate);
 }
 
-/* Analogs Table Section */
+/* Analogs Table Section & Overlay Engine */
 .analogs-section {
   background: var(--bg-card);
   border: var(--glass-border);
@@ -921,10 +921,186 @@ body {
   box-shadow: var(--glass-shadow);
 }
 
-.analogs-section h4 {
+.analogs-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.analogs-title-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.analogs-title-box h4 {
   font-size: 13px;
   font-weight: 700;
-  margin-bottom: 10px;
+  margin: 0;
+  letter-spacing: 0.3px;
+  color: var(--text-main);
+}
+
+.analogs-subtext {
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.2px;
+}
+
+.analogs-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-xs {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  line-height: 1.2;
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-muted);
+}
+
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: var(--text-main);
+}
+
+/* Analogs Table Enhancement */
+.analogs-table-enhanced th.th-overlay-col {
+  width: 95px;
+  text-align: center;
+}
+
+.analogs-table-enhanced td.td-overlay-action {
+  text-align: center;
+  padding: 6px 8px;
+}
+
+.analogs-table-enhanced tbody tr {
+  cursor: pointer;
+  transition: background 0.15s ease, border-left-color 0.2s ease;
+  border-left: 3px solid transparent;
+}
+
+.analogs-table-enhanced tbody tr:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.analogs-table-enhanced tbody tr.row-overlaid {
+  background: rgba(255, 255, 255, 0.045);
+  border-left: 3px solid var(--row-accent, #00E5FF);
+}
+
+.btn-analog-overlay {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-muted);
+  padding: 3px 9px;
+  border-radius: 12px;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  font-family: var(--font-display);
+}
+
+.btn-analog-overlay:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: var(--text-main);
+  transform: translateY(-1px);
+}
+
+.btn-analog-overlay .overlay-icon {
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.btn-analog-overlay.active {
+  background: var(--overlay-accent, #00E5FF);
+  color: #06090E;
+  font-weight: 700;
+  border-color: var(--overlay-accent, #00E5FF);
+  box-shadow: 0 0 10px var(--overlay-accent, rgba(0, 229, 255, 0.4));
+}
+
+.btn-analog-overlay.active:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+/* Active Overlays Legend in Forecast Header */
+.active-overlays-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-left: 8px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.overlay-legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--chip-color, #00E5FF);
+  color: var(--chip-color, #00E5FF);
+  letter-spacing: 0.2px;
+  animation: fadeIn 0.2s ease-in-out;
+}
+
+.overlay-legend-chip .chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-shadow: 0 0 6px var(--chip-color, #00E5FF);
+}
+
+.overlay-legend-chip .chip-label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.overlay-legend-chip .chip-remove {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 2px;
+  opacity: 0.7;
+  transition: opacity 0.15s ease;
+  line-height: 1;
+}
+
+.overlay-legend-chip .chip-remove:hover {
+  opacity: 1;
 }
 
 /* Institutional Trade Card Container */

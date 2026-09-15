@@ -318,6 +318,7 @@
                 <span class="legend-item"><span class="legend-color fan-95"></span> 90% Confidence (P5-P95)</span>
                 <span class="legend-item"><span class="legend-color fan-75"></span> 50% Core (P25-P75)</span>
                 <span class="legend-item"><span class="legend-color fan-median"></span> Median (P50)</span>
+                <div class="active-overlays-legend" id="active-overlays-legend" style="display: none;"></div>
               </div>
             </div>
 
@@ -397,11 +398,28 @@
 
             <!-- Top Analogs Table -->
             <div class="analogs-section">
-              <h4>Top Historical Analog Matches (Spearman Rank Correlation)</h4>
+              <div class="analogs-header-row">
+                <div class="analogs-title-box">
+                  <h4>Top Historical Analog Matches (Spearman Rank Correlation)</h4>
+                  <span class="analogs-subtext">Click any analog row or toggle to overlay its 21-day historical trajectory onto the chart above</span>
+                </div>
+                <div class="analogs-quick-actions">
+                  <button id="btn-overlay-top1" class="btn btn-xs btn-outline" title="Overlay #1 most correlated historical analog trajectory">
+                    ⚡ Overlay #1
+                  </button>
+                  <button id="btn-overlay-top3" class="btn btn-xs btn-outline" title="Overlay top 3 correlated analog trajectories simultaneously">
+                    ⚡ Overlay Top 3
+                  </button>
+                  <button id="btn-clear-overlays" class="btn btn-xs btn-ghost text-slate" title="Clear all analog overlays from the chart">
+                    ✕ Clear Overlays
+                  </button>
+                </div>
+              </div>
               <div class="table-responsive">
-                <table class="data-table" id="analogs-table">
+                <table class="data-table analogs-table-enhanced" id="analogs-table">
                   <thead>
                     <tr>
+                      <th class="th-overlay-col">Overlay</th>
                       <th>Rank</th>
                       <th>Historical Analog Date</th>
                       <th>Similarity Score</th>
@@ -410,7 +428,7 @@
                     </tr>
                   </thead>
                   <tbody id="analogs-table-body">
-                    <tr><td colspan="5" class="text-center">Run forecast to display analog matches</td></tr>
+                    <tr><td colspan="6" class="text-center">Run forecast to display analog matches</td></tr>
                   </tbody>
                 </table>
               </div>

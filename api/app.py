@@ -37,7 +37,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Initialize master pipeline
+# Initialize master pipeline (v2.1.0 with interactive analog trajectory overlays)
 pipeline = OmniKNNPipeline()
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"

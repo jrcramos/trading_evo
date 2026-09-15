@@ -8,14 +8,14 @@
 
   ACTIONABLE ADVICE:   ABSTAIN ⊘
 
-  Entry Price:     $212.41  (current close)
+  Entry Price:     $210.96  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
   Expected Move:   -1.1% asset (-7.8% leveraged) over 21 days
-  Forecast Range:  $183 (P5) -> $232 (P95)
+  Forecast Range:  $181 (P5) -> $230 (P95)
 
   STATUS:          NO TRADE — Model abstains (low confidence)
   HORIZON:         Exit by 2026-10-05 if neither TP nor SL is hit

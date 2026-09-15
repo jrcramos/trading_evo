@@ -993,3 +993,185 @@
   STATUS:          NO TRADE — Model abstains (low confidence)
   HORIZON:         Exit by 2026-10-04 if neither TP nor SL is hit
 ========================================================================
+
+
+[LOGGED 2026-09-15 09:34:23]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-15
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          72.4% (Agreement = 0.724, Threshold = 0.500)
+  Regime:              LOW VOLATILITY (Regime 1)
+  Model Agreement:     13/21 active models agree (61.9%)
+  Historical Accuracy: 82.47% (Walk-Forward Causal Test | PF: 13.01 | 154 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
+
+  Entry Price:     $76,843.56  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -0.8% asset (-5.6% leveraged) over 21 days
+  Forecast Range:  $67,972 (P5) -> $79,280 (P95)
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-06 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-15 09:35:38]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-14
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          15.0% (Combined = 0.150, Threshold = 0.870)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     16/21 active models agree (76.2%)
+  Historical Accuracy: 79.25% (Walk-Forward Causal Test | PF: 4.29 | 106 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
+
+  Entry Price:     $136.94  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.2% asset (+1.1% leveraged) over 21 days
+  Forecast Range:  $92 (P5) -> $157 (P95)
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-05 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-15 09:37:14]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-14
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          80.9% (VoteMagnitude = 0.809, Threshold = 1.010)
+  Regime:              LOW VOLATILITY (Regime 1)
+  Model Agreement:     20/21 active models agree (95.2%)
+  Historical Accuracy: 0.0% (Walk-Forward Causal Test | PF: 0.0 | 0 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
+
+  Entry Price:     $7,619.98  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +1.7% asset (+11.8% leveraged) over 21 days
+  Forecast Range:  $7,487 (P5) -> $7,868 (P95)
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-05 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-15 09:38:29]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-15
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          50.7% (VoteMagnitude = 0.507, Threshold = 1.010)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     15/21 active models agree (71.4%)
+  Historical Accuracy: 90.0% (Walk-Forward Causal Test | PF: 51.41 | 80 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
+
+  Entry Price:     $4,313.50  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -1.7% asset (-11.6% leveraged) over 21 days
+  Forecast Range:  $4,043 (P5) -> $4,503 (P95)
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-06 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-15 09:39:46]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-13
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          97.8% (Agreement = 0.978, Threshold = 0.980)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     17/21 active models agree (81.0%)
+  Historical Accuracy: 88.57% (Walk-Forward Causal Test | PF: 29.16 | 35 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
+
+  Entry Price:     $153.42  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -2.9% asset (-20.4% leveraged) over 21 days
+  Forecast Range:  $145 (P5) -> $155 (P95)
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-04 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-15 09:41:00]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-15
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          24.1% (VoteMagnitude = 0.241, Threshold = 0.770)
+  Regime:              LOW VOLATILITY (Regime 1)
+  Model Agreement:     14/21 active models agree (66.7%)
+  Historical Accuracy: 89.69% (Walk-Forward Causal Test | PF: 20.39 | 97 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
+
+  Entry Price:     $2,472.47  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -3.5% asset (-24.4% leveraged) over 21 days
+  Forecast Range:  $1,884 (P5) -> $3,033 (P95)
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-06 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-15 09:42:14]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-14
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          0.1% (VoteMagnitude = 0.001, Threshold = 0.800)
+  Regime:              MEDIUM VOLATILITY (Regime 2)
+  Model Agreement:     12/21 active models agree (57.1%)
+  Historical Accuracy: 86.08% (Walk-Forward Causal Test | PF: 10.3 | 79 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN ⊘
+
+  Entry Price:     $210.96  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -1.1% asset (-7.8% leveraged) over 21 days
+  Forecast Range:  $181 (P5) -> $230 (P95)
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-05 if neither TP nor SL is hit
+========================================================================

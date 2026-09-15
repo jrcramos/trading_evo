@@ -203,12 +203,28 @@ class OmniKNNPipeline:
                 continue
             chosen_indices.append(idx)
             raw_date = str(dates[idx - 1])[:10]
+
+            # Extract 22-point trajectory (Day 0 anchor to Day 21 exit)
+            anchor_price = float(prices[idx - 1])
+            traj_returns = []
+            hist_prices = []
+            date_series = []
+            for d in range(forecast_len + 1):
+                p_d = float(prices[idx - 1 + d])
+                ret_d = float(((p_d - anchor_price) / anchor_price) * 100.0) if anchor_price > 0 else 0.0
+                traj_returns.append(round(ret_d, 2))
+                hist_prices.append(round(p_d, 2))
+                date_series.append(str(dates[idx - 1 + d])[:10])
+
             chosen.append({
                 "rank": len(chosen) + 1,
                 "date": raw_date,
                 "similarity": round(float(corr), 3),
                 "terminal_return_pct": round(ret_pct, 2),
                 "direction": "UP ↗" if ret_pct >= 0 else "DOWN ↘",
+                "trajectory_returns": traj_returns,
+                "historical_prices": hist_prices,
+                "dates_series": date_series,
             })
 
         return chosen
@@ -380,6 +396,7 @@ class OmniKNNPipeline:
                 if s.get("primary_analogs")
                 and isinstance(s.get("primary_analogs"), list)
                 and not any("Top Analog" in str(a.get("date", "")) for a in s.get("primary_analogs"))
+                and any(isinstance(a, dict) and a.get("trajectory_returns") for a in s.get("primary_analogs"))
                 else self.compute_spearman_analogs(asset_id, df=df, n_top=10)
             ),
             "historical_accuracy": accuracy_info,

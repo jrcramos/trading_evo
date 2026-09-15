@@ -13,7 +13,9 @@ const HubState = {
   activeHorizon: 'forecast',
   settings: {},
   activeFilter: 'all',
+  activeOverlays: new Set(),
 };
+window.HubState = HubState;
 
 // Available Themes (14 distinct institutional themes)
 const THEMES = [
@@ -272,6 +274,48 @@ function initEventListeners() {
     fcSelect.addEventListener('change', (e) => {
       HubState.selectedAsset = e.target.value;
       loadForecast(e.target.value);
+    });
+  }
+
+  // Analog Overlay Quick Action Buttons
+  const btnOverlayTop1 = document.getElementById('btn-overlay-top1');
+  if (btnOverlayTop1) {
+    btnOverlayTop1.addEventListener('click', () => {
+      const sig = HubState.signalsCache[HubState.selectedAsset];
+      if (!sig || !sig.primary_analogs || sig.primary_analogs.length === 0) return;
+      handleToggleAnalogOverlay(1, sig);
+    });
+  }
+
+  const btnOverlayTop3 = document.getElementById('btn-overlay-top3');
+  if (btnOverlayTop3) {
+    btnOverlayTop3.addEventListener('click', () => {
+      const sig = HubState.signalsCache[HubState.selectedAsset];
+      if (!sig || !sig.primary_analogs) return;
+      if (HubState.activeHorizon !== 'forecast') {
+        const forecastBtn = document.querySelector('.tf-btn[data-tf="forecast"]');
+        if (forecastBtn) forecastBtn.click();
+      }
+      [1, 2, 3].forEach(rank => {
+        if (!HubState.activeOverlays.has(rank)) {
+          HubState.activeOverlays.add(rank);
+          const ana = sig.primary_analogs.find(a => a.rank === rank);
+          if (ana) toggleAnalogOverlayOnChart(ana, sig.entry_price, true);
+        }
+      });
+      updateAnalogTableOverlayStates();
+      updateActiveOverlaysLegend(sig);
+    });
+  }
+
+  const btnClearOverlays = document.getElementById('btn-clear-overlays');
+  if (btnClearOverlays) {
+    btnClearOverlays.addEventListener('click', () => {
+      const sig = HubState.signalsCache[HubState.selectedAsset];
+      HubState.activeOverlays.clear();
+      clearAllAnalogOverlaysFromChart();
+      updateAnalogTableOverlayStates();
+      updateActiveOverlaysLegend(sig);
     });
   }
 
@@ -824,10 +868,18 @@ function renderForecastSignal(signal) {
     }
   }
 
+  // Clear overlays if asset switched
+  if (HubState._lastRenderedAsset && HubState._lastRenderedAsset !== assetId) {
+    HubState.activeOverlays.clear();
+    clearAllAnalogOverlaysFromChart();
+  }
+  HubState._lastRenderedAsset = assetId;
+
   // 2. Render Fan Chart if in forecast mode
   if (HubState.activeHorizon === 'forecast') {
-    renderForecastChart(signal);
+    renderForecastChart(signal, HubState.activeOverlays);
   }
+  updateActiveOverlaysLegend(signal);
 
   // 3. Render ASCII Card
   if (asciiDisplay) {
@@ -880,20 +932,145 @@ function renderForecastSignal(signal) {
   if (analogsTbody && signal.primary_analogs) {
     analogsTbody.innerHTML = '';
     signal.primary_analogs.forEach(ana => {
+      const isOverlaid = HubState.activeOverlays.has(ana.rank);
+      const colorObj = getAnalogOverlayColor(ana.rank);
       const tr = document.createElement('tr');
+      tr.className = `analog-row ${isOverlaid ? 'row-overlaid' : ''}`;
+      tr.style.setProperty('--row-accent', colorObj.border);
+      tr.setAttribute('data-rank', String(ana.rank));
+
       const retCls = ana.terminal_return_pct >= 0 ? 'text-emerald' : 'text-rose';
       const retSign = ana.terminal_return_pct >= 0 ? '+' : '';
       const simVal = (ana.similarity > 1 ? ana.similarity : ana.similarity * 100).toFixed(1);
+
       tr.innerHTML = `
+        <td class="td-overlay-action">
+          <button type="button" class="btn-analog-overlay ${isOverlaid ? 'active' : ''}" data-rank="${ana.rank}" style="${isOverlaid ? `--overlay-accent: ${colorObj.border};` : ''}" title="${isOverlaid ? 'Remove trajectory overlay from chart' : 'Overlay 21-day historical trajectory onto chart'}">
+            <span class="overlay-icon">${isOverlaid ? '✓' : '+'}</span>
+            <span class="overlay-txt">${isOverlaid ? 'Overlaid' : 'Overlay'}</span>
+          </button>
+        </td>
         <td><strong>#${ana.rank}</strong></td>
         <td><strong>${ana.date}</strong></td>
         <td><span class="text-indigo font-mono">${simVal}%</span></td>
         <td class="${retCls} font-mono">${retSign}${ana.terminal_return_pct.toFixed(2)}%</td>
         <td><span class="badge ${ana.terminal_return_pct >= 0 ? 'badge-long' : 'badge-short'}">${ana.terminal_return_pct >= 0 ? 'UP ↗' : 'DOWN ↘'}</span></td>
       `;
+
+      // Clicking button or row toggles overlay
+      const btn = tr.querySelector('.btn-analog-overlay');
+      if (btn) {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleToggleAnalogOverlay(ana.rank, signal);
+        });
+      }
+
+      tr.addEventListener('click', (e) => {
+        handleToggleAnalogOverlay(ana.rank, signal);
+      });
+
       analogsTbody.appendChild(tr);
     });
   }
+}
+
+function handleToggleAnalogOverlay(rank, signal) {
+  if (!signal) {
+    signal = HubState.signalsCache[HubState.selectedAsset];
+  }
+  if (!signal || !signal.primary_analogs) return;
+
+  const ana = signal.primary_analogs.find(a => a.rank === rank);
+  if (!ana) return;
+
+  const entryPrice = signal.entry_price || 0;
+  const isCurrentlyOverlaid = HubState.activeOverlays.has(rank);
+
+  if (isCurrentlyOverlaid) {
+    HubState.activeOverlays.delete(rank);
+    toggleAnalogOverlayOnChart(ana, entryPrice, false);
+  } else {
+    // If not in forecast view, switch to forecast horizon so user can see it!
+    if (HubState.activeHorizon !== 'forecast') {
+      const forecastBtn = document.querySelector('.tf-btn[data-tf="forecast"]');
+      if (forecastBtn) forecastBtn.click();
+    }
+    HubState.activeOverlays.add(rank);
+    toggleAnalogOverlayOnChart(ana, entryPrice, true);
+  }
+
+  updateAnalogTableOverlayStates();
+  updateActiveOverlaysLegend(signal);
+}
+
+function updateAnalogTableOverlayStates() {
+  const rows = document.querySelectorAll('#analogs-table-body tr.analog-row');
+  rows.forEach(tr => {
+    const rank = parseInt(tr.getAttribute('data-rank'));
+    const isOverlaid = HubState.activeOverlays.has(rank);
+    const btn = tr.querySelector('.btn-analog-overlay');
+    const icon = tr.querySelector('.overlay-icon');
+    const txt = tr.querySelector('.overlay-txt');
+    const colorObj = getAnalogOverlayColor(rank);
+
+    if (isOverlaid) {
+      tr.classList.add('row-overlaid');
+      if (btn) {
+        btn.classList.add('active');
+        btn.style.setProperty('--overlay-accent', colorObj.border);
+        btn.title = 'Remove trajectory overlay from chart';
+        if (icon) icon.textContent = '✓';
+        if (txt) txt.textContent = 'Overlaid';
+      }
+    } else {
+      tr.classList.remove('row-overlaid');
+      if (btn) {
+        btn.classList.remove('active');
+        btn.style.removeProperty('--overlay-accent');
+        btn.title = 'Overlay 21-day historical trajectory onto chart';
+        if (icon) icon.textContent = '+';
+        if (txt) txt.textContent = 'Overlay';
+      }
+    }
+  });
+}
+
+function updateActiveOverlaysLegend(signal) {
+  const container = document.getElementById('active-overlays-legend');
+  if (!container) return;
+
+  if (!HubState.activeOverlays || HubState.activeOverlays.size === 0) {
+    container.style.display = 'none';
+    container.innerHTML = '';
+    return;
+  }
+
+  container.style.display = 'inline-flex';
+  container.innerHTML = '';
+
+  const ranks = Array.from(HubState.activeOverlays).sort((a, b) => a - b);
+  ranks.forEach(rank => {
+    const ana = signal?.primary_analogs?.find(a => a.rank === rank);
+    const colorObj = getAnalogOverlayColor(rank);
+    const dateStr = ana?.date || `Analog #${rank}`;
+
+    const chip = document.createElement('span');
+    chip.className = 'overlay-legend-chip';
+    chip.style.setProperty('--chip-color', colorObj.border);
+    chip.innerHTML = `
+      <span class="chip-dot" style="background: ${colorObj.border};"></span>
+      <span class="chip-label">#${rank} (${dateStr})</span>
+      <button type="button" class="chip-remove" title="Remove overlay" data-rank="${rank}">✕</button>
+    `;
+
+    chip.querySelector('.chip-remove').addEventListener('click', (e) => {
+      e.stopPropagation();
+      handleToggleAnalogOverlay(rank, signal);
+    });
+
+    container.appendChild(chip);
+  });
 }
 
 async function loadForecast(assetId, forceRefresh = false, scenario = null) {

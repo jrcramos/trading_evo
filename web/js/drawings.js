@@ -865,6 +865,21 @@
       }
     }
 
+    focusForecast() {
+      const chart = this.getChart();
+      if (!chart || !chart.data || !chart.data.labels) return;
+      const totalBars = chart.data.labels.length;
+      if (totalBars <= 10) return;
+
+      const histLen = window.StudioState?.data?.dates?.length || 0;
+      if (histLen <= 0) return;
+
+      // Focus view on the recent 35 historical candles + the entire 21-day forecast window
+      const newMin = Math.max(0, histLen - 35);
+      const newMax = totalBars - 1;
+      this.applyZoomPan(newMin, newMax);
+    }
+
     updateHoverOhlc(pt, chart) {
       if (!chart || !chart.scales || !chart.scales.x) return;
       const chartArea = chart.chartArea;
@@ -951,24 +966,38 @@
       const labels = chart.data?.labels || [];
       const dateText = labels[barIdx];
       if (dateText) {
+        const histLen = window.StudioState?.data?.dates?.length || 0;
+        let badgeDisplay = dateText;
+        let isForecastBar = false;
+        if (histLen > 0 && barIdx >= histLen) {
+          const fwdDay = barIdx - histLen + 1;
+          if (fwdDay <= 21) {
+            badgeDisplay = `${dateText} (+${fwdDay}d)`;
+            isForecastBar = true;
+          }
+        } else if (histLen > 0 && barIdx === histLen - 1) {
+          badgeDisplay = `${dateText} [Now]`;
+          isForecastBar = true;
+        }
+
         ctx.font = '600 10px "JetBrains Mono", monospace';
-        const textW = ctx.measureText(dateText).width;
+        const textW = ctx.measureText(badgeDisplay).width;
         const badgeW = textW + 12;
         const badgeH = 18;
         const badgeX = px - badgeW / 2;
         const badgeY = chartArea.bottom + 2;
 
         ctx.fillStyle = '#1E293B';
-        ctx.strokeStyle = '#64748B';
+        ctx.strokeStyle = isForecastBar ? '#38BDF8' : '#64748B';
         ctx.lineWidth = 1;
         ctx.setLineDash([]);
         ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
         ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
 
-        ctx.fillStyle = '#E2E8F0';
+        ctx.fillStyle = isForecastBar ? '#38BDF8' : '#E2E8F0';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(dateText, px, badgeY + badgeH / 2);
+        ctx.fillText(badgeDisplay, px, badgeY + badgeH / 2);
       }
 
       ctx.restore();

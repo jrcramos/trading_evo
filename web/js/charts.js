@@ -627,12 +627,18 @@ function renderStudioMainChart(data, layerConfig = {}) {
   const hasAnyAnalogToPlot = hasAllAnalogs || highlightedRank !== null || activeAnalogIds.size > 0;
   const includeForecast = fwd && (hasCone || hasP50 || hasAnyAnalogToPlot);
 
-  // Combine dates for history + 21 forward forecast days
+  // Combine dates for history + 21 forward forecast days + future breathing room padding
   let allLabels = [...histDates];
   let nFwd = 0;
+  let nPad = 0;
   if (includeForecast && fwd.forward_dates) {
     nFwd = fwd.forward_dates.length;
     allLabels = [...histDates, ...fwd.forward_dates];
+    // Add 4 future whitespace bars so Day 21 terminal point does not slam into the right price axis
+    nPad = 4;
+    for (let p = 0; p < nPad; p++) {
+      allLabels.push('');
+    }
   }
 
   const totalLen = allLabels.length;
@@ -1176,6 +1182,23 @@ function renderStudioMainChart(data, layerConfig = {}) {
           padding: 12,
           displayColors: true,
           callbacks: {
+            title: function(context) {
+              if (!context || !context.length) return '';
+              const idx = context[0].dataIndex;
+              if (idx < 0 || idx >= allLabels.length) return '';
+              const dt = allLabels[idx];
+              if (!dt) return '';
+              if (includeForecast) {
+                if (idx >= nHist && idx < nHist + nFwd) {
+                  const dayNum = idx - nHist + 1;
+                  return `${dt} • Forecast Day +${dayNum} of 21`;
+                }
+                if (idx === nHist - 1) {
+                  return `${dt} • Current Close (Day 0 Anchor)`;
+                }
+              }
+              return dt;
+            },
             label: function(context) {
               if (context.dataset.isCandlestick) {
                 const idx = context.dataIndex;
@@ -1215,11 +1238,90 @@ function renderStudioMainChart(data, layerConfig = {}) {
       },
       scales: {
         x: {
-          grid: { color: 'rgba(255, 255, 255, 0.04)' },
+          grid: {
+            color: 'rgba(255, 255, 255, 0.04)',
+            lineWidth: 1,
+          },
           ticks: {
-            color: '#64748B',
-            font: { family: 'JetBrains Mono', size: 10 },
-            maxTicksLimit: 12,
+            color: (context) => {
+              if (!includeForecast) return '#64748B';
+              const idx = context.tick?.value;
+              if (idx === nHist - 1) return '#00E676';
+              if (idx === nHist + nFwd - 1) return '#00F0FF';
+              return '#64748B';
+            },
+            font: (context) => {
+              const idx = context.tick?.value;
+              if (includeForecast && (idx === nHist - 1 || idx === nHist + nFwd - 1)) {
+                return { family: 'JetBrains Mono', size: 10, weight: '700' };
+              }
+              return { family: 'JetBrains Mono', size: 10, weight: '500' };
+            },
+            autoSkip: false,
+            maxRotation: 0,
+            callback: function(val) {
+              const idx = Math.round(val);
+              if (idx < 0 || idx >= allLabels.length) return '';
+              const dt = allLabels[idx];
+              if (!dt) return '';
+              if (includeForecast) {
+                if (idx === nHist - 1) return `${dt} [Now]`;
+                if (idx === nHist + nFwd - 1) return `${dt} (+21D)`;
+                if (idx >= nHist && idx < nHist + nFwd) {
+                  const d = idx - nHist + 1;
+                  return `${dt} (+${d}D)`;
+                }
+              }
+              return dt;
+            }
+          },
+          afterBuildTicks: (axis) => {
+            const min = (axis.min !== undefined && axis.min !== null) ? axis.min : 0;
+            const max = (axis.max !== undefined && axis.max !== null) ? axis.max : (totalLen - 1);
+            const totalBars = max - min + 1;
+            if (totalBars <= 0) return;
+
+            const ticks = new Set();
+
+            if (!includeForecast) {
+              const count = Math.min(10, Math.max(3, Math.floor(totalBars / 14)));
+              const step = Math.max(1, Math.floor(totalBars / (count || 1)));
+              for (let i = min; i <= max; i += step) {
+                ticks.add(i);
+              }
+              if (max >= 0 && max < totalLen) ticks.add(max);
+            } else {
+              // Anchor date (Day 0 Now) and Terminal forecast date (Day 21 Exit)
+              if (nHist - 1 >= min && nHist - 1 <= max) {
+                ticks.add(nHist - 1);
+              }
+              if (nHist + nFwd - 1 >= min && nHist + nFwd - 1 <= max) {
+                ticks.add(nHist + nFwd - 1);
+              }
+
+              // Only show intermediate milestone when zoomed in enough to prevent text collision
+              if (totalBars <= 65) {
+                const mid = nHist + 9; // Day +10
+                if (mid >= min && mid <= max) ticks.add(mid);
+              }
+
+              // Historical ticks evenly distributed across visible historical segment
+              const histStart = Math.max(0, min);
+              const histEnd = Math.min(nHist - 2, max);
+              if (histEnd > histStart) {
+                const histSpan = histEnd - histStart;
+                const histCount = Math.min(8, Math.max(2, Math.floor(histSpan / 20)));
+                const step = Math.max(1, Math.floor(histSpan / (histCount || 1)));
+                for (let i = histStart; i < histEnd; i += step) {
+                  if (nHist - 1 - i >= 12) {
+                    ticks.add(i);
+                  }
+                }
+              }
+            }
+
+            const sorted = Array.from(ticks).sort((a, b) => a - b);
+            axis.ticks = sorted.map(v => ({ value: v }));
           }
         },
         y: {
@@ -1335,7 +1437,38 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
     studioOscChartInstance = null;
   }
 
-  const dates = data.dates;
+  const histDates = data.dates || [];
+  const fwd = data.forecast;
+  const hasCone = !!(layerConfig.cone || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_cone' && i.visible !== false)));
+  const hasP50 = !!(layerConfig.p50 || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_p50' && i.visible !== false)));
+  const hasAllAnalogs = !!(layerConfig.analogs || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_analogs' && i.visible !== false)));
+  const highlightedRank = (layerConfig.highlightedAnalogRank !== null && layerConfig.highlightedAnalogRank !== undefined) 
+    ? parseInt(layerConfig.highlightedAnalogRank, 10) : null;
+  const activeAnalogIds = new Set();
+  if (layerConfig.activeIndicators) {
+    layerConfig.activeIndicators.forEach(ind => {
+      if (ind.id && ind.id.startsWith('analog_') && ind.visible !== false) {
+        const r = parseInt(ind.id.replace('analog_', ''), 10);
+        if (!isNaN(r)) activeAnalogIds.add(r);
+      }
+    });
+  }
+  const hasAnyAnalogToPlot = hasAllAnalogs || highlightedRank !== null || activeAnalogIds.size > 0;
+  const includeForecast = fwd && (hasCone || hasP50 || hasAnyAnalogToPlot);
+
+  let oscLabels = [...histDates];
+  let nFwd = 0;
+  let nPad = 0;
+  if (includeForecast && fwd.forward_dates) {
+    nFwd = fwd.forward_dates.length;
+    oscLabels = [...histDates, ...fwd.forward_dates];
+    nPad = 4;
+    for (let p = 0; p < nPad; p++) {
+      oscLabels.push('');
+    }
+  }
+
+  const dates = oscLabels;
   const ind = data.indicators || {};
   const ohlcv = data.ohlcv || {};
   const datasets = [];

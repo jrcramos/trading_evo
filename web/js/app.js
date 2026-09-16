@@ -2728,7 +2728,7 @@ function initStudio() {
   }
 
   // Horizon Buttons
-  const hzBtns = document.querySelectorAll('#studio-horizon-pills .studio-hz-btn');
+  const hzBtns = document.querySelectorAll('#studio-horizon-pills .studio-hz-btn[data-hz]');
   hzBtns.forEach(btn => {
     if (btn.getAttribute('data-hz') === StudioState.horizon) {
       hzBtns.forEach(b => b.classList.remove('active'));
@@ -2742,6 +2742,19 @@ function initStudio() {
       loadStudioData(StudioState.selectedAsset, StudioState.horizon);
     });
   });
+
+  // Dedicated Focus 21D Forecast View button
+  const btnFocus21D = document.getElementById('studio-focus-forecast-btn');
+  if (btnFocus21D) {
+    btnFocus21D.addEventListener('click', () => {
+      if (window.DrawingEngine && typeof window.DrawingEngine.focusForecast === 'function') {
+        window.DrawingEngine.focusForecast();
+        if (typeof showToast === 'function') {
+          showToast('Zoomed view: recent price action + full 21-day forecast', 'info');
+        }
+      }
+    });
+  }
 
   // Scale Switch: Price ($) vs Normalized (P / max(P))
   const btnScalePrice = document.getElementById('btn-scale-price');

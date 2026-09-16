@@ -4318,6 +4318,23 @@ html[data-theme="studio-white"] .modal-close:hover {
   box-shadow: 0 0 10px rgba(56, 189, 248, 0.2);
 }
 
+.studio-hz-btn.studio-focus-btn {
+  margin-left: 6px;
+  background: rgba(0, 240, 255, 0.12);
+  border-color: rgba(0, 240, 255, 0.4);
+  color: #00F0FF;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.studio-hz-btn.studio-focus-btn:hover {
+  background: rgba(0, 240, 255, 0.25);
+  border-color: #00F0FF;
+  color: #FFFFFF;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+}
+
 /* Scale Mode Toggle: Price ($) vs Normalized (P/max) */
 .studio-scale-switch {
   display: flex;

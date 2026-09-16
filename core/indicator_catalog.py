@@ -235,13 +235,37 @@ def get_full_indicator_catalog(extracted_feature_names: List[str]) -> Dict[str, 
     })
     catalog.append({
         "id": "pred_analogs",
-        "name": "Top Historical Analog Paths",
+        "name": "Top Historical Analog Paths (All 10)",
         "category": "OmniKNN Projections",
-        "description": "Top historical matched market periods projected forward over 21 days",
+        "description": "Top 10 historical matched market periods projected forward over 21 days",
         "type": "projection",
         "defaultColor": "#fbbf24",
         "favorite": True,
     })
+
+    analog_palette = [
+        ("#00E5FF", "Neon Cyan"),
+        ("#FFB300", "Neon Amber"),
+        ("#D946EF", "Neon Violet"),
+        ("#38BDF8", "Neon Sky"),
+        ("#F43F5E", "Neon Rose"),
+        ("#A855F7", "Neon Purple"),
+        ("#22D3EE", "Neon Teal"),
+        ("#FB923C", "Neon Orange"),
+        ("#E879F9", "Neon Pink"),
+        ("#4ADE80", "Neon Lime"),
+    ]
+    for r in range(1, 11):
+        color, cname = analog_palette[(r - 1) % len(analog_palette)]
+        catalog.append({
+            "id": f"analog_{r}",
+            "name": f"Top Analog #{r} Trajectory",
+            "category": "OmniKNN Projections",
+            "description": f"Real historical analog #{r} price trajectory projected forward across 21 days",
+            "type": "projection",
+            "defaultColor": color,
+            "favorite": (r <= 3),
+        })
 
     # 2. Traditional Moving Averages & Bands Overlays
     catalog.append({

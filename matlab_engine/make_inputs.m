@@ -1672,24 +1672,58 @@ function cycle_norm = calc_dominant_cycle_local(prices)
     smooth = zeros(N, 1);
     detrender = zeros(N, 1);
     period = zeros(N, 1);
-    for t = 7:N
+    I1 = zeros(N, 1);
+    Q1 = zeros(N, 1);
+    jI = zeros(N, 1);
+    jQ = zeros(N, 1);
+    I2 = zeros(N, 1);
+    Q2 = zeros(N, 1);
+    Re = zeros(N, 1);
+    Im = zeros(N, 1);
+    
+    period(1:min(12, N)) = 15.0;
+    
+    for t = 13:N
         smooth(t) = (4*prices(t) + 3*prices(t-1) + 2*prices(t-2) + prices(t-3)) / 10;
-        prev_p = max(6, period(t-1));
-        detrender(t) = (0.0962*smooth(t) + 0.5769*smooth(t-2) - 0.5769*smooth(t-4) - 0.0962*smooth(t-6)) * (0.075*prev_p + 0.54);
-        I1 = detrender(t-3);
-        Q1 = (0.0962*detrender(t) + 0.5769*detrender(t-2) - 0.5769*detrender(t-4) - 0.0962*detrender(t-6)) * (0.075*prev_p + 0.54);
-        I2 = I1 - Q1;
-        Q2 = I1 + Q1;
-        I2 = 0.2*I2 + 0.8*detrender(max(1, t-1));
-        Q2 = 0.2*Q2 + 0.8*smooth(max(1, t-1));
-        if abs(I2) > 1e-8
-            inst_p = 2*pi / max(0.01, abs(atan(Q2 / (I2 + 1e-10))));
+        prev_p = period(t-1);
+        adj = 0.075 * prev_p + 0.54;
+        
+        detrender(t) = (0.0962*smooth(t) + 0.5769*smooth(t-2) - 0.5769*smooth(t-4) - 0.0962*smooth(t-6)) * adj;
+        
+        Q1(t) = (0.0962*detrender(t) + 0.5769*detrender(t-2) - 0.5769*detrender(t-4) - 0.0962*detrender(t-6)) * adj;
+        I1(t) = detrender(t-3);
+        
+        jI(t) = (0.0962*I1(t) + 0.5769*I1(t-2) - 0.5769*I1(t-4) - 0.0962*I1(t-6)) * adj;
+        jQ(t) = (0.0962*Q1(t) + 0.5769*Q1(t-2) - 0.5769*Q1(t-4) - 0.0962*Q1(t-6)) * adj;
+        
+        % Phasor addition for smoothing
+        I2_raw = I1(t) - jQ(t);
+        Q2_raw = Q1(t) + jI(t);
+        
+        I2(t) = 0.2 * I2_raw + 0.8 * I2(t-1);
+        Q2(t) = 0.2 * Q2_raw + 0.8 * Q2(t-1);
+        
+        % Homodyne Discriminator: complex multiply with conjugate of previous bar
+        Re_raw = I2(t) * I2(t-1) + Q2(t) * Q2(t-1);
+        Im_raw = I2(t) * Q2(t-1) - Q2(t) * I2(t-1);
+        
+        Re(t) = 0.2 * Re_raw + 0.8 * Re(t-1);
+        Im(t) = 0.2 * Im_raw + 0.8 * Im(t-1);
+        
+        if abs(Im(t)) > 1e-6 && abs(Re(t)) > 1e-6
+            dp = atan(abs(Im(t) / Re(t)));
+            if dp > 0.001
+                inst_p = (2 * pi) / dp;
+            else
+                inst_p = prev_p;
+            end
         else
             inst_p = prev_p;
         end
-        inst_p = max(6, min(60, inst_p));
-        period(t) = 0.2*inst_p + 0.8*prev_p;
-        cycle_norm(t) = (period(t) - 6) / (60 - 6);
+        
+        inst_p = max(6.0, min(60.0, inst_p));
+        period(t) = 0.2 * inst_p + 0.8 * prev_p;
+        cycle_norm(t) = (period(t) - 6.0) / (60.0 - 6.0);
     end
 end
 

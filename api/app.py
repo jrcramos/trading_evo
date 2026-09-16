@@ -157,6 +157,7 @@ def get_asset_history(
 @app.get("/api/assets/{asset_id}/studio")
 def get_asset_studio_data(
     asset_id: str,
+    response: Response,
     horizon: str = Query("1y", pattern="^(7d|1w|30d|1m|90d|3m|180d|6m|1y|12m|3y|all)$"),
 ) -> Dict[str, Any]:
     """
@@ -164,6 +165,9 @@ def get_asset_studio_data(
     computed indicator overlays (SMA, EMA, Bollinger Bands, RSI, MACD, ATR),
     and forward 21-day Monte Carlo fan + historical analog trajectories.
     """
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
     from core.data_engine import get_asset_by_id
     if not get_asset_by_id(asset_id):
         raise HTTPException(status_code=404, detail=f"Asset '{asset_id}' not found.")

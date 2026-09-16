@@ -552,8 +552,23 @@ function renderStudioMainChart(data, layerConfig = {}) {
   const fwd = data.forecast;
   const hasCone = !!(layerConfig.cone || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_cone' && i.visible !== false)));
   const hasP50 = !!(layerConfig.p50 || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_p50' && i.visible !== false)));
-  const hasAnalogs = !!(layerConfig.analogs || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_analogs' && i.visible !== false)));
-  const includeForecast = fwd && (hasCone || hasP50 || hasAnalogs);
+  const hasAllAnalogs = !!(layerConfig.analogs || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_analogs' && i.visible !== false)));
+  
+  const highlightedRank = (layerConfig.highlightedAnalogRank !== null && layerConfig.highlightedAnalogRank !== undefined) 
+    ? parseInt(layerConfig.highlightedAnalogRank, 10) : null;
+  
+  const activeAnalogIds = new Set();
+  if (layerConfig.activeIndicators) {
+    layerConfig.activeIndicators.forEach(ind => {
+      if (ind.id && ind.id.startsWith('analog_') && ind.visible !== false) {
+        const r = parseInt(ind.id.replace('analog_', ''), 10);
+        if (!isNaN(r)) activeAnalogIds.add(r);
+      }
+    });
+  }
+
+  const hasAnyAnalogToPlot = hasAllAnalogs || highlightedRank !== null || activeAnalogIds.size > 0;
+  const includeForecast = fwd && (hasCone || hasP50 || hasAnyAnalogToPlot);
 
   // Combine dates for history + 21 forward forecast days
   let allLabels = [...histDates];
@@ -815,33 +830,50 @@ function renderStudioMainChart(data, layerConfig = {}) {
       });
     }
 
-    if (hasAnalogs && Array.isArray(fwd.analogs)) {
-      const topAnalogs = fwd.analogs.slice(0, 5);
-      topAnalogs.forEach((an, idx) => {
-        const color = ANALOG_OVERLAY_COLORS[idx % ANALOG_OVERLAY_COLORS.length].border;
-        const sim = (an.similarity > 1 ? an.similarity : an.similarity * 100).toFixed(0);
+    if (hasAnyAnalogToPlot && Array.isArray(fwd.analogs) && fwd.analogs.length > 0) {
+      fwd.analogs.forEach((an, idx) => {
+        const rank = an.id || an.rank || (idx + 1);
+        const isHighlighted = (highlightedRank === rank);
+        const isIndividuallyActive = activeAnalogIds.has(rank);
         
+        // Plot if specifically highlighted, or individually active, or all analogs enabled
+        const shouldPlot = isHighlighted || isIndividuallyActive || hasAllAnalogs;
+        if (!shouldPlot) return;
+
+        // Custom color from indicator tag, stored color, or neon palette
+        const indTag = (layerConfig.activeIndicators || []).find(i => i.id === `analog_${rank}` || (hasAllAnalogs && i.id === 'pred_analogs'));
+        const defaultColorObj = ANALOG_OVERLAY_COLORS[(rank - 1) % ANALOG_OVERLAY_COLORS.length] || { border: '#00F0FF' };
+        const color = indTag?.color || defaultColorObj.border;
+
+        const sim = (an.similarity > 1 ? an.similarity : an.similarity * 100).toFixed(1);
+        const matchDt = an.match_date || an.date || 'Historical';
+        const termRet = an.terminal_return_pct !== undefined ? an.terminal_return_pct : 0;
+        const retSign = termRet >= 0 ? '+' : '';
+
         let analogFwdPrices = [];
         if (isNorm && Array.isArray(an.trajectory_norm) && an.trajectory_norm.length > 0) {
           analogFwdPrices = an.trajectory_norm;
         } else if (Array.isArray(an.trajectory) && an.trajectory.length > 0) {
-          analogFwdPrices = isNorm ? an.trajectory.map(v => v / maxPrice) : an.trajectory;
-        } else if (Array.isArray(an.trajectory_returns) && an.trajectory_returns.length > 0) {
-          analogFwdPrices = an.trajectory_returns.map(r => lastPoint * (1.0 + r / 100.0));
+          analogFwdPrices = isNorm ? an.trajectory.map(v => (v !== null ? v / maxPrice : null)) : an.trajectory;
+        } else if (Array.isArray(an.trajectory_returns) && an.trajectory_returns.length > 1) {
+          analogFwdPrices = an.trajectory_returns.slice(1, 22).map(r => lastPoint * (1.0 + r / 100.0));
         }
 
-        const isHighlighted = (layerConfig.highlightedAnalogRank === (an.id || an.rank));
-
         datasets.push({
-          label: `Analog #${an.id || an.rank || idx + 1} (${an.match_date || an.date} | ${sim}% Match)`,
+          label: `Analog #${rank} (${matchDt} | ${sim}% Match | ${retSign}${termRet}%)`,
+          indicatorId: `analog_${rank}`,
           data: buildFwdSeries(analogFwdPrices),
           borderColor: color,
-          borderWidth: isHighlighted ? 3.5 : 1.8,
-          borderDash: isHighlighted ? [] : [5, 4],
-          pointRadius: 0,
+          borderWidth: isHighlighted ? 3.5 : 2.0,
+          borderDash: isHighlighted ? [] : [6, 4],
+          pointRadius: isHighlighted ? 3.5 : 0,
+          pointHoverRadius: 6,
+          pointBackgroundColor: color,
+          pointBorderColor: '#0E131F',
+          pointBorderWidth: 1.5,
           fill: false,
           tension: 0.25,
-          order: isHighlighted ? 0 : 4,
+          order: isHighlighted ? 0 : (isIndividuallyActive ? 1 : 4),
         });
       });
     }
@@ -957,8 +989,12 @@ function renderStudioMainChart(data, layerConfig = {}) {
         }
       }
     }
-  });
   window.studioMainChartInstance = studioMainChartInstance;
+  if (window.DrawingEngine && typeof window.DrawingEngine.resize === 'function') {
+    setTimeout(() => {
+      window.DrawingEngine.resize();
+    }, 50);
+  }
 }
 
 function renderStudioOscChart(data, oscType = 'rsi') {

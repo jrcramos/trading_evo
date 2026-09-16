@@ -16,7 +16,7 @@
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=27">
+  <link rel="stylesheet" href="/static/css/style.css?v=30">
   <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
   <script>
     (function preApplyTheme() {
@@ -600,8 +600,160 @@
                   </div>
                 </div>
 
-                <div class="studio-canvas-container">
-                  <canvas id="studioMainChart"></canvas>
+                <div class="studio-chart-body">
+                  <!-- TradingView-Style Drawing Toolbar (Left) -->
+                  <div class="studio-drawing-toolbar" id="studio-drawing-toolbar">
+                    <!-- Cursor / Crosshair -->
+                    <button type="button" class="studio-draw-btn active" id="btn-tool-cursor" data-tool="cursor" title="Crosshair / Select (Esc)">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="1" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="1" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="23" y2="12"/></svg>
+                    </button>
+
+                    <!-- Trendline -->
+                    <button type="button" class="studio-draw-btn" id="btn-tool-trendline" data-tool="trendline" title="Trend Line">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="5" r="2.5"/><line x1="7" y1="17" x2="17" y2="7"/></svg>
+                    </button>
+
+                    <!-- Fibonacci & Gann Menu Anchor -->
+                    <div class="studio-tool-flyout-wrap" id="wrap-tool-fib-menu">
+                      <button type="button" class="studio-draw-btn has-flyout" id="btn-tool-fib-menu" data-tool="fib_menu" title="Fibonacci and Gann Tools">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="11" x2="21" y2="11"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="3" y1="19" x2="21" y2="19"/><circle cx="7" cy="6" r="1.5" fill="currentColor"/><circle cx="17" cy="19" r="1.5" fill="currentColor"/></svg>
+                        <span class="flyout-arrow">▶</span>
+                      </button>
+
+                      <!-- Flyout Dropdown Menu (TradingView Style) -->
+                      <div class="drawing-flyout-menu" id="drawing-flyout-menu">
+                        <div class="flyout-section-title">FIBONACCI</div>
+                        <div class="flyout-item active" data-tool="fib_retracement">
+                          <span class="flyout-icon">☰</span>
+                          <span class="flyout-label">Fib retracement</span>
+                          <span class="flyout-shortcut">Alt + F</span>
+                          <span class="flyout-star active">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="fib_trend_extension">
+                          <span class="flyout-icon">☱</span>
+                          <span class="flyout-label">Trend-based fib extension</span>
+                          <span class="flyout-star active">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="fib_channel">
+                          <span class="flyout-icon">☲</span>
+                          <span class="flyout-label">Fib channel</span>
+                          <span class="flyout-star active">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="fib_time_zone">
+                          <span class="flyout-icon">|||</span>
+                          <span class="flyout-label">Fib time zone</span>
+                          <span class="flyout-star active">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="fib_speed_fan">
+                          <span class="flyout-icon">📐</span>
+                          <span class="flyout-label">Fib speed resistance fan</span>
+                          <span class="flyout-star active">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="fib_trend_time">
+                          <span class="flyout-icon">⏱</span>
+                          <span class="flyout-label">Trend-based fib time</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="fib_circles">
+                          <span class="flyout-icon">◎</span>
+                          <span class="flyout-label">Fib circles</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="fib_spiral">
+                          <span class="flyout-icon">🌀</span>
+                          <span class="flyout-label">Fib spiral</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="fib_speed_arcs">
+                          <span class="flyout-icon">⌒</span>
+                          <span class="flyout-label">Fib speed resistance arcs</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="fib_wedge">
+                          <span class="flyout-icon">⊿</span>
+                          <span class="flyout-label">Fib wedge</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="pitchfan">
+                          <span class="flyout-icon">🔱</span>
+                          <span class="flyout-label">Pitchfan</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+
+                        <div class="flyout-section-title">GANN</div>
+                        <div class="flyout-item" data-tool="gann_box">
+                          <span class="flyout-icon">⊞</span>
+                          <span class="flyout-label">Gann box</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="gann_square_fixed">
+                          <span class="flyout-icon">⊡</span>
+                          <span class="flyout-label">Gann square fixed</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="gann_square">
+                          <span class="flyout-icon">☒</span>
+                          <span class="flyout-label">Gann square</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="gann_fan">
+                          <span class="flyout-icon">🪭</span>
+                          <span class="flyout-label">Gann fan</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Measure / Ruler -->
+                    <button type="button" class="studio-draw-btn" id="btn-tool-measure" data-tool="measure" title="Measure (Bars, Price & Pct Change)">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 18L18 2l4 4L6 22l-4-4z"/><line x1="6" y1="6" x2="8" y2="8"/><line x1="10" y1="10" x2="12" y2="12"/><line x1="14" y1="14" x2="16" y2="16"/></svg>
+                    </button>
+
+                    <div class="toolbar-sep"></div>
+
+                    <!-- Magnet Mode Toggle -->
+                    <button type="button" class="studio-draw-btn" id="btn-tool-magnet" title="Magnet Mode (Snap to OHLC)">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v7a8 8 0 0 0 16 0V4"/><line x1="4" y1="8" x2="8" y2="8"/><line x1="16" y1="8" x2="20" y2="8"/></svg>
+                    </button>
+
+                    <!-- Stay in Drawing Mode -->
+                    <button type="button" class="studio-draw-btn" id="btn-tool-draw-mode" title="Stay in Drawing Mode">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    </button>
+
+                    <!-- Lock All Drawings -->
+                    <button type="button" class="studio-draw-btn" id="btn-tool-lock" title="Lock All Drawings">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </button>
+
+                    <!-- Hide / Unhide All Drawings -->
+                    <button type="button" class="studio-draw-btn" id="btn-tool-eye" title="Hide / Show All Drawings">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+
+                    <!-- Trash / Clear All Drawings for Current Asset -->
+                    <button type="button" class="studio-draw-btn btn-trash" id="btn-tool-trash" title="Clear Drawings on this Chart">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    </button>
+                  </div>
+
+                  <!-- Canvas Container (Right) -->
+                  <div class="studio-canvas-container">
+                    <canvas id="studioMainChart"></canvas>
+                    <canvas id="studioDrawingCanvas"></canvas>
+
+                    <!-- Floating Mini-Context Toolbar for Selected Drawing -->
+                    <div class="studio-drawing-context-bar" id="studio-drawing-context-bar" style="display: none;">
+                      <span class="ctx-tool-name">Fib retracement</span>
+                      <div class="ctx-divider"></div>
+                      <label class="ctx-color-picker" title="Change Color">
+                        <input type="color" class="ctx-color-input" value="#38BDF8">
+                      </label>
+                      <button type="button" class="ctx-btn ctx-btn-delete" title="Delete Drawing (Del)">
+                        🗑
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -621,8 +773,8 @@
             <div class="studio-side-panel">
               <div class="studio-side-card">
                 <div class="studio-side-title">
-                  <span>🎯 Top 5 Historical Analogs</span>
-                  <span class="text-muted" style="font-size: 11px;">Forward 21D</span>
+                  <span>🎯 Real Historical Analogs</span>
+                  <span class="text-muted" style="font-size: 11px;">Top 10 (21D)</span>
                 </div>
                 <div class="studio-analogs-list" id="studio-analogs-list">
                   <div class="loading-state" style="padding: 20px 0;">
@@ -1712,7 +1864,8 @@ for analog in data.get('analogs', [])[:3]:
   </div>
 
   <!-- Scripts -->
-  <script src="/static/js/charts.js?v=28"></script>
-  <script src="/static/js/app.js?v=28"></script>
+  <script src="/static/js/charts.js?v=31"></script>
+  <script src="/static/js/drawings.js?v=31"></script>
+  <script src="/static/js/app.js?v=31"></script>
 </body>
 </html>

@@ -3142,8 +3142,13 @@ function addIndicator(item) {
     type: item.type || 'normalized',
     visible: true
   });
+  if (item.id && item.id.startsWith('analog_')) {
+    const r = parseInt(item.id.replace('analog_', ''), 10);
+    if (!isNaN(r)) StudioState.highlightedAnalogRank = r;
+  }
   saveActiveIndicatorsToStorage();
   renderActiveIndicatorsBar();
+  renderStudioSidebarAnalogs(StudioState.data?.forecast?.analogs || []);
   triggerStudioReRender();
   showToast(`Added indicator: ${item.name}`);
 }
@@ -3152,8 +3157,15 @@ function removeIndicator(id) {
   const idx = StudioState.activeIndicators.findIndex(i => i.id === id);
   if (idx !== -1) {
     const removed = StudioState.activeIndicators.splice(idx, 1)[0];
+    if (id && id.startsWith('analog_')) {
+      const r = parseInt(id.replace('analog_', ''), 10);
+      if (StudioState.highlightedAnalogRank === r) {
+        StudioState.highlightedAnalogRank = null;
+      }
+    }
     saveActiveIndicatorsToStorage();
     renderActiveIndicatorsBar();
+    renderStudioSidebarAnalogs(StudioState.data?.forecast?.analogs || []);
     triggerStudioReRender();
     showToast(`Removed indicator: ${removed.name}`, 'info');
   }
@@ -3165,6 +3177,7 @@ function toggleIndicatorVisibility(id) {
     item.visible = (item.visible === false) ? true : false;
     saveActiveIndicatorsToStorage();
     renderActiveIndicatorsBar();
+    renderStudioSidebarAnalogs(StudioState.data?.forecast?.analogs || []);
     triggerStudioReRender();
   }
 }
@@ -3172,8 +3185,10 @@ function toggleIndicatorVisibility(id) {
 function clearAllActiveIndicators() {
   if (StudioState.activeIndicators.length === 0) return;
   StudioState.activeIndicators = [];
+  StudioState.highlightedAnalogRank = null;
   saveActiveIndicatorsToStorage();
   renderActiveIndicatorsBar();
+  renderStudioSidebarAnalogs(StudioState.data?.forecast?.analogs || []);
   triggerStudioReRender();
   if (document.getElementById('modal-studio-indicators')?.classList.contains('active')) {
     renderIndicatorList();
@@ -3294,9 +3309,12 @@ async function loadStudioData(assetId = 'BTC', horizon = '1y', force = false) {
   }
   StudioState.selectedAsset = assetId;
   StudioState.horizon = horizon;
-
+  if (window.DrawingEngine && typeof window.DrawingEngine.switchAsset === 'function') {
+    window.DrawingEngine.switchAsset(assetId);
+  }
   try {
-    const res = await fetch(`/api/assets/${assetId}/studio?horizon=${horizon}`);
+    const cacheBuster = `&_t=${Date.now()}`;
+    const res = await fetch(`/api/assets/${assetId}/studio?horizon=${horizon}${cacheBuster}`);
     const data = await res.json();
     if (!data || !data.success) {
       console.warn(`Failed to fetch studio data for ${assetId}:`, data);
@@ -3328,6 +3346,9 @@ function triggerStudioReRender() {
   }
   if (typeof renderStudioOscChart === 'function') {
     renderStudioOscChart(StudioState.data, StudioState.layers.osc);
+  }
+  if (window.DrawingEngine && typeof window.DrawingEngine.redraw === 'function') {
+    setTimeout(() => window.DrawingEngine.redraw(), 60);
   }
 }
 
@@ -3399,12 +3420,20 @@ function renderStudioSidebarAnalogs(analogs = []) {
     return;
   }
 
+  const hasAllAnalogs = StudioState.activeIndicators.some(i => i.id === 'pred_analogs' && i.visible !== false);
+
   const listHtml = analogs.map((an, idx) => {
     const rank = an.id || an.rank || (idx + 1);
+    const indId = `analog_${rank}`;
     const sim = (an.similarity > 1 ? an.similarity : an.similarity * 100).toFixed(1);
     const isHighlighted = (StudioState.highlightedAnalogRank === rank);
-    const colorObj = ANALOG_OVERLAY_COLORS[idx % ANALOG_OVERLAY_COLORS.length] || { border: '#00F0FF' };
-    
+    const activeInd = StudioState.activeIndicators.find(i => i.id === indId && i.visible !== false);
+    const isIndividuallyActive = !!activeInd;
+    const isPlotted = isHighlighted || isIndividuallyActive || hasAllAnalogs;
+
+    const defaultColor = (ANALOG_OVERLAY_COLORS[(rank - 1) % ANALOG_OVERLAY_COLORS.length] || { border: '#00F0FF' }).border;
+    const itemColor = activeInd?.color || getStoredIndicatorColor(indId, defaultColor);
+
     // Calculate terminal return if trajectory present
     let retPct = an.terminal_return_pct;
     if (retPct === undefined && Array.isArray(an.trajectory) && an.trajectory.length > 0) {
@@ -3415,10 +3444,26 @@ function renderStudioSidebarAnalogs(analogs = []) {
     const retVal = retPct !== undefined ? retPct : 0.0;
     const isUp = retVal >= 0;
 
+    let badgeText = '+ PLOT';
+    let badgeClass = 'badge-off';
+    if (isHighlighted) {
+      badgeText = '★ HIGHLIGHT';
+      badgeClass = 'badge-on';
+    } else if (isPlotted) {
+      badgeText = '● PLOTTED';
+      badgeClass = 'badge-on';
+    }
+
     return `
-      <div class="studio-analog-item ${isHighlighted ? 'highlighted' : ''}" data-analog-rank="${rank}" style="border-left: 3px solid ${colorObj.border};">
+      <div class="studio-analog-item ${isPlotted ? 'highlighted' : ''} ${isHighlighted ? 'active-highlight' : ''}" 
+           data-analog-rank="${rank}" 
+           style="border-left: 3px solid ${itemColor};" 
+           title="Click to toggle plotting and highlighting Analog #${rank} on chart">
         <div class="studio-analog-meta">
-          <span class="studio-analog-rank" style="color: ${colorObj.border};">ANALOG #${rank}</span>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span class="studio-analog-rank" style="color: ${itemColor};">ANALOG #${rank}</span>
+            <span class="studio-analog-badge ${badgeClass}">${badgeText}</span>
+          </div>
           <span class="studio-analog-date">${an.match_date || an.date || 'Historical'}</span>
         </div>
         <div class="studio-analog-stats">
@@ -3433,18 +3478,52 @@ function renderStudioSidebarAnalogs(analogs = []) {
 
   container.innerHTML = listHtml;
 
-  // Add click handlers to highlight specific analog trajectory on main chart
+  // Add click handlers to toggle plotting and highlight specific analog trajectory on main chart
   container.querySelectorAll('.studio-analog-item').forEach(item => {
     item.addEventListener('click', () => {
-      const rank = parseInt(item.getAttribute('data-analog-rank'));
-      if (StudioState.highlightedAnalogRank === rank) {
+      const rank = parseInt(item.getAttribute('data-analog-rank'), 10);
+      const indId = `analog_${rank}`;
+      const existingIndIdx = StudioState.activeIndicators.findIndex(i => i.id === indId);
+      const isAlreadyHighlighted = (StudioState.highlightedAnalogRank === rank);
+
+      if (isAlreadyHighlighted) {
+        // Toggle off highlight and remove tag
         StudioState.highlightedAnalogRank = null;
-        item.classList.remove('highlighted');
+        if (existingIndIdx !== -1) {
+          StudioState.activeIndicators.splice(existingIndIdx, 1);
+          saveActiveIndicatorsToStorage();
+          renderActiveIndicatorsBar();
+        }
+        showToast(`Removed Analog #${rank} from chart view`, 'info');
       } else {
+        // Activate and highlight this analog
         StudioState.highlightedAnalogRank = rank;
-        container.querySelectorAll('.studio-analog-item').forEach(i => i.classList.remove('highlighted'));
-        item.classList.add('highlighted');
+        if (existingIndIdx === -1) {
+          const an = analogs.find(a => (a.id || a.rank) === rank) || {};
+          const sim = (an.similarity > 1 ? an.similarity : an.similarity * 100).toFixed(1);
+          const defaultColor = (ANALOG_OVERLAY_COLORS[(rank - 1) % ANALOG_OVERLAY_COLORS.length] || { border: '#00F0FF' }).border;
+          const userColor = getStoredIndicatorColor(indId, defaultColor);
+          StudioState.activeIndicators.push({
+            id: indId,
+            name: `Analog #${rank} (${an.match_date || an.date || 'Historical'}, ${sim}% Match)`,
+            category: 'OmniKNN Projections',
+            color: userColor,
+            type: 'projection',
+            visible: true,
+            rank: rank,
+          });
+          saveActiveIndicatorsToStorage();
+          renderActiveIndicatorsBar();
+        } else {
+          StudioState.activeIndicators[existingIndIdx].visible = true;
+          saveActiveIndicatorsToStorage();
+          renderActiveIndicatorsBar();
+        }
+        const an = analogs.find(a => (a.id || a.rank) === rank) || {};
+        const sim = (an.similarity > 1 ? an.similarity : an.similarity * 100).toFixed(1);
+        showToast(`Plotted & highlighted Analog #${rank} (${sim}% Match)`);
       }
+      renderStudioSidebarAnalogs(analogs);
       triggerStudioReRender();
     });
   });

@@ -2,6 +2,447 @@
   "active_job": null,
   "recent_jobs": [
     {
+      "id": "job_20260916_133306_all_s2",
+      "scenario": 2,
+      "target_asset": "ALL",
+      "force_refresh": true,
+      "dispatch_discord": false,
+      "status": "FAILED",
+      "progress_pct": 34.3,
+      "current_asset": "SP500",
+      "asset_index": 3,
+      "total_assets": 7,
+      "current_step": "Step 2/5: Executing MATLAB Engine",
+      "step_number": 0,
+      "total_steps": 5,
+      "started_at": "2026-09-16T13:33:06.539610+00:00",
+      "completed_at": "2026-09-16T14:23:58.102707+00:00",
+      "error": "Server reloaded while job was in progress.",
+      "logs": [
+        {
+          "time": "14:14:17",
+          "message": "Directional Acc    |       89.02% |       89.02% |       89.02% |       89.02% |       89.02%"
+        },
+        {
+          "time": "14:14:17",
+          "message": "Win Rate           |       89.02% |       89.02% |       89.02% |       89.02% |       89.02%"
+        },
+        {
+          "time": "14:14:17",
+          "message": "Profit Factor      |         7.14 |         7.14 |         7.53 |         9.10 |        11.14"
+        },
+        {
+          "time": "14:14:17",
+          "message": "Sharpe Ratio       |         3.44 |         3.44 |         3.53 |         3.84 |         4.12"
+        },
+        {
+          "time": "14:14:17",
+          "message": "Sortino Ratio      |         2.42 |         2.42 |         2.60 |         3.27 |         4.15"
+        },
+        {
+          "time": "14:14:17",
+          "message": "Total Return       | +37722936.0% | +14230274467385.7% | +7430437601805537280.0% | +12283577783807456361578496.0% | +32591010276344414711696249061376.0%"
+        },
+        {
+          "time": "14:14:17",
+          "message": "CAGR               |  +7404897.8% | +548339927996.0% | +53934497112577928.0% | +14512126511174337429504.0% | +5902098761723592718436794368.0%"
+        },
+        {
+          "time": "14:14:17",
+          "message": "Max Drawdown       |        81.5% |        96.6% |        99.1% |        99.3% |        99.3%"
+        },
+        {
+          "time": "14:14:17",
+          "message": "Liquidations       |            0 |            0 |            2 |            6 |            6"
+        },
+        {
+          "time": "14:14:17",
+          "message": "===================================================================================================="
+        },
+        {
+          "time": "14:14:22",
+          "message": "Backtest JSON exported to data\\MSTR_backtest.json"
+        },
+        {
+          "time": "14:14:22",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:14:22",
+          "message": "CALIBRATION COMPLETED FOR MSTR: Acc=89.02% | PF=7.14"
+        },
+        {
+          "time": "14:14:22",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:14:22",
+          "message": "--- Step 4/5: Generating live 21-day future forecast ---"
+        },
+        {
+          "time": "14:14:22",
+          "message": "Loading KNN parameters for MSTR from data\\MSTR_knn_model.mat..."
+        },
+        {
+          "time": "14:14:27",
+          "message": "Ensemble Mode: seq_len=28 | K=6 | distance=spearman | forecast_len=21 | 63 models loaded."
+        },
+        {
+          "time": "14:14:27",
+          "message": "Regenerating memory bank with the latest MSTR data..."
+        },
+        {
+          "time": "14:15:06",
+          "message": "Global ranking pre-computation completed for 63 ensemble models (1000x Speedup enabled)."
+        },
+        {
+          "time": "14:15:06",
+          "message": "Starting recursive 21-day forecasting for 1 iterations..."
+        },
+        {
+          "time": "14:15:33",
+          "message": "Forecast Iteration 1: Current Volatility = 0.065194 (Classified as HIGH VOLATILITY Regime 3)"
+        },
+        {
+          "time": "14:15:33",
+          "message": "Forecast block 1 (Days 1 to 21) complete."
+        },
+        {
+          "time": "14:15:55",
+          "message": "Figure saved as data\\MSTR_forecast.png"
+        },
+        {
+          "time": "14:15:56",
+          "message": "Trade signal data saved to data\\MSTR_last_signal.mat"
+        },
+        {
+          "time": "14:18:26",
+          "message": "[make_inputs] Exported 6745 bars of indicators to data\\MSTR_studio_indicators.json"
+        },
+        {
+          "time": "14:18:27",
+          "message": "--- Step 5/5: Generating Trade Signal Card ---"
+        },
+        {
+          "time": "14:18:30",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:18:30",
+          "message": "TRADE SIGNAL CARD \u007f 2026-09-16"
+        },
+        {
+          "time": "14:18:30",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:18:30",
+          "message": "Raw Model Consensus: ABSTAIN \u007f"
+        },
+        {
+          "time": "14:18:30",
+          "message": "Confidence:          41.9% (VoteMagnitude = 0.419, Threshold = 0.980)"
+        },
+        {
+          "time": "14:18:30",
+          "message": "Regime:              HIGH VOLATILITY (Regime 3)"
+        },
+        {
+          "time": "14:18:31",
+          "message": "Model Agreement:     11/21 active models agree (52.4%)"
+        },
+        {
+          "time": "14:18:31",
+          "message": "ACTIONABLE ADVICE:   ABSTAIN \u007f"
+        },
+        {
+          "time": "14:18:31",
+          "message": "Entry Price:     $128.15  (current close)"
+        },
+        {
+          "time": "14:18:31",
+          "message": "Take-Profit:     N/A (no trade)"
+        },
+        {
+          "time": "14:18:31",
+          "message": "Stop-Loss:       N/A (no trade)"
+        },
+        {
+          "time": "14:18:31",
+          "message": "Risk:Reward:     N/A"
+        },
+        {
+          "time": "14:18:31",
+          "message": "Liquidation:     N/A"
+        },
+        {
+          "time": "14:18:31",
+          "message": "Expected Move:   +4.4% asset (+31.1% leveraged) over 21 days"
+        },
+        {
+          "time": "14:18:31",
+          "message": "Forecast Range:  $86 (P5) -> $147 (P95)"
+        },
+        {
+          "time": "14:18:35",
+          "message": "STATUS:          NO TRADE \u007f Model abstains (low confidence)"
+        },
+        {
+          "time": "14:18:35",
+          "message": "HORIZON:         Exit by 2026-10-07 if neither TP nor SL is hit"
+        },
+        {
+          "time": "14:18:35",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:18:35",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:18:35",
+          "message": "\u007f OPTIONAL RANGE-BOUND MICRO-SCALP SETUP"
+        },
+        {
+          "time": "14:18:35",
+          "message": "(For active traders wishing to trade the range despite ABSTAIN status)"
+        },
+        {
+          "time": "14:18:35",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:18:35",
+          "message": "Scalp Direction: LONG \u007f"
+        },
+        {
+          "time": "14:18:35",
+          "message": "Take-Profit:     $146.75  (+14.5% asset, +101.6% leveraged at 7x)"
+        },
+        {
+          "time": "14:18:35",
+          "message": "Stop-Loss:       $127.51  (-0.5% asset, -3.5% leveraged at 7x)"
+        },
+        {
+          "time": "14:18:35",
+          "message": "Risk:Reward:     1 : 29.03"
+        },
+        {
+          "time": "14:18:35",
+          "message": "Liquidation:     $110.39  (estimated at 7x leverage)"
+        },
+        {
+          "time": "14:18:36",
+          "message": "FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):"
+        },
+        {
+          "time": "14:18:36",
+          "message": "Accumulated Funding:  -0.63% asset (-4.41% leveraged at 7x)"
+        },
+        {
+          "time": "14:18:36",
+          "message": "Net Take-Profit PnL:  +97.2% leveraged (Funding Discounted)"
+        },
+        {
+          "time": "14:18:36",
+          "message": "Net Stop-Loss PnL:    -7.9% leveraged (Funding Discounted)"
+        },
+        {
+          "time": "14:18:36",
+          "message": "KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 55.0%):"
+        },
+        {
+          "time": "14:18:36",
+          "message": "- Quarter Kelly (25%): Margin: $133.62     | Notional: $935.37     | Size: 7.2990 BTC"
+        },
+        {
+          "time": "14:18:36",
+          "message": "- Half Kelly (50%):    Margin: $267.25     | Notional: $1,870.75   | Size: 14.5981 BTC"
+        },
+        {
+          "time": "14:18:36",
+          "message": "- Full Kelly (100%):   Margin: $534.50     | Notional: $3,741.49   | Size: 29.1962 BTC"
+        },
+        {
+          "time": "14:18:36",
+          "message": "\u007f\u007f  WARNING: In a sideways chop, tight stop-losses are highly vulnerable"
+        },
+        {
+          "time": "14:18:36",
+          "message": "to random noise hunt. Trade with reduced size and high caution!"
+        },
+        {
+          "time": "14:18:36",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:18:36",
+          "message": "Signal appended to data\\trade_journal.txt"
+        },
+        {
+          "time": "14:18:36",
+          "message": "Updated signal details saved to data\\MSTR_last_signal.mat"
+        },
+        {
+          "time": "14:18:36",
+          "message": "Signal JSON exported to data\\MSTR_last_signal.json"
+        },
+        {
+          "time": "14:18:36",
+          "message": "[Discord] Rich Embed signal card and forecast image posted successfully to Discord."
+        },
+        {
+          "time": "14:18:36",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:18:36",
+          "message": "SCENARIO 2 COMPLETED SUCCESSFULLY in 956.5 seconds!"
+        },
+        {
+          "time": "14:18:36",
+          "message": "Backtest verified and live forecast saved to future_forecast.png"
+        },
+        {
+          "time": "14:18:36",
+          "message": "Trade signal appended to data/trade_journal.txt"
+        },
+        {
+          "time": "14:18:37",
+          "message": "Trade signal and forecast picture sent to Discord channel"
+        },
+        {
+          "time": "14:18:37",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:18:45",
+          "message": "Reading generated trade signal for MSTR..."
+        },
+        {
+          "time": "14:18:45",
+          "message": "Populating trajectory data and journal for MSTR..."
+        },
+        {
+          "time": "14:18:45",
+          "message": "[2/7] MSTR completed successfully! Signal: ABSTAIN [ABSTAIN]."
+        },
+        {
+          "time": "14:18:46",
+          "message": "[3/7] Starting SP500 (Scenario 2)..."
+        },
+        {
+          "time": "14:18:46",
+          "message": "Ingesting latest prices & indicators for SP500..."
+        },
+        {
+          "time": "14:18:46",
+          "message": "Fetching OHLCV & macro data for SP500..."
+        },
+        {
+          "time": "14:18:55",
+          "message": "Launched MATLAB R2025b batch worker for SP500..."
+        },
+        {
+          "time": "14:19:27",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:19:27",
+          "message": "EXECUTING SCENARIO 2: Full Ensemble Refinement & Backtesting"
+        },
+        {
+          "time": "14:19:27",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:19:27",
+          "message": "--- Step 1/5: Using synced market data for SP500 ---"
+        },
+        {
+          "time": "14:19:27",
+          "message": "--- Step 2/5: Auto-refining features and assembling ensemble models ---"
+        },
+        {
+          "time": "14:20:15",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:20:15",
+          "message": "AUTOMATED CAUSAL FEATURE SCREENER & ENSEMBLE OPTIMIZER FOR SP500"
+        },
+        {
+          "time": "14:20:15",
+          "message": "========================================================================"
+        },
+        {
+          "time": "14:20:15",
+          "message": "Step 1: Screening 214 features for Directional Information Coefficient (IC)..."
+        },
+        {
+          "time": "14:20:16",
+          "message": "Top Candidates by IC (including multi-source volume features):"
+        },
+        {
+          "time": "14:20:16",
+          "message": "- # 97: Autocorr_89               (IC: 0.1735)"
+        },
+        {
+          "time": "14:20:16",
+          "message": "- #202: Macro_Yield_Curve_Slope   (IC: 0.1568)"
+        },
+        {
+          "time": "14:20:16",
+          "message": "- #198: Macro_Yield_10Y_EMA89_Dist (IC: 0.1494)"
+        },
+        {
+          "time": "14:20:16",
+          "message": "- #210: Macro_TIPS_ROC_55         (IC: 0.1366)"
+        },
+        {
+          "time": "14:20:16",
+          "message": "- #201: Macro_Yield_10Y_Z_55      (IC: 0.1285)"
+        },
+        {
+          "time": "14:20:16",
+          "message": "- #211: Macro_TIPS_EMA21_Dist     (IC: 0.1244)"
+        },
+        {
+          "time": "14:20:16",
+          "message": "- #166: IQR_Vol_Ratio_55          (IC: 0.1188)"
+        },
+        {
+          "time": "14:20:16",
+          "message": "- #209: Macro_TIPS_ROC_21         (IC: 0.1142)"
+        },
+        {
+          "time": "14:20:16",
+          "message": "Step 2: Evaluating causal candidate additions across 63 models (Vectorized)..."
+        }
+      ],
+      "results_count": 2,
+      "results": [
+        {
+          "asset_id": "BTC",
+          "direction": "ABSTAIN",
+          "status_badge": "ABSTAIN",
+          "date": "2026-09-16",
+          "entry_price": 75740.47,
+          "confidence": 37.7,
+          "signal": null
+        },
+        {
+          "asset_id": "MSTR",
+          "direction": "ABSTAIN",
+          "status_badge": "ABSTAIN",
+          "date": "2026-09-16",
+          "entry_price": 128.14999389648438,
+          "confidence": 41.9,
+          "signal": null
+        }
+      ]
+    },
+    {
       "id": "job_20260916_092444_all_s2",
       "scenario": 2,
       "target_asset": "ALL",

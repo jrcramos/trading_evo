@@ -187,6 +187,7 @@ class AnalogEngine:
 
             if include_trajectories:
                 anchor_price = float(prices[idx])
+                target_price = float(prices[target_idx])
                 traj_returns = []
                 traj_prices = []
                 traj_dates = []
@@ -196,9 +197,14 @@ class AnalogEngine:
                     traj_returns.append(round(ret_d, 3))
                     traj_prices.append(round(p_d, 4))
                     traj_dates.append(str(dates[idx + d])[:10])
+                
+                # 21 forward projected prices starting from target date's price
+                proj_prices = [round(target_price * (1.0 + r / 100.0), 4) for r in traj_returns[1:]]
+                
                 analog_record["trajectory_returns"] = traj_returns
                 analog_record["trajectory_prices"] = traj_prices
                 analog_record["trajectory_dates"] = traj_dates
+                analog_record["projected_prices"] = proj_prices
 
             chosen.append(analog_record)
 
@@ -214,7 +220,7 @@ class AnalogEngine:
             med_ret = mean_ret = p25_ret = p75_ret = 0.0
             direction = "NEUTRAL"
 
-        return {
+        result_payload: Dict[str, Any] = {
             "analogs": chosen,
             "predicted_direction": direction,
             "predicted_median_return": round(med_ret, 3),
@@ -222,6 +228,21 @@ class AnalogEngine:
             "predicted_p25_return": round(p25_ret, 3),
             "predicted_p75_return": round(p75_ret, 3),
         }
+
+        if include_trajectories and chosen:
+            # Direct 10x21 matrices for quant/ML sequence consumption
+            result_payload["matrix_shape"] = [len(chosen), forecast_len]
+            result_payload["projected_prices_matrix"] = [
+                a["projected_prices"] for a in chosen if "projected_prices" in a
+            ]
+            result_payload["returns_matrix"] = [
+                a["trajectory_returns"][1:] for a in chosen if "trajectory_returns" in a
+            ]
+            result_payload["historical_prices_matrix"] = [
+                a["trajectory_prices"][1:] for a in chosen if "trajectory_prices" in a
+            ]
+
+        return result_payload
 
     # ------------------------------------------------------------------
     # Walk-forward historical analog series
@@ -367,8 +388,15 @@ class AnalogEngine:
             }
 
             if include_trajectories and result["analogs"]:
+                record["matrix_shape"] = [len(result["analogs"]), forecast_len]
                 record["analog_trajectories"] = [
-                    a.get("trajectory_returns", []) for a in result["analogs"]
+                    a.get("trajectory_returns", [])[1:] for a in result["analogs"]
+                ]
+                record["analog_projected_prices"] = [
+                    a.get("projected_prices", []) for a in result["analogs"]
+                ]
+                record["analog_historical_prices"] = [
+                    a.get("trajectory_prices", [])[1:] for a in result["analogs"]
                 ]
 
             records.append(record)
@@ -677,7 +705,10 @@ class AnalogEngine:
                 "actual_return_21d": r["actual_return_21d"],
                 "actual_direction": r["actual_direction"],
                 "prediction_correct": r["prediction_correct"],
+                "matrix_shape": r.get("matrix_shape", [n_top, forecast_len]),
                 "analog_trajectories": r.get("analog_trajectories", []),
+                "analog_projected_prices": r.get("analog_projected_prices", []),
+                "analog_historical_prices": r.get("analog_historical_prices", []),
                 "analog_similarities": r.get("analog_similarities", []),
             })
 
@@ -833,6 +864,20 @@ class AnalogEngine:
             "analog_bullish_pct": bullish_pct,
             "analogs": result["analogs"],
         }
+
+        if include_trajectories:
+            response["matrix_shape"] = result.get("matrix_shape", [len(result["analogs"]), forecast_len])
+            response["projected_prices_matrix"] = result.get("projected_prices_matrix", [])
+            response["returns_matrix"] = result.get("returns_matrix", [])
+            response["historical_prices_matrix"] = result.get("historical_prices_matrix", [])
+            if target_idx + forecast_len < N:
+                response["forward_dates"] = [str(dates[target_idx + 1 + d])[:10] for d in range(forecast_len)]
+            else:
+                try:
+                    last_dt = datetime.strptime(resolved_date, "%Y-%m-%d")
+                    response["forward_dates"] = [(last_dt + timedelta(days=d + 1)).strftime("%Y-%m-%d") for d in range(forecast_len)]
+                except Exception:
+                    response["forward_dates"] = [f"+{d+1}d" for d in range(forecast_len)]
 
         # Attach ground truth if the forecast window has elapsed
         if target_idx + forecast_len < N:

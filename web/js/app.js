@@ -208,8 +208,12 @@ function syncScenarioSelectors(scenario) {
     fcSel.value = String(scNum);
   }
 
-  const runAllLabel = document.getElementById('btn-run-all-label');
   const runAllBtn = document.getElementById('btn-run-all');
+  let runAllLabel = document.getElementById('btn-run-all-label');
+  if (runAllBtn && !runAllLabel) {
+    runAllBtn.innerHTML = `<span class="btn-icon">▶</span> <span id="btn-run-all-label"></span>`;
+    runAllLabel = document.getElementById('btn-run-all-label');
+  }
   const refreshLabel = document.getElementById('btn-refresh-forecast-label');
   const refreshBtn = document.getElementById('btn-refresh-forecast');
 
@@ -1466,14 +1470,24 @@ function initJobTracker() {
   }
 
   if (btnDismiss) {
-    btnDismiss.addEventListener('click', () => {
+    btnDismiss.addEventListener('click', async () => {
       const banner = document.getElementById('job-progress-banner');
       if (banner) banner.style.display = 'none';
+      const jobIdToDismiss = _currentJobId;
+      if (jobIdToDismiss) {
+        try {
+          sessionStorage.setItem(`omniknn_dismissed_job_${jobIdToDismiss}`, '1');
+        } catch (e) {}
+      }
       _currentJobId = null;
       if (_jobPollInterval) {
         clearInterval(_jobPollInterval);
         _jobPollInterval = null;
       }
+      resetRunAllButton();
+      try {
+        await fetch(jobIdToDismiss ? `/api/jobs/dismiss?job_id=${encodeURIComponent(jobIdToDismiss)}` : '/api/jobs/dismiss', { method: 'POST' });
+      } catch (e) {}
     });
   }
 
@@ -1538,8 +1552,16 @@ async function pollActiveJob() {
         startJobPolling();
       }
     } else if (data.job && (data.job.status === 'COMPLETED' || data.job.status === 'FAILED' || data.job.status === 'CANCELLED')) {
-      _currentJobId = data.job.id;
-      renderJobState(data.job);
+      const isDismissed = sessionStorage.getItem(`omniknn_dismissed_job_${data.job.id}`);
+      if (!isDismissed) {
+        _currentJobId = data.job.id;
+        renderJobState(data.job);
+      } else {
+        const banner = document.getElementById('job-progress-banner');
+        if (banner) banner.style.display = 'none';
+        _currentJobId = null;
+        resetRunAllButton();
+      }
       if (_jobPollInterval) {
         clearInterval(_jobPollInterval);
         _jobPollInterval = null;
@@ -1699,10 +1721,11 @@ function renderJobState(job) {
 function resetRunAllButton() {
   const btn = document.getElementById('btn-run-all');
   const scNum = HubState.selectedScenario || 1;
-  syncScenarioSelectors(scNum);
   if (btn) {
     btn.disabled = false;
+    btn.innerHTML = `<span class="btn-icon">▶</span> <span id="btn-run-all-label"></span>`;
   }
+  syncScenarioSelectors(scNum);
 }
 
 // Master Run All Forecasts delegator: utilizes server-side persistent background JobManager

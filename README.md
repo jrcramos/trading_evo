@@ -29,7 +29,7 @@ Pre-configured for **BTC, MSTR, S&P 500 (^GSPC), Gold (GC=F), JPY/USD (JPY=X), E
                                   ┌─────────────────────────────────────────────────────────────┐
                                   │                 FastAPI Service Layer (/api)                │
                                   │  Endpoints: /api/assets, /api/live-prices, /api/history     │
-                                  │             /api/pipeline/run, /api/backtest, /api/settings │
+                                  │             /api/v1/predict (External API), /api/backtest   │
                                   └──────────────┬───────────────────────────────┬──────────────┘
                                                  │                               │
                                                  ▼                               ▼
@@ -127,6 +127,43 @@ run_pipeline('JPY_USD', 1);  % JPY / USD Forex
 
 ---
 
+## 🌐 External Prediction API (v1) — Any Asset, Any Date
+
+OmniKNN provides an external REST API under `/api/v1/` designed for **any external system** (custom trading bots, ML feature pipelines, backtesters, Python/R scripts, Zapier, n8n) to query walk-forward KNN analog predictions for **any date in history** and **any supported asset**.
+
+> 📖 **Complete API Guide & Interactive Docs**: See [**`docs/openapi_description.md`**](file:///e:/GitHub/knn_trading_bots/docs/openapi_description.md) for full response schemas and code examples, or explore the live interactive Swagger UI at **`http://localhost:8000/docs`**.
+
+### Core Endpoints
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/api/v1/predict/{asset_id}` | `GET` | Single-date historical analog prediction (direction, median return, distribution, bullish %, ground-truth) |
+| `/api/v1/predict/{asset_id}/range` | `GET` | Batch range predictions (step-wise historical series in `json` or `csv` for ML feature training) |
+| `/api/v1/predict/{asset_id}/latest` | `GET` | Shorthand for today's / latest live market prediction |
+| `/api/v1/assets` | `GET` | Supported asset catalog, categories, and date ranges |
+| `/api/v1/schema` | `GET` | Self-describing schema of the prediction payload |
+
+### Quick Python Example
+```python
+import requests
+
+# Query Bitcoin analogs as of March 15, 2024
+res = requests.get("http://localhost:8000/api/v1/predict/BTC", params={"date": "2024-03-15"}).json()
+print(f"Prediction: {res['predicted_direction']} (Median Return: {res['predicted_median_return']}%)")
+print(f"Bullish Analogs: {res['analog_bullish_pct']}% | Regime: {res['regime_name']}")
+```
+
+### Direct pandas ML Feature Ingestion
+```python
+import pandas as pd
+
+# Load historical walk-forward signals directly into pandas
+df = pd.read_csv("http://localhost:8000/api/v1/predict/BTC/range?start_date=2023-01-01&end_date=2024-01-01&step=21&format=csv")
+print(df[['date', 'close', 'predicted_direction', 'predicted_median_return', 'actual_return']].head())
+```
+
+---
+
 ## 🔥 Automated Institutional Feature Optimization Engine
 
 The platform features an automated, causal 4-pillar quantitative feature screener and multi-confidence threshold calibrator in **MATLAB R2025b**. It solves the **"Curse of Symmetry"** (where symmetric volatility indicators like NATR, Ulcer Index, and Choppiness masquerade as directional signals) and dynamically tailors feature pools to each individual asset's market microstructure.
@@ -210,6 +247,9 @@ knn_trading_bots/
 ├── config/                         # Configuration
 │   ├── assets.json                 # Monitored asset registry
 │   └── app_settings.json           # Portfolio capital, risk %, and Discord webhooks
+│
+├── docs/                           # Documentation
+│   └── openapi_description.md      # External Prediction API Specification & Integration Guide
 │
 ├── run_hub.bat                     # 1-Click Windows Launcher
 ├── run_hub.py                      # CLI & Web Server Orchestrator

@@ -148,6 +148,8 @@ class JobManager:
                     loaded_job.error = "Server reloaded while job was in progress."
                     loaded_job.completed_at = datetime.now(timezone.utc).isoformat()
                     self._recent_jobs.insert(0, loaded_job)
+                    self._active_job = None
+                    self._save_state()
                 else:
                     self._active_job = loaded_job
         except Exception as e:
@@ -201,6 +203,23 @@ class JobManager:
                 if j.id == job_id:
                     return j
             return None
+
+    def dismiss_job(self, job_id: Optional[str] = None) -> bool:
+        """Dismisses completed/failed job banner from active status."""
+        with self._lock:
+            changed = False
+            if self._active_job and (job_id is None or self._active_job.id == job_id):
+                if self._active_job.status in ("COMPLETED", "FAILED", "CANCELLED"):
+                    self._recent_jobs.insert(0, self._active_job)
+                    self._active_job = None
+                    changed = True
+            if self._recent_jobs and (job_id is None or self._recent_jobs[0].id == job_id):
+                if self._recent_jobs[0].status in ("COMPLETED", "FAILED", "CANCELLED"):
+                    self._recent_jobs[0].completed_at = "1970-01-01T00:00:00+00:00"
+                    changed = True
+            if changed:
+                self._save_state()
+            return changed
 
     def start_job(
         self,

@@ -96,7 +96,7 @@ def run_scenario_3(target_asset: str = "ALL"):
         print(f"  Completed! Out-of-Sample Accuracy: {acc.get('directional_accuracy_pct')}% | PF: {acc.get('profit_factor')} | Trades: {acc.get('active_trades')}")
 
 
-def launch_web_server(host: str = "127.0.0.1", port: int = 8000, open_browser: bool = True):
+def launch_web_server(host: str = "127.0.0.1", port: int = 8000, open_browser: bool = True, reload: bool = False):
     """Launches the FastAPI Web Server and opens the browser."""
     import uvicorn
     url = f"http://{host}:{port}"
@@ -117,7 +117,19 @@ def launch_web_server(host: str = "127.0.0.1", port: int = 8000, open_browser: b
                 pass
         threading.Thread(target=_open, daemon=True).start()
 
-    uvicorn.run("api.app:app", host=host, port=port, log_level="info", reload=True)
+    if reload:
+        # Strictly restrict reload to code directories so background jobs and data writes don't trigger reloads
+        uvicorn.run(
+            "api.app:app",
+            host=host,
+            port=port,
+            log_level="info",
+            reload=True,
+            reload_dirs=["api"],
+            reload_excludes=["data/*", "config/*", "matlab_engine/*", "*.mat", "*.csv", "*.png", "*.json", "*.log"],
+        )
+    else:
+        uvicorn.run("api.app:app", host=host, port=port, log_level="info", reload=False)
 
 
 def main():
@@ -129,6 +141,7 @@ def main():
     parser.add_argument("--discord", action="store_true", help="Broadcast output Trade Cards to Discord webhook")
     parser.add_argument("--port", type=int, default=8000, help="Web server port (default 8000)")
     parser.add_argument("--no-browser", action="store_true", help="Do not automatically launch web browser")
+    parser.add_argument("--reload", action="store_true", help="Enable auto-reload for development (restricted to api/ directory)")
 
     args = parser.parse_args()
 
@@ -142,7 +155,7 @@ def main():
         run_scenario_3(target_asset=args.asset)
     else:
         # Default action: launch web trading hub server
-        launch_web_server(port=args.port, open_browser=not args.no_browser)
+        launch_web_server(port=args.port, open_browser=not args.no_browser, reload=args.reload)
 
 
 if __name__ == "__main__":

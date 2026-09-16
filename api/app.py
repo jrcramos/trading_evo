@@ -6,16 +6,18 @@ backtesting, Discord dispatch, trade journaling, and serving the Web UI.
 
 from __future__ import annotations
 
+import io
 import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from core.analog_engine import AnalogEngine
 from core.data_engine import get_asset_by_id, load_assets_registry, save_assets_registry
 from core.pipeline import OmniKNNPipeline
 
@@ -39,6 +41,7 @@ app.add_middleware(
 
 # Initialize master pipeline (v2.1.0 with interactive analog trajectory overlays)
 pipeline = OmniKNNPipeline()
+analog_engine = AnalogEngine()
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
@@ -360,6 +363,15 @@ def cancel_job_endpoint(job_id: str) -> Dict[str, Any]:
     return {"success": True, "message": f"Job '{job_id}' cancelled successfully."}
 
 
+@app.post("/api/jobs/dismiss")
+def dismiss_job_endpoint(job_id: Optional[str] = Query(None)) -> Dict[str, Any]:
+    """Dismisses a completed, failed, or cancelled job banner from active status."""
+    from core.job_manager import get_job_manager
+    jm = get_job_manager()
+    dismissed = jm.dismiss_job(job_id)
+    return {"success": True, "dismissed": dismissed}
+
+
 @app.get("/api/backtest/{asset_id}")
 def get_backtest(asset_id: str) -> Dict[str, Any]:
     """Retrieves cached walk-forward backtest results for an asset."""
@@ -428,6 +440,528 @@ def test_discord_webhook(req: WebhookTestRequest) -> Dict[str, Any]:
     """Tests a Discord webhook URL."""
     res = pipeline.notifier.test_connection(req.webhook_url)
     return res
+
+# ========================================================================================
+# --- Analog Data Export & ML Training Endpoints ---
+# ========================================================================================
+
+@app.get("/api/analogs/{asset_id}/current")
+def get_current_analogs(
+    asset_id: str,
+    lookback: int = Query(28, ge=7, le=120, description="Number of bars in the query window"),
+    forecast_len: int = Query(21, ge=5, le=60, description="Forecast horizon in days"),
+    n_top: int = Query(10, ge=3, le=50, description="Number of top analogs to return"),
+) -> Dict[str, Any]:
+    """
+    Returns today's live analog matches with full trajectories,
+    similarity scores, predicted direction, and forecast envelope.
+    """
+    if not get_asset_by_id(asset_id):
+        raise HTTPException(status_code=404, detail=f"Asset '{asset_id}' not found.")
+    try:
+        result = analog_engine.get_current_analogs(
+            asset_id=asset_id, lookback=lookback, forecast_len=forecast_len, n_top=n_top,
+        )
+        return {"success": True, **result}
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Current analogs failed for {asset_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/analogs/{asset_id}/history")
+def get_analog_history(
+    asset_id: str,
+    lookback: int = Query(28, ge=7, le=120),
+    forecast_len: int = Query(21, ge=5, le=60),
+    n_top: int = Query(10, ge=3, le=50),
+    step: int = Query(1, ge=1, le=63, description="Compute every N-th day (use 21 for non-overlapping cycles)"),
+    start_date: Optional[str] = Query(None, description="Start date filter (YYYY-MM-DD)"),
+    end_date: Optional[str] = Query(None, description="End date filter (YYYY-MM-DD)"),
+    include_trajectories: bool = Query(False, description="Include full 22-point trajectory arrays per analog (large payload)"),
+) -> Dict[str, Any]:
+    """
+    Walk-forward historical analog predictions across every valid date.
+    For each date, returns the top-N analogs that were matched using only
+    data available at that time, plus the predicted vs actual outcome.
+
+    Use `step=21` for non-overlapping 21-day prediction cycles.
+    Use `step=1` for daily predictions (slower but most complete).
+    """
+    if not get_asset_by_id(asset_id):
+        raise HTTPException(status_code=404, detail=f"Asset '{asset_id}' not found.")
+    try:
+        records = analog_engine.compute_historical_analog_series(
+            asset_id=asset_id, lookback=lookback, forecast_len=forecast_len,
+            n_top=n_top, step=step, start_date=start_date, end_date=end_date,
+            include_trajectories=include_trajectories,
+        )
+        return {"success": True, "asset_id": asset_id.upper(), "count": len(records), "records": records}
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Analog history failed for {asset_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/analogs/{asset_id}/accuracy")
+def get_analog_accuracy(
+    asset_id: str,
+    lookback: int = Query(28, ge=7, le=120),
+    forecast_len: int = Query(21, ge=5, le=60),
+    n_top: int = Query(10, ge=3, le=50),
+    step: int = Query(1, ge=1, le=63),
+) -> Dict[str, Any]:
+    """
+    Returns aggregate accuracy statistics for the analog predictions:
+    overall directional accuracy, accuracy by regime and year,
+    Sharpe/Sortino/profit factor for a naive follow-the-analog strategy.
+    """
+    if not get_asset_by_id(asset_id):
+        raise HTTPException(status_code=404, detail=f"Asset '{asset_id}' not found.")
+    try:
+        stats = analog_engine.get_analog_accuracy_stats(
+            asset_id=asset_id, lookback=lookback, forecast_len=forecast_len,
+            n_top=n_top, step=step,
+        )
+        return {"success": True, **stats}
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Analog accuracy failed for {asset_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/export/{asset_id}/training-dataset")
+def export_training_dataset(
+    asset_id: str,
+    lookback: int = Query(28, ge=7, le=120),
+    forecast_len: int = Query(21, ge=5, le=60),
+    n_top: int = Query(10, ge=3, le=50),
+    step: int = Query(1, ge=1, le=63),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    format: str = Query("json", pattern="^(json|csv)$", description="Output format: json or csv"),
+) -> Any:
+    """
+    Exports a flat, ML-ready training dataset. Each row is one prediction day with:
+    - OHLCV price data and volatility regime
+    - Per-analog similarity scores and terminal returns
+    - Aggregate analog features (mean, median, p25, p75, IQR, bullish %)
+    - Predicted direction from analog consensus
+    - Ground truth: actual 21-day return and direction (labels)
+
+    Use `format=csv` for direct consumption by pandas/sklearn/etc.
+    """
+    if not get_asset_by_id(asset_id):
+        raise HTTPException(status_code=404, detail=f"Asset '{asset_id}' not found.")
+    try:
+        result = analog_engine.export_training_dataset(
+            asset_id=asset_id, lookback=lookback, forecast_len=forecast_len,
+            n_top=n_top, step=step, start_date=start_date, end_date=end_date,
+            output_format=format,
+        )
+        if format == "csv":
+            return Response(
+                content=result,
+                media_type="text/csv",
+                headers={"Content-Disposition": f"attachment; filename={asset_id.upper()}_training_dataset.csv"},
+            )
+        return {"success": True, "asset_id": asset_id.upper(), "count": len(result), "rows": result}
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Training dataset export failed for {asset_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/export/{asset_id}/analog-trajectories")
+def export_analog_trajectories(
+    asset_id: str,
+    lookback: int = Query(28, ge=7, le=120),
+    forecast_len: int = Query(21, ge=5, le=60),
+    n_top: int = Query(10, ge=3, le=50),
+    step: int = Query(21, ge=1, le=63, description="Default step=21 for non-overlapping cycles (trajectory data is large)"),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+) -> Dict[str, Any]:
+    """
+    Exports the full per-day analog trajectory matrices for sequence modeling.
+    Each prediction day includes the 22-point cumulative return curve for
+    each of the top-N matched analogs.
+
+    Suitable for RNN/Transformer training where each input is a matrix
+    of shape (n_top, forecast_len+1).
+    """
+    if not get_asset_by_id(asset_id):
+        raise HTTPException(status_code=404, detail=f"Asset '{asset_id}' not found.")
+    try:
+        records = analog_engine.export_analog_trajectories(
+            asset_id=asset_id, lookback=lookback, forecast_len=forecast_len,
+            n_top=n_top, step=step, start_date=start_date, end_date=end_date,
+        )
+        return {"success": True, "asset_id": asset_id.upper(), "count": len(records), "records": records}
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"Trajectory export failed for {asset_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/export/{asset_id}/signal-history")
+def export_signal_history(
+    asset_id: str,
+    limit: int = Query(500, ge=1, le=5000),
+) -> Dict[str, Any]:
+    """
+    Exports the complete signal history from the trade journal in a flat,
+    ML-consumable format. Filters to the specified asset.
+    """
+    clean_id = asset_id.strip().upper()
+    all_signals = analog_engine.export_signal_history(limit=limit)
+    filtered = [s for s in all_signals if s.get("asset_id", "").upper() == clean_id]
+    return {"success": True, "asset_id": clean_id, "count": len(filtered), "signals": filtered}
+
+
+@app.get("/api/export/bulk")
+def export_bulk_training_data(
+    lookback: int = Query(28, ge=7, le=120),
+    forecast_len: int = Query(21, ge=5, le=60),
+    n_top: int = Query(10, ge=3, le=50),
+    step: int = Query(21, ge=1, le=63, description="Step between prediction days (21 = non-overlapping)"),
+    assets: Optional[str] = Query(None, description="Comma-separated asset IDs (e.g. 'BTC,ETH,GOLD'). Default: all."),
+    format: str = Query("json", pattern="^(json|csv)$"),
+) -> Any:
+    """
+    Exports training data across multiple registered assets in one call.
+    Returns a combined dataset with an 'asset_id' column for each row.
+    """
+    all_assets = load_assets_registry()
+    if assets:
+        target_ids = [a.strip().upper() for a in assets.split(",")]
+        all_assets = [a for a in all_assets if a["id"].upper() in target_ids]
+
+    combined_rows: List[Dict[str, Any]] = []
+    errors: List[Dict[str, str]] = []
+
+    for asset_info in all_assets:
+        aid = asset_info["id"].upper()
+        try:
+            rows = analog_engine.export_training_dataset(
+                asset_id=aid, lookback=lookback, forecast_len=forecast_len,
+                n_top=n_top, step=step, output_format="json",
+            )
+            for row in rows:
+                row["asset_id"] = aid
+            combined_rows.extend(rows)
+        except Exception as e:
+            logger.warning(f"Bulk export skipped {aid}: {e}")
+            errors.append({"asset_id": aid, "error": str(e)})
+
+    if format == "csv":
+        if not combined_rows:
+            return Response(content="", media_type="text/csv")
+        import csv as csv_mod
+        output = io.StringIO()
+        # Ensure asset_id is the first column
+        fieldnames = ["asset_id"] + [k for k in combined_rows[0].keys() if k != "asset_id"]
+        writer = csv_mod.DictWriter(output, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(combined_rows)
+        return Response(
+            content=output.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=omniknn_bulk_training_dataset.csv"},
+        )
+
+    return {
+        "success": True,
+        "total_rows": len(combined_rows),
+        "assets_included": list(set(r["asset_id"] for r in combined_rows)),
+        "errors": errors,
+        "rows": combined_rows,
+    }
+
+
+# ========================================================================================
+# --- External Prediction API v1 (for external tools, bots, and ML pipelines) ---
+# ========================================================================================
+
+PREDICTION_RESPONSE_SCHEMA = {
+    "type": "object",
+    "description": "KNN analog prediction for a single date. Walk-forward safe — only data available up to the query date is used.",
+    "properties": {
+        "asset_id": {"type": "string", "description": "Registered asset ticker (e.g. BTC, ETH, GOLD)"},
+        "query_date": {"type": "string", "format": "date", "description": "The date you requested (YYYY-MM-DD)"},
+        "resolved_date": {"type": "string", "format": "date", "description": "Actual trading day used (may differ if query_date was a weekend/holiday)"},
+        "close": {"type": "number", "description": "Closing price on the resolved date"},
+        "regime": {"type": "integer", "enum": [1, 2, 3], "description": "Volatility regime: 1=Low, 2=Medium, 3=High"},
+        "regime_name": {"type": "string", "description": "Human-readable regime label"},
+        "lookback": {"type": "integer", "description": "Query window length (bars)"},
+        "forecast_len": {"type": "integer", "description": "Forecast horizon (days)"},
+        "n_analogs_found": {"type": "integer", "description": "Number of analogs matched"},
+        "predicted_direction": {"type": "string", "enum": ["UP", "DOWN", "NEUTRAL"], "description": "Consensus direction from analog median return"},
+        "predicted_median_return": {"type": "number", "description": "Median terminal return across analogs (%)"},
+        "predicted_mean_return": {"type": "number", "description": "Mean terminal return across analogs (%)"},
+        "predicted_p25_return": {"type": "number", "description": "25th percentile return (%)"},
+        "predicted_p75_return": {"type": "number", "description": "75th percentile return (%)"},
+        "analog_bullish_pct": {"type": "number", "description": "Percentage of analogs with positive terminal return"},
+        "analogs": {
+            "type": "array",
+            "description": "Top-N matched analog records",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "rank": {"type": "integer"},
+                    "date": {"type": "string", "format": "date"},
+                    "similarity": {"type": "number", "description": "Spearman rank correlation (0-1)"},
+                    "terminal_return_pct": {"type": "number"},
+                    "direction": {"type": "string", "enum": ["UP", "DOWN"]},
+                    "trajectory_returns": {"type": "array", "items": {"type": "number"}, "description": "Day-by-day cumulative return curve (optional)"},
+                    "trajectory_dates": {"type": "array", "items": {"type": "string"}, "description": "Dates for each trajectory point (optional)"},
+                },
+            },
+        },
+        "ground_truth": {
+            "type": ["object", "null"],
+            "description": "Actual outcome (null if forecast horizon hasn't elapsed yet)",
+            "properties": {
+                "exit_date": {"type": "string", "format": "date"},
+                "exit_price": {"type": "number"},
+                "actual_return_21d": {"type": "number"},
+                "actual_direction": {"type": "string", "enum": ["UP", "DOWN"]},
+                "prediction_correct": {"type": ["boolean", "null"]},
+            },
+        },
+    },
+}
+
+
+@app.get("/api/v1/predict/{asset_id}", tags=["External Prediction API"])
+def predict_single_date(
+    asset_id: str,
+    date: str = Query(..., description="Target date for prediction (YYYY-MM-DD). If not a trading day, the nearest prior trading day is used."),
+    lookback: int = Query(28, ge=7, le=120, description="Query window length in bars"),
+    forecast_len: int = Query(21, ge=5, le=60, description="Forecast horizon in days"),
+    n_top: int = Query(10, ge=3, le=50, description="Number of top analogs to return"),
+    include_trajectories: bool = Query(True, description="Include day-by-day return trajectories per analog"),
+) -> Dict[str, Any]:
+    """
+    **Single-date KNN analog prediction for any historical date.**
+
+    Returns the top-N Spearman rank correlation analog matches using only
+    data available up to the query date (walk-forward safe). Use these
+    predictions as features/signals in your own trading models.
+
+    If the forecast horizon has already elapsed, the response includes
+    `ground_truth` with the actual outcome for backtesting.
+
+    **Example:**
+    ```
+    GET /api/v1/predict/BTC?date=2024-03-15&n_top=10
+    ```
+    """
+    if not get_asset_by_id(asset_id):
+        raise HTTPException(status_code=404, detail=f"Asset '{asset_id.upper()}' is not registered. Use GET /api/v1/assets to list available assets.")
+    try:
+        result = analog_engine.predict_for_date(
+            asset_id=asset_id,
+            date_str=date,
+            lookback=lookback,
+            forecast_len=forecast_len,
+            n_top=n_top,
+            include_trajectories=include_trajectories,
+        )
+        return {"success": True, **result}
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"External predict failed for {asset_id} on {date}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v1/predict/{asset_id}/range", tags=["External Prediction API"])
+def predict_date_range(
+    asset_id: str,
+    start_date: str = Query(..., description="Start date (YYYY-MM-DD)"),
+    end_date: str = Query(..., description="End date (YYYY-MM-DD)"),
+    lookback: int = Query(28, ge=7, le=120),
+    forecast_len: int = Query(21, ge=5, le=60),
+    n_top: int = Query(10, ge=3, le=50),
+    step: int = Query(21, ge=1, le=63, description="Predict every N-th day. Use 21 for non-overlapping cycles, 1 for daily (slow)."),
+    include_trajectories: bool = Query(False, description="Include trajectory arrays (large payload)"),
+    format: str = Query("json", pattern="^(json|csv)$", description="Output format: json or csv"),
+) -> Any:
+    """
+    **Batch predictions over a date range — the ML training feeder endpoint.**
+
+    Returns one prediction record per step-day with analog features,
+    aggregate statistics, and ground truth labels. Use `format=csv` for
+    direct pandas/sklearn consumption.
+
+    Each record includes per-analog similarity scores and returns as
+    individual columns (`analog_1_similarity`, `analog_1_return`, etc.)
+    ready for feature engineering.
+
+    **Example:**
+    ```
+    GET /api/v1/predict/BTC/range?start_date=2023-01-01&end_date=2024-01-01&step=21&format=csv
+    ```
+    """
+    if not get_asset_by_id(asset_id):
+        raise HTTPException(status_code=404, detail=f"Asset '{asset_id.upper()}' is not registered.")
+    try:
+        result = analog_engine.predict_for_range(
+            asset_id=asset_id,
+            start_date=start_date,
+            end_date=end_date,
+            lookback=lookback,
+            forecast_len=forecast_len,
+            n_top=n_top,
+            step=step,
+            include_trajectories=include_trajectories,
+            output_format=format,
+        )
+        if format == "csv":
+            return Response(
+                content=result,
+                media_type="text/csv",
+                headers={"Content-Disposition": f"attachment; filename={asset_id.upper()}_predictions_{start_date}_to_{end_date}.csv"},
+            )
+        return {
+            "success": True,
+            "asset_id": asset_id.upper(),
+            "start_date": start_date,
+            "end_date": end_date,
+            "step": step,
+            "count": len(result),
+            "predictions": result,
+        }
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"External range predict failed for {asset_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v1/predict/{asset_id}/latest", tags=["External Prediction API"])
+def predict_latest(
+    asset_id: str,
+    lookback: int = Query(28, ge=7, le=120),
+    forecast_len: int = Query(21, ge=5, le=60),
+    n_top: int = Query(10, ge=3, le=50),
+    include_trajectories: bool = Query(True),
+) -> Dict[str, Any]:
+    """
+    **Today's live prediction — shorthand for the most recent available date.**
+
+    Returns the same response shape as the single-date endpoint, using the
+    latest available trading day. `ground_truth` will be null since the
+    forecast horizon hasn't elapsed yet.
+
+    **Example:**
+    ```
+    GET /api/v1/predict/BTC/latest
+    ```
+    """
+    if not get_asset_by_id(asset_id):
+        raise HTTPException(status_code=404, detail=f"Asset '{asset_id.upper()}' is not registered.")
+    try:
+        # Get the latest available date from the data
+        prices, dates, _ = analog_engine._load_price_data(asset_id.strip().upper())
+        latest_date = str(dates[-1])[:10]
+        result = analog_engine.predict_for_date(
+            asset_id=asset_id,
+            date_str=latest_date,
+            lookback=lookback,
+            forecast_len=forecast_len,
+            n_top=n_top,
+            include_trajectories=include_trajectories,
+        )
+        return {"success": True, **result}
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        logger.error(f"External latest predict failed for {asset_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v1/assets", tags=["External Prediction API"])
+def list_available_assets() -> Dict[str, Any]:
+    """
+    **Lists all assets available for prediction with date range coverage.**
+
+    Use this to discover which asset IDs are valid for the prediction endpoints
+    and what date ranges have cached data.
+
+    **Example:**
+    ```
+    GET /api/v1/assets
+    ```
+    """
+    try:
+        summaries = analog_engine.get_available_assets_summary()
+        return {
+            "success": True,
+            "count": len(summaries),
+            "assets": summaries,
+        }
+    except Exception as e:
+        logger.error(f"Asset listing failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v1/schema", tags=["External Prediction API"])
+def get_prediction_schema() -> Dict[str, Any]:
+    """
+    **Self-describing JSON schema for prediction responses.**
+
+    Returns the JSON Schema of the single-date prediction response so that
+    external tools can auto-discover the structure without reading docs.
+
+    **Example:**
+    ```
+    GET /api/v1/schema
+    ```
+    """
+    return {
+        "success": True,
+        "api_version": "v1",
+        "endpoints": {
+            "predict_single": {
+                "method": "GET",
+                "path": "/api/v1/predict/{asset_id}",
+                "description": "Single-date KNN analog prediction",
+                "required_params": ["date"],
+                "optional_params": ["lookback", "forecast_len", "n_top", "include_trajectories"],
+            },
+            "predict_range": {
+                "method": "GET",
+                "path": "/api/v1/predict/{asset_id}/range",
+                "description": "Batch predictions over a date range (ML training feeder)",
+                "required_params": ["start_date", "end_date"],
+                "optional_params": ["lookback", "forecast_len", "n_top", "step", "include_trajectories", "format"],
+            },
+            "predict_latest": {
+                "method": "GET",
+                "path": "/api/v1/predict/{asset_id}/latest",
+                "description": "Today's live prediction (most recent available date)",
+                "required_params": [],
+                "optional_params": ["lookback", "forecast_len", "n_top", "include_trajectories"],
+            },
+            "list_assets": {
+                "method": "GET",
+                "path": "/api/v1/assets",
+                "description": "List all available assets with date range coverage",
+                "required_params": [],
+                "optional_params": [],
+            },
+        },
+        "prediction_response_schema": PREDICTION_RESPONSE_SCHEMA,
+    }
 
 
 # --- Static Frontend Serving ---

@@ -16,7 +16,7 @@
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=16">
+  <link rel="stylesheet" href="/static/css/style.css?v=27">
   <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
   <script>
     (function preApplyTheme() {
@@ -29,7 +29,7 @@
   <div id="app" class="app-container">
     <!-- Top Header -->
     <header class="hub-header">
-      <div class="header-brand">
+      <div class="header-brand" id="btn-brand-home" role="button" tabindex="0" title="Go to Home / Market Matrix">
         <div class="logo-badge" title="OmniKNN Multi-Asset Analog Cluster Engine">
           <svg class="knn-logo-svg" viewBox="0 0 48 48" width="34" height="34" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
@@ -123,6 +123,9 @@
         <button id="btn-add-asset-modal" class="btn btn-outline" title="Add a new ticker">
           <span class="btn-icon">+</span> Add Asset
         </button>
+        <button id="btn-open-guide-header" class="btn btn-outline" title="Learn How the OmniKNN Trading Engine Works">
+          <span class="btn-icon">📖</span> How It Works
+        </button>
       </div>
     </header>
 
@@ -197,6 +200,9 @@
       <button class="nav-tab" data-tab="tab-forecast" id="nav-tab-forecast">
         <span class="tab-icon">🎯</span> Forecast & Trade Card
       </button>
+      <button class="nav-tab" data-tab="tab-studio" id="nav-tab-studio">
+        <span class="tab-icon">📈</span> TradingView Studio
+      </button>
       <button class="nav-tab" data-tab="tab-backtest" id="nav-tab-backtest">
         <span class="tab-icon">🧪</span> Backtest & Model Studio
       </button>
@@ -205,6 +211,9 @@
       </button>
       <button class="nav-tab" data-tab="tab-settings" id="nav-tab-settings">
         <span class="tab-icon">⚙️</span> Settings & Alerts
+      </button>
+      <button class="nav-tab" data-tab="tab-guide" id="nav-tab-guide">
+        <span class="tab-icon">📖</span> How It Works
       </button>
     </nav>
 
@@ -488,6 +497,169 @@
         </div>
       </section>
 
+      <!-- TAB 2.5: TRADINGVIEW PRO MARKET STUDIO & ANALOG EXPLORER -->
+      <section id="tab-studio" class="tab-pane">
+        <div class="studio-container">
+          <!-- Top Controls Bar -->
+          <div class="studio-topbar">
+            <div class="studio-asset-control">
+              <label for="studio-asset-select" class="selector-label">
+                <span class="label-icon">📈</span> Asset:
+              </label>
+              <select id="studio-asset-select" class="select-input select-lg">
+                <option value="BTC" selected>BTC • Bitcoin</option>
+                <option value="ETH">ETH • Ethereum</option>
+                <option value="NVDA">NVDA • NVIDIA</option>
+                <option value="MSTR">MSTR • MicroStrategy</option>
+                <option value="SP500">SP500 • S&P 500 Index</option>
+                <option value="GOLD">GOLD • Gold Futures</option>
+                <option value="JPY_USD">JPY_USD • JPY / USD</option>
+              </select>
+
+              <div class="studio-horizon-pills" id="studio-horizon-pills">
+                <button type="button" class="studio-hz-btn" data-hz="7d">7D</button>
+                <button type="button" class="studio-hz-btn" data-hz="30d">30D</button>
+                <button type="button" class="studio-hz-btn" data-hz="90d">90D</button>
+                <button type="button" class="studio-hz-btn" data-hz="180d">180D</button>
+                <button type="button" class="studio-hz-btn active" data-hz="1y">1 YEAR</button>
+                <button type="button" class="studio-hz-btn" data-hz="3y">3 YEARS</button>
+                <button type="button" class="studio-hz-btn" data-hz="all">ALL</button>
+              </div>
+
+              <!-- Scale Mode Toggle: Dollar ($) vs Normalized (P / max(P)) -->
+              <div class="studio-scale-switch" id="studio-scale-switch">
+                <button type="button" class="studio-scale-btn active" id="btn-scale-price" data-scale="price" title="Standard dollar/currency price scale">
+                  💵 Price ($)
+                </button>
+                <button type="button" class="studio-scale-btn" id="btn-scale-norm" data-scale="norm" title="Normalized scale [0, 1] matching make_inputs.m state space">
+                  📐 Normalized (P/max)
+                </button>
+              </div>
+            </div>
+
+            <div class="forecast-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-studio-preset-all">
+                ⚡ make_inputs + Analogs
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-studio-preset-analogs">
+                🎯 Analogs Only
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-studio-preset-clean">
+                🧹 Clean Price
+              </button>
+              <button type="button" class="btn btn-primary btn-sm btn-glow" id="btn-studio-refresh">
+                <span class="btn-icon">↻</span> Sync Data
+              </button>
+            </div>
+          </div>
+
+          <!-- TradingView-Style Active Indicators Bar -->
+          <div class="studio-active-bar" id="studio-active-indicators-bar">
+            <div class="studio-active-bar-left">
+              <button type="button" class="btn-fx-indicators" id="btn-open-indicator-modal" title="Open Indicators, metrics, and strategies dialog">
+                <span class="fx-icon">𝑓𝑥</span>
+                <span class="fx-text">Indicators</span>
+                <span class="fx-badge" id="fx-active-count">0</span>
+              </button>
+              <div class="active-indicators-chips" id="active-indicators-chips">
+                <span class="active-empty-placeholder" id="active-empty-placeholder">
+                  No indicators added. Click <strong style="color:var(--accent-cyan); cursor:pointer;" id="btn-empty-prompt">[ 𝑓𝑥 Indicators ]</strong> to choose from 222+ <code style="color:var(--accent-cyan);">make_inputs.m</code> features.
+                </span>
+              </div>
+            </div>
+            <div class="studio-active-bar-right">
+              <button type="button" class="btn btn-outline btn-sm btn-indicator-scale" id="btn-indicator-scale-toggle" title="Toggle between Normalized [0, 100%] and Raw scale for make_inputs indicators">
+                <span class="scale-mode-icon">⇕</span>
+                <span class="scale-mode-label" id="scale-mode-label">Norm [0, 1]</span>
+              </button>
+              <button type="button" class="btn btn-outline btn-sm btn-clear-indicators" id="btn-clear-all-indicators" title="Remove all active indicators" style="display:none;">
+                ✕ Clear All
+              </button>
+            </div>
+          </div>
+
+          <!-- Studio Workspace (Main Chart + Subplot + Analogs Sidebar) -->
+          <div class="studio-workspace">
+            <div class="studio-main-panel">
+              <!-- Main Price & Overlays Chart Card -->
+              <div class="studio-chart-card">
+                <div class="studio-chart-header">
+                  <div class="studio-live-readout">
+                    <span class="studio-readout-price" id="studio-readout-price">$0.00</span>
+                    <span class="studio-readout-change text-emerald" id="studio-readout-change">+0.00%</span>
+                    <span class="badge badge-indigo" id="studio-regime-badge">Regime --</span>
+                    <span class="badge badge-emerald" id="studio-dir-badge">Forecast: --</span>
+                  </div>
+                  <div class="studio-ohlc-banner" id="studio-ohlc-banner">
+                    <span>O: <strong id="studio-o">$0.00</strong></span>
+                    <span>H: <strong id="studio-h">$0.00</strong></span>
+                    <span>L: <strong id="studio-l">$0.00</strong></span>
+                    <span>C: <strong id="studio-c">$0.00</strong></span>
+                    <span>Vol: <strong id="studio-v">$0</strong></span>
+                    <span>Bars: <strong id="studio-bars">0</strong></span>
+                  </div>
+                </div>
+
+                <div class="studio-canvas-container">
+                  <canvas id="studioMainChart"></canvas>
+                </div>
+              </div>
+
+              <!-- Oscillator Subplot Card (RSI / MACD / Volume) -->
+              <div class="studio-oscillator-card" id="studio-oscillator-card">
+                <div class="studio-oscillator-header">
+                  <span class="studio-osc-title" id="studio-osc-title">Oscillator: RSI (14)</span>
+                  <span style="font-size: 11px; font-family: var(--font-mono); color: #38bdf8;" id="studio-osc-val">--</span>
+                </div>
+                <div class="studio-osc-canvas-container">
+                  <canvas id="studioOscillatorChart"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sidebar: Top Matching Analogs & Quantitative Metrics -->
+            <div class="studio-side-panel">
+              <div class="studio-side-card">
+                <div class="studio-side-title">
+                  <span>🎯 Top 5 Historical Analogs</span>
+                  <span class="text-muted" style="font-size: 11px;">Forward 21D</span>
+                </div>
+                <div class="studio-analogs-list" id="studio-analogs-list">
+                  <div class="loading-state" style="padding: 20px 0;">
+                    <div class="spinner"></div>
+                    <p style="font-size: 12px;">Loading matching analogs...</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="studio-side-card">
+                <div class="studio-side-title">
+                  <span>📊 21-Day Risk & Target Levels</span>
+                </div>
+                <div class="studio-analog-meta" style="gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
+                    <span class="text-muted">Take-Profit (P50):</span>
+                    <strong class="text-emerald" id="studio-target-tp">--</strong>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
+                    <span class="text-muted">Stop-Loss (P5/P95):</span>
+                    <strong class="text-rose" id="studio-target-sl">--</strong>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
+                    <span class="text-muted">Consensus Confidence:</span>
+                    <strong class="text-cyan" id="studio-confidence-val">--%</strong>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
+                    <span class="text-muted">Volatility Regime:</span>
+                    <strong id="studio-regime-val">--</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- TAB 3: BACKTEST & MODEL STUDIO -->
       <section id="tab-backtest" class="tab-pane">
         <!-- Model Studio Top Header & Institutional Architecture Strip -->
@@ -754,6 +926,605 @@
           </div>
         </div>
       </section>
+
+      <!-- TAB 6: HOW IT WORKS / BOT ARCHITECTURE & QUANTITATIVE GUIDE -->
+      <section id="tab-guide" class="tab-pane">
+        <div class="guide-container">
+          <!-- Hero Banner -->
+          <div class="guide-hero">
+            <div class="guide-hero-content">
+              <div class="guide-hero-title-row">
+                <h2 class="guide-hero-title">
+                  <span>OmniKNN™</span> Quantitative Architecture & Strategy Guide
+                </h2>
+              </div>
+              <p class="guide-hero-desc">
+                An institutional-grade deep dive into the <strong>100% Native MATLAB R2025b</strong> quantitative core, 
+                63-model volatility-regime ensembles, Spearman tied-rank analog clustering, 5-pillar feature screener, 
+                and dynamic Half-Kelly position sizing.
+              </p>
+              <div class="guide-hero-badges">
+                <span class="guide-hero-badge badge-matlab">⚙️ 100% Native MATLAB R2025b</span>
+                <span class="guide-hero-badge badge-ensemble">🧬 63-Model Regime Ensemble (No Ties)</span>
+                <span class="guide-hero-badge badge-spearman">📐 Tied-Rank Spearman Distance</span>
+                <span class="guide-hero-badge badge-causal">🛡️ Causal Walk-Forward Validation</span>
+                <span class="guide-hero-badge">🎯 21-Day Monte Carlo Cone (P5-P95)</span>
+                <span class="guide-hero-badge">💰 Dynamic Kelly Position Sizing</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sticky Quick-Jump Navigation -->
+          <div class="guide-quicknav" id="guide-quicknav">
+            <button type="button" class="guide-quicknav-btn active" data-target="guide-sec-brain">🧠 Quantitative Brain</button>
+            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-pillars">⚡ 5-Pillar Screener</button>
+            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-analogs">🎯 21-Day Analog Fan</button>
+            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-abstention">🛡️ Selective Abstention</button>
+            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-execution">💰 Kelly Sizing & Cards</button>
+            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-scenarios">🔬 3 Pipeline Modes</button>
+            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-api">🌐 API & Discord</button>
+          </div>
+
+          <!-- SECTION 1: Quantitative Brain & System Architecture -->
+          <div class="guide-card" id="guide-sec-brain">
+            <div class="guide-card-header">
+              <div class="guide-card-title-group">
+                <span class="guide-step-number">01</span>
+                <h3 class="guide-card-title">100% Native MATLAB Quantitative Brain & System Architecture</h3>
+              </div>
+              <span class="guide-card-tag">Core Engine</span>
+            </div>
+
+            <p class="guide-text">
+              OmniKNN is built with <strong>zero mathematical approximations</strong>. All analog searching, feature engineering, 
+              volatility regime partitioning, and 21-day forward forecasting are executed natively in <strong>MATLAB R2025b</strong> 
+              via batch workers. The Python service layer acts strictly as a high-performance web and data orchestration bridge.
+            </p>
+
+            <div class="guide-ascii-box">
+========================================================================================================
+                                     OMNIKNN™ SYSTEM ARCHITECTURE
+========================================================================================================
+
+ [ FASTAPI SERVICE LAYER ] ────────► [ DATA ENGINE & LIVE WEBSOCKETS ] ──► Yahoo Finance / Binance
+          │                                           │
+          ▼                                           ▼ (Syncs sanitized OHLCV CSVs)
+ ┌────────────────────────────────────────────────────────────────────────────────────────────────────┐
+ │                               100% NATIVE MATLAB R2025b ENGINE                                     │
+ │                                                                                                    │
+ │  1. get_historical_data.m  ──► Multi-asset price ingestion & technical feature compilation        │
+ │  2. train_knn.m            ──► Screens 196 indicators; builds 63-Model Ensemble (21/regime)       │
+ │  3. future_forecast_knn.m  ──► Computes tiedrank Spearman correlation; builds 21-Day Fan           │
+ │  4. trade_signal.m         ──► 4-Pillar Decision Engine, Funding Drag, & Kelly Position Sizing     │
+ │  5. send_discord_signal.m  ──► Generates High-Res Chart PNGs & Rich Embed Trade Cards              │
+ └────────────────────────────────────────────────────────────────────────────────────────────────────┘
+          │                                           │
+          ▼                                           ▼
+ [ WEB TRADING TERMINAL ]                     [ DISCORD WEBHOOK ALERTS ]
+ (Obsidian Glass UI + REST API)               (Automated Signal Dispatch)
+========================================================================================================
+            </div>
+
+            <div class="guide-grid-2">
+              <div class="guide-feature-box box-indigo">
+                <h4 class="guide-feature-title">🧬 63-Model Ensemble (21 Models / Regime)</h4>
+                <p class="guide-feature-desc">
+                  To eliminate 50/50 vote ties, the quantitative index structures <strong>21 odd-numbered base models</strong> per volatility regime (Low, Medium, High Volatility). 
+                  Each model examines an orthogonal subset of high-IC technical and macro features across tailored Lookback windows ($L \in [30, 240]$) and adaptive $K$ neighbor ratios.
+                </p>
+              </div>
+
+              <div class="guide-feature-box box-emerald">
+                <h4 class="guide-feature-title">📐 Exact Tied-Rank Spearman Distance</h4>
+                <p class="guide-feature-desc">
+                  Instead of fragile Euclidean distance (which collapses on non-stationary price data), OmniKNN uses non-parametric <strong>Spearman Rank Correlation ($\rho$)</strong> with native MATLAB <code class="guide-formula-code">tiedrank</code> adjustments:
+                </p>
+                <div class="guide-formula-box" style="margin-top: 8px;">
+                  <span class="guide-formula-label">Spearman Rank Distance Metric:</span>
+                  <code>&rho; = 1 - (6 &Sigma; d_i&sup2;) / (n(n&sup2; - 1))</code><br>
+                  <code>Distance(x_0, x_t) = 1.0 - &rho;(tiedrank(x_0), tiedrank(x_t))</code>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 2: 5 Pillars of Feature Optimization -->
+          <div class="guide-card" id="guide-sec-pillars">
+            <div class="guide-card-header">
+              <div class="guide-card-title-group">
+                <span class="guide-step-number">02</span>
+                <h3 class="guide-card-title">The 5 Pillars of Institutional Feature Optimization</h3>
+              </div>
+              <span class="guide-card-tag">Feature Engineering</span>
+            </div>
+
+            <p class="guide-text">
+              Typical machine learning models suffer from the <strong>"Curse of Symmetry"</strong>: symmetric volatility indicators 
+              (such as Normalized ATR, Ulcer Index, Choppiness Index, and Kurtosis) look statistically correlated to price swings but 
+              cannot distinguish between massive bull rallies and brutal bear crashes. OmniKNN solves this with a 5-pillar quantitative screener:
+            </p>
+
+            <div class="guide-grid-3">
+              <div class="guide-feature-box box-emerald">
+                <h4 class="guide-feature-title">1. Directional Spearman IC</h4>
+                <p class="guide-feature-desc">
+                  Features are ranked strictly by rank correlation with the <strong>sign of 21-day forward returns</strong>:
+                  <code class="guide-formula-code">IC = corr(feature, sign(Y_21), 'type', 'Spearman')</code>. 
+                  26 symmetric volatility and dispersion traps are disqualified.
+                </p>
+              </div>
+
+              <div class="guide-feature-box box-cyan">
+                <h4 class="guide-feature-title">2. Dynamic Volume Gatekeeper</h4>
+                <p class="guide-feature-desc">
+                  Distinguishes real centralized orderbook volume (Crypto, Equities) from synthetic tick volume (Forex, Cash Indices). 
+                  Non-volume assets automatically bypass volume indicators (CMF, OBV, PVT), preventing phantom signals.
+                </p>
+              </div>
+
+              <div class="guide-feature-box box-indigo">
+                <h4 class="guide-feature-title">3. Asset-Tailored Seeding</h4>
+                <p class="guide-feature-desc">
+                  Bitcoin retains its battle-tested 10-feature foundation (<code class="guide-formula-code">[22, 24, 39, 52, 56, 67, 70, 74, 78, 87]</code>). 
+                  All other assets dynamically seed their 3 regimes from their top orthogonal directional indicators.
+                </p>
+              </div>
+
+              <div class="guide-feature-box box-amber">
+                <h4 class="guide-feature-title">4. 3D Multi-Confidence Calibration</h4>
+                <p class="guide-feature-desc">
+                  Simultaneously sweeps <strong>Type 1 (VoteMagnitude)</strong>, <strong>Type 2 (ConsensusAgreement)</strong>, and <strong>Type 3 (Combined)</strong> 
+                  thresholds across each regime to maximize out-of-sample win rate while safeguarding trade coverage.
+                </p>
+              </div>
+
+              <div class="guide-feature-box box-crimson">
+                <h4 class="guide-feature-title">5. Macro Pool Gatekeeper</h4>
+                <p class="guide-feature-desc">
+                  Synchronizes 10+ years of 10Y Yields (<code class="guide-formula-code">^TNX</code>), Dollar Index (<code class="guide-formula-code">DXY</code>), 
+                  TIPS Inflation (<code class="guide-formula-code">TIP</code>), and Oil (<code class="guide-formula-code">CL=F</code>). 
+                  Macro features are only promoted where verified out-of-sample edge exists (e.g. NVDA profit factor surged from 1.62 to 2.64).
+                </p>
+              </div>
+
+              <div class="guide-feature-box box-emerald">
+                <h4 class="guide-feature-title">🛡️ Strict Causal Walk-Forward</h4>
+                <p class="guide-feature-desc">
+                  All models are evaluated on a strict <strong>20% held-out out-of-sample test partition</strong> with zero look-ahead bias. 
+                  Historical performance numbers reflect true un-leaked forward prediction accuracy.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 3: 21-Day Analog Matching & Monte Carlo Cone -->
+          <div class="guide-card" id="guide-sec-analogs">
+            <div class="guide-card-header">
+              <div class="guide-card-title-group">
+                <span class="guide-step-number">03</span>
+                <h3 class="guide-card-title">21-Day Analog Matching & Monte Carlo Trajectory Fan</h3>
+              </div>
+              <span class="guide-card-tag">Prediction Engine</span>
+            </div>
+
+            <p class="guide-text">
+              Every day at 00:00 UTC, the system extracts the latest market state vector $\mathbf{x}_0$ across active indicators. 
+              The engine queries the historical multi-year database, identifying the $K$ closest historical matches in identical volatility regimes.
+            </p>
+
+            <div class="guide-grid-2">
+              <div class="guide-feature-box box-indigo">
+                <h4 class="guide-feature-title">🎯 The 21-Day Monte Carlo Fan Structure</h4>
+                <p class="guide-feature-desc">
+                  By projecting the historical 21-day forward paths of all top analogs, OmniKNN constructs a multi-layer probability cone:
+                </p>
+                <ul class="guide-text" style="margin-left: 18px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
+                  <li><strong>Median (P50)</strong>: The primary expected directional trajectory. Used as the actionable Take-Profit target.</li>
+                  <li><strong>Core Corridor (P25 to P75)</strong>: The 50% interquartile probability zone where consensus analogs concentrated.</li>
+                  <li><strong>Confidence Envelope (P5 to P95)</strong>: The 90% boundary capturing tail volatility and defining structural Stop-Loss points.</li>
+                </ul>
+              </div>
+
+              <div class="guide-feature-box box-emerald">
+                <h4 class="guide-feature-title">📈 Interactive Analog Trajectory Overlay</h4>
+                <p class="guide-feature-desc">
+                  In the <strong>Forecast & Trade Card</strong> tab, click <strong>"Show Analog Trajectories"</strong> to render the actual historical 21-day paths 
+                  of the top matching market conditions over the forward cone. Hovering any trajectory displays its historical date and realized return.
+                </p>
+                <div class="guide-formula-box" style="margin-top: 8px;">
+                  <span class="guide-formula-label">Confidence Weighting Formula:</span>
+                  <code>Weight_k = exp(-Distance_k / &sigma;) / &Sigma; exp(-Distance_j / &sigma;)</code><br>
+                  <code>VoteMagnitude = | &Sigma; (Weight_k &times; Sign(Return_21k)) |</code>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 4: Selective Thresholding & Capital Preservation -->
+          <div class="guide-card" id="guide-sec-abstention">
+            <div class="guide-card-header">
+              <div class="guide-card-title-group">
+                <span class="guide-step-number">04</span>
+                <h3 class="guide-card-title">Selective Thresholding & Capital Preservation (Why Abstain?)</h3>
+              </div>
+              <span class="guide-card-tag">Risk Management</span>
+            </div>
+
+            <p class="guide-text">
+              The primary differentiator of institutional quantitative models from amateur bots is <strong>selective abstention</strong>. 
+              Markets spend 50-65% of their time in low-conviction, noisy, choppy consolidation. Forcing a trade every day in chop destroys capital through whipsaws and trading fees.
+            </p>
+
+            <div class="guide-grid-2">
+              <div class="guide-feature-box box-amber">
+                <h4 class="guide-feature-title">🛡️ SAFE / ABSTAIN Signal State</h4>
+                <p class="guide-feature-desc">
+                  When model consensus or vote magnitude falls below the asset's regime-calibrated threshold (e.g. VoteMagnitude &lt; 0.60), 
+                  OmniKNN issues a <strong>"HOLD CASH / ABSTAIN"</strong> signal. Capital is kept 100% safe in cash.
+                </p>
+              </div>
+
+              <div class="guide-feature-box box-emerald">
+                <h4 class="guide-feature-title">🏆 Win-Rate & Sharpe Surge</h4>
+                <p class="guide-feature-desc">
+                  By executing only when conviction is high (70-90%+ model agreement), OmniKNN elevates out-of-sample directional win rates 
+                  to <strong>~70% - 80%</strong> across BTC, ETH, Gold, and S&P 500, achieving institutional Profit Factors up to <strong>6.52</strong>.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 5: Institutional Trade Cards & Kelly Sizing Math -->
+          <div class="guide-card" id="guide-sec-execution">
+            <div class="guide-card-header">
+              <div class="guide-card-title-group">
+                <span class="guide-step-number">05</span>
+                <h3 class="guide-card-title">Institutional Trade Cards, Funding Drag, & Kelly Position Sizing</h3>
+              </div>
+              <span class="guide-card-tag">Execution Math</span>
+            </div>
+
+            <p class="guide-text">
+              Every signal is synthesized into an actionable institutional Trade Card featuring exact entry, take-profit, stop-loss, 
+              21-day funding drag calculations, and mathematically optimal position sizing.
+            </p>
+
+            <div class="guide-formula-box">
+              <span class="guide-formula-label">The Continuous Kelly Criterion for Leveraged Trading:</span>
+              <code>f* = (p &times; (b + 1) - 1) / b</code><br>
+              <span class="guide-formula-note">Where: <strong>p</strong> = Out-of-Sample Historical Win Probability, <strong>b</strong> = Expected Reward-to-Risk Ratio (TP% / SL%).</span>
+            </div>
+
+            <div class="guide-grid-3">
+              <div class="guide-feature-box box-cyan">
+                <h4 class="guide-feature-title">Quarter Kelly (25%)</h4>
+                <p class="guide-feature-desc">
+                  <strong>Conservative institutional tier.</strong> Minimizes portfolio volatility and drawdown variance while capturing ~75% of maximum geometric compounding.
+                </p>
+              </div>
+
+              <div class="guide-feature-box box-emerald">
+                <h4 class="guide-feature-title">Half Kelly (50% — Recommended)</h4>
+                <p class="guide-feature-desc">
+                  <strong>Standard quantitative benchmark.</strong> Provides 75% of full Kelly growth rate with only 50% of the volatility and significantly reduced drawdown tail-risk.
+                </p>
+              </div>
+
+              <div class="guide-feature-box box-indigo">
+                <h4 class="guide-feature-title">Full Kelly (100%)</h4>
+                <p class="guide-feature-desc">
+                  <strong>Maximum theoretical geometric compounding.</strong> Maximizes expected log utility of capital under the strict assumption of zero parameter uncertainty.
+                </p>
+              </div>
+            </div>
+
+            <div class="guide-feature-box box-amber" style="margin-top: 6px;">
+              <h4 class="guide-feature-title">📉 21-Day Perpetual Funding Discount Analysis</h4>
+              <p class="guide-feature-desc">
+                When trading leveraged perpetual futures (e.g. 3x on BTC or ETH), holding positions for 21 days accumulates funding costs (typically 0.01% - 0.03% every 8 hours). 
+                OmniKNN automatically computes <strong>Accumulated Funding Drag</strong> and adjusts Take-Profit and Stop-Loss net PnL targets so you never get surprised by carry costs.
+              </p>
+            </div>
+          </div>
+
+          <!-- SECTION 6: The 3 Pipeline Execution Scenarios -->
+          <div class="guide-card" id="guide-sec-scenarios">
+            <div class="guide-card-header">
+              <div class="guide-card-title-group">
+                <span class="guide-step-number">06</span>
+                <h3 class="guide-card-title">The 3 Pipeline Execution Scenarios (Modes)</h3>
+              </div>
+              <span class="guide-card-tag">Pipeline Modes</span>
+            </div>
+
+            <p class="guide-text">
+              The engine operates under 3 distinct operational modes, selectable from the top header or the forecast panel:
+            </p>
+
+            <div class="guide-table-wrap">
+              <table class="guide-table">
+                <thead>
+                  <tr>
+                    <th>Scenario</th>
+                    <th>Name</th>
+                    <th>Execution Scope</th>
+                    <th>Typical Runtime</th>
+                    <th>When to Use</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Scenario 1</strong></td>
+                    <td><span class="badge badge-emerald">⚡ Daily Forecast</span></td>
+                    <td>Syncs latest OHLCV daily close, queries existing trained 63-model index, generates today's 21-day fan & trade cards.</td>
+                    <td><strong>10 - 20 sec</strong> / asset</td>
+                    <td>Daily routine at market close (00:00 UTC) to obtain new signals.</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Scenario 2</strong></td>
+                    <td><span class="badge badge-indigo">🔬 Refine & Backtest</span></td>
+                    <td>Executes a strict walk-forward causal backtest over the held-out 20% test partition and updates out-of-sample win rates.</td>
+                    <td><strong>60 - 120 sec</strong> / asset</td>
+                    <td>Weekly/Monthly performance audit and equity curve verification.</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Scenario 3</strong></td>
+                    <td><span class="badge badge-amber">🚀 Full Rebuild</span></td>
+                    <td>Re-screens all 196 candidate indicators via Spearman IC, re-seeds regime models, sweeps 3D thresholds, and builds .mat files from scratch.</td>
+                    <td><strong>2 - 5 min</strong> / asset</td>
+                    <td>When adding a new asset ticker or after major multi-year macro regime shifts.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- SECTION 7: External REST API & Discord Alerts -->
+          <div class="guide-card" id="guide-sec-api">
+            <div class="guide-card-header">
+              <div class="guide-card-title-group">
+                <span class="guide-step-number">07</span>
+                <h3 class="guide-card-title">External REST API, Swagger UI & Automated Discord Broadcasting</h3>
+              </div>
+              <span class="guide-card-tag">Developer Portal</span>
+            </div>
+
+            <p class="guide-text">
+              OmniKNN exposes institutional-grade REST APIs enabling external algorithmic trading bots, Python ML pipelines, 
+              TradingView webhooks, and backtesters to query walk-forward analog predictions for <strong>any registered asset on any date in history</strong>.
+            </p>
+
+            <!-- Swagger / OpenAPI Direct Links Banner -->
+            <div class="api-portal-banner">
+              <div>
+                <h4 style="font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 4px;">🚀 Interactive API Documentation & OpenAPI Spec</h4>
+                <p style="font-size: 13px; color: #cbd5e1; margin: 0;">Explore schemas, test parameters, and inspect response models via FastAPI's interactive Swagger UI.</p>
+              </div>
+              <div class="api-portal-links">
+                <a href="/docs" target="_blank" class="api-swagger-btn" title="Open Interactive Swagger UI in new tab">
+                  <span>⚡</span> Open Swagger UI (/docs) ↗
+                </a>
+                <a href="/redoc" target="_blank" class="api-doc-link-btn" title="Open ReDoc Documentation in new tab">
+                  <span>📄</span> ReDoc (/redoc) ↗
+                </a>
+                <a href="/openapi.json" target="_blank" class="api-doc-link-btn" title="View OpenAPI 3.0 JSON Schema">
+                  <span>📦</span> OpenAPI JSON ↗
+                </a>
+              </div>
+            </div>
+
+            <!-- Endpoint Selector Tabs -->
+            <div style="margin-top: 6px;">
+              <div class="api-endpoints-nav" id="api-endpoints-nav">
+                <button type="button" class="api-endpoint-pill active" data-ep="predict-single">
+                  <span class="api-method get">GET</span> /api/v1/predict/{asset_id}
+                </button>
+                <button type="button" class="api-endpoint-pill" data-ep="predict-latest">
+                  <span class="api-method get">GET</span> /api/v1/predict/{asset_id}/latest
+                </button>
+                <button type="button" class="api-endpoint-pill" data-ep="predict-range">
+                  <span class="api-method get">GET</span> /api/v1/predict/{asset_id}/range
+                </button>
+                <button type="button" class="api-endpoint-pill" data-ep="assets-catalog">
+                  <span class="api-method get">GET</span> /api/v1/assets
+                </button>
+                <button type="button" class="api-endpoint-pill" data-ep="live-prices">
+                  <span class="api-method get">GET</span> /api/live-prices
+                </button>
+              </div>
+            </div>
+
+            <!-- Dynamic Endpoint Description & Params -->
+            <div id="api-endpoint-details-box">
+              <div class="guide-feature-box box-cyan" style="margin-bottom: 14px;">
+                <h4 class="guide-feature-title" id="api-ep-title">GET /api/v1/predict/{asset_id} — Single-Date Analog Prediction</h4>
+                <p class="guide-feature-desc" id="api-ep-desc">
+                  Query walk-forward safe KNN analog predictions for any historical or current date. Uses only historical data available up to the requested date (zero look-ahead bias).
+                </p>
+              </div>
+
+              <!-- Endpoint Query Parameters Table -->
+              <div class="guide-table-wrap" style="margin-bottom: 16px;">
+                <table class="guide-table" id="api-ep-params-table">
+                  <thead>
+                    <tr>
+                      <th>Parameter</th>
+                      <th>Location</th>
+                      <th>Type</th>
+                      <th>Required</th>
+                      <th>Default</th>
+                      <th>Description</th>
+                    </tr>
+                  </thead>
+                  <tbody id="api-ep-params-body">
+                    <tr>
+                      <td><code>asset_id</code></td>
+                      <td>Path</td>
+                      <td><code>string</code></td>
+                      <td><span class="badge badge-rose">Required</span></td>
+                      <td>—</td>
+                      <td>Asset ticker symbol (e.g. <code>BTC</code>, <code>ETH</code>, <code>NVDA</code>, <code>GOLD</code>)</td>
+                    </tr>
+                    <tr>
+                      <td><code>date</code></td>
+                      <td>Query</td>
+                      <td><code>string</code></td>
+                      <td><span class="badge badge-rose">Required</span></td>
+                      <td>—</td>
+                      <td>Target query date in <code>YYYY-MM-DD</code> format (falls back to nearest prior trading day)</td>
+                    </tr>
+                    <tr>
+                      <td><code>lookback</code></td>
+                      <td>Query</td>
+                      <td><code>integer</code></td>
+                      <td>Optional</td>
+                      <td><code>28</code></td>
+                      <td>Query feature pattern window length (7 to 120 bars)</td>
+                    </tr>
+                    <tr>
+                      <td><code>forecast_len</code></td>
+                      <td>Query</td>
+                      <td><code>integer</code></td>
+                      <td>Optional</td>
+                      <td><code>21</code></td>
+                      <td>Forward forecasting horizon (5 to 60 days)</td>
+                    </tr>
+                    <tr>
+                      <td><code>n_top</code></td>
+                      <td>Query</td>
+                      <td><code>integer</code></td>
+                      <td>Optional</td>
+                      <td><code>10</code></td>
+                      <td>Number of top closest historical analogs to return (3 to 50)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Multi-Language Code Snippets -->
+            <div class="api-code-wrapper">
+              <div class="api-code-header">
+                <div class="api-lang-tabs" id="api-lang-tabs">
+                  <button type="button" class="api-lang-tab active" data-lang="python">Python (requests)</button>
+                  <button type="button" class="api-lang-tab" data-lang="pandas">Pandas (Batch ML)</button>
+                  <button type="button" class="api-lang-tab" data-lang="js">JavaScript (fetch)</button>
+                  <button type="button" class="api-lang-tab" data-lang="curl">cURL (CLI)</button>
+                </div>
+                <button type="button" class="btn btn-xs btn-outline" id="btn-copy-api-code" title="Copy code snippet">
+                  📋 Copy Snippet
+                </button>
+              </div>
+              <pre class="api-code-pre" id="api-code-content">import requests
+
+# Query walk-forward analog prediction for Bitcoin
+url = "http://localhost:8000/api/v1/predict/BTC"
+params = {
+    "date": "2024-03-15",
+    "lookback": 28,
+    "forecast_len": 21,
+    "n_top": 10
+}
+
+response = requests.get(url, params=params)
+data = response.json()
+
+print(f"Direction: {data['predicted_direction']}")
+print(f"Median Return: {data['predicted_median_return']}%")
+print(f"Bullish Analog Ratio: {data['analog_bullish_pct']}%")
+print(f"Regime: {data['regime_name']}")
+
+# Access top historical analogs
+for analog in data.get('analogs', [])[:3]:
+    print(f"Analog Date: {analog['date']} | Similarity: {analog['similarity']:.3f} | Realized Return: {analog['terminal_return_pct']}%")</pre>
+            </div>
+
+            <!-- Interactive Live API Sandbox Console -->
+            <div class="api-sandbox">
+              <div class="api-sandbox-header">
+                <div>
+                  <h4 style="font-size: 15px; font-weight: 700; color: #00E676; display: flex; align-items: center; gap: 6px;">
+                    <span>⚡</span> Live In-Browser API Test Console (Sandbox)
+                  </h4>
+                  <p style="font-size: 12.5px; color: #94a3b8; margin: 0;">Execute real HTTP requests against the backend server right now and inspect the live JSON response.</p>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm btn-glow" id="btn-run-sandbox">
+                  <span class="btn-icon">▶</span> Send Test Request
+                </button>
+              </div>
+
+              <div class="api-sandbox-form">
+                <div class="form-group" style="margin: 0;">
+                  <label for="sb-asset-select" style="font-size: 12px;">Asset Ticker:</label>
+                  <select id="sb-asset-select" class="select-input" style="padding: 7px 10px; font-size: 13px;">
+                    <option value="BTC" selected>BTC (Bitcoin)</option>
+                    <option value="ETH">ETH (Ethereum)</option>
+                    <option value="NVDA">NVDA (NVIDIA)</option>
+                    <option value="MSTR">MSTR (MicroStrategy)</option>
+                    <option value="SP500">SP500 (S&P 500)</option>
+                    <option value="GOLD">GOLD (Gold Futures)</option>
+                    <option value="JPY_USD">JPY_USD (JPY/USD)</option>
+                  </select>
+                </div>
+
+                <div class="form-group" style="margin: 0;">
+                  <label for="sb-endpoint-select" style="font-size: 12px;">Endpoint:</label>
+                  <select id="sb-endpoint-select" class="select-input" style="padding: 7px 10px; font-size: 13px;">
+                    <option value="single" selected>/api/v1/predict/{asset} (Single Date)</option>
+                    <option value="latest">/api/v1/predict/{asset}/latest (Today)</option>
+                    <option value="catalog">/api/v1/assets (Catalog)</option>
+                    <option value="schema">/api/v1/schema (Schema)</option>
+                    <option value="live">/api/live-prices (Live Tickers)</option>
+                  </select>
+                </div>
+
+                <div class="form-group" style="margin: 0;" id="sb-date-group">
+                  <label for="sb-date-input" style="font-size: 12px;">Historical Date:</label>
+                  <input type="date" id="sb-date-input" class="text-input" value="2024-03-15" style="padding: 7px 10px; font-size: 13px;">
+                </div>
+              </div>
+
+              <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                  <span style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px;">
+                    Live Response Payload <span id="sb-status-badge" class="badge badge-emerald" style="margin-left: 6px; display: none;">200 OK</span>
+                  </span>
+                  <span id="sb-time-label" style="font-size: 11px; color: #64748b; font-family: var(--font-mono);">-- ms</span>
+                </div>
+                <pre class="api-response-box" id="sb-response-pre">// Click 'Send Test Request' above to execute live API call against the server...</pre>
+              </div>
+            </div>
+
+            <!-- Discord Alerts Callout -->
+            <div class="guide-feature-box box-indigo" style="margin-top: 6px;">
+              <h4 class="guide-feature-title">💬 Discord Webhook Integration</h4>
+              <p class="guide-feature-desc">
+                Post formatted rich embed Trade Cards with attached 21-day Monte Carlo chart PNGs directly to your trading group. 
+                Configure your Webhook URL in <strong>⚙️ Settings & Alerts</strong> and use the <strong>"Dispatch to Discord"</strong> button on any asset.
+              </p>
+            </div>
+          </div>
+
+          <!-- SECTION 8: Interactive CTA Action Box -->
+          <div class="guide-cta-card">
+            <div>
+              <h3 style="font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 4px;">Ready to Explore Live Market Predictions?</h3>
+              <p style="font-size: 13.5px; color: #94a3b8;">Jump straight to the live forecast charts, inspect multi-asset matrices, or run backtests.</p>
+            </div>
+            <div class="guide-cta-actions">
+              <button type="button" class="btn btn-primary btn-glow" id="btn-guide-jump-forecast">
+                <span class="btn-icon">🎯</span> View Forecast & Trade Cards
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-guide-jump-backtest">
+                <span class="btn-icon">🧪</span> Open Backtest Studio
+              </button>
+              <button type="button" class="btn btn-outline" id="btn-guide-jump-dashboard">
+                <span class="btn-icon">📊</span> Market Matrix
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- Modal: Add New Asset -->
@@ -879,12 +1650,69 @@
       </div>
     </div>
 
+    <!-- TRADINGVIEW-GRADE INDICATORS & STRATEGIES MODAL DIALOG -->
+    <div id="modal-studio-indicators" class="modal-overlay modal-indicator-overlay">
+      <div class="modal-card modal-indicator-card">
+        <!-- Modal Header -->
+        <div class="modal-header indicator-modal-header">
+          <div class="indicator-header-titles">
+            <div class="fx-title-group">
+              <span class="fx-large-badge">𝑓𝑥</span>
+              <div>
+                <h3 id="indicator-dialog-heading">Indicators, metrics, and strategies</h3>
+                <span class="text-muted text-xs">Full access to 222+ scale-invariant features computed natively by <code style="color:var(--accent-cyan);">make_inputs.m</code></span>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="modal-close" id="btn-close-indicator-modal" title="Close dialog (Esc)">&times;</button>
+        </div>
+
+        <!-- Search Box -->
+        <div class="indicator-modal-search-wrapper">
+          <span class="search-symbol">🔍</span>
+          <input type="text" id="indicator-search-input" class="indicator-search-field" placeholder="Search 222+ indicators: RSI, EMA, Bollinger, ATR, Choppiness, Entropy, Macro..." autocomplete="off" spellcheck="false">
+          <button type="button" id="btn-clear-indicator-search" class="search-clear-btn" title="Clear search" style="display:none;">✕</button>
+        </div>
+
+        <!-- Two-Column TradingView Layout -->
+        <div class="indicator-modal-grid">
+          <!-- Left Sidebar Categories -->
+          <nav class="indicator-category-nav" id="indicator-category-nav" aria-label="Indicator categories">
+            <!-- Dynamically populated categories -->
+          </nav>
+
+          <!-- Right Pane Indicator Table -->
+          <div class="indicator-results-pane">
+            <div class="indicator-table-header">
+              <span class="col-head col-head-name">NAME</span>
+              <span class="col-head col-head-cat">CATEGORY</span>
+              <span class="col-head col-head-action">ACTION</span>
+            </div>
+            <div class="indicator-items-scroll" id="indicator-items-scroll">
+              <!-- Dynamically populated indicator items -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="modal-footer indicator-modal-footer">
+          <div class="indicator-footer-summary">
+            <span id="indicator-counter-text" class="text-muted text-xs">Loading indicators catalog...</span>
+          </div>
+          <div class="indicator-footer-buttons">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-modal-clear-all">Clear All</button>
+            <button type="button" class="btn btn-primary btn-sm btn-glow" id="btn-done-indicators-modal">Apply & Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Global Toast Notification -->
     <div id="toast" class="toast"></div>
   </div>
 
   <!-- Scripts -->
-  <script src="/static/js/charts.js?v=15"></script>
-  <script src="/static/js/app.js?v=15"></script>
+  <script src="/static/js/charts.js?v=28"></script>
+  <script src="/static/js/app.js?v=28"></script>
 </body>
 </html>

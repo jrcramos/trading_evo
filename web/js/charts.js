@@ -523,4 +523,647 @@ function updateChartsTheme(themeId) {
   });
 }
 
+/* =========================================================================
+   TradingView-Grade Interactive Market Studio Charting Engine
+   ========================================================================= */
+
+let studioMainChartInstance = null;
+let studioOscChartInstance = null;
+
+function renderStudioMainChart(data, layerConfig = {}) {
+  const canvas = document.getElementById('studioMainChart');
+  if (!canvas || !data || !data.ohlcv) return;
+
+  if (studioMainChartInstance) {
+    studioMainChartInstance.destroy();
+  }
+
+  const isNorm = (layerConfig.scaleMode === 'norm');
+  const maxPrice = data.max_price || 1.0;
+  const histDates = data.dates || [];
+  
+  // Use normalized price or dollar price series
+  const rawClose = data.ohlcv.close || [];
+  const normClose = (data.ohlcv_norm && data.ohlcv_norm.close) ? data.ohlcv_norm.close : rawClose.map(p => (p !== null ? p / maxPrice : null));
+  const histClose = isNorm ? normClose : rawClose;
+  const nHist = histDates.length;
+  if (nHist === 0) return;
+
+  const fwd = data.forecast;
+  const hasCone = !!(layerConfig.cone || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_cone' && i.visible !== false)));
+  const hasP50 = !!(layerConfig.p50 || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_p50' && i.visible !== false)));
+  const hasAnalogs = !!(layerConfig.analogs || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_analogs' && i.visible !== false)));
+  const includeForecast = fwd && (hasCone || hasP50 || hasAnalogs);
+
+  // Combine dates for history + 21 forward forecast days
+  let allLabels = [...histDates];
+  let nFwd = 0;
+  if (includeForecast && fwd.forward_dates) {
+    nFwd = fwd.forward_dates.length;
+    allLabels = [...histDates, ...fwd.forward_dates];
+  }
+
+  const totalLen = allLabels.length;
+
+  // Helper to pad array for historical portion
+  const padHist = (arr) => {
+    const res = new Array(totalLen).fill(null);
+    for (let i = 0; i < nHist; i++) {
+      res[i] = (arr && arr[i] !== undefined && arr[i] !== null) ? arr[i] : null;
+    }
+    return res;
+  };
+
+  const datasets = [];
+  const ind = data.indicators || {};
+
+  // 1. Base Price Line / Area (Historical)
+  const priceData = padHist(histClose);
+  const isUp = (rawClose[rawClose.length - 1] >= rawClose[0]);
+  const baseColor = isUp ? '#00E676' : '#FF1744';
+
+  datasets.push({
+    label: `${data.asset_id} ${isNorm ? 'Normalized Price (P/max)' : 'Close Price ($)'}`,
+    data: priceData,
+    borderColor: baseColor,
+    borderWidth: 2.2,
+    backgroundColor: (context) => {
+      const chart = context.chart;
+      const { ctx, chartArea } = chart;
+      if (!chartArea) return 'transparent';
+      const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+      gradient.addColorStop(0, isUp ? 'rgba(0, 230, 118, 0.22)' : 'rgba(255, 23, 68, 0.22)');
+      gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      return gradient;
+    },
+    fill: true,
+    pointRadius: (ctx) => (ctx.dataIndex === nHist - 1 ? 5 : 0),
+    pointBackgroundColor: '#FFFFFF',
+    pointBorderColor: baseColor,
+    pointBorderWidth: 2,
+    pointHoverRadius: 6,
+    tension: 0.15,
+    order: 5,
+  });
+
+  // 2. Dynamic Indicators & Overlays Engine
+  // Supports all 222+ make_inputs.m features, trend overlays, and moving averages
+  const normAxisId = isNorm ? 'y' : 'yNorm';
+  const activeList = layerConfig.activeIndicators || [];
+
+  activeList.forEach((indObj, idx) => {
+    if (!indObj || indObj.visible === false) return;
+    const key = indObj.id;
+    if (!key || key === 'pred_cone' || key === 'pred_p50' || key === 'pred_analogs') return;
+
+    // A. Bollinger Bands overlay
+    if (key === 'bb21') {
+      const bbUp = isNorm ? ind.bb_upper_21_norm : ind.bb_upper_21;
+      const bbLow = isNorm ? ind.bb_lower_21_norm : ind.bb_lower_21;
+      const bbColor = indObj.color || 'rgba(0, 230, 118, 0.45)';
+      if (bbUp && bbLow) {
+        datasets.push({
+          label: 'BB Upper (21, 2)',
+          indicatorId: 'bb21',
+          data: padHist(bbUp),
+          borderColor: bbColor,
+          borderWidth: 1.2,
+          borderDash: [4, 4],
+          pointRadius: 0,
+          fill: '+1',
+          backgroundColor: 'rgba(0, 230, 118, 0.04)',
+          tension: 0.2,
+          order: 15,
+        });
+        datasets.push({
+          label: 'BB Lower (21, 2)',
+          indicatorId: 'bb21',
+          data: padHist(bbLow),
+          borderColor: bbColor,
+          borderWidth: 1.2,
+          borderDash: [4, 4],
+          pointRadius: 0,
+          fill: false,
+          tension: 0.2,
+          order: 16,
+        });
+      }
+      return;
+    }
+
+    // B. Price-scale Moving Averages (EMA 21/55/89/233, SMA 89)
+    if (key === 'ema21' || key === 'ema55' || key === 'ema89' || key === 'ema233' || key === 'sma89') {
+      const rawArr = ind[key] || ind[`${key}_norm`];
+      const normArr = ind[`${key}_norm`];
+      const plotArr = isNorm ? (normArr || (rawArr ? rawArr.map(v => v !== null ? v / maxPrice : null) : null)) : rawArr;
+      if (plotArr) {
+        datasets.push({
+          label: indObj.name || key.toUpperCase(),
+          indicatorId: key,
+          data: padHist(plotArr),
+          borderColor: indObj.color || '#00e5ff',
+          borderWidth: 1.6,
+          pointRadius: 0,
+          fill: false,
+          tension: 0.15,
+          order: 12 + idx,
+        });
+      }
+      return;
+    }
+
+    // C. All make_inputs.m Features (over 200 indicators!)
+    // Look up series in ind by exact key or lowercase or uppercase
+    const series = ind[key] || ind[key.toLowerCase()] || ind[key.toUpperCase()];
+    if (series && Array.isArray(series)) {
+      const isNormScale = (layerConfig.indicatorScaleMode !== 'raw');
+      let mappedData = series;
+
+      if (isNormScale) {
+        // Dynamic min-max scaling to [0, 1] over visible slice:
+        // Guarantees all 200+ features produce vivid, full-height waves without clipping
+        const validVals = series.filter(v => v !== null && v !== undefined && !isNaN(v));
+        if (validVals.length > 0) {
+          const minV = Math.min(...validVals);
+          const maxV = Math.max(...validVals);
+          const rangeV = maxV - minV;
+          if (rangeV > 1e-7) {
+            mappedData = series.map(v => (v !== null && v !== undefined) ? (v - minV) / rangeV : null);
+          } else {
+            mappedData = series.map(v => (v !== null && v !== undefined) ? 0.5 : null);
+          }
+        }
+      }
+
+      datasets.push({
+        label: indObj.name || key,
+        indicatorId: key,
+        data: padHist(mappedData),
+        rawData: padHist(series),
+        isNormalizedScale: isNormScale,
+        yAxisID: normAxisId,
+        borderColor: indObj.color || '#38bdf8',
+        borderWidth: 1.8,
+        pointRadius: 0,
+        fill: false,
+        tension: 0.15,
+        order: 8,
+        isIndicator: true,
+      });
+    }
+  });
+
+  // Backward compatibility for legacy boolean flags if activeList is empty
+  if (activeList.length === 0) {
+    if (layerConfig.rsi14 && ind.rsi_norm_14) {
+      datasets.push({ label: 'RSI_norm_14 (make_inputs)', data: padHist(ind.rsi_norm_14), yAxisID: normAxisId, borderColor: '#38bdf8', borderWidth: 1.8, borderDash: [4, 2], pointRadius: 0, fill: false, tension: 0.15, order: 8, isIndicator: true });
+    }
+    if (layerConfig.macroYearly && ind.macro_yearly) {
+      datasets.push({ label: 'Macro_Yearly (365d pos)', data: padHist(ind.macro_yearly), yAxisID: normAxisId, borderColor: '#fbbf24', borderWidth: 1.8, pointRadius: 0, fill: false, tension: 0.15, order: 9, isIndicator: true });
+    }
+    if (layerConfig.ema21 && (ind.ema21 || ind.ema21_norm)) {
+      datasets.push({ label: 'EMA 21', data: padHist(isNorm ? ind.ema21_norm : ind.ema21), borderColor: '#00e5ff', borderWidth: 1.6, pointRadius: 0, fill: false, tension: 0.15, order: 11 });
+    }
+  }
+
+  // 3. Forward 21-Day Forecast Cone & Historical Analogs
+  if (includeForecast && fwd) {
+    const lastPoint = histClose[nHist - 1];
+
+    const buildFwdSeries = (fwdArr) => {
+      const res = new Array(totalLen).fill(null);
+      if (!fwdArr || fwdArr.length === 0) return res;
+      res[nHist - 1] = lastPoint;
+      for (let i = 0; i < nFwd; i++) {
+        res[nHist + i] = fwdArr[i] !== undefined ? fwdArr[i] : null;
+      }
+      return res;
+    };
+
+    const p5Series = isNorm ? (fwd.p5_norm || fwd.p5.map(v => v / maxPrice)) : fwd.p5;
+    const p25Series = isNorm ? (fwd.p25_norm || fwd.p25.map(v => v / maxPrice)) : fwd.p25;
+    const p50Series = isNorm ? (fwd.p50_norm || fwd.p50.map(v => v / maxPrice)) : fwd.p50;
+    const p75Series = isNorm ? (fwd.p75_norm || fwd.p75.map(v => v / maxPrice)) : fwd.p75;
+    const p95Series = isNorm ? (fwd.p95_norm || fwd.p95.map(v => v / maxPrice)) : fwd.p95;
+
+    if (hasCone) {
+      datasets.push({
+        label: '90% Upper Tail (P95)',
+        data: buildFwdSeries(p95Series),
+        borderColor: 'rgba(0, 230, 118, 0.45)',
+        borderWidth: 1.2,
+        borderDash: [3, 3],
+        pointRadius: 0,
+        fill: '+1',
+        backgroundColor: 'rgba(0, 230, 118, 0.08)',
+        tension: 0.25,
+        order: 2,
+      });
+
+      datasets.push({
+        label: '90% Lower Tail (P5)',
+        data: buildFwdSeries(p5Series),
+        borderColor: 'rgba(255, 23, 68, 0.45)',
+        borderWidth: 1.2,
+        borderDash: [3, 3],
+        pointRadius: 0,
+        fill: false,
+        tension: 0.25,
+        order: 3,
+      });
+
+      datasets.push({
+        label: '50% Core Upper (P75)',
+        data: buildFwdSeries(p75Series),
+        borderColor: 'rgba(99, 102, 241, 0.65)',
+        borderWidth: 1.2,
+        pointRadius: 0,
+        fill: '+1',
+        backgroundColor: 'rgba(99, 102, 241, 0.15)',
+        tension: 0.25,
+        order: 2,
+      });
+
+      datasets.push({
+        label: '50% Core Lower (P25)',
+        data: buildFwdSeries(p25Series),
+        borderColor: 'rgba(99, 102, 241, 0.65)',
+        borderWidth: 1.2,
+        pointRadius: 0,
+        fill: false,
+        tension: 0.25,
+        order: 3,
+      });
+    }
+
+    if (hasP50 && p50Series) {
+      const p50Obj = activeList.find(i => i.id === 'pred_p50');
+      const p50Color = p50Obj?.color || '#00F0FF';
+      datasets.push({
+        label: 'Median Target (P50)',
+        indicatorId: 'pred_p50',
+        data: buildFwdSeries(p50Series),
+        borderColor: p50Color,
+        borderWidth: 2.8,
+        pointRadius: (ctx) => (ctx.dataIndex === totalLen - 1 ? 5 : 0),
+        pointBackgroundColor: p50Color,
+        pointBorderColor: '#0E131F',
+        pointBorderWidth: 2,
+        fill: false,
+        tension: 0.2,
+        order: 1,
+      });
+    }
+
+    if (hasAnalogs && Array.isArray(fwd.analogs)) {
+      const topAnalogs = fwd.analogs.slice(0, 5);
+      topAnalogs.forEach((an, idx) => {
+        const color = ANALOG_OVERLAY_COLORS[idx % ANALOG_OVERLAY_COLORS.length].border;
+        const sim = (an.similarity > 1 ? an.similarity : an.similarity * 100).toFixed(0);
+        
+        let analogFwdPrices = [];
+        if (isNorm && Array.isArray(an.trajectory_norm) && an.trajectory_norm.length > 0) {
+          analogFwdPrices = an.trajectory_norm;
+        } else if (Array.isArray(an.trajectory) && an.trajectory.length > 0) {
+          analogFwdPrices = isNorm ? an.trajectory.map(v => v / maxPrice) : an.trajectory;
+        } else if (Array.isArray(an.trajectory_returns) && an.trajectory_returns.length > 0) {
+          analogFwdPrices = an.trajectory_returns.map(r => lastPoint * (1.0 + r / 100.0));
+        }
+
+        const isHighlighted = (layerConfig.highlightedAnalogRank === (an.id || an.rank));
+
+        datasets.push({
+          label: `Analog #${an.id || an.rank || idx + 1} (${an.match_date || an.date} | ${sim}% Match)`,
+          data: buildFwdSeries(analogFwdPrices),
+          borderColor: color,
+          borderWidth: isHighlighted ? 3.5 : 1.8,
+          borderDash: isHighlighted ? [] : [5, 4],
+          pointRadius: 0,
+          fill: false,
+          tension: 0.25,
+          order: isHighlighted ? 0 : 4,
+        });
+      });
+    }
+  }
+
+  // Detect whether any indicator was added to yNorm
+  const hasNormIndicators = !isNorm && datasets.some(d => d.yAxisID === 'yNorm');
+
+  const ctx = canvas.getContext('2d');
+  studioMainChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: allLabels,
+      datasets: datasets,
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {
+        mode: 'index',
+        intersect: false,
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top',
+          labels: {
+            boxWidth: 12,
+            boxHeight: 12,
+            font: { family: 'Outfit', size: 11, weight: '500' },
+            color: '#94A3B8',
+            padding: 10,
+            filter: (item) => !item.text.includes('Tail') && !item.text.includes('Core'),
+          },
+        },
+        tooltip: {
+          backgroundColor: 'rgba(14, 19, 31, 0.95)',
+          titleColor: '#FFFFFF',
+          bodyColor: '#CBD5E1',
+          borderColor: 'rgba(255, 255, 255, 0.15)',
+          borderWidth: 1,
+          padding: 12,
+          displayColors: true,
+          callbacks: {
+            label: function(context) {
+              const val = context.parsed.y;
+              if (val === null || val === undefined) return null;
+              if (context.dataset.isIndicator) {
+                const rawArr = context.dataset.rawData;
+                const rawVal = rawArr ? rawArr[context.dataIndex] : null;
+                const rawStr = (rawVal !== null && rawVal !== undefined) ? Number(rawVal).toFixed(4) : val.toFixed(4);
+                if (context.dataset.isNormalizedScale) {
+                  return `${context.dataset.label}: ${(val * 100).toFixed(1)}% [0, 1] (raw: ${rawStr})`;
+                }
+                return `${context.dataset.label}: ${rawStr}`;
+              }
+              if (isNorm) {
+                const dollarEquiv = (val * maxPrice).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                return `${context.dataset.label}: ${val.toFixed(4)} (≈ $${dollarEquiv})`;
+              }
+              return `${context.dataset.label}: $${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255, 255, 255, 0.04)' },
+          ticks: {
+            color: '#64748B',
+            font: { family: 'JetBrains Mono', size: 10 },
+            maxTicksLimit: 12,
+          }
+        },
+        y: {
+          position: 'right',
+          min: isNorm ? 0 : undefined,
+          max: isNorm ? 1.05 : undefined,
+          grid: { color: 'rgba(255, 255, 255, 0.05)' },
+          ticks: {
+            color: '#94A3B8',
+            font: { family: 'JetBrains Mono', size: 10.5 },
+            callback: (v) => (isNorm ? v.toFixed(2) : `$${v.toLocaleString('en-US')}`),
+          },
+          title: {
+            display: isNorm,
+            text: 'Normalized Scale: P / max(P) [0, 1]',
+            color: '#00E676',
+            font: { size: 10, weight: '600' }
+          }
+        },
+        yNorm: {
+          type: 'linear',
+          position: 'left',
+          display: hasNormIndicators,
+          min: (layerConfig.indicatorScaleMode === 'raw') ? undefined : 0,
+          max: (layerConfig.indicatorScaleMode === 'raw') ? undefined : 1.0,
+          grid: {
+            drawOnChartArea: false,
+            color: 'rgba(56, 189, 248, 0.08)',
+          },
+          ticks: {
+            color: '#38bdf8',
+            font: { family: 'JetBrains Mono', size: 10 },
+            callback: (v) => ((layerConfig.indicatorScaleMode === 'raw') ? v.toFixed(2) : `${(v * 100).toFixed(0)}%`),
+          },
+          title: {
+            display: hasNormIndicators,
+            text: (layerConfig.indicatorScaleMode === 'raw') ? 'make_inputs Features (Raw)' : 'Indicators [0, 100%]',
+            color: '#38bdf8',
+            font: { size: 10, weight: '600' },
+          }
+        }
+      }
+    }
+  });
+  window.studioMainChartInstance = studioMainChartInstance;
+}
+
+function renderStudioOscChart(data, oscType = 'rsi') {
+  const canvas = document.getElementById('studioOscillatorChart');
+  const card = document.getElementById('studio-oscillator-card');
+  const titleEl = document.getElementById('studio-osc-title');
+  const valEl = document.getElementById('studio-osc-val');
+  if (!canvas || !data || !data.dates) return;
+
+  if (oscType === 'none') {
+    if (card) card.style.display = 'none';
+    if (studioOscChartInstance) {
+      studioOscChartInstance.destroy();
+      studioOscChartInstance = null;
+    }
+    return;
+  }
+
+  if (card) card.style.display = 'flex';
+
+  if (studioOscChartInstance) {
+    studioOscChartInstance.destroy();
+  }
+
+  const dates = data.dates;
+  const ind = data.indicators || {};
+  const ohlcv = data.ohlcv || {};
+  const datasets = [];
+
+  let yMin = undefined;
+  let yMax = undefined;
+
+  if (oscType === 'rsi') {
+    if (titleEl) titleEl.textContent = 'Oscillator: RSI (14 Period)';
+    const rsiVals = ind.rsi14 || [];
+    const latestRsi = rsiVals[rsiVals.length - 1];
+    if (valEl && latestRsi !== undefined) {
+      valEl.textContent = `RSI: ${latestRsi.toFixed(1)} ${latestRsi >= 70 ? '⚠️ OVERBOUGHT' : (latestRsi <= 30 ? '🚀 OVERSOLD' : 'NEUTRAL')}`;
+      valEl.style.color = latestRsi >= 70 ? '#f43f5e' : (latestRsi <= 30 ? '#00E676' : '#38bdf8');
+    }
+
+    datasets.push({
+      label: 'RSI (14)',
+      data: rsiVals,
+      borderColor: '#38bdf8',
+      borderWidth: 1.8,
+      backgroundColor: 'rgba(56, 189, 248, 0.1)',
+      fill: true,
+      pointRadius: 0,
+      tension: 0.1,
+    });
+
+    // Reference lines: 70 Overbought, 30 Oversold, 50 Mid
+    const n = dates.length;
+    datasets.push({
+      label: 'Overbought (70)',
+      data: new Array(n).fill(70),
+      borderColor: 'rgba(244, 63, 94, 0.5)',
+      borderWidth: 1,
+      borderDash: [4, 4],
+      pointRadius: 0,
+      fill: false,
+    });
+    datasets.push({
+      label: 'Oversold (30)',
+      data: new Array(n).fill(30),
+      borderColor: 'rgba(0, 230, 118, 0.5)',
+      borderWidth: 1,
+      borderDash: [4, 4],
+      pointRadius: 0,
+      fill: false,
+    });
+
+    yMin = 10;
+    yMax = 90;
+
+  } else if (oscType === 'macd') {
+    if (titleEl) titleEl.textContent = 'Oscillator: MACD (12, 26, 9)';
+    const macdLine = ind.macd_line || [];
+    const macdSig = ind.macd_signal || [];
+    const macdHist = ind.macd_hist || [];
+
+    const latestH = macdHist[macdHist.length - 1] || 0;
+    if (valEl) {
+      valEl.textContent = `Histogram: ${latestH >= 0 ? '+' : ''}${latestH.toFixed(2)}`;
+      valEl.style.color = latestH >= 0 ? '#00E676' : '#f43f5e';
+    }
+
+    datasets.push({
+      type: 'bar',
+      label: 'MACD Hist',
+      data: macdHist,
+      backgroundColor: macdHist.map(v => (v >= 0 ? 'rgba(0, 230, 118, 0.6)' : 'rgba(255, 23, 68, 0.6)')),
+      borderWidth: 0,
+      order: 3,
+    });
+
+    datasets.push({
+      type: 'line',
+      label: 'MACD Line',
+      data: macdLine,
+      borderColor: '#38bdf8',
+      borderWidth: 1.8,
+      pointRadius: 0,
+      fill: false,
+      tension: 0.1,
+      order: 1,
+    });
+
+    datasets.push({
+      type: 'line',
+      label: 'Signal Line',
+      data: macdSig,
+      borderColor: '#fbbf24',
+      borderWidth: 1.5,
+      pointRadius: 0,
+      fill: false,
+      tension: 0.1,
+      order: 2,
+    });
+
+  } else if (oscType === 'volume') {
+    if (titleEl) titleEl.textContent = 'Oscillator: Volume & 20-Day Volume SMA';
+    const vol = ohlcv.volume || [];
+    const volSma = ind.vol_sma20 || [];
+    const latestV = vol[vol.length - 1] || 0;
+    if (valEl) {
+      valEl.textContent = `Vol: $${(latestV / 1e6).toFixed(2)}M`;
+      valEl.style.color = '#a855f7';
+    }
+
+    datasets.push({
+      type: 'bar',
+      label: 'Volume',
+      data: vol,
+      backgroundColor: 'rgba(168, 85, 247, 0.4)',
+      borderWidth: 0,
+      order: 2,
+    });
+
+    datasets.push({
+      type: 'line',
+      label: 'Volume SMA (20)',
+      data: volSma,
+      borderColor: '#00F0FF',
+      borderWidth: 1.6,
+      pointRadius: 0,
+      fill: false,
+      tension: 0.15,
+      order: 1,
+    });
+  }
+
+  const ctx = canvas.getContext('2d');
+  studioOscChartInstance = new Chart(ctx, {
+    data: {
+      labels: dates,
+      datasets: datasets,
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {
+        mode: 'index',
+        intersect: false,
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top',
+          labels: {
+            boxWidth: 10,
+            boxHeight: 10,
+            font: { family: 'Outfit', size: 10 },
+            color: '#94A3B8',
+          }
+        },
+        tooltip: {
+          backgroundColor: 'rgba(14, 19, 31, 0.95)',
+          titleColor: '#FFFFFF',
+          bodyColor: '#CBD5E1',
+          borderColor: 'rgba(255, 255, 255, 0.15)',
+          borderWidth: 1,
+          padding: 8,
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255, 255, 255, 0.04)' },
+          ticks: { display: false }
+        },
+        y: {
+          position: 'right',
+          min: yMin,
+          max: yMax,
+          grid: { color: 'rgba(255, 255, 255, 0.05)' },
+          ticks: {
+            color: '#94A3B8',
+            font: { family: 'JetBrains Mono', size: 9.5 }
+          }
+        }
+      }
+    }
+  });
+}
+
+
 

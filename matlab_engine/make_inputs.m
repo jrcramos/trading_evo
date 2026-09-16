@@ -1,4 +1,4 @@
-function [X, Y, current_volatility, current_prices, actual_prices, target_returns, feature_names, start_price] = make_inputs(prices, params, volume)
+function [X, Y, current_volatility, current_prices, actual_prices, target_returns, feature_names, start_price, X_raw] = make_inputs(prices, params, volume)
 % =========================================================================
 % Scale-Invariant State Space Transformation for Neural Network Training
 % =========================================================================

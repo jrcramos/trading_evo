@@ -2,6 +2,456 @@
   "active_job": null,
   "recent_jobs": [
     {
+      "id": "job_20260916_092444_all_s2",
+      "scenario": 2,
+      "target_asset": "ALL",
+      "force_refresh": true,
+      "dispatch_discord": false,
+      "status": "FAILED",
+      "progress_pct": 48.6,
+      "current_asset": "GOLD",
+      "asset_index": 4,
+      "total_assets": 7,
+      "current_step": "Step 2/5: Executing MATLAB Engine",
+      "step_number": 0,
+      "total_steps": 5,
+      "started_at": "2026-09-16T09:24:44.043871+00:00",
+      "completed_at": "2026-09-16T10:20:45.431316+00:00",
+      "error": "Server reloaded while job was in progress.",
+      "logs": [
+        {
+          "time": "10:08:19",
+          "message": "Populating trajectory data and journal for SP500..."
+        },
+        {
+          "time": "10:08:19",
+          "message": "[3/7] SP500 completed successfully! Signal: ABSTAIN [ABSTAIN]."
+        },
+        {
+          "time": "10:08:19",
+          "message": "[4/7] Starting GOLD (Scenario 2)..."
+        },
+        {
+          "time": "10:08:19",
+          "message": "Ingesting latest prices & indicators for GOLD..."
+        },
+        {
+          "time": "10:08:19",
+          "message": "Fetching OHLCV & macro data for GOLD..."
+        },
+        {
+          "time": "10:08:27",
+          "message": "Launched MATLAB R2025b batch worker for GOLD..."
+        },
+        {
+          "time": "10:08:44",
+          "message": "========================================================================"
+        },
+        {
+          "time": "10:08:44",
+          "message": "EXECUTING SCENARIO 2: Full Ensemble Refinement & Backtesting"
+        },
+        {
+          "time": "10:08:44",
+          "message": "========================================================================"
+        },
+        {
+          "time": "10:08:44",
+          "message": "--- Step 1/5: Using synced market data for GOLD ---"
+        },
+        {
+          "time": "10:08:44",
+          "message": "--- Step 2/5: Auto-refining features and assembling ensemble models ---"
+        },
+        {
+          "time": "10:09:10",
+          "message": "========================================================================"
+        },
+        {
+          "time": "10:09:10",
+          "message": "AUTOMATED CAUSAL FEATURE SCREENER & ENSEMBLE OPTIMIZER FOR GOLD"
+        },
+        {
+          "time": "10:09:10",
+          "message": "========================================================================"
+        },
+        {
+          "time": "10:09:10",
+          "message": "Step 1: Screening 214 features for Directional Information Coefficient (IC)..."
+        },
+        {
+          "time": "10:09:11",
+          "message": "Top Candidates by IC (including multi-source volume features):"
+        },
+        {
+          "time": "10:09:11",
+          "message": "- #180: MFI_28                    (IC: 0.1852)"
+        },
+        {
+          "time": "10:09:11",
+          "message": "- #213: Macro_Oil_ROC_55          (IC: 0.1295)"
+        },
+        {
+          "time": "10:09:11",
+          "message": "- #190: PVT_Norm_55               (IC: 0.1061)"
+        },
+        {
+          "time": "10:09:11",
+          "message": "- #199: Macro_Yield_10Y_ROC_21    (IC: 0.0955)"
+        },
+        {
+          "time": "10:09:11",
+          "message": "- #133: ER_Flow_10_34             (IC: 0.0894)"
+        },
+        {
+          "time": "10:09:11",
+          "message": "- # 14: Vol_Compression_super_long (IC: 0.0870)"
+        },
+        {
+          "time": "10:09:11",
+          "message": "- #174: OBV_Norm_55               (IC: 0.0828)"
+        },
+        {
+          "time": "10:09:11",
+          "message": "- #202: Macro_Yield_Curve_Slope   (IC: 0.0827)"
+        },
+        {
+          "time": "10:09:11",
+          "message": "Step 2: Evaluating causal candidate additions across 63 models (Vectorized)..."
+        },
+        {
+          "time": "10:15:03",
+          "message": "Refinement complete in 352.21 seconds: 59 of 63 models upgraded with improved feature subsets."
+        },
+        {
+          "time": "10:15:03",
+          "message": "Step 3: Summary of Newly Adopted Features:"
+        },
+        {
+          "time": "10:15:03",
+          "message": "- Feature #199: Macro_Yield_10Y_ROC_21    (Adopted by 11 models)"
+        },
+        {
+          "time": "10:15:03",
+          "message": "- Feature #197: Macro_Yield_10Y_EMA21_Dist (Adopted by 10 models)"
+        },
+        {
+          "time": "10:15:03",
+          "message": "- Feature #206: Macro_DXY_EMA55_Dist      (Adopted by  8 models)"
+        },
+        {
+          "time": "10:15:03",
+          "message": "- Feature #186: RVOL_55                   (Adopted by  5 models)"
+        },
+        {
+          "time": "10:15:03",
+          "message": "- Feature #213: Macro_Oil_ROC_55          (Adopted by  5 models)"
+        },
+        {
+          "time": "10:15:03",
+          "message": "- Feature #190: PVT_Norm_55               (Adopted by  4 models)"
+        },
+        {
+          "time": "10:15:03",
+          "message": "- Feature #194: Vol_Surge_Z_55            (Adopted by  4 models)"
+        },
+        {
+          "time": "10:15:03",
+          "message": "- Feature #207: Macro_DXY_ROC_21          (Adopted by  4 models)"
+        },
+        {
+          "time": "10:15:03",
+          "message": "- Feature #115: Choppiness_14             (Adopted by  3 models)"
+        },
+        {
+          "time": "10:15:04",
+          "message": "- Feature #174: OBV_Norm_55               (Adopted by  2 models)"
+        },
+        {
+          "time": "10:15:04",
+          "message": "Saved optimized ensemble configuration to data\\GOLD_heterogeneous_search_results.mat."
+        },
+        {
+          "time": "10:15:04",
+          "message": "========================================================================"
+        },
+        {
+          "time": "10:15:04",
+          "message": "Selected optimal features:"
+        },
+        {
+          "time": "10:15:04",
+          "message": "- EMA_Cross_55_233 (Original Index 41)"
+        },
+        {
+          "time": "10:15:04",
+          "message": "- Drawdown_377 (Original Index 49)"
+        },
+        {
+          "time": "10:15:04",
+          "message": "- Macro_Yearly (Original Index 11)"
+        },
+        {
+          "time": "10:15:04",
+          "message": "- FFT_Ratio (Original Index 17)"
+        },
+        {
+          "time": "10:15:04",
+          "message": "- Chaikin_Osc_Norm (Original Index 196)"
+        },
+        {
+          "time": "10:15:04",
+          "message": "- Vol_Compression_super_long (Original Index 14)"
+        },
+        {
+          "time": "10:15:04",
+          "message": "- UpDays_Ratio_13 (Original Index 112)"
+        },
+        {
+          "time": "10:15:04",
+          "message": "- Drawdown_89 (Original Index 33)"
+        },
+        {
+          "time": "10:15:04",
+          "message": "- CMF_55 (Original Index 178)"
+        },
+        {
+          "time": "10:15:04",
+          "message": "- NATR_89 (Original Index 29)"
+        },
+        {
+          "time": "10:15:04",
+          "message": "- Macro_DXY_ROC_21 (Original Index 207)"
+        },
+        {
+          "time": "10:15:20",
+          "message": "Starting grid search: 2 combinations to evaluate..."
+        },
+        {
+          "time": "10:15:20",
+          "message": "Starting sequential evaluation..."
+        },
+        {
+          "time": "10:15:39",
+          "message": "Worker finished [  1/2] Forecast=21 | seq_len=28  | K=6  | dist=spearman     | weight=inverse     | TestAcc=59.64% | Sharpe=0.99 | Score=0.40 | Time:  18.3"
+        },
+        {
+          "time": "10:15:56",
+          "message": "Worker finished [  2/2] Forecast=21 | seq_len=28  | K=6  | dist=spearman     | weight=exponential | TestAcc=59.64% | Sharpe=0.99 | Score=0.40 | Time:  35.6"
+        },
+        {
+          "time": "10:15:56",
+          "message": "=================================================================================================="
+        },
+        {
+          "time": "10:15:57",
+          "message": "TOP 3 by Composite Financial Score (Sharpe, Sortino, WinRate, PF, Drawdown, 2x-7x Lev)"
+        },
+        {
+          "time": "10:15:57",
+          "message": "=================================================================================================="
+        },
+        {
+          "time": "10:15:57",
+          "message": "Hor | Seq  | K   | Distance     | Weight      | Score | DirAcc% | Sharpe | Sortino | WinRate% | ProfFact | MaxDD%"
+        },
+        {
+          "time": "10:15:57",
+          "message": "----|-----|-----|--------------|-------------|-------|---------|--------|---------|----------|----------|-------"
+        },
+        {
+          "time": "10:15:57",
+          "message": "21  | 28   | 6   | spearman     | inverse     |  0.40 |   59.64% |   0.99 |    1.04 |    59.6% |     1.80 |   85.4%"
+        },
+        {
+          "time": "10:15:57",
+          "message": "21  | 28   | 6   | spearman     | exponential |  0.40 |   59.64% |   0.99 |    1.04 |    59.6% |     1.80 |   85.4%"
+        },
+        {
+          "time": "10:15:57",
+          "message": "========================================================================"
+        },
+        {
+          "time": "10:15:57",
+          "message": "TOP 3 by Directional Accuracy (held-out test set)"
+        },
+        {
+          "time": "10:15:57",
+          "message": "========================================================================"
+        },
+        {
+          "time": "10:15:57",
+          "message": "Hor | Seq  | K   | Distance     | Weight      | DirAcc%  | PriceMAE%"
+        },
+        {
+          "time": "10:15:57",
+          "message": "----|-----|-----|--------------|-------------|----------|----------"
+        },
+        {
+          "time": "10:15:58",
+          "message": "21  | 28   | 6   | spearman     | inverse     |   59.64% | 6.5980%"
+        },
+        {
+          "time": "10:15:58",
+          "message": "21  | 28   | 6   | spearman     | exponential |   59.64% | 6.5981%"
+        },
+        {
+          "time": "10:15:58",
+          "message": "========================================================================"
+        },
+        {
+          "time": "10:15:58",
+          "message": "TOP 3 by Price MAE (lower = more accurate)"
+        },
+        {
+          "time": "10:15:58",
+          "message": "========================================================================"
+        },
+        {
+          "time": "10:15:58",
+          "message": "Hor | Seq  | K   | Distance     | Weight      | DirAcc%  | PriceMAE%"
+        },
+        {
+          "time": "10:15:58",
+          "message": "----|-----|-----|--------------|-------------|----------|----------"
+        },
+        {
+          "time": "10:15:58",
+          "message": "21  | 28   | 6   | spearman     | inverse     |   59.64% | 6.5980%"
+        },
+        {
+          "time": "10:15:58",
+          "message": "21  | 28   | 6   | spearman     | exponential |   59.64% | 6.5981%"
+        },
+        {
+          "time": "10:15:58",
+          "message": "Building memory bank for DIR top-1: Hor=21, seq_len=28, K=6, dist=spearman, weight=inverse"
+        },
+        {
+          "time": "10:15:58",
+          "message": "Building memory bank for DIR top-2: Hor=21, seq_len=28, K=6, dist=spearman, weight=exponential"
+        },
+        {
+          "time": "10:15:58",
+          "message": "Building memory bank for MAE top-1: Hor=21, seq_len=28, K=6, dist=spearman, weight=inverse"
+        },
+        {
+          "time": "10:15:58",
+          "message": "Building memory bank for MAE top-2: Hor=21, seq_len=28, K=6, dist=spearman, weight=exponential"
+        },
+        {
+          "time": "10:15:58",
+          "message": "Successfully built and updated 63 ensemble models with the latest data."
+        },
+        {
+          "time": "10:16:30",
+          "message": "Saved all models to data\\GOLD_knn_model.mat"
+        },
+        {
+          "time": "10:16:30",
+          "message": "Ensemble Mode: 63 models saved into ensemble_models."
+        },
+        {
+          "time": "10:16:30",
+          "message": "Regime-Conditional Metadata loaded and saved successfully."
+        },
+        {
+          "time": "10:16:30",
+          "message": "Primary (best DirAcc): Hor=21 | seq_len=28 | K=6 | dist=spearman | weight=inverse | DirAcc=59.64% | PriceMAE=6.5980%"
+        },
+        {
+          "time": "10:16:30",
+          "message": "--- Step 3/5: Calibrating 5-Pillar Selective Thresholds & Backtesting ---"
+        },
+        {
+          "time": "10:16:30",
+          "message": "========================================================================"
+        },
+        {
+          "time": "10:16:30",
+          "message": "CALIBRATING SELECTIVE THRESHOLDS FOR GOLD (Target: >=72.0% Acc)"
+        },
+        {
+          "time": "10:16:30",
+          "message": "========================================================================"
+        },
+        {
+          "time": "10:17:40",
+          "message": "Regime 1 (N=7): Max achievable accuracy was 0.00% (<68%). MARKED TO ABSTAIN."
+        },
+        {
+          "time": "10:17:40",
+          "message": "Regime 2: Metric = VoteMagnitude | Thresh = 0.92 | Coherence = 0.00 | Acc =  93.62% | Trades = 47 (Cov:  59.5%)"
+        },
+        {
+          "time": "10:17:40",
+          "message": "Regime 3: Metric = VoteMagnitude | Thresh = 0.95 | Coherence = 0.65 | Acc =  76.11% | Trades = 113 (Cov:  33.7%)"
+        },
+        {
+          "time": "10:17:40",
+          "message": "Combined Active Directional Accuracy:  81.25% (Coverage:  38.0%, Trades: 160)"
+        },
+        {
+          "time": "10:18:17",
+          "message": "Saved calibrated thresholds & conf_types into data\\GOLD_knn_model.mat"
+        },
+        {
+          "time": "10:18:17",
+          "message": "Verifying with causal backtest_knn.m..."
+        },
+        {
+          "time": "10:18:18",
+          "message": "Loading KNN parameters for GOLD from data\\GOLD_knn_model.mat..."
+        },
+        {
+          "time": "10:18:25",
+          "message": "Ensemble Mode: seq_len=28 | K=6 | distance=spearman | forecast_len=21 | 63 models loaded."
+        },
+        {
+          "time": "10:18:26",
+          "message": "Regenerating memory bank with the latest GOLD data..."
+        },
+        {
+          "time": "10:18:54",
+          "message": "Global ranking pre-computation completed for 63 ensemble models (1000x Speedup enabled)."
+        },
+        {
+          "time": "10:18:54",
+          "message": "Running K-Nearest Neighbors Analog Forecasting..."
+        }
+      ],
+      "results_count": 3,
+      "results": [
+        {
+          "asset_id": "BTC",
+          "direction": "ABSTAIN",
+          "status_badge": "ABSTAIN",
+          "date": "2026-09-16",
+          "entry_price": 75834.0,
+          "confidence": 50.2,
+          "signal": null
+        },
+        {
+          "asset_id": "MSTR",
+          "direction": "ABSTAIN",
+          "status_badge": "ABSTAIN",
+          "date": "2026-09-15",
+          "entry_price": 129.60000610351562,
+          "confidence": 69.6,
+          "signal": null
+        },
+        {
+          "asset_id": "SP500",
+          "direction": "ABSTAIN",
+          "status_badge": "ABSTAIN",
+          "date": "2026-09-15",
+          "entry_price": 7585.72998046875,
+          "confidence": 85.0,
+          "signal": null
+        }
+      ]
+    },
+    {
       "id": "job_20260916_074444_all_s2",
       "scenario": 2,
       "target_asset": "ALL",
@@ -13,186 +463,186 @@
       "asset_index": 1,
       "total_assets": 7,
       "current_step": "Step 2/5: Executing MATLAB Engine",
-      "step_number": 2,
+      "step_number": 0,
       "total_steps": 5,
       "started_at": "2026-09-16T07:44:44.472558+00:00",
       "completed_at": "2026-09-16T07:46:55.000000+00:00",
       "error": "Server reloaded while job was in progress (uvicorn file watcher triggered by data write).",
-    "logs": [
-      {
-        "time": "07:44:44",
-        "message": "Job job_20260916_074444_all_s2 started. Scenario: 2, Target: ALL"
-      },
-      {
-        "time": "07:44:44",
-        "message": "[1/7] Starting BTC (Scenario 2)..."
-      },
-      {
-        "time": "07:44:44",
-        "message": "Ingesting latest prices & indicators for BTC..."
-      },
-      {
-        "time": "07:44:44",
-        "message": "Fetching OHLCV & macro data for BTC..."
-      },
-      {
-        "time": "07:44:55",
-        "message": "Launched MATLAB R2025b batch worker for BTC..."
-      },
-      {
-        "time": "07:46:25",
-        "message": "========================================================================"
-      },
-      {
-        "time": "07:46:25",
-        "message": "EXECUTING SCENARIO 2: Full Ensemble Refinement & Backtesting"
-      },
-      {
-        "time": "07:46:25",
-        "message": "========================================================================"
-      },
-      {
-        "time": "07:46:25",
-        "message": "--- Step 1/5: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---"
-      },
-      {
-        "time": "07:46:26",
-        "message": "=========================================================="
-      },
-      {
-        "time": "07:46:26",
-        "message": "Multi-Source BTC Data Downloader & Volume Aggregator"
-      },
-      {
-        "time": "07:46:26",
-        "message": "=========================================================="
-      },
-      {
-        "time": "07:46:26",
-        "message": "Primary Price Anchor: BTCUSDT (Binance)"
-      },
-      {
-        "time": "07:46:26",
-        "message": "Volume Sources: Binance, Coinbase, Bitfinex, Kraken"
-      },
-      {
-        "time": "07:46:26",
-        "message": "Interval: 1d | Start Date: 17-Aug-2017"
-      },
-      {
-        "time": "07:46:26",
-        "message": "=========================================================="
-      },
-      {
-        "time": "07:46:27",
-        "message": "[1/4] Updating Binance (BTCUSDT)..."
-      },
-      {
-        "time": "07:46:37",
-        "message": "Could not parse existing Binance file: Unrecognized table variable name 'OpenTime'.. Re-fetching..."
-      },
-      {
-        "time": "07:46:44",
-        "message": "[2/4] Updating Bitfinex (tBTCUSD)..."
-      },
-      {
-        "time": "07:46:45",
-        "message": "Existing Bitfinex file: 3316 rows (updating from 14-Sep-2026)"
-      },
-      {
-        "time": "07:46:47",
-        "message": "Bitfinex completed: 3318 rows (last date: 16-Sep-2026)"
-      },
-      {
-        "time": "07:46:47",
-        "message": "[3/4] Updating Coinbase (BTC-USD)..."
-      },
-      {
-        "time": "07:46:48",
-        "message": "Existing Coinbase file: 3316 rows (updating from 05-Jun-2026)"
-      },
-      {
-        "time": "07:46:50",
-        "message": "Coinbase completed: 3318 rows (last date: 03-Jun-2026)"
-      },
-      {
-        "time": "07:46:50",
-        "message": "[4/4] Updating Kraken (XXBTZUSD)..."
-      },
-      {
-        "time": "07:46:52",
-        "message": "Kraken completed: 733 rows (last date: 16-Sep-2026)"
-      },
-      {
-        "time": "07:46:52",
-        "message": "=========================================================="
-      },
-      {
-        "time": "07:46:52",
-        "message": "CONSOLIDATING MULTI-SOURCE VOLUME"
-      },
-      {
-        "time": "07:46:52",
-        "message": "=========================================================="
-      },
-      {
-        "time": "07:46:53",
-        "message": "Validating data for Consolidated BTC..."
-      },
-      {
-        "time": "07:46:53",
-        "message": "Date range: 17-Aug-2017 to 16-Sep-2026 | Total rows: 3318"
-      },
-      {
-        "time": "07:46:53",
-        "message": "Price range: $2817.00 - $126199.63 | Latest Close: $75858.01"
-      },
-      {
-        "time": "07:46:54",
-        "message": "\u007f Validation passed"
-      },
-      {
-        "time": "07:46:54",
-        "message": "Successfully saved consolidated data to: data\\BTCUSDT_1d.csv (3318 rows)"
-      },
-      {
-        "time": "07:46:54",
-        "message": "Volume breakdown summary:"
-      },
-      {
-        "time": "07:46:54",
-        "message": "- Binance Volume:      1.96e+08 BTC"
-      },
-      {
-        "time": "07:46:54",
-        "message": "- Bitfinex Volume:     3.43e+07 BTC"
-      },
-      {
-        "time": "07:46:54",
-        "message": "- Coinbase Volume:     4.85e+07 BTC"
-      },
-      {
-        "time": "07:46:54",
-        "message": "- Kraken Volume:       1.42e+06 BTC"
-      },
-      {
-        "time": "07:46:54",
-        "message": "- Total Consolidated:  2.80e+08 BTC (+43.0% volume increase vs single exchange)"
-      },
-      {
-        "time": "07:46:54",
-        "message": "- Latest Daily Volume (BTC): Bin=3228.0 | Bfx=308.8 | Cb=1133.4 | Krk=600.4 | Total=5270.6"
-      },
-      {
-        "time": "07:46:54",
-        "message": "Generating multi-source volume diagnostics plot..."
-      }
-    ],
-    "results_count": 0,
-    "results": []
-  },
-  {
-    "id": "job_20260915_083252_all_s1",
+      "logs": [
+        {
+          "time": "07:44:44",
+          "message": "Job job_20260916_074444_all_s2 started. Scenario: 2, Target: ALL"
+        },
+        {
+          "time": "07:44:44",
+          "message": "[1/7] Starting BTC (Scenario 2)..."
+        },
+        {
+          "time": "07:44:44",
+          "message": "Ingesting latest prices & indicators for BTC..."
+        },
+        {
+          "time": "07:44:44",
+          "message": "Fetching OHLCV & macro data for BTC..."
+        },
+        {
+          "time": "07:44:55",
+          "message": "Launched MATLAB R2025b batch worker for BTC..."
+        },
+        {
+          "time": "07:46:25",
+          "message": "========================================================================"
+        },
+        {
+          "time": "07:46:25",
+          "message": "EXECUTING SCENARIO 2: Full Ensemble Refinement & Backtesting"
+        },
+        {
+          "time": "07:46:25",
+          "message": "========================================================================"
+        },
+        {
+          "time": "07:46:25",
+          "message": "--- Step 1/5: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---"
+        },
+        {
+          "time": "07:46:26",
+          "message": "=========================================================="
+        },
+        {
+          "time": "07:46:26",
+          "message": "Multi-Source BTC Data Downloader & Volume Aggregator"
+        },
+        {
+          "time": "07:46:26",
+          "message": "=========================================================="
+        },
+        {
+          "time": "07:46:26",
+          "message": "Primary Price Anchor: BTCUSDT (Binance)"
+        },
+        {
+          "time": "07:46:26",
+          "message": "Volume Sources: Binance, Coinbase, Bitfinex, Kraken"
+        },
+        {
+          "time": "07:46:26",
+          "message": "Interval: 1d | Start Date: 17-Aug-2017"
+        },
+        {
+          "time": "07:46:26",
+          "message": "=========================================================="
+        },
+        {
+          "time": "07:46:27",
+          "message": "[1/4] Updating Binance (BTCUSDT)..."
+        },
+        {
+          "time": "07:46:37",
+          "message": "Could not parse existing Binance file: Unrecognized table variable name 'OpenTime'.. Re-fetching..."
+        },
+        {
+          "time": "07:46:44",
+          "message": "[2/4] Updating Bitfinex (tBTCUSD)..."
+        },
+        {
+          "time": "07:46:45",
+          "message": "Existing Bitfinex file: 3316 rows (updating from 14-Sep-2026)"
+        },
+        {
+          "time": "07:46:47",
+          "message": "Bitfinex completed: 3318 rows (last date: 16-Sep-2026)"
+        },
+        {
+          "time": "07:46:47",
+          "message": "[3/4] Updating Coinbase (BTC-USD)..."
+        },
+        {
+          "time": "07:46:48",
+          "message": "Existing Coinbase file: 3316 rows (updating from 05-Jun-2026)"
+        },
+        {
+          "time": "07:46:50",
+          "message": "Coinbase completed: 3318 rows (last date: 03-Jun-2026)"
+        },
+        {
+          "time": "07:46:50",
+          "message": "[4/4] Updating Kraken (XXBTZUSD)..."
+        },
+        {
+          "time": "07:46:52",
+          "message": "Kraken completed: 733 rows (last date: 16-Sep-2026)"
+        },
+        {
+          "time": "07:46:52",
+          "message": "=========================================================="
+        },
+        {
+          "time": "07:46:52",
+          "message": "CONSOLIDATING MULTI-SOURCE VOLUME"
+        },
+        {
+          "time": "07:46:52",
+          "message": "=========================================================="
+        },
+        {
+          "time": "07:46:53",
+          "message": "Validating data for Consolidated BTC..."
+        },
+        {
+          "time": "07:46:53",
+          "message": "Date range: 17-Aug-2017 to 16-Sep-2026 | Total rows: 3318"
+        },
+        {
+          "time": "07:46:53",
+          "message": "Price range: $2817.00 - $126199.63 | Latest Close: $75858.01"
+        },
+        {
+          "time": "07:46:54",
+          "message": "\u007f Validation passed"
+        },
+        {
+          "time": "07:46:54",
+          "message": "Successfully saved consolidated data to: data\\BTCUSDT_1d.csv (3318 rows)"
+        },
+        {
+          "time": "07:46:54",
+          "message": "Volume breakdown summary:"
+        },
+        {
+          "time": "07:46:54",
+          "message": "- Binance Volume:      1.96e+08 BTC"
+        },
+        {
+          "time": "07:46:54",
+          "message": "- Bitfinex Volume:     3.43e+07 BTC"
+        },
+        {
+          "time": "07:46:54",
+          "message": "- Coinbase Volume:     4.85e+07 BTC"
+        },
+        {
+          "time": "07:46:54",
+          "message": "- Kraken Volume:       1.42e+06 BTC"
+        },
+        {
+          "time": "07:46:54",
+          "message": "- Total Consolidated:  2.80e+08 BTC (+43.0% volume increase vs single exchange)"
+        },
+        {
+          "time": "07:46:54",
+          "message": "- Latest Daily Volume (BTC): Bin=3228.0 | Bfx=308.8 | Cb=1133.4 | Krk=600.4 | Total=5270.6"
+        },
+        {
+          "time": "07:46:54",
+          "message": "Generating multi-source volume diagnostics plot..."
+        }
+      ],
+      "results_count": 0,
+      "results": []
+    },
+    {
+      "id": "job_20260915_083252_all_s1",
       "scenario": 1,
       "target_asset": "ALL",
       "force_refresh": true,

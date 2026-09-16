@@ -154,7 +154,50 @@ def get_asset_history(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/api/live-prices")
+@app.get("/api/assets/{asset_id}/studio")
+def get_asset_studio_data(
+    asset_id: str,
+    horizon: str = Query("1y", pattern="^(7d|1w|30d|1m|90d|3m|180d|6m|1y|12m|3y|all)$"),
+) -> Dict[str, Any]:
+    """
+    Returns rich TradingView-grade studio chart data including full OHLCV history,
+    computed indicator overlays (SMA, EMA, Bollinger Bands, RSI, MACD, ATR),
+    and forward 21-day Monte Carlo fan + historical analog trajectories.
+    """
+    from core.data_engine import get_asset_by_id
+    if not get_asset_by_id(asset_id):
+        raise HTTPException(status_code=404, detail=f"Asset '{asset_id}' not found.")
+
+    try:
+        data = pipeline.data_engine.get_studio_chart_data(asset_id=asset_id, horizon=horizon)
+        return data
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+    except Exception as e:
+        logger.error(f"Failed to fetch studio data for {asset_id} ({horizon}): {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/studio/indicators/catalog")
+def get_studio_indicators_catalog() -> Dict[str, Any]:
+    """
+    Returns the comprehensive catalog of 222+ indicators from make_inputs.m,
+    trend overlays, and OmniKNN forecasts for TradingView-style search, filtering, and selection.
+    """
+    import json
+    from pathlib import Path
+    from core.indicator_catalog import get_full_indicator_catalog
+    features_json = Path(__file__).resolve().parent.parent / "matlab_engine" / "data" / "make_inputs_all_feature_names.json"
+    feat_names = []
+    if features_json.exists():
+        try:
+            with open(features_json, "r", encoding="utf-8") as f:
+                feat_names = json.load(f)
+        except Exception as e:
+            logger.warning(f"Could not read make_inputs_all_feature_names.json: {e}")
+    return get_full_indicator_catalog(feat_names)
+
+
 def get_live_prices() -> Dict[str, Any]:
     """
     Fast streaming quote endpoint for the top live market ticker board.

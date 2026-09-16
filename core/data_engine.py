@@ -439,3 +439,196 @@ class DataEngine:
         logger.info(f"Synchronized {len(macro_df)} macro daily bars to {matlab_macro_path}")
         return macro_df
 
+    def get_studio_chart_data(self, asset_id: str, horizon: str = "1y") -> Dict[str, Any]:
+        """
+        TradingView-grade data preparation:
+        1. Full historical OHLCV data.
+        2. Computed technical overlays: SMA (20, 50, 200), EMA (12, 26), Bollinger Bands (20, 2), ATR (14).
+        3. Oscillators: RSI (14), MACD (12, 26, 9), Volume & Volume SMA.
+        4. Forward 21-day Monte Carlo predictive cone (P5-P95, P25-P75, P50).
+        5. Top historical analogs projected forward across the next 21 days.
+        """
+        h = horizon.lower().strip()
+        daily_df, asset_info = self.get_asset_data(asset_id)
+        if daily_df.empty:
+            raise ValueError(f"No price data available for {asset_id}")
+
+        df = daily_df.copy()
+        
+        # Load exact indicators calculated by make_inputs.m
+        json_path = MATLAB_DATA_DIR / f"{asset_id.upper()}_studio_indicators.json"
+        if not json_path.exists():
+            try:
+                from core.export_make_inputs import export_asset_studio_indicators
+                export_asset_studio_indicators(asset_id, df)
+            except Exception as e:
+                logger.warning(f"Could not auto-generate make_inputs dataset for {asset_id}: {e}")
+
+        make_inputs_dataset = None
+        if json_path.exists():
+            try:
+                with open(json_path, "r", encoding="utf-8") as f:
+                    make_inputs_dataset = json.load(f)
+            except Exception as e:
+                logger.warning(f"Failed reading {json_path}: {e}")
+
+        # Slice according to selected horizon
+        if h in ("7d", "1w"):
+            slice_n = 7
+        elif h in ("30d", "1m"):
+            slice_n = 30
+        elif h in ("90d", "3m"):
+            slice_n = 90
+        elif h in ("180d", "6m"):
+            slice_n = 180
+        elif h in ("1y", "12m"):
+            slice_n = 365
+        elif h in ("3y", "36m"):
+            slice_n = 365 * 3
+        else: # "all"
+            slice_n = len(df)
+
+        sub_df = df.tail(slice_n)
+        dates = [d.strftime("%Y-%m-%d") for d in sub_df.index]
+        idx_slice = slice(-len(sub_df), None)
+
+        max_price = float(sub_df["Close"].max()) if not sub_df.empty else 1.0
+        if max_price <= 0:
+            max_price = 1.0
+
+        def _clean_series(s):
+            vals = s.iloc[idx_slice].values
+            return [None if np.isnan(v) else round(float(v), 5) for v in vals]
+
+        def _norm_series(s):
+            """Normalize price series by max price of horizon: price / max(price)"""
+            vals = s.iloc[idx_slice].values
+            return [None if np.isnan(v) else round(float(v) / max_price, 5) for v in vals]
+
+        # Extract and slice make_inputs indicators
+        ind_dict = {}
+        n_sub = len(sub_df)
+        if make_inputs_dataset and "indicators" in make_inputs_dataset:
+            raw_inds = make_inputs_dataset["indicators"]
+            for k, arr in raw_inds.items():
+                if isinstance(arr, list):
+                    sliced = arr[-n_sub:]
+                    # If it's a normalized price-scale indicator, scale by current horizon max_price
+                    if k.endswith("_norm"):
+                        base_key = k[:-5]
+                        if base_key in raw_inds:
+                            base_sliced = raw_inds[base_key][-n_sub:]
+                            ind_dict[k] = [None if v is None else round(v / max_price, 5) for v in base_sliced]
+                        else:
+                            ind_dict[k] = sliced
+                    else:
+                        ind_dict[k] = sliced
+
+        # Load latest forward signal & analogs
+        from core.pipeline import get_pipeline
+        pipeline = get_pipeline()
+        sig = pipeline.load_matlab_signal(asset_id)
+        
+        forecast_payload = None
+        if sig and sig.get("forecast_prices") and sig["forecast_prices"].get("p50"):
+            entry_p = sig.get("entry_price") or float(sub_df["Close"].iloc[-1])
+            last_dt = sub_df.index[-1]
+            fwd_dates = [(last_dt + timedelta(days=i+1)).strftime("%Y-%m-%d") for i in range(21)]
+            
+            fp = sig["forecast_prices"]
+            p5 = [round(float(x), 4) for x in fp.get("p5", [])]
+            p25 = [round(float(x), 4) for x in fp.get("p25", [])]
+            p50 = [round(float(x), 4) for x in fp.get("p50", [])]
+            p75 = [round(float(x), 4) for x in fp.get("p75", [])]
+            p95 = [round(float(x), 4) for x in fp.get("p95", [])]
+
+            analogs_list = []
+            raw_analogs = sig.get("primary_analogs") or sig.get("analogs") or []
+            for idx, an in enumerate(raw_analogs):
+                rank = an.get("rank") or an.get("id") or (idx + 1)
+                match_dt = an.get("date") or an.get("match_date") or "Historical"
+                sim = round(float(an.get("similarity", 0.0)), 3)
+                term_ret = round(float(an.get("terminal_return_pct", 0.0)), 2)
+                
+                # Compute 21-day forward projected price path starting from current entry_p
+                traj_raw = []
+                if an.get("trajectory") and len(an["trajectory"]) >= 21:
+                    traj_raw = [float(x) for x in an["trajectory"][:21]]
+                elif an.get("trajectory_returns") and len(an["trajectory_returns"]) > 1:
+                    # Index 0 is Day 0 anchor (0.0%), indices 1..21 are 21 forward days percentage returns
+                    traj_raw = [round(entry_p * (1.0 + float(r) / 100.0), 4) for r in an["trajectory_returns"][1:22]]
+                elif an.get("historical_prices") and len(an["historical_prices"]) > 1:
+                    base_p = float(an["historical_prices"][0]) or 1.0
+                    traj_raw = [round(entry_p * (float(p) / base_p), 4) for p in an["historical_prices"][1:22]]
+                else:
+                    traj_raw = [round(entry_p * (1.0 + (term_ret * (d / 21.0)) / 100.0), 4) for d in range(1, 22)]
+                
+                while len(traj_raw) < 21:
+                    traj_raw.append(traj_raw[-1] if traj_raw else entry_p)
+                traj_raw = traj_raw[:21]
+                
+                traj_norm = [round(float(x) / max_price, 5) for x in traj_raw]
+                
+                analogs_list.append({
+                    "id": rank,
+                    "rank": rank,
+                    "match_date": match_dt,
+                    "date": match_dt,
+                    "similarity": sim,
+                    "terminal_return_pct": term_ret,
+                    "direction": an.get("direction", "UP ↗" if term_ret >= 0 else "DOWN ↘"),
+                    "trajectory": [round(float(x), 4) for x in traj_raw],
+                    "trajectory_norm": traj_norm,
+                    "trajectory_returns": an.get("trajectory_returns", []),
+                    "historical_prices": an.get("historical_prices", []),
+                })
+
+            forecast_payload = {
+                "entry_price": round(entry_p, 4),
+                "entry_price_norm": round(entry_p / max_price, 5),
+                "max_price": round(max_price, 4),
+                "forward_dates": fwd_dates,
+                "p5": p5,
+                "p25": p25,
+                "p50": p50,
+                "p75": p75,
+                "p95": p95,
+                "p5_norm": [round(x / max_price, 5) for x in p5],
+                "p25_norm": [round(x / max_price, 5) for x in p25],
+                "p50_norm": [round(x / max_price, 5) for x in p50],
+                "p75_norm": [round(x / max_price, 5) for x in p75],
+                "p95_norm": [round(x / max_price, 5) for x in p95],
+                "direction": sig.get("direction", "NEUTRAL"),
+                "status_badge": sig.get("status_badge", "SAFE"),
+                "regime_name": sig.get("regime_name", "Regime 2"),
+                "take_profit": sig.get("take_profit"),
+                "stop_loss": sig.get("stop_loss"),
+                "confidence_pct": sig.get("confidence_pct"),
+                "analogs": analogs_list,
+            }
+
+        return {
+            "success": True,
+            "asset_id": asset_id,
+            "horizon": h,
+            "bars_count": len(sub_df),
+            "dates": dates,
+            "max_price": round(max_price, 4),
+            "ohlcv": {
+                "open": _clean_series(sub_df["Open"]),
+                "high": _clean_series(sub_df["High"]),
+                "low": _clean_series(sub_df["Low"]),
+                "close": _clean_series(sub_df["Close"]),
+                "volume": _clean_series(sub_df["Volume"]),
+            },
+            "ohlcv_norm": {
+                "open": _norm_series(sub_df["Open"]),
+                "high": _norm_series(sub_df["High"]),
+                "low": _norm_series(sub_df["Low"]),
+                "close": _norm_series(sub_df["Close"]),
+            },
+            "indicators": ind_dict,
+            "forecast": forecast_payload,
+        }
+
+

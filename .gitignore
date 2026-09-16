@@ -55,3 +55,4 @@ desktop.ini
 # Logs & Temporary scratch files
 *.log
 scratch/
+matlab_engine/data/SP500_studio_indicators.json

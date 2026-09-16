@@ -669,6 +669,13 @@ if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
 end
 fprintf('Trade signal data saved to %s\n', sig_file);
 
+% Export studio indicators calculated directly by make_inputs
+try
+    export_studio_indicators(asset_name);
+catch ME_ind
+    fprintf('[Studio Export] Notice: %s\n', ME_ind.message);
+end
+
 % =========================================================================
 % Local Helper Functions
 % =========================================================================

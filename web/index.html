@@ -535,6 +535,16 @@
                   📐 Normalized (P/max)
                 </button>
               </div>
+
+              <!-- Chart Style Switch: Full Candlesticks vs Continuous Line -->
+              <div class="studio-chart-type-switch" id="studio-chart-type-switch">
+                <button type="button" class="studio-chart-type-btn active" id="btn-chart-candles" data-chart-type="candlestick" title="Full Japanese Candlesticks (OHLC)">
+                  🕯️ Candles
+                </button>
+                <button type="button" class="studio-chart-type-btn" id="btn-chart-line" data-chart-type="line" title="Continuous Price Line">
+                  📈 Line
+                </button>
+              </div>
             </div>
 
             <div class="forecast-actions">
@@ -1869,8 +1879,8 @@ for analog in data.get('analogs', [])[:3]:
   </div>
 
   <!-- Scripts -->
-  <script src="/static/js/charts.js?v=33"></script>
-  <script src="/static/js/drawings.js?v=33"></script>
-  <script src="/static/js/app.js?v=33"></script>
+  <script src="/static/js/charts.js?v=36"></script>
+  <script src="/static/js/drawings.js?v=36"></script>
+  <script src="/static/js/app.js?v=36"></script>
 </body>
 </html>

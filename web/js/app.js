@@ -2569,6 +2569,7 @@ function loadSavedActiveIndicators() {
           color: getStoredIndicatorColor(i.id, i.color || '#38bdf8'),
           type: i.type || 'normalized',
           visible: i.visible !== false,
+          panel: i.panel || (i.id === 'asset_volume' ? 'subplot' : 'overlay'),
         }));
       }
     }
@@ -2587,6 +2588,7 @@ function saveActiveIndicatorsToStorage() {
       color: i.color,
       type: i.type,
       visible: i.visible !== false,
+      panel: i.panel || (i.id === 'asset_volume' ? 'subplot' : 'overlay'),
     }));
     localStorage.setItem('studio_active_indicators', JSON.stringify(toSave));
   } catch (e) {
@@ -2605,7 +2607,7 @@ function loadSavedFavorites() {
     }
   } catch (e) {}
   return new Set([
-    'pred_cone', 'pred_p50', 'pred_analogs',
+    'pred_cone', 'pred_p50', 'pred_analogs', 'asset_volume',
     'RSI_norm_14', 'RSI_norm_34', 'Macro_Yearly', 'Macro_Monthly',
     'Momentum_Acceleration', 'BB_Dist_21', 'Drawdown_233', 'NATR_21',
     'EMA_Dist_21', 'EMA_Dist_55', 'EMA_Dist_89', 'MACD_Hist_Short',
@@ -2625,13 +2627,14 @@ const StudioState = {
   selectedAsset: localStorage.getItem('studio_selected_asset') || 'BTC',
   horizon: localStorage.getItem('studio_horizon') || '1y',
   scaleMode: localStorage.getItem('studio_scale_mode') || 'price', // 'price' ($) or 'norm' (P / max(P))
+  chartType: localStorage.getItem('studio_chart_type') || 'candlestick', // 'candlestick' or 'line'
   data: null,
   highlightedAnalogRank: null,
 
   // Dynamic Active Indicators (persisted across sessions, assets, and reloads)
   activeIndicators: _savedActiveInds !== null ? _savedActiveInds : [
-    { id: 'pred_cone', name: '21-Day Analog Fan (P5-P95)', category: 'OmniKNN Projections', color: '#00E676', type: 'forecast', visible: true },
-    { id: 'pred_p50', name: 'Median Target Trajectory (P50)', category: 'OmniKNN Projections', color: '#00F0FF', type: 'forecast', visible: true }
+    { id: 'pred_cone', name: '21-Day Analog Fan (P5-P95)', category: 'OmniKNN Projections', color: '#00E676', type: 'forecast', visible: true, panel: 'overlay' },
+    { id: 'pred_p50', name: 'Median Target Trajectory (P50)', category: 'OmniKNN Projections', color: '#00F0FF', type: 'forecast', visible: true, panel: 'overlay' }
   ],
   indicatorScaleMode: localStorage.getItem('studio_ind_scale_mode') || 'norm', // 'norm' [0, 100%] or 'raw'
 
@@ -2768,6 +2771,37 @@ function initStudio() {
       try { localStorage.setItem('studio_scale_mode', 'norm'); } catch (err) {}
       triggerStudioReRender();
       showToast('Switched Studio to Normalized Scale [0, 1] (make_inputs norm)', 'info');
+    });
+  }
+
+  // Chart Style Switch: Candlesticks vs Continuous Line
+  const btnChartCandles = document.getElementById('btn-chart-candles');
+  const btnChartLine = document.getElementById('btn-chart-line');
+  if (btnChartCandles && btnChartLine) {
+    if (StudioState.chartType === 'line') {
+      btnChartLine.classList.add('active');
+      btnChartCandles.classList.remove('active');
+    } else {
+      btnChartCandles.classList.add('active');
+      btnChartLine.classList.remove('active');
+    }
+
+    btnChartCandles.addEventListener('click', () => {
+      btnChartCandles.classList.add('active');
+      btnChartLine.classList.remove('active');
+      StudioState.chartType = 'candlestick';
+      try { localStorage.setItem('studio_chart_type', 'candlestick'); } catch (err) {}
+      triggerStudioReRender();
+      showToast('Switched to Japanese Candlesticks (OHLC)', 'info');
+    });
+
+    btnChartLine.addEventListener('click', () => {
+      btnChartLine.classList.add('active');
+      btnChartCandles.classList.remove('active');
+      StudioState.chartType = 'line';
+      try { localStorage.setItem('studio_chart_type', 'line'); } catch (err) {}
+      triggerStudioReRender();
+      showToast('Switched to Continuous Price Line', 'info');
     });
   }
 
@@ -3051,6 +3085,8 @@ function renderIndicatorList() {
     const itemColor = activeItem?.color || getStoredIndicatorColor(item.id, item.defaultColor || '#38bdf8');
     const hexColor = normalizeHex(itemColor);
 
+    const isSub = (activeItem?.panel || item.defaultPanel || (item.id === 'asset_volume' ? 'subplot' : 'overlay')) === 'subplot';
+
     const row = document.createElement('div');
     row.className = `indicator-item-row ${isAdded ? 'is-active' : ''}`;
     row.innerHTML = `
@@ -3071,11 +3107,28 @@ function renderIndicatorList() {
         <span class="cat-pill">${escapeHtml(item.category)}</span>
       </div>
       <div class="indicator-cell-action">
+        <button type="button" class="indicator-panel-toggle-btn ${isSub ? 'is-subplot' : 'is-overlay'}" title="Switch destination: Overlay on main chart vs Subplot window below">
+          ${isSub ? '⧉ Subplot' : '⧈ Overlay'}
+        </button>
         <button type="button" class="btn-action-add ${isAdded ? 'is-added' : ''}">
           ${isAdded ? '✓ Added' : '+ Add'}
         </button>
       </div>
     `;
+
+    // Destination panel toggle in modal
+    const panelToggleBtn = row.querySelector('.indicator-panel-toggle-btn');
+    if (panelToggleBtn) {
+      panelToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (isAdded) {
+          toggleIndicatorPanel(item.id);
+        } else {
+          item.defaultPanel = (item.defaultPanel === 'subplot') ? 'overlay' : 'subplot';
+        }
+        renderIndicatorList();
+      });
+    }
 
     // Color picker in modal
     const colorInput = row.querySelector('.modal-ind-color-input');
@@ -3131,16 +3184,18 @@ function renderIndicatorList() {
   });
 }
 
-function addIndicator(item) {
+function addIndicator(item, forcedPanel = null) {
   if (StudioState.activeIndicators.some(i => i.id === item.id)) return;
   const userColor = getStoredIndicatorColor(item.id, item.defaultColor || '#38bdf8');
+  const panel = forcedPanel || item.defaultPanel || (item.id === 'asset_volume' ? 'subplot' : 'overlay');
   StudioState.activeIndicators.push({
     id: item.id,
     name: item.name,
     category: item.category,
     color: userColor,
     type: item.type || 'normalized',
-    visible: true
+    visible: true,
+    panel: panel
   });
   if (item.id && item.id.startsWith('analog_')) {
     const r = parseInt(item.id.replace('analog_', ''), 10);
@@ -3150,7 +3205,18 @@ function addIndicator(item) {
   renderActiveIndicatorsBar();
   renderStudioSidebarAnalogs(StudioState.data?.forecast?.analogs || []);
   triggerStudioReRender();
-  showToast(`Added indicator: ${item.name}`);
+  showToast(`Added indicator: ${item.name} (${panel === 'subplot' ? 'Subplot' : 'Overlay'})`);
+}
+
+function toggleIndicatorPanel(id) {
+  const item = StudioState.activeIndicators.find(i => i.id === id);
+  if (item) {
+    item.panel = (item.panel === 'subplot') ? 'overlay' : 'subplot';
+    saveActiveIndicatorsToStorage();
+    renderActiveIndicatorsBar();
+    triggerStudioReRender();
+    showToast(`${item.name} moved to ${item.panel === 'subplot' ? 'Subplot window' : 'Overlay on main chart'}`);
+  }
 }
 
 function removeIndicator(id) {
@@ -3204,13 +3270,15 @@ function applyStudioPreset(indicatorIds) {
       meta = { id: id, name: id, defaultColor: '#38bdf8', type: 'normalized' };
     }
     const userColor = getStoredIndicatorColor(meta.id, meta.defaultColor || '#38bdf8');
+    const panel = meta.defaultPanel || (meta.id === 'asset_volume' ? 'subplot' : 'overlay');
     StudioState.activeIndicators.push({
       id: meta.id,
       name: meta.name,
       category: meta.category,
       color: userColor,
       type: meta.type || 'normalized',
-      visible: true
+      visible: true,
+      panel: panel
     });
   });
   saveActiveIndicatorsToStorage();
@@ -3253,6 +3321,7 @@ function renderActiveIndicatorsBar() {
   StudioState.activeIndicators.forEach(ind => {
     const tag = document.createElement('div');
     const isHidden = (ind.visible === false);
+    const isSub = (ind.panel === 'subplot');
     const currColor = ind.color || '#38bdf8';
     const hexColor = normalizeHex(currColor);
     tag.className = `active-indicator-tag ${isHidden ? 'is-hidden' : ''}`;
@@ -3262,6 +3331,7 @@ function renderActiveIndicatorsBar() {
         <input type="color" class="tag-color-input" value="${hexColor}" data-id="${ind.id}" title="Pick custom color">
       </label>
       <span class="tag-name">${escapeHtml(ind.name)}</span>
+      <button type="button" class="tag-panel-btn ${isSub ? 'is-subplot' : 'is-overlay'}" title="Switch between Overlay on main chart and Subplot window below">${isSub ? '⧉ Sub' : '⧈ Main'}</button>
       <button type="button" class="tag-btn tag-eye-btn" title="${isHidden ? 'Show indicator' : 'Hide indicator'}">${isHidden ? '👁‍🗨' : '👁'}</button>
       <button type="button" class="tag-btn tag-close-btn" title="Remove ${escapeHtml(ind.name)}">✕</button>
     `;
@@ -3282,6 +3352,17 @@ function renderActiveIndicatorsBar() {
       e.stopPropagation();
       updateIndicatorColor(ind.id, e.target.value);
     });
+
+    const panelBtn = tag.querySelector('.tag-panel-btn');
+    if (panelBtn) {
+      panelBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleIndicatorPanel(ind.id);
+        if (document.getElementById('modal-studio-indicators')?.classList.contains('active')) {
+          renderIndicatorList();
+        }
+      });
+    }
 
     const eyeBtn = tag.querySelector('.tag-eye-btn');
     eyeBtn.addEventListener('click', (e) => {
@@ -3335,6 +3416,7 @@ function triggerStudioReRender() {
   if (!StudioState.data) return;
   const layerConfig = {
     ...StudioState.layers,
+    chartType: StudioState.chartType || 'candlestick',
     activeIndicators: StudioState.activeIndicators,
     scaleMode: StudioState.scaleMode,
     indicatorScaleMode: StudioState.indicatorScaleMode || 'norm',
@@ -3345,7 +3427,7 @@ function triggerStudioReRender() {
     renderStudioMainChart(StudioState.data, layerConfig);
   }
   if (typeof renderStudioOscChart === 'function') {
-    renderStudioOscChart(StudioState.data, StudioState.layers.osc);
+    renderStudioOscChart(StudioState.data, StudioState.layers.osc, layerConfig);
   }
   if (window.DrawingEngine && typeof window.DrawingEngine.redraw === 'function') {
     setTimeout(() => window.DrawingEngine.redraw(), 60);

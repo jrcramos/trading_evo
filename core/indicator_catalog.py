@@ -320,7 +320,18 @@ def get_full_indicator_catalog(extracted_feature_names: List[str]) -> Dict[str, 
         "description": "89-period Simple Moving Average overlay",
         "type": "price_overlay",
         "defaultColor": "#64748b",
+        "defaultPanel": "overlay",
         "favorite": False,
+    })
+    catalog.append({
+        "id": "asset_volume",
+        "name": "Volume (Pure Asset Trading Volume)",
+        "category": "Volume & Order Flow",
+        "description": "Pure trading volume of the selected asset with 20-day Volume SMA",
+        "type": "volume",
+        "defaultColor": "#a855f7",
+        "defaultPanel": "subplot",
+        "favorite": True,
     })
 
     # 3. Add all make_inputs.m extracted features

@@ -534,21 +534,34 @@ function renderStudioMainChart(data, layerConfig = {}) {
   const canvas = document.getElementById('studioMainChart');
   if (!canvas || !data || !data.ohlcv) return;
 
+  const existingMain = (typeof Chart !== 'undefined' && Chart.getChart) ? Chart.getChart(canvas) : null;
+  if (existingMain) {
+    existingMain.destroy();
+  }
   if (studioMainChartInstance) {
     studioMainChartInstance.destroy();
+    studioMainChartInstance = null;
   }
 
   const isNorm = (layerConfig.scaleMode === 'norm');
   const maxPrice = data.max_price || 1.0;
   const histDates = data.dates || [];
   
-  // Use normalized price or dollar price series
+  // Extract full OHLC historical series
+  const rawOpen = data.ohlcv.open || data.ohlcv.close || [];
+  const rawHigh = data.ohlcv.high || data.ohlcv.close || [];
+  const rawLow = data.ohlcv.low || data.ohlcv.close || [];
   const rawClose = data.ohlcv.close || [];
-  const normClose = (data.ohlcv_norm && data.ohlcv_norm.close) ? data.ohlcv_norm.close : rawClose.map(p => (p !== null ? p / maxPrice : null));
-  const histClose = isNorm ? normClose : rawClose;
+
+  const histOpen = isNorm ? rawOpen.map(p => (p !== null ? p / maxPrice : null)) : rawOpen;
+  const histHigh = isNorm ? rawHigh.map(p => (p !== null ? p / maxPrice : null)) : rawHigh;
+  const histLow = isNorm ? rawLow.map(p => (p !== null ? p / maxPrice : null)) : rawLow;
+  const histClose = isNorm ? (data.ohlcv_norm?.close || rawClose.map(p => (p !== null ? p / maxPrice : null))) : rawClose;
+
   const nHist = histDates.length;
   if (nHist === 0) return;
 
+  const isCandle = (layerConfig.chartType !== 'line');
   const fwd = data.forecast;
   const hasCone = !!(layerConfig.cone || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_cone' && i.visible !== false)));
   const hasP50 = !!(layerConfig.p50 || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_p50' && i.visible !== false)));
@@ -592,34 +605,73 @@ function renderStudioMainChart(data, layerConfig = {}) {
   const datasets = [];
   const ind = data.indicators || {};
 
-  // 1. Base Price Line / Area (Historical)
-  const priceData = padHist(histClose);
-  const isUp = (rawClose[rawClose.length - 1] >= rawClose[0]);
-  const baseColor = isUp ? '#00E676' : '#FF1744';
+  // 1. Base Price: Full Japanese Candlesticks (OHLC) OR Continuous Line
+  if (isCandle) {
+    const candleData = new Array(totalLen).fill(null);
+    const candleBgColors = new Array(totalLen).fill('rgba(0, 230, 118, 0.85)');
+    const candleBorderColors = new Array(totalLen).fill('#00E676');
 
-  datasets.push({
-    label: `${data.asset_id} ${isNorm ? 'Normalized Price (P/max)' : 'Close Price ($)'}`,
-    data: priceData,
-    borderColor: baseColor,
-    borderWidth: 2.2,
-    backgroundColor: (context) => {
-      const chart = context.chart;
-      const { ctx, chartArea } = chart;
-      if (!chartArea) return 'transparent';
-      const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-      gradient.addColorStop(0, isUp ? 'rgba(0, 230, 118, 0.22)' : 'rgba(255, 23, 68, 0.22)');
-      gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      return gradient;
-    },
-    fill: true,
-    pointRadius: (ctx) => (ctx.dataIndex === nHist - 1 ? 5 : 0),
-    pointBackgroundColor: '#FFFFFF',
-    pointBorderColor: baseColor,
-    pointBorderWidth: 2,
-    pointHoverRadius: 6,
-    tension: 0.15,
-    order: 5,
-  });
+    for (let i = 0; i < nHist; i++) {
+      const o = histOpen[i];
+      const c = histClose[i];
+      const h = histHigh[i];
+      const l = histLow[i];
+      if (o !== null && o !== undefined && c !== null && c !== undefined) {
+        const isBull = (c >= o);
+        let bMin = Math.min(o, c);
+        let bMax = Math.max(o, c);
+        if (bMin === bMax) {
+          const span = (h !== null && l !== null && h > l) ? (h - l) * 0.04 : (isNorm ? 0.001 : Math.max(0.1, (c * 0.0005)));
+          bMax = bMin + span;
+        }
+        candleData[i] = [bMin, bMax];
+        candleBgColors[i] = isBull ? 'rgba(0, 230, 118, 0.85)' : 'rgba(255, 23, 68, 0.85)';
+        candleBorderColors[i] = isBull ? '#00E676' : '#FF1744';
+      }
+    }
+
+    datasets.push({
+      type: 'bar',
+      label: `${data.asset_id} ${isNorm ? 'Normalized Candlesticks' : 'Candlesticks (OHLC)'}`,
+      data: candleData,
+      backgroundColor: candleBgColors,
+      borderColor: candleBorderColors,
+      borderWidth: 1,
+      barPercentage: 0.75,
+      categoryPercentage: 0.9,
+      isCandlestick: true,
+      order: 4,
+    });
+  } else {
+    const priceData = padHist(histClose);
+    const isUp = (rawClose[rawClose.length - 1] >= rawClose[0]);
+    const baseColor = isUp ? '#00E676' : '#FF1744';
+
+    datasets.push({
+      type: 'line',
+      label: `${data.asset_id} ${isNorm ? 'Normalized Price (P/max)' : 'Close Price ($)'}`,
+      data: priceData,
+      borderColor: baseColor,
+      borderWidth: 2.2,
+      backgroundColor: (context) => {
+        const chart = context.chart;
+        const { ctx, chartArea } = chart;
+        if (!chartArea) return 'transparent';
+        const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+        gradient.addColorStop(0, isUp ? 'rgba(0, 230, 118, 0.22)' : 'rgba(255, 23, 68, 0.22)');
+        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        return gradient;
+      },
+      fill: true,
+      pointRadius: (ctx) => (ctx.dataIndex === nHist - 1 ? 5 : 0),
+      pointBackgroundColor: '#FFFFFF',
+      pointBorderColor: baseColor,
+      pointBorderWidth: 2,
+      pointHoverRadius: 6,
+      tension: 0.15,
+      order: 5,
+    });
+  }
 
   // 2. Dynamic Indicators & Overlays Engine
   // Supports all 222+ make_inputs.m features, trend overlays, and moving averages
@@ -628,6 +680,8 @@ function renderStudioMainChart(data, layerConfig = {}) {
 
   activeList.forEach((indObj, idx) => {
     if (!indObj || indObj.visible === false) return;
+    // CRITICAL: If assigned to Subplot, skip plotting on the main chart
+    if (indObj.panel === 'subplot') return;
     const key = indObj.id;
     if (!key || key === 'pred_cone' || key === 'pred_p50' || key === 'pred_analogs') return;
 
@@ -879,6 +933,52 @@ function renderStudioMainChart(data, layerConfig = {}) {
     }
   }
 
+  // Candlestick High/Low Wicks Custom Plugin
+  const candlestickWicksPlugin = {
+    id: 'candlestickWicks',
+    afterDatasetDraw(chart, args) {
+      const dataset = chart.data.datasets[args.index];
+      if (!dataset || !dataset.isCandlestick) return;
+      const meta = chart.getDatasetMeta(args.index);
+      if (!meta || !meta.data) return;
+
+      const { ctx, chartArea, scales: { y } } = chart;
+      if (!chartArea || !y) return;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
+      ctx.clip();
+      ctx.lineWidth = 1.2;
+
+      const count = Math.min(nHist, meta.data.length);
+      for (let i = 0; i < count; i++) {
+        const h = histHigh[i];
+        const l = histLow[i];
+        const o = histOpen[i];
+        const c = histClose[i];
+        if (h === null || l === null || h === undefined || l === undefined) continue;
+
+        const bar = meta.data[i];
+        if (!bar) continue;
+
+        const xPos = bar.x;
+        if (xPos < chartArea.left - 20 || xPos > chartArea.right + 20) continue;
+
+        const yHigh = y.getPixelForValue(h);
+        const yLow = y.getPixelForValue(l);
+
+        const isBull = (c >= o);
+        ctx.strokeStyle = isBull ? '#00E676' : '#FF1744';
+        ctx.beginPath();
+        ctx.moveTo(xPos, yHigh);
+        ctx.lineTo(xPos, yLow);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  };
+
   // Detect whether any indicator was added to yNorm
   const hasNormIndicators = !isNorm && datasets.some(d => d.yAxisID === 'yNorm');
 
@@ -889,6 +989,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
       labels: allLabels,
       datasets: datasets,
     },
+    plugins: isCandle ? [candlestickWicksPlugin] : [],
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -919,6 +1020,22 @@ function renderStudioMainChart(data, layerConfig = {}) {
           displayColors: true,
           callbacks: {
             label: function(context) {
+              if (context.dataset.isCandlestick) {
+                const idx = context.dataIndex;
+                const o = rawOpen[idx];
+                const h = rawHigh[idx];
+                const l = rawLow[idx];
+                const c = rawClose[idx];
+                if (o !== undefined && c !== undefined) {
+                  const fmt = (v) => `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                  const chgPct = (((c - o) / o) * 100).toFixed(2);
+                  return [
+                    `${data.asset_id} OHLC:`,
+                    `  O: ${fmt(o)}  H: ${fmt(h)}`,
+                    `  L: ${fmt(l)}  C: ${fmt(c)} (${c >= o ? '+' : ''}${chgPct}%)`
+                  ];
+                }
+              }
               const val = context.parsed.y;
               if (val === null || val === undefined) return null;
               if (context.dataset.isIndicator) {
@@ -1003,14 +1120,18 @@ function renderStudioMainChart(data, layerConfig = {}) {
   }
 }
 
-function renderStudioOscChart(data, oscType = 'rsi') {
+function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
   const canvas = document.getElementById('studioOscillatorChart');
   const card = document.getElementById('studio-oscillator-card');
   const titleEl = document.getElementById('studio-osc-title');
   const valEl = document.getElementById('studio-osc-val');
   if (!canvas || !data || !data.dates) return;
 
-  if (oscType === 'none') {
+  const activeIndicators = layerConfig.activeIndicators || [];
+  const subplotInds = activeIndicators.filter(i => i && i.panel === 'subplot' && i.visible !== false);
+
+  // If no oscillator selected AND no indicators routed to subplot: hide window
+  if ((!oscType || oscType === 'none') && subplotInds.length === 0) {
     if (card) card.style.display = 'none';
     if (studioOscChartInstance) {
       studioOscChartInstance.destroy();
@@ -1021,8 +1142,13 @@ function renderStudioOscChart(data, oscType = 'rsi') {
 
   if (card) card.style.display = 'flex';
 
+  const existingOsc = (typeof Chart !== 'undefined' && Chart.getChart) ? Chart.getChart(canvas) : null;
+  if (existingOsc) {
+    existingOsc.destroy();
+  }
   if (studioOscChartInstance) {
     studioOscChartInstance.destroy();
+    studioOscChartInstance = null;
   }
 
   const dates = data.dates;
@@ -1032,17 +1158,105 @@ function renderStudioOscChart(data, oscType = 'rsi') {
 
   let yMin = undefined;
   let yMax = undefined;
+  let hasVolSeries = false;
+  let hasIndSeries = false;
 
-  if (oscType === 'rsi') {
-    if (titleEl) titleEl.textContent = 'Oscillator: RSI (14 Period)';
-    const rsiVals = ind.rsi14 || [];
-    const latestRsi = rsiVals[rsiVals.length - 1];
-    if (valEl && latestRsi !== undefined) {
-      valEl.textContent = `RSI: ${latestRsi.toFixed(1)} ${latestRsi >= 70 ? '⚠️ OVERBOUGHT' : (latestRsi <= 30 ? '🚀 OVERSOLD' : 'NEUTRAL')}`;
-      valEl.style.color = latestRsi >= 70 ? '#f43f5e' : (latestRsi <= 30 ? '#00E676' : '#38bdf8');
+  // 1. Process Subplot Indicators
+  subplotInds.forEach((indObj, idx) => {
+    const key = indObj.id;
+
+    if (key === 'asset_volume') {
+      hasVolSeries = true;
+      const vol = ohlcv.volume || [];
+      const close = ohlcv.close || [];
+      const open = ohlcv.open || close;
+
+      // Color-coded volume bars: Bullish = emerald, Bearish = rose
+      const volColors = vol.map((v, i) => (close[i] >= open[i] ? 'rgba(0, 230, 118, 0.6)' : 'rgba(255, 23, 68, 0.6)'));
+      const volBorders = vol.map((v, i) => (close[i] >= open[i] ? '#00E676' : '#FF1744'));
+
+      // Calculate 20-day Volume SMA
+      let volSma20 = ind.vol_sma20;
+      if (!volSma20 || volSma20.length !== vol.length) {
+        volSma20 = [];
+        for (let i = 0; i < vol.length; i++) {
+          const start = Math.max(0, i - 19);
+          let sum = 0;
+          for (let k = start; k <= i; k++) sum += (vol[k] || 0);
+          volSma20.push(sum / (i - start + 1));
+        }
+      }
+
+      datasets.push({
+        type: 'bar',
+        label: 'Trading Volume',
+        indicatorId: 'asset_volume',
+        data: vol,
+        backgroundColor: volColors,
+        borderColor: volBorders,
+        borderWidth: 1,
+        yAxisID: 'yVol',
+        order: 2,
+      });
+
+      datasets.push({
+        type: 'line',
+        label: 'Volume SMA (20)',
+        indicatorId: 'vol_sma20',
+        data: volSma20,
+        borderColor: '#00F0FF',
+        borderWidth: 1.6,
+        pointRadius: 0,
+        fill: false,
+        tension: 0.15,
+        yAxisID: 'yVol',
+        order: 1,
+      });
+      return;
     }
 
+    // Generic technical / make_inputs feature in subplot
+    const series = ind[key] || ind[key.toLowerCase()] || ind[key.toUpperCase()];
+    if (series && Array.isArray(series)) {
+      hasIndSeries = true;
+      const isNormScale = (layerConfig.indicatorScaleMode !== 'raw');
+      let mappedData = series;
+
+      if (isNormScale) {
+        const validVals = series.filter(v => v !== null && v !== undefined && !isNaN(v));
+        if (validVals.length > 0) {
+          const minV = Math.min(...validVals);
+          const maxV = Math.max(...validVals);
+          const rangeV = maxV - minV;
+          mappedData = rangeV > 1e-7 ? series.map(v => (v !== null && v !== undefined) ? (v - minV) / rangeV : null) : series.map(() => 0.5);
+        }
+      }
+
+      datasets.push({
+        type: 'line',
+        label: indObj.name || key,
+        indicatorId: key,
+        data: mappedData,
+        rawData: series,
+        isNormalizedScale: isNormScale,
+        borderColor: indObj.color || '#38bdf8',
+        borderWidth: 1.8,
+        pointRadius: 0,
+        fill: false,
+        tension: 0.15,
+        yAxisID: 'y',
+        order: 1,
+        isIndicator: true,
+      });
+    }
+  });
+
+  // 2. Legacy Oscillators (if selected and not already in subplot)
+  if (oscType === 'rsi' && !subplotInds.some(i => i.id === 'rsi14' || i.id === 'RSI_norm_14')) {
+    hasIndSeries = true;
+    const rsiVals = ind.rsi14 || [];
     datasets.push({
+      type: 'line',
       label: 'RSI (14)',
       data: rsiVals,
       borderColor: '#38bdf8',
@@ -1051,11 +1265,12 @@ function renderStudioOscChart(data, oscType = 'rsi') {
       fill: true,
       pointRadius: 0,
       tension: 0.1,
+      yAxisID: 'y',
+      order: 1,
     });
-
-    // Reference lines: 70 Overbought, 30 Oversold, 50 Mid
     const n = dates.length;
     datasets.push({
+      type: 'line',
       label: 'Overbought (70)',
       data: new Array(n).fill(70),
       borderColor: 'rgba(244, 63, 94, 0.5)',
@@ -1063,8 +1278,11 @@ function renderStudioOscChart(data, oscType = 'rsi') {
       borderDash: [4, 4],
       pointRadius: 0,
       fill: false,
+      yAxisID: 'y',
+      order: 3,
     });
     datasets.push({
+      type: 'line',
       label: 'Oversold (30)',
       data: new Array(n).fill(30),
       borderColor: 'rgba(0, 230, 118, 0.5)',
@@ -1072,32 +1290,25 @@ function renderStudioOscChart(data, oscType = 'rsi') {
       borderDash: [4, 4],
       pointRadius: 0,
       fill: false,
+      yAxisID: 'y',
+      order: 4,
     });
-
     yMin = 10;
     yMax = 90;
-
-  } else if (oscType === 'macd') {
-    if (titleEl) titleEl.textContent = 'Oscillator: MACD (12, 26, 9)';
+  } else if (oscType === 'macd' && !subplotInds.some(i => i.id === 'macd')) {
+    hasIndSeries = true;
     const macdLine = ind.macd_line || [];
     const macdSig = ind.macd_signal || [];
     const macdHist = ind.macd_hist || [];
-
-    const latestH = macdHist[macdHist.length - 1] || 0;
-    if (valEl) {
-      valEl.textContent = `Histogram: ${latestH >= 0 ? '+' : ''}${latestH.toFixed(2)}`;
-      valEl.style.color = latestH >= 0 ? '#00E676' : '#f43f5e';
-    }
-
     datasets.push({
       type: 'bar',
       label: 'MACD Hist',
       data: macdHist,
       backgroundColor: macdHist.map(v => (v >= 0 ? 'rgba(0, 230, 118, 0.6)' : 'rgba(255, 23, 68, 0.6)')),
       borderWidth: 0,
+      yAxisID: 'y',
       order: 3,
     });
-
     datasets.push({
       type: 'line',
       label: 'MACD Line',
@@ -1107,9 +1318,9 @@ function renderStudioOscChart(data, oscType = 'rsi') {
       pointRadius: 0,
       fill: false,
       tension: 0.1,
+      yAxisID: 'y',
       order: 1,
     });
-
     datasets.push({
       type: 'line',
       label: 'Signal Line',
@@ -1119,28 +1330,22 @@ function renderStudioOscChart(data, oscType = 'rsi') {
       pointRadius: 0,
       fill: false,
       tension: 0.1,
+      yAxisID: 'y',
       order: 2,
     });
-
-  } else if (oscType === 'volume') {
-    if (titleEl) titleEl.textContent = 'Oscillator: Volume & 20-Day Volume SMA';
+  } else if (oscType === 'volume' && !subplotInds.some(i => i.id === 'asset_volume')) {
+    hasVolSeries = true;
     const vol = ohlcv.volume || [];
     const volSma = ind.vol_sma20 || [];
-    const latestV = vol[vol.length - 1] || 0;
-    if (valEl) {
-      valEl.textContent = `Vol: $${(latestV / 1e6).toFixed(2)}M`;
-      valEl.style.color = '#a855f7';
-    }
-
     datasets.push({
       type: 'bar',
       label: 'Volume',
       data: vol,
       backgroundColor: 'rgba(168, 85, 247, 0.4)',
       borderWidth: 0,
+      yAxisID: 'yVol',
       order: 2,
     });
-
     datasets.push({
       type: 'line',
       label: 'Volume SMA (20)',
@@ -1150,12 +1355,112 @@ function renderStudioOscChart(data, oscType = 'rsi') {
       pointRadius: 0,
       fill: false,
       tension: 0.15,
+      yAxisID: 'yVol',
       order: 1,
     });
   }
 
+  // Update Header Title & Value Readout
+  if (titleEl) {
+    if (subplotInds.length > 0) {
+      titleEl.textContent = `Subplot: ${subplotInds.map(i => i.name).join(' • ')}`;
+    } else if (oscType === 'rsi') {
+      titleEl.textContent = 'Oscillator: RSI (14 Period)';
+    } else if (oscType === 'macd') {
+      titleEl.textContent = 'Oscillator: MACD (12, 26, 9)';
+    } else if (oscType === 'volume') {
+      titleEl.textContent = 'Oscillator: Volume & 20-Day SMA';
+    }
+  }
+
+  if (valEl) {
+    if (hasVolSeries) {
+      const vol = ohlcv.volume || [];
+      const latestV = vol[vol.length - 1] || 0;
+      const vStr = latestV >= 1e9 ? `$${(latestV / 1e9).toFixed(2)}B` : (latestV >= 1e6 ? `$${(latestV / 1e6).toFixed(2)}M` : `$${(latestV / 1e3).toFixed(1)}K`);
+      valEl.textContent = `Vol: ${vStr}`;
+      valEl.style.color = '#38bdf8';
+    } else if (oscType === 'rsi') {
+      const rsiVals = ind.rsi14 || [];
+      const latestRsi = rsiVals[rsiVals.length - 1];
+      if (latestRsi !== undefined) {
+        valEl.textContent = `RSI: ${latestRsi.toFixed(1)} ${latestRsi >= 70 ? '⚠️ OVERBOUGHT' : (latestRsi <= 30 ? '🚀 OVERSOLD' : 'NEUTRAL')}`;
+        valEl.style.color = latestRsi >= 70 ? '#f43f5e' : (latestRsi <= 30 ? '#00E676' : '#38bdf8');
+      }
+    } else if (oscType === 'macd') {
+      const macdHist = ind.macd_hist || [];
+      const latestH = macdHist[macdHist.length - 1] || 0;
+      valEl.textContent = `Hist: ${latestH >= 0 ? '+' : ''}${latestH.toFixed(2)}`;
+      valEl.style.color = latestH >= 0 ? '#00E676' : '#f43f5e';
+    } else if (subplotInds.length > 0) {
+      valEl.textContent = `${subplotInds.length} indicator${subplotInds.length > 1 ? 's' : ''} active`;
+      valEl.style.color = '#38bdf8';
+    }
+  }
+
+  // Synchronize X-axis bounds with main chart
+  const mainXScale = window.studioMainChartInstance?.options?.scales?.x;
+  const xMin = mainXScale?.min !== undefined ? mainXScale.min : undefined;
+  const xMax = mainXScale?.max !== undefined ? mainXScale.max : undefined;
+
+  const scalesConfig = {
+    x: {
+      min: xMin,
+      max: xMax,
+      grid: { color: 'rgba(255, 255, 255, 0.04)' },
+      ticks: { display: false }
+    }
+  };
+
+  // Configure Y-axes based on present series
+  if (hasVolSeries && hasIndSeries) {
+    scalesConfig.yVol = {
+      position: 'right',
+      grid: { color: 'rgba(255, 255, 255, 0.05)' },
+      ticks: {
+        color: '#94A3B8',
+        font: { family: 'JetBrains Mono', size: 9.5 },
+        callback: (v) => (v >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : (v >= 1e6 ? `${(v / 1e6).toFixed(0)}M` : `${(v / 1e3).toFixed(0)}K`))
+      }
+    };
+    scalesConfig.y = {
+      position: 'left',
+      min: yMin,
+      max: yMax,
+      grid: { drawOnChartArea: false },
+      ticks: {
+        color: '#38bdf8',
+        font: { family: 'JetBrains Mono', size: 9.5 },
+        callback: (v) => (v <= 1.0 && v >= 0 ? `${(v * 100).toFixed(0)}%` : v.toFixed(2))
+      }
+    };
+  } else if (hasVolSeries) {
+    scalesConfig.yVol = {
+      position: 'right',
+      grid: { color: 'rgba(255, 255, 255, 0.05)' },
+      ticks: {
+        color: '#94A3B8',
+        font: { family: 'JetBrains Mono', size: 9.5 },
+        callback: (v) => (v >= 1e9 ? `$${(v / 1e9).toFixed(1)}B` : (v >= 1e6 ? `$${(v / 1e6).toFixed(0)}M` : `$${(v / 1e3).toFixed(0)}K`))
+      }
+    };
+  } else {
+    scalesConfig.y = {
+      position: 'right',
+      min: yMin,
+      max: yMax,
+      grid: { color: 'rgba(255, 255, 255, 0.05)' },
+      ticks: {
+        color: '#94A3B8',
+        font: { family: 'JetBrains Mono', size: 9.5 },
+        callback: (v) => (v <= 1.0 && v >= 0 ? `${(v * 100).toFixed(0)}%` : (typeof v === 'number' ? v.toFixed(2) : v))
+      }
+    };
+  }
+
   const ctx = canvas.getContext('2d');
   studioOscChartInstance = new Chart(ctx, {
+    type: 'line',
     data: {
       labels: dates,
       datasets: datasets,
@@ -1185,24 +1490,25 @@ function renderStudioOscChart(data, oscType = 'rsi') {
           borderColor: 'rgba(255, 255, 255, 0.15)',
           borderWidth: 1,
           padding: 8,
-        }
-      },
-      scales: {
-        x: {
-          grid: { color: 'rgba(255, 255, 255, 0.04)' },
-          ticks: { display: false }
-        },
-        y: {
-          position: 'right',
-          min: yMin,
-          max: yMax,
-          grid: { color: 'rgba(255, 255, 255, 0.05)' },
-          ticks: {
-            color: '#94A3B8',
-            font: { family: 'JetBrains Mono', size: 9.5 }
+          callbacks: {
+            label: function(ctx) {
+              const val = ctx.parsed.y;
+              if (val === null || val === undefined) return null;
+              if (ctx.dataset.yAxisID === 'yVol') {
+                const formatted = val >= 1e9 ? `$${(val / 1e9).toFixed(3)}B` : (val >= 1e6 ? `$${(val / 1e6).toFixed(2)}M` : `$${Number(val).toLocaleString('en-US')}`);
+                return `${ctx.dataset.label}: ${formatted}`;
+              }
+              if (ctx.dataset.isIndicator && ctx.dataset.isNormalizedScale) {
+                const rawVal = ctx.dataset.rawData ? ctx.dataset.rawData[ctx.dataIndex] : null;
+                const rawStr = (rawVal !== null && rawVal !== undefined) ? Number(rawVal).toFixed(4) : val.toFixed(4);
+                return `${ctx.dataset.label}: ${(val * 100).toFixed(1)}% (raw: ${rawStr})`;
+              }
+              return `${ctx.dataset.label}: ${typeof val === 'number' ? val.toFixed(2) : val}`;
+            }
           }
         }
-      }
+      },
+      scales: scalesConfig
     }
   });
   window.studioOscChartInstance = studioOscChartInstance;

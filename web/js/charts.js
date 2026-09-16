@@ -989,6 +989,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
         }
       }
     }
+  });
   window.studioMainChartInstance = studioMainChartInstance;
   if (window.DrawingEngine && typeof window.DrawingEngine.resize === 'function') {
     setTimeout(() => {

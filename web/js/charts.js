@@ -530,6 +530,50 @@ function updateChartsTheme(themeId) {
 let studioMainChartInstance = null;
 let studioOscChartInstance = null;
 
+function calculateEMA(prices, period) {
+  if (!prices || prices.length === 0) return [];
+  const k = 2 / (period + 1);
+  const ema = new Array(prices.length).fill(null);
+  let prevEma = null;
+
+  for (let i = 0; i < prices.length; i++) {
+    const p = prices[i];
+    if (p === null || p === undefined || isNaN(p)) {
+      ema[i] = prevEma;
+      continue;
+    }
+    if (prevEma === null) {
+      prevEma = p;
+    } else {
+      prevEma = p * k + prevEma * (1 - k);
+    }
+    ema[i] = prevEma;
+  }
+  return ema;
+}
+
+function calculateSMA(prices, period) {
+  if (!prices || prices.length === 0) return [];
+  const sma = new Array(prices.length).fill(null);
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i < prices.length; i++) {
+    const p = prices[i];
+    if (p !== null && p !== undefined && !isNaN(p)) {
+      sum += p;
+      count++;
+      if (count > period) {
+        sum -= prices[i - period];
+        count = period;
+      }
+      sma[i] = sum / count;
+    } else {
+      sma[i] = null;
+    }
+  }
+  return sma;
+}
+
 function renderStudioMainChart(data, layerConfig = {}) {
   const canvas = document.getElementById('studioMainChart');
   if (!canvas || !data || !data.ohlcv) return;
@@ -687,51 +731,67 @@ function renderStudioMainChart(data, layerConfig = {}) {
 
     // A. Bollinger Bands overlay
     if (key === 'bb21') {
-      const bbUp = isNorm ? ind.bb_upper_21_norm : ind.bb_upper_21;
-      const bbLow = isNorm ? ind.bb_lower_21_norm : ind.bb_lower_21;
       const bbColor = indObj.color || 'rgba(0, 230, 118, 0.45)';
-      if (bbUp && bbLow) {
-        datasets.push({
-          label: 'BB Upper (21, 2)',
-          indicatorId: 'bb21',
-          data: padHist(bbUp),
-          borderColor: bbColor,
-          borderWidth: 1.2,
-          borderDash: [4, 4],
-          pointRadius: 0,
-          fill: '+1',
-          backgroundColor: 'rgba(0, 230, 118, 0.04)',
-          tension: 0.2,
-          order: 15,
-        });
-        datasets.push({
-          label: 'BB Lower (21, 2)',
-          indicatorId: 'bb21',
-          data: padHist(bbLow),
-          borderColor: bbColor,
-          borderWidth: 1.2,
-          borderDash: [4, 4],
-          pointRadius: 0,
-          fill: false,
-          tension: 0.2,
-          order: 16,
-        });
+      const bbSma = calculateSMA(histClose, 21);
+      const bbUp = new Array(totalLen).fill(null);
+      const bbLow = new Array(totalLen).fill(null);
+      for (let i = 0; i < nHist; i++) {
+        if (bbSma[i] === null) continue;
+        const start = Math.max(0, i - 20);
+        const slice = histClose.slice(start, i + 1).filter(v => v !== null && !isNaN(v));
+        if (!slice.length) continue;
+        const mean = bbSma[i];
+        const variance = slice.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / slice.length;
+        const std = Math.sqrt(variance);
+        bbUp[i] = mean + 2.0 * std;
+        bbLow[i] = mean - 2.0 * std;
       }
+      datasets.push({
+        label: 'BB Upper (21, 2)',
+        indicatorId: 'bb21',
+        data: bbUp,
+        borderColor: bbColor,
+        borderWidth: 1.2,
+        borderDash: [4, 4],
+        pointRadius: 0,
+        fill: '+1',
+        backgroundColor: 'rgba(0, 230, 118, 0.04)',
+        tension: 0.2,
+        order: 15,
+      });
+      datasets.push({
+        label: 'BB Lower (21, 2)',
+        indicatorId: 'bb21',
+        data: bbLow,
+        borderColor: bbColor,
+        borderWidth: 1.2,
+        borderDash: [4, 4],
+        pointRadius: 0,
+        fill: false,
+        tension: 0.2,
+        order: 16,
+      });
       return;
     }
 
-    // B. Price-scale Moving Averages (EMA 21/55/89/233, SMA 89)
-    if (key === 'ema21' || key === 'ema55' || key === 'ema89' || key === 'ema233' || key === 'sma89') {
-      const rawArr = ind[key] || ind[`${key}_norm`];
-      const normArr = ind[`${key}_norm`];
-      const plotArr = isNorm ? (normArr || (rawArr ? rawArr.map(v => v !== null ? v / maxPrice : null) : null)) : rawArr;
+    // B. Price-scale Moving Averages (EMA 21/55/89/233, SMA 21/89)
+    // Compute directly from actual price data to guarantee mathematical precision and eliminate any outlier scale blowups
+    if (key === 'ema21' || key === 'ema55' || key === 'ema89' || key === 'ema233' || key === 'sma89' || key === 'sma21') {
+      let plotArr = null;
+      if (key === 'ema21') plotArr = calculateEMA(histClose, 21);
+      else if (key === 'ema55') plotArr = calculateEMA(histClose, 55);
+      else if (key === 'ema89') plotArr = calculateEMA(histClose, 89);
+      else if (key === 'ema233') plotArr = calculateEMA(histClose, 233);
+      else if (key === 'sma21') plotArr = calculateSMA(histClose, 21);
+      else if (key === 'sma89') plotArr = calculateSMA(histClose, 89);
+
       if (plotArr) {
         datasets.push({
           label: indObj.name || key.toUpperCase(),
           indicatorId: key,
           data: padHist(plotArr),
-          borderColor: indObj.color || '#00e5ff',
-          borderWidth: 1.6,
+          borderColor: indObj.color || '#fbbf24',
+          borderWidth: 1.8,
           pointRadius: 0,
           fill: false,
           tension: 0.15,

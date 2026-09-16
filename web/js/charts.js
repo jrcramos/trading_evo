@@ -637,11 +637,26 @@ function renderStudioMainChart(data, layerConfig = {}) {
 
   const totalLen = allLabels.length;
 
-  // Helper to pad array for historical portion
+  // Helper to pad array for historical portion with strict temporal alignment
   const padHist = (arr) => {
     const res = new Array(totalLen).fill(null);
-    for (let i = 0; i < nHist; i++) {
-      res[i] = (arr && arr[i] !== undefined && arr[i] !== null) ? arr[i] : null;
+    if (!arr || !Array.isArray(arr) || arr.length === 0) return res;
+    if (arr.length === nHist) {
+      for (let i = 0; i < nHist; i++) {
+        res[i] = (arr[i] !== undefined && arr[i] !== null && !isNaN(arr[i])) ? arr[i] : null;
+      }
+    } else if (arr.length < nHist) {
+      // Right-align so the most recent data points match the latest price bars
+      const offset = nHist - arr.length;
+      for (let i = 0; i < arr.length; i++) {
+        res[offset + i] = (arr[i] !== undefined && arr[i] !== null && !isNaN(arr[i])) ? arr[i] : null;
+      }
+    } else {
+      // arr.length > nHist: take the most recent nHist items
+      const offset = arr.length - nHist;
+      for (let i = 0; i < nHist; i++) {
+        res[i] = (arr[offset + i] !== undefined && arr[offset + i] !== null && !isNaN(arr[offset + i])) ? arr[offset + i] : null;
+      }
     }
     return res;
   };
@@ -1290,6 +1305,14 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
           const rangeV = maxV - minV;
           mappedData = rangeV > 1e-7 ? series.map(v => (v !== null && v !== undefined) ? (v - minV) / rangeV : null) : series.map(() => 0.5);
         }
+      }
+
+      // Ensure length matches dates.length exactly for 1:1 timeline synchronization
+      if (mappedData.length < dates.length) {
+        const pad = new Array(dates.length - mappedData.length).fill(null);
+        mappedData = pad.concat(mappedData);
+      } else if (mappedData.length > dates.length) {
+        mappedData = mappedData.slice(-dates.length);
       }
 
       datasets.push({

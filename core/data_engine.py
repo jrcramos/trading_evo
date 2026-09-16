@@ -505,24 +505,65 @@ class DataEngine:
             vals = s.iloc[idx_slice].values
             return [None if np.isnan(v) else round(float(v) / max_price, 5) for v in vals]
 
-        # Extract and slice make_inputs indicators
+        # Extract and date-align make_inputs indicators
         ind_dict = {}
         n_sub = len(sub_df)
+        sub_dates = [d.strftime("%Y-%m-%d") for d in sub_df.index]
+
         if make_inputs_dataset and "indicators" in make_inputs_dataset:
             raw_inds = make_inputs_dataset["indicators"]
+            json_dates = make_inputs_dataset.get("dates", [])
+            date_to_idx = {d: i for i, d in enumerate(json_dates)}
+
             for k, arr in raw_inds.items():
                 if isinstance(arr, list):
-                    sliced = arr[-n_sub:]
+                    aligned = [None] * n_sub
+                    last_val = None
+                    for i, dt in enumerate(sub_dates):
+                        if dt in date_to_idx:
+                            j = date_to_idx[dt]
+                            v = arr[j] if j < len(arr) else None
+                            if v is not None:
+                                last_val = v
+                            aligned[i] = v
+                        elif last_val is not None and i > 0 and (json_dates and dt > json_dates[-1]):
+                            aligned[i] = last_val
+                        else:
+                            aligned[i] = None
+
                     # If it's a normalized price-scale indicator, scale by current horizon max_price
                     if k.endswith("_norm"):
                         base_key = k[:-5]
                         if base_key in raw_inds:
-                            base_sliced = raw_inds[base_key][-n_sub:]
-                            ind_dict[k] = [None if v is None else round(v / max_price, 5) for v in base_sliced]
+                            base_arr = raw_inds[base_key]
+                            base_aligned = [None] * n_sub
+                            b_last = None
+                            for i, dt in enumerate(sub_dates):
+                                if dt in date_to_idx:
+                                    j = date_to_idx[dt]
+                                    v = base_arr[j] if j < len(base_arr) else None
+                                    if v is not None:
+                                        b_last = v
+                                    base_aligned[i] = round(v / max_price, 5) if v is not None else None
+                                elif b_last is not None and i > 0 and (json_dates and dt > json_dates[-1]):
+                                    base_aligned[i] = round(b_last / max_price, 5)
+                                else:
+                                    base_aligned[i] = None
+                            ind_dict[k] = base_aligned
                         else:
-                            ind_dict[k] = sliced
+                            ind_dict[k] = aligned
                     else:
-                        ind_dict[k] = sliced
+                        ind_dict[k] = aligned
+
+        # Native full-history rolling drawdowns (100% full coverage across ALL bars with zero phase shift)
+        if not df.empty and "Close" in df.columns:
+            full_close = df["Close"]
+            for w in [13, 34, 55, 89, 144, 233, 377]:
+                roll_max = full_close.rolling(w, min_periods=1).max()
+                dd_w = ((full_close - roll_max) / (roll_max + 1e-10)).iloc[-n_sub:].values
+                dd_list = [round(float(v), 5) for v in dd_w]
+                ind_dict[f"Drawdown_{w}"] = dd_list
+                ind_dict[f"drawdown_{w}"] = dd_list
 
         # Load latest forward signal & analogs
         from core.pipeline import get_pipeline

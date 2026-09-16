@@ -991,10 +991,15 @@ function renderStudioMainChart(data, layerConfig = {}) {
     }
   });
   window.studioMainChartInstance = studioMainChartInstance;
-  if (window.DrawingEngine && typeof window.DrawingEngine.resize === 'function') {
-    setTimeout(() => {
-      window.DrawingEngine.resize();
-    }, 50);
+  if (window.DrawingEngine) {
+    if (typeof window.DrawingEngine.updateResetZoomButton === 'function') {
+      window.DrawingEngine.updateResetZoomButton(false);
+    }
+    if (typeof window.DrawingEngine.resize === 'function') {
+      setTimeout(() => {
+        window.DrawingEngine.resize();
+      }, 50);
+    }
   }
 }
 
@@ -1200,6 +1205,7 @@ function renderStudioOscChart(data, oscType = 'rsi') {
       }
     }
   });
+  window.studioOscChartInstance = studioOscChartInstance;
 }
 
 

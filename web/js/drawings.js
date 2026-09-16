@@ -97,6 +97,13 @@
       this.tempHoverPoint = null; // live preview point
       this.mousePixel = { x: -1, y: -1 };
 
+      // Pan & Zoom interaction state
+      this.isPanning = false;
+      this.panStartPt = null;
+      this.panStartMin = 0;
+      this.panStartMax = 0;
+      this.mouseInside = false;
+
       this._boundResize = this.resize.bind(this);
     }
 
@@ -286,6 +293,15 @@
       if (btnTrash) {
         btnTrash.addEventListener('click', () => {
           this.clearDrawings();
+        });
+      }
+
+      // 10. Reset Zoom / Pan button
+      const btnZoomReset = document.getElementById('studio-zoom-reset-btn');
+      if (btnZoomReset) {
+        btnZoomReset.addEventListener('click', () => {
+          this.applyZoomPan(null, null);
+          if (window.showToast) window.showToast('Reset chart view (100%)', 'info');
         });
       }
     }
@@ -523,6 +539,30 @@
       this.canvas.addEventListener('pointermove', (e) => this.onPointerMove(e));
       window.addEventListener('pointerup', (e) => this.onPointerUp(e));
 
+      // Interactive Mouse Wheel (Zoom in/out anchored to cursor, or Shift+Wheel for Pan)
+      this.canvas.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
+
+      // Double-click to reset zoom to 100% full view
+      this.canvas.addEventListener('dblclick', () => {
+        this.applyZoomPan(null, null);
+        if (window.showToast) window.showToast('Reset chart view (100%)', 'info');
+      });
+
+      this.canvas.addEventListener('mouseenter', () => {
+        this.mouseInside = true;
+      });
+
+      this.canvas.addEventListener('mouseleave', () => {
+        this.mouseInside = false;
+        if (this.isPanning) {
+          this.isPanning = false;
+        }
+        if (window.StudioState?.data && typeof window.updateStudioReadouts === 'function') {
+          window.updateStudioReadouts(window.StudioState.data);
+        }
+        this.redraw();
+      });
+
       // Right click to cancel in-progress drawing
       this.canvas.addEventListener('contextmenu', (e) => {
         if (this.creationPoints.length > 0) {
@@ -541,6 +581,7 @@
     }
 
     onPointerDown(e) {
+      if (e.button !== 0) return; // Only handle primary left-click
       const pt = this.getRelativePointer(e);
       this.mousePixel = pt;
 
@@ -555,23 +596,38 @@
           if (handleIdx !== -1) {
             this.activeHandleIndex = handleIdx;
             this.isDraggingHandle = true;
-            this.canvas.setPointerCapture(e.pointerId);
+            try { this.canvas.setPointerCapture(e.pointerId); } catch (err) {}
             return;
           }
         }
       }
 
-      // 2. If in Cursor Mode -> Hit-test drawings for selection
+      // 2. If in Cursor Mode -> Hit-test drawings for selection, or start PANNING
       if (this.activeTool === 'cursor') {
         const hit = this.hitTestDrawings(pt, chart);
         if (hit) {
           this.selectedDrawingId = hit.id;
           this.showContextBar(hit, pt);
+          this.redraw();
+          return;
         } else {
           this.selectedDrawingId = null;
           this.hideContextBar();
         }
-        this.redraw();
+
+        // Start Panning
+        const total = chart.data.labels ? chart.data.labels.length : 0;
+        if (total > 0) {
+          this.isPanning = true;
+          this.panStartPt = pt;
+          this.panStartMin = (chart.options.scales.x.min !== undefined && chart.options.scales.x.min !== null) 
+            ? chart.options.scales.x.min : 0;
+          this.panStartMax = (chart.options.scales.x.max !== undefined && chart.options.scales.x.max !== null) 
+            ? chart.options.scales.x.max : (total - 1);
+          try { this.canvas.setPointerCapture(e.pointerId); } catch (err) {}
+          this.canvas.style.cursor = 'grabbing';
+          this.redraw();
+        }
         return;
       }
 
@@ -634,6 +690,34 @@
         }
       }
 
+      // Handle Panning the chart horizontally
+      if (this.isPanning) {
+        const chartArea = chart.chartArea;
+        if (chartArea && chartArea.width > 0) {
+          const dx = pt.x - this.panStartPt.x;
+          const totalBars = chart.data.labels ? chart.data.labels.length : 1;
+          const windowSize = Math.max(5, this.panStartMax - this.panStartMin);
+          const pixelsPerBar = chartArea.width / windowSize;
+          const barsShift = Math.round(dx / pixelsPerBar);
+
+          let newMin = this.panStartMin - barsShift;
+          let newMax = this.panStartMax - barsShift;
+
+          // Clamp
+          if (newMin < 0) {
+            newMin = 0;
+            newMax = newMin + windowSize;
+          }
+          if (newMax > totalBars - 1) {
+            newMax = totalBars - 1;
+            newMin = Math.max(0, newMax - windowSize);
+          }
+
+          this.applyZoomPan(newMin, newMax);
+        }
+        return;
+      }
+
       // Active Tool drawing preview
       if (this.activeTool !== 'cursor' && this.creationPoints.length > 0) {
         this.tempHoverPoint = this.pixelToData(pt.x, pt.y, chart);
@@ -641,20 +725,25 @@
         return;
       }
 
-      // Cursor hover feedback
+      // Cursor hover feedback & dynamic crosshair / OHLC update
       if (this.activeTool === 'cursor') {
         if (this.selectedDrawingId) {
           const selDrawing = this.drawings.find(d => d.id === this.selectedDrawingId);
           if (selDrawing && this.hitTestHandles(selDrawing, pt, chart) !== -1) {
             this.canvas.style.cursor = 'grab';
+            this.redraw();
             return;
           }
         }
         if (this.hitTestDrawings(pt, chart)) {
           this.canvas.style.cursor = 'pointer';
         } else {
-          this.canvas.style.cursor = 'default';
+          this.canvas.style.cursor = 'grab';
         }
+
+        // Live hover updates
+        this.updateHoverOhlc(pt, chart);
+        this.redraw();
       }
     }
 
@@ -666,6 +755,223 @@
         this.saveDrawings(this.currentAsset);
         this.redraw();
       }
+      if (this.isPanning) {
+        this.isPanning = false;
+        try { this.canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+        this.canvas.style.cursor = (this.activeTool === 'cursor') ? 'grab' : 'crosshair';
+        this.redraw();
+      }
+    }
+
+    onWheel(e) {
+      e.preventDefault();
+      const chart = this.getChart();
+      if (!chart || !chart.chartArea || !chart.scales || !chart.scales.x) return;
+
+      const pt = this.getRelativePointer(e);
+      const chartArea = chart.chartArea;
+      if (pt.x < chartArea.left || pt.x > chartArea.right) return;
+
+      const totalBars = chart.data.labels ? chart.data.labels.length : 0;
+      if (totalBars <= 6) return;
+
+      const currentMin = (chart.options.scales.x.min !== undefined && chart.options.scales.x.min !== null) 
+        ? chart.options.scales.x.min : 0;
+      const currentMax = (chart.options.scales.x.max !== undefined && chart.options.scales.x.max !== null) 
+        ? chart.options.scales.x.max : (totalBars - 1);
+      const currentWindow = Math.max(5, currentMax - currentMin);
+
+      // If Shift key held, or deltaX is dominant: PAN horizontally
+      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+        const delta = Math.sign(e.deltaX || e.deltaY);
+        const shiftBars = Math.max(1, Math.round(currentWindow * 0.08)) * delta;
+        let newMin = currentMin + shiftBars;
+        let newMax = currentMax + shiftBars;
+        if (newMin < 0) {
+          newMin = 0;
+          newMax = newMin + currentWindow;
+        }
+        if (newMax > totalBars - 1) {
+          newMax = totalBars - 1;
+          newMin = Math.max(0, newMax - currentWindow);
+        }
+        this.applyZoomPan(newMin, newMax);
+        return;
+      }
+
+      // Normal wheel: ZOOM
+      const mouseRatio = Math.max(0, Math.min(1, (pt.x - chartArea.left) / chartArea.width));
+      const zoomFactor = e.deltaY < 0 ? 0.82 : 1.22;
+      let newWindow = Math.round(currentWindow * zoomFactor);
+      newWindow = Math.max(6, Math.min(totalBars, newWindow));
+
+      if (newWindow >= totalBars) {
+        this.applyZoomPan(null, null);
+        return;
+      }
+
+      const focusBar = currentMin + (currentWindow * mouseRatio);
+      let newMin = Math.round(focusBar - (newWindow * mouseRatio));
+      let newMax = newMin + newWindow;
+
+      if (newMin < 0) {
+        newMin = 0;
+        newMax = Math.min(totalBars - 1, newMin + newWindow);
+      }
+      if (newMax >= totalBars) {
+        newMax = totalBars - 1;
+        newMin = Math.max(0, newMax - newWindow);
+      }
+
+      this.applyZoomPan(newMin, newMax);
+    }
+
+    applyZoomPan(min, max) {
+      const chart = this.getChart();
+      if (!chart || !chart.options || !chart.options.scales || !chart.options.scales.x) return;
+
+      if (min === null || max === null) {
+        delete chart.options.scales.x.min;
+        delete chart.options.scales.x.max;
+      } else {
+        chart.options.scales.x.min = min;
+        chart.options.scales.x.max = max;
+      }
+      chart.update('none');
+
+      // Synchronize oscillator subplot (RSI / MACD / Volume)
+      const oscChart = window.studioOscChartInstance;
+      if (oscChart && oscChart.options && oscChart.options.scales && oscChart.options.scales.x) {
+        if (min === null || max === null) {
+          delete oscChart.options.scales.x.min;
+          delete oscChart.options.scales.x.max;
+        } else {
+          oscChart.options.scales.x.min = min;
+          oscChart.options.scales.x.max = max;
+        }
+        oscChart.update('none');
+      }
+
+      // Update Reset Zoom button visibility
+      this.updateResetZoomButton(min !== null && max !== null);
+
+      this.redraw();
+    }
+
+    updateResetZoomButton(isZoomed) {
+      const btn = document.getElementById('studio-zoom-reset-btn');
+      if (btn) {
+        btn.classList.toggle('visible', !!isZoomed);
+      }
+    }
+
+    updateHoverOhlc(pt, chart) {
+      if (!chart || !chart.scales || !chart.scales.x) return;
+      const chartArea = chart.chartArea;
+      if (!chartArea || pt.x < chartArea.left || pt.x > chartArea.right || pt.y < chartArea.top || pt.y > chartArea.bottom) return;
+
+      const idx = Math.round(chart.scales.x.getValueForPixel(pt.x));
+      const data = window.StudioState?.data;
+      if (!data) return;
+
+      const ohlcv = data.ohlcv;
+      const totalHist = data.dates ? data.dates.length : (ohlcv?.close?.length || 0);
+
+      if (ohlcv && idx >= 0 && idx < totalHist) {
+        const o = ohlcv.open?.[idx];
+        const h = ohlcv.high?.[idx];
+        const l = ohlcv.low?.[idx];
+        const c = ohlcv.close?.[idx];
+        const v = ohlcv.volume?.[idx] || 0;
+
+        const oEl = document.getElementById('studio-o');
+        const hEl = document.getElementById('studio-h');
+        const lEl = document.getElementById('studio-l');
+        const cEl = document.getElementById('studio-c');
+        const vEl = document.getElementById('studio-v');
+
+        if (o !== undefined && oEl) oEl.textContent = `$${Number(o).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        if (h !== undefined && hEl) hEl.textContent = `$${Number(h).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        if (l !== undefined && lEl) lEl.textContent = `$${Number(l).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        if (c !== undefined && cEl) cEl.textContent = `$${Number(c).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        if (vEl) vEl.textContent = v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : `$${(v / 1e3).toFixed(1)}K`;
+      }
+    }
+
+    drawCrosshair(ctx, chartArea, pt, chart) {
+      if (!chart || !chart.scales || !chart.scales.x || !chart.scales.y) return;
+
+      const px = Math.max(chartArea.left, Math.min(chartArea.right, pt.x));
+      const py = Math.max(chartArea.top, Math.min(chartArea.bottom, pt.y));
+
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+
+      // Vertical crosshair line
+      ctx.beginPath();
+      ctx.moveTo(px, chartArea.top);
+      ctx.lineTo(px, chartArea.bottom);
+      ctx.stroke();
+
+      // Horizontal crosshair line
+      ctx.beginPath();
+      ctx.moveTo(chartArea.left, py);
+      ctx.lineTo(chartArea.right, py);
+      ctx.stroke();
+
+      // Price badge on the right Y-axis
+      const priceVal = chart.scales.y.getValueForPixel(py);
+      if (priceVal !== undefined && !isNaN(priceVal)) {
+        const isNorm = window.StudioState?.displayMode === 'norm';
+        const priceText = isNorm ? priceVal.toFixed(3) : `$${Number(priceVal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        ctx.font = '600 10px "JetBrains Mono", monospace';
+        const textW = ctx.measureText(priceText).width;
+        const badgeW = textW + 12;
+        const badgeH = 18;
+        const badgeX = chartArea.right + 2;
+        const badgeY = py - badgeH / 2;
+
+        ctx.fillStyle = '#1E293B';
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([]);
+        ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+        ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
+
+        ctx.fillStyle = '#38BDF8';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(priceText, badgeX + 6, py);
+      }
+
+      // Date badge on bottom X-axis
+      const barIdx = Math.round(chart.scales.x.getValueForPixel(px));
+      const labels = chart.data?.labels || [];
+      const dateText = labels[barIdx];
+      if (dateText) {
+        ctx.font = '600 10px "JetBrains Mono", monospace';
+        const textW = ctx.measureText(dateText).width;
+        const badgeW = textW + 12;
+        const badgeH = 18;
+        const badgeX = px - badgeW / 2;
+        const badgeY = chartArea.bottom + 2;
+
+        ctx.fillStyle = '#1E293B';
+        ctx.strokeStyle = '#64748B';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([]);
+        ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+        ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
+
+        ctx.fillStyle = '#E2E8F0';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(dateText, px, badgeY + badgeH / 2);
+      }
+
+      ctx.restore();
     }
 
     hitTestHandles(drawing, pt, chart) {
@@ -792,6 +1098,13 @@
           isPreview: true
         };
         this.renderSingleDrawing(previewDrawing, chart, chartArea, false);
+      }
+
+      // 3. TradingView Dynamic Crosshair
+      if (this.activeTool === 'cursor' && this.mouseInside && this.mousePixel && 
+          this.mousePixel.x >= chartArea.left && this.mousePixel.x <= chartArea.right && 
+          this.mousePixel.y >= chartArea.top && this.mousePixel.y <= chartArea.bottom) {
+        this.drawCrosshair(this.ctx, chartArea, this.mousePixel, chart);
       }
     }
 

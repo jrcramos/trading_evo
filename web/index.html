@@ -742,6 +742,11 @@
                     <canvas id="studioMainChart"></canvas>
                     <canvas id="studioDrawingCanvas"></canvas>
 
+                    <!-- Floating Reset Zoom Button -->
+                    <button type="button" class="studio-zoom-reset-btn" id="studio-zoom-reset-btn" title="Reset Zoom / Pan (Double-Click Chart)">
+                      <span>↺ Reset View</span>
+                    </button>
+
                     <!-- Floating Mini-Context Toolbar for Selected Drawing -->
                     <div class="studio-drawing-context-bar" id="studio-drawing-context-bar" style="display: none;">
                       <span class="ctx-tool-name">Fib retracement</span>
@@ -1864,8 +1869,8 @@ for analog in data.get('analogs', [])[:3]:
   </div>
 
   <!-- Scripts -->
-  <script src="/static/js/charts.js?v=32"></script>
-  <script src="/static/js/drawings.js?v=32"></script>
-  <script src="/static/js/app.js?v=32"></script>
+  <script src="/static/js/charts.js?v=33"></script>
+  <script src="/static/js/drawings.js?v=33"></script>
+  <script src="/static/js/app.js?v=33"></script>
 </body>
 </html>

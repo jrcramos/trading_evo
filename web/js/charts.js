@@ -1068,6 +1068,14 @@ function renderStudioMainChart(data, layerConfig = {}) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      layout: {
+        padding: {
+          top: 14,
+          bottom: 6,
+          left: 4,
+          right: 4
+        }
+      },
       interaction: {
         mode: 'index',
         intersect: false,
@@ -1142,13 +1150,20 @@ function renderStudioMainChart(data, layerConfig = {}) {
         },
         y: {
           position: 'right',
-          min: isNorm ? 0 : undefined,
-          max: isNorm ? 1.05 : undefined,
+          min: isNorm ? -0.04 : undefined,
+          max: isNorm ? 1.08 : undefined,
+          grace: isNorm ? undefined : '3%',
           grid: { color: 'rgba(255, 255, 255, 0.05)' },
           ticks: {
             color: '#94A3B8',
             font: { family: 'JetBrains Mono', size: 10.5 },
-            callback: (v) => (isNorm ? v.toFixed(2) : `$${v.toLocaleString('en-US')}`),
+            callback: (v) => {
+              if (isNorm) {
+                if (v < 0 || v > 1.01) return '';
+                return v.toFixed(2);
+              }
+              return `$${v.toLocaleString('en-US')}`;
+            },
           },
           title: {
             display: isNorm,
@@ -1161,8 +1176,8 @@ function renderStudioMainChart(data, layerConfig = {}) {
           type: 'linear',
           position: 'left',
           display: hasNormIndicators,
-          min: (layerConfig.indicatorScaleMode === 'raw') ? undefined : 0,
-          max: (layerConfig.indicatorScaleMode === 'raw') ? undefined : 1.0,
+          min: (layerConfig.indicatorScaleMode === 'raw') ? undefined : -0.05,
+          max: (layerConfig.indicatorScaleMode === 'raw') ? undefined : 1.08,
           grid: {
             drawOnChartArea: false,
             color: 'rgba(56, 189, 248, 0.08)',
@@ -1170,7 +1185,12 @@ function renderStudioMainChart(data, layerConfig = {}) {
           ticks: {
             color: '#38bdf8',
             font: { family: 'JetBrains Mono', size: 10 },
-            callback: (v) => ((layerConfig.indicatorScaleMode === 'raw') ? v.toFixed(2) : `${(v * 100).toFixed(0)}%`),
+            stepSize: 0.2,
+            callback: (v) => {
+              if (layerConfig.indicatorScaleMode === 'raw') return v.toFixed(2);
+              if (v < -0.01 || v > 1.01) return '';
+              return `${Math.round(v * 100)}%`;
+            },
           },
           title: {
             display: hasNormIndicators,
@@ -1304,6 +1324,10 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
           const maxV = Math.max(...validVals);
           const rangeV = maxV - minV;
           mappedData = rangeV > 1e-7 ? series.map(v => (v !== null && v !== undefined) ? (v - minV) / rangeV : null) : series.map(() => 0.5);
+          if (layerConfig.indicatorScaleMode !== 'raw') {
+            yMin = -0.05;
+            yMax = 1.08;
+          }
         }
       }
 
@@ -1514,7 +1538,13 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
       ticks: {
         color: '#38bdf8',
         font: { family: 'JetBrains Mono', size: 9.5 },
-        callback: (v) => (v <= 1.0 && v >= 0 ? `${(v * 100).toFixed(0)}%` : v.toFixed(2))
+        callback: (v) => {
+          if (v <= 1.05 && v >= -0.05) {
+            if (v < -0.01 || v > 1.01) return '';
+            return `${Math.round(v * 100)}%`;
+          }
+          return (typeof v === 'number' ? v.toFixed(2) : v);
+        }
       }
     };
   } else if (hasVolSeries) {
@@ -1536,7 +1566,13 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
       ticks: {
         color: '#94A3B8',
         font: { family: 'JetBrains Mono', size: 9.5 },
-        callback: (v) => (v <= 1.0 && v >= 0 ? `${(v * 100).toFixed(0)}%` : (typeof v === 'number' ? v.toFixed(2) : v))
+        callback: (v) => {
+          if (v <= 1.05 && v >= -0.05) {
+            if (v < -0.01 || v > 1.01) return '';
+            return `${Math.round(v * 100)}%`;
+          }
+          return (typeof v === 'number' ? v.toFixed(2) : v);
+        }
       }
     };
   }
@@ -1551,6 +1587,14 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      layout: {
+        padding: {
+          top: 10,
+          bottom: 4,
+          left: 4,
+          right: 4
+        }
+      },
       interaction: {
         mode: 'index',
         intersect: false,

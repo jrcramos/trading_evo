@@ -816,7 +816,32 @@ function renderStudioMainChart(data, layerConfig = {}) {
       return;
     }
 
-    // C. All make_inputs.m Features (over 200 indicators!)
+    // C. Pure Asset Trading Volume (Overlay on Main Chart)
+    if (key === 'asset_volume') {
+      const vol = (data.ohlcv && data.ohlcv.volume) || [];
+      const close = (data.ohlcv && data.ohlcv.close) || histClose || [];
+      const open = (data.ohlcv && data.ohlcv.open) || histOpen || close;
+      const volColors = vol.map((v, i) => (close[i] >= open[i] ? 'rgba(0, 230, 118, 0.38)' : 'rgba(255, 23, 68, 0.38)'));
+      const volBorders = vol.map((v, i) => (close[i] >= open[i] ? '#00E676' : '#FF1744'));
+
+      datasets.push({
+        type: 'bar',
+        label: `${data.asset_id || ''} Volume`,
+        indicatorId: 'asset_volume',
+        data: padHist(vol),
+        backgroundColor: volColors,
+        borderColor: volBorders,
+        borderWidth: 0,
+        barPercentage: 1.0,
+        categoryPercentage: 1.0,
+        minBarLength: 2,
+        yAxisID: 'yVolMain',
+        order: 25,
+      });
+      return;
+    }
+
+    // D. All make_inputs.m Features (over 200 indicators!)
     // Look up series in ind by exact key or lowercase or uppercase
     const series = ind[key] || ind[key.toLowerCase()] || ind[key.toUpperCase()];
     if (series && Array.isArray(series)) {
@@ -1057,6 +1082,55 @@ function renderStudioMainChart(data, layerConfig = {}) {
   // Detect whether any indicator was added to yNorm
   const hasNormIndicators = !isNorm && datasets.some(d => d.yAxisID === 'yNorm');
 
+  // Dynamic Period-Adaptive Y-Axis Scaling:
+  // Auto-fit min and max dynamically to the exact price range of the selected time period (7D, 30D, 90D, 180D, 1Y, ALL)
+  let periodMinPrice = Infinity;
+  let periodMaxPrice = -Infinity;
+
+  // 1. Candlestick wicks & bodies / Close price
+  if (isCandle && rawLow && rawLow.length) {
+    for (let i = 0; i < rawLow.length; i++) {
+      const l = isNorm ? (rawLow[i] / maxPrice) : rawLow[i];
+      const h = isNorm ? (rawHigh[i] / maxPrice) : rawHigh[i];
+      if (l !== null && !isNaN(l) && l > 0) periodMinPrice = Math.min(periodMinPrice, l);
+      if (h !== null && !isNaN(h) && h > 0) periodMaxPrice = Math.max(periodMaxPrice, h);
+    }
+  } else if (histClose && histClose.length) {
+    for (let i = 0; i < histClose.length; i++) {
+      const v = histClose[i];
+      if (v !== null && !isNaN(v) && v > 0) {
+        periodMinPrice = Math.min(periodMinPrice, v);
+        periodMaxPrice = Math.max(periodMaxPrice, v);
+      }
+    }
+  }
+
+  // 2. All active price-scale series (Forecast cones, analogs, EMAs, Bollinger Bands)
+  datasets.forEach(ds => {
+    if (ds.yAxisID === 'yNorm' || ds.yAxisID === 'yVolMain' || ds.yAxisID === 'yVol') return;
+    if (Array.isArray(ds.data)) {
+      ds.data.forEach(pt => {
+        if (pt === null || pt === undefined) return;
+        if (Array.isArray(pt)) {
+          if (pt[0] !== undefined && !isNaN(pt[0]) && pt[0] > 0) periodMinPrice = Math.min(periodMinPrice, pt[0]);
+          if (pt[1] !== undefined && !isNaN(pt[1]) && pt[1] > 0) periodMaxPrice = Math.max(periodMaxPrice, pt[1]);
+        } else if (typeof pt === 'number' && !isNaN(pt) && pt > 0) {
+          periodMinPrice = Math.min(periodMinPrice, pt);
+          periodMaxPrice = Math.max(periodMaxPrice, pt);
+        }
+      });
+    }
+  });
+
+  let yPriceMin = undefined;
+  let yPriceMax = undefined;
+  if (isFinite(periodMinPrice) && isFinite(periodMaxPrice) && periodMaxPrice > periodMinPrice) {
+    const span = periodMaxPrice - periodMinPrice;
+    const padding = span * 0.05; // 5% clean headroom and baseline margin
+    yPriceMin = isNorm ? Math.max(-0.02, periodMinPrice - padding) : Math.max(0, periodMinPrice - padding);
+    yPriceMax = periodMaxPrice + padding;
+  }
+
   const ctx = canvas.getContext('2d');
   studioMainChartInstance = new Chart(ctx, {
     type: 'line',
@@ -1150,19 +1224,19 @@ function renderStudioMainChart(data, layerConfig = {}) {
         },
         y: {
           position: 'right',
-          min: isNorm ? -0.04 : undefined,
-          max: isNorm ? 1.08 : undefined,
-          grace: isNorm ? undefined : '3%',
+          beginAtZero: false,
+          min: yPriceMin,
+          max: yPriceMax,
           grid: { color: 'rgba(255, 255, 255, 0.05)' },
           ticks: {
             color: '#94A3B8',
             font: { family: 'JetBrains Mono', size: 10.5 },
             callback: (v) => {
               if (isNorm) {
-                if (v < 0 || v > 1.01) return '';
+                if (v < 0 || v > 1.05) return '';
                 return v.toFixed(2);
               }
-              return `$${v.toLocaleString('en-US')}`;
+              return v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : `$${v.toFixed(2)}`;
             },
           },
           title: {
@@ -1176,8 +1250,8 @@ function renderStudioMainChart(data, layerConfig = {}) {
           type: 'linear',
           position: 'left',
           display: hasNormIndicators,
-          min: (layerConfig.indicatorScaleMode === 'raw') ? undefined : -0.05,
-          max: (layerConfig.indicatorScaleMode === 'raw') ? undefined : 1.08,
+          min: (layerConfig.indicatorScaleMode === 'raw') ? undefined : -0.08,
+          max: (layerConfig.indicatorScaleMode === 'raw') ? undefined : 1.28,
           grid: {
             drawOnChartArea: false,
             color: 'rgba(56, 189, 248, 0.08)',
@@ -1198,6 +1272,21 @@ function renderStudioMainChart(data, layerConfig = {}) {
             color: '#38bdf8',
             font: { size: 10, weight: '600' },
           }
+        },
+        yVolMain: {
+          position: 'left',
+          display: datasets.some(d => d.yAxisID === 'yVolMain'),
+          min: 0,
+          max: () => {
+            const vol = (data.ohlcv && data.ohlcv.volume) || [];
+            const valid = vol.filter(v => v !== null && !isNaN(v) && v > 0);
+            if (!valid.length) return 1;
+            const sorted = [...valid].sort((a, b) => a - b);
+            const p98 = sorted[Math.floor(sorted.length * 0.98)] || sorted[sorted.length - 1];
+            return p98 * 4.2;
+          },
+          grid: { display: false },
+          ticks: { display: false },
         }
       }
     }
@@ -1223,7 +1312,7 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
   if (!canvas || !data || !data.dates) return;
 
   const activeIndicators = layerConfig.activeIndicators || [];
-  const subplotInds = activeIndicators.filter(i => i && i.panel === 'subplot' && i.visible !== false);
+  const subplotInds = activeIndicators.filter(i => i && (i.panel === 'subplot' || i.panel === 'sub') && i.visible !== false);
 
   // If no oscillator selected AND no indicators routed to subplot: hide window
   if ((!oscType || oscType === 'none') && subplotInds.length === 0) {
@@ -1289,7 +1378,10 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
         data: vol,
         backgroundColor: volColors,
         borderColor: volBorders,
-        borderWidth: 1,
+        borderWidth: 0,
+        barPercentage: 1.0,
+        categoryPercentage: 1.0,
+        minBarLength: 2,
         yAxisID: 'yVol',
         order: 2,
       });
@@ -1326,7 +1418,7 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
           mappedData = rangeV > 1e-7 ? series.map(v => (v !== null && v !== undefined) ? (v - minV) / rangeV : null) : series.map(() => 0.5);
           if (layerConfig.indicatorScaleMode !== 'raw') {
             yMin = -0.05;
-            yMax = 1.08;
+            yMax = 1.18;
           }
         }
       }
@@ -1450,6 +1542,9 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
       data: vol,
       backgroundColor: 'rgba(168, 85, 247, 0.4)',
       borderWidth: 0,
+      barPercentage: 1.0,
+      categoryPercentage: 1.0,
+      minBarLength: 2,
       yAxisID: 'yVol',
       order: 2,
     });
@@ -1519,15 +1614,29 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
     }
   };
 
+  // Calculate robust p98 max for volume to prevent outliers from squashing bars
+  let volMax = undefined;
+  if (hasVolSeries) {
+    const vol = (ohlcv && ohlcv.volume) || [];
+    const valid = vol.filter(v => v !== null && !isNaN(v) && v > 0);
+    if (valid.length > 0) {
+      const sorted = [...valid].sort((a, b) => a - b);
+      const p98 = sorted[Math.floor(sorted.length * 0.98)] || sorted[sorted.length - 1];
+      volMax = p98 * 1.18;
+    }
+  }
+
   // Configure Y-axes based on present series
   if (hasVolSeries && hasIndSeries) {
     scalesConfig.yVol = {
       position: 'right',
+      min: 0,
+      max: volMax,
       grid: { color: 'rgba(255, 255, 255, 0.05)' },
       ticks: {
         color: '#94A3B8',
         font: { family: 'JetBrains Mono', size: 9.5 },
-        callback: (v) => (v >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : (v >= 1e6 ? `${(v / 1e6).toFixed(0)}M` : `${(v / 1e3).toFixed(0)}K`))
+        callback: (v) => (v >= 1e9 ? `$${(v / 1e9).toFixed(1)}B` : (v >= 1e6 ? `$${(v / 1e6).toFixed(0)}M` : `$${(v / 1e3).toFixed(0)}K`))
       }
     };
     scalesConfig.y = {
@@ -1550,6 +1659,8 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
   } else if (hasVolSeries) {
     scalesConfig.yVol = {
       position: 'right',
+      min: 0,
+      max: volMax,
       grid: { color: 'rgba(255, 255, 255, 0.05)' },
       ticks: {
         color: '#94A3B8',

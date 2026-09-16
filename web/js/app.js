@@ -3185,7 +3185,21 @@ function renderIndicatorList() {
 }
 
 function addIndicator(item, forcedPanel = null) {
-  if (StudioState.activeIndicators.some(i => i.id === item.id)) return;
+  const existing = StudioState.activeIndicators.find(i => i.id === item.id);
+  if (existing) {
+    existing.visible = true;
+    if (forcedPanel) {
+      existing.panel = forcedPanel;
+    } else if (item.defaultPanel && existing.panel !== item.defaultPanel) {
+      existing.panel = item.defaultPanel;
+    }
+    saveActiveIndicatorsToStorage();
+    renderActiveIndicatorsBar();
+    renderStudioSidebarAnalogs(StudioState.data?.forecast?.analogs || []);
+    triggerStudioReRender();
+    showToast(`Activated indicator: ${existing.name} (${existing.panel === 'subplot' ? 'Subplot' : 'Overlay'})`);
+    return;
+  }
   const userColor = getStoredIndicatorColor(item.id, item.defaultColor || '#38bdf8');
   const panel = forcedPanel || item.defaultPanel || (item.id === 'asset_volume' ? 'subplot' : 'overlay');
   StudioState.activeIndicators.push({

@@ -196,6 +196,11 @@ def _categorize_feature(feat_name: str) -> Dict[str, Any]:
         desc = f"Macroeconomic / Cross-asset transmission feature ({fn})"
         color = "#f59e0b"
 
+    default_panel = "subplot" if (
+        category in ["Momentum & Oscillators", "Volume & Order Flow", "Cycles & Entropy", "Drawdowns & Regimes"]
+        or any(k in fn_lower for k in ["natr", "atr_", "ulcer", "chop", "vol_ratio", "dom_cycle", "drawdown"])
+    ) else "overlay"
+
     return {
         "id": fn,
         "name": fn,
@@ -203,6 +208,7 @@ def _categorize_feature(feat_name: str) -> Dict[str, Any]:
         "description": desc,
         "type": ind_type,
         "defaultColor": color,
+        "defaultPanel": default_panel,
         "favorite": is_fav,
     }
 

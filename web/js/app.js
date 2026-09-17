@@ -1234,7 +1234,6 @@ function renderForecastSignal(signal) {
       const agreeText = val.agreement.includes('AGREE') ? 'Strong Consensus Confirmation' : (val.agreement.includes('SHORT') ? 'Contrarian Short Filtered (ABSTAIN)' : 'Model Divergence');
       tfmDesc.innerHTML = `OmniKNN 70% + TimesFM 30% Blended Return: <strong>${sign}${val.blended_return_pct}%</strong> | Stance: <strong>${val.agreement}</strong> (${agreeText}) | Conviction Multiplier: <strong>${val.confidence_multiplier}x</strong>`;
     }
-    const val = signal.timesfm_validation;
     const sign = val.blended_return_pct >= 0 ? '+' : '';
     const agreeIcon = val.agreement.includes('AGREE') ? '🟢' : '⚠️';
     fcTimesfmPill.textContent = `🤖 TimesFM 70/30: ${sign}${val.blended_return_pct}% ${agreeIcon} (${val.agreement})`;

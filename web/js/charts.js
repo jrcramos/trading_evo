@@ -191,6 +191,28 @@ function renderForecastChart(signal, activeOverlaysSet = null) {
     });
   }
 
+  // 7. TimesFM 3.0 Foundation AI Trajectory Overlay (non-breaking optional)
+  if (signal && signal.timesfm_forecast && Array.isArray(signal.timesfm_forecast.trajectory)) {
+    const tfmData = [entryPrice, ...signal.timesfm_forecast.trajectory];
+    const tfmRet = signal.timesfm_forecast.predicted_return_pct;
+    const sign = tfmRet >= 0 ? '+' : '';
+    datasets.push({
+      label: `TimesFM 3.0 AI (${sign}${tfmRet}%)`,
+      data: tfmData,
+      borderColor: '#C084FC',
+      borderWidth: 2.5,
+      borderDash: [6, 4],
+      backgroundColor: 'transparent',
+      pointRadius: 2,
+      pointHoverRadius: 6,
+      pointBackgroundColor: '#C084FC',
+      pointBorderColor: '#0E131F',
+      pointBorderWidth: 1.5,
+      tension: 0.25,
+      order: -1,
+    });
+  }
+
   // Chart.js configuration
   forecastChartInstance = new Chart(ctx, {
     type: 'line',

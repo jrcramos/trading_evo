@@ -414,6 +414,67 @@ class OmniKNNPipeline:
                 "volume": [round(float(x), 2) for x in tail_df["Volume"]],
             }
 
+        # TimesFM 3.0 Foundation AI Validation (purely additive & fail-safe)
+        tfm_cfg = self.settings.get("timesfm", {})
+        if tfm_cfg.get("enabled", False):
+            try:
+                from core.timesfm_engine import timesfm_engine
+                if timesfm_engine is not None and timesfm_engine.is_available():
+                    if df is None:
+                        df, _ = self.data_engine.get_asset_data(asset_id)
+                    if df is not None and "Close" in df.columns:
+                        tfm_price = timesfm_engine.forecast_prices(df["Close"].values, horizon=21)
+                        if tfm_price:
+                            signal["timesfm_forecast"] = tfm_price
+                            knn_dir = "UP" if direction_str == "LONG" else ("DOWN" if direction_str == "SHORT" else "NEUTRAL")
+                            knn_ret = ((tp_val - entry_pr) / max(entry_pr, 1e-4) * 100.0) if direction_str == "LONG" else (-sl_pct_val if direction_str == "SHORT" else 0.0)
+                            blend_res = timesfm_engine.blend_signals(
+                                omni_return_pct=knn_ret,
+                                omni_direction=knn_dir if knn_dir != "NEUTRAL" else tfm_price["predicted_direction"],
+                                omni_confidence=conf_val,
+                                tfm_forecast=tfm_price,
+                                blend_weight=float(tfm_cfg.get("blend_weight", 0.30)),
+                            )
+                            signal["timesfm_validation"] = blend_res
+
+                            # Active signal governance (70/30 Hybrid Risk Rules)
+                            if tfm_cfg.get("govern_signals", True):
+                                if blend_res.get("filter_contrarian_short") and direction_str == "SHORT":
+                                    signal["raw_matlab_direction"] = direction_str
+                                    signal["direction"] = "ABSTAIN"
+                                    signal["status"] = "NO_TRADE"
+                                    signal["status_badge"] = "ABSTAIN (TimesFM Protected)"
+                                    signal["governance_note"] = "Contrarian Short Trap Filtered: TimesFM 3.0 foundation model detected macro bullish expansion. Safely abstained."
+                                    if "ACTIONABLE ADVICE:" in signal.get("card_text", ""):
+                                        signal["card_text"] = signal["card_text"].replace("ACTIONABLE ADVICE: SHORT", "ACTIONABLE ADVICE: ABSTAIN (Protected by TimesFM)")
+                                elif direction_str == "LONG" and blend_res.get("agreement") == "CONTRARIAN_LONG_CONFLICT":
+                                    if "kelly_sizing" in signal and tfm_cfg.get("adjust_sizing_on_conflict", True):
+                                        orig_usd = signal["kelly_sizing"].get("recommended_position_usd", 0.0)
+                                        signal["kelly_sizing"]["recommended_position_usd"] = round(orig_usd * 0.70, 2)
+                                        signal["kelly_sizing"]["governance_adjustment"] = "Position size reduced 30% due to conflicting TimesFM macro signal."
+
+                            if tfm_cfg.get("use_volatility_forecast", True):
+                                tfm_vol = timesfm_engine.forecast_volatility(df, horizon=21)
+                                if tfm_vol:
+                                    signal["timesfm_volatility"] = tfm_vol
+
+                            if tfm_cfg.get("include_in_discord_card", True) and "TIMESFM 3.0 FOUNDATION AI" not in signal.get("card_text", ""):
+                                tfm_dir_tag = f"[{tfm_price['predicted_direction']}]"
+                                agree_tag = "CONFIRMATION (High Conviction)" if "AGREE" in blend_res["agreement"] else "CONTRARIAN WARNING (Reduce Risk)"
+                                vol_line = f"  Forecast 21d Volatility: {signal.get('timesfm_volatility', {}).get('predicted_avg_volatility', 'N/A')}% ({signal.get('timesfm_volatility', {}).get('regime_name', 'N/A')})\n" if 'timesfm_volatility' in signal else ""
+                                ai_block = (
+                                    "\n------------------------------------------------------------------------\n"
+                                    "  TIMESFM 3.0 FOUNDATION AI VALIDATION\n"
+                                    f"  TimesFM Forecast (21d):  {tfm_price['predicted_return_pct']:+.2f}% {tfm_dir_tag} (80% Band: {tfm_price['lower_bound_return_pct']:+.1f}% to {tfm_price['upper_bound_return_pct']:+.1f}%)\n"
+                                    f"  Foundation Alignment:    {blend_res['agreement']} — {agree_tag}\n"
+                                    f"  Blended 70/30 Return:    {blend_res['blended_return_pct']:+.2f}%\n"
+                                    f"{vol_line}"
+                                    "------------------------------------------------------------------------\n"
+                                )
+                                signal["card_text"] = signal.get("card_text", "").rstrip() + "\n" + ai_block
+            except Exception as e:
+                logger.warning(f"TimesFM signal validation notice: {e}")
+
         return signal
 
     def run_matlab_pipeline(

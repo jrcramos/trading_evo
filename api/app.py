@@ -18,6 +18,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from core.analog_engine import AnalogEngine
+try:
+    from core.timesfm_engine import timesfm_engine
+except ImportError:
+    timesfm_engine = None
 from core.data_engine import get_asset_by_id, load_assets_registry, save_assets_registry
 from core.pipeline import OmniKNNPipeline
 
@@ -933,6 +937,114 @@ def predict_latest(
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         logger.error(f"External latest predict failed for {asset_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v1/predict/{asset_id}/hybrid", tags=["External Prediction API"])
+def predict_hybrid(
+    asset_id: str,
+    lookback: int = Query(28, ge=7, le=120),
+    forecast_len: int = Query(21, ge=5, le=60),
+    n_top: int = Query(10, ge=3, le=50),
+    blend_weight: float = Query(0.30, ge=0.0, le=1.0, description="Weight given to TimesFM 3.0 (0.0 to 1.0)"),
+) -> Dict[str, Any]:
+    """
+    **Hybrid OmniKNN + Google TimesFM 3.0 Foundation Forecast.**
+    Returns causal KNN analogs, standalone TimesFM trajectory, and consensus blended signal.
+    """
+    clean_id = asset_id.strip().upper()
+    if not get_asset_by_id(clean_id):
+        raise HTTPException(status_code=404, detail=f"Asset '{clean_id}' is not registered.")
+    try:
+        prices, dates, df = analog_engine._load_price_data(clean_id)
+        latest_date = str(dates[-1])[:10]
+        result = analog_engine.predict_for_date(
+            asset_id=clean_id,
+            date_str=latest_date,
+            lookback=lookback,
+            forecast_len=forecast_len,
+            n_top=n_top,
+            include_trajectories=True,
+            include_timesfm=True,
+        )
+        # Custom blend if blend_weight != default
+        if "timesfm_forecast" in result and timesfm_engine is not None and blend_weight != 0.30:
+            result["blended_forecast"] = timesfm_engine.blend_signals(
+                omni_return_pct=result.get("predicted_median_return", 0.0),
+                omni_direction=result.get("predicted_direction", "UP"),
+                omni_confidence=75.0,
+                tfm_forecast=result["timesfm_forecast"],
+                blend_weight=blend_weight,
+            )
+        return {"success": True, **result}
+    except Exception as e:
+        logger.error(f"Hybrid prediction failed for {clean_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/timesfm/{asset_id}/forecast", tags=["TimesFM Foundation Model"])
+def get_timesfm_forecast(
+    asset_id: str,
+    horizon: int = Query(21, ge=5, le=60, description="Forecast horizon in days"),
+    lookback: int = Query(128, ge=30, le=512, description="Context history bars"),
+) -> Dict[str, Any]:
+    """
+    **Direct Google TimesFM 3.0 Foundation Price Forecast.**
+    Executes in-memory on CUDA/CPU directly using cached weights.
+    """
+    clean_id = asset_id.strip().upper()
+    if not get_asset_by_id(clean_id):
+        raise HTTPException(status_code=404, detail=f"Asset '{clean_id}' is not registered.")
+    if timesfm_engine is None or not timesfm_engine.is_available():
+        raise HTTPException(status_code=503, detail="TimesFM 3.0 is not available on this server.")
+    try:
+        prices, dates, _ = analog_engine._load_price_data(clean_id)
+        fc = timesfm_engine.forecast_prices(prices, horizon=horizon, lookback=lookback)
+        if not fc:
+            raise HTTPException(status_code=500, detail="TimesFM inference failed to produce forecast.")
+        return {
+            "success": True,
+            "asset_id": clean_id,
+            "as_of_date": str(dates[-1])[:10],
+            "timesfm_forecast": fc,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"TimesFM forecast failed for {clean_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/timesfm/{asset_id}/volatility", tags=["TimesFM Foundation Model"])
+def get_timesfm_volatility(
+    asset_id: str,
+    horizon: int = Query(21, ge=5, le=60, description="Forecast horizon in days"),
+    lookback: int = Query(90, ge=30, le=250, description="Volatility context bars"),
+) -> Dict[str, Any]:
+    """
+    **Direct Google TimesFM 3.0 Forward Volatility Forecast.**
+    Predicts 21-day annualized volatility and future volatility regime conditioned on volume.
+    """
+    clean_id = asset_id.strip().upper()
+    if not get_asset_by_id(clean_id):
+        raise HTTPException(status_code=404, detail=f"Asset '{clean_id}' is not registered.")
+    if timesfm_engine is None or not timesfm_engine.is_available():
+        raise HTTPException(status_code=503, detail="TimesFM 3.0 is not available on this server.")
+    try:
+        _, dates, df = analog_engine._load_price_data(clean_id)
+        vol_fc = timesfm_engine.forecast_volatility(df, horizon=horizon, lookback=lookback)
+        if not vol_fc:
+            raise HTTPException(status_code=500, detail="TimesFM volatility inference failed.")
+        return {
+            "success": True,
+            "asset_id": clean_id,
+            "as_of_date": str(dates[-1])[:10],
+            "volatility_forecast": vol_fc,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"TimesFM volatility failed for {clean_id}: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 

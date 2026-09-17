@@ -1223,6 +1223,29 @@ function renderForecastSignal(signal) {
   if (cardTsPill) cardTsPill.textContent = `📅 Prediction: ${sigDate}`;
 
   const fcTsPill = document.getElementById('fc-timestamp-pill');
+  const fcTimesfmPill = document.getElementById('fc-timesfm-pill');
+  const legendTimesfm = document.getElementById('legend-timesfm');
+
+  if (signal.timesfm_validation && fcTimesfmPill) {
+    const tfmDesc = document.getElementById('timesfm-status-desc');
+    const val = signal.timesfm_validation;
+    if (tfmDesc) {
+      const sign = val.blended_return_pct >= 0 ? '+' : '';
+      const agreeText = val.agreement.includes('AGREE') ? 'Strong Consensus Confirmation' : (val.agreement.includes('SHORT') ? 'Contrarian Short Filtered (ABSTAIN)' : 'Model Divergence');
+      tfmDesc.innerHTML = `OmniKNN 70% + TimesFM 30% Blended Return: <strong>${sign}${val.blended_return_pct}%</strong> | Stance: <strong>${val.agreement}</strong> (${agreeText}) | Conviction Multiplier: <strong>${val.confidence_multiplier}x</strong>`;
+    }
+    const val = signal.timesfm_validation;
+    const sign = val.blended_return_pct >= 0 ? '+' : '';
+    const agreeIcon = val.agreement.includes('AGREE') ? '🟢' : '⚠️';
+    fcTimesfmPill.textContent = `🤖 TimesFM 70/30: ${sign}${val.blended_return_pct}% ${agreeIcon} (${val.agreement})`;
+    fcTimesfmPill.style.display = 'inline-flex';
+  } else if (fcTimesfmPill) {
+    fcTimesfmPill.style.display = 'none';
+  }
+
+  if (legendTimesfm) {
+    legendTimesfm.style.display = (signal.timesfm_forecast && signal.timesfm_forecast.trajectory) ? 'inline-flex' : 'none';
+  }
   if (fcTsPill) fcTsPill.textContent = `📅 Prediction: ${sigDate} (21D Horizon)`;
 
   const metaDate = document.getElementById('meta-sig-date');

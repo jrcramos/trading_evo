@@ -28,8 +28,32 @@ import pandas as pd
 
 logger = logging.getLogger("OmniKNN-AnalogEngine")
 
+CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 MATLAB_DATA_DIR = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"
 MATLAB_DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+try:
+    from core.timesfm_engine import timesfm_engine
+except ImportError:
+    timesfm_engine = None
+
+
+def _get_timesfm_config() -> Tuple[bool, float, bool]:
+    """Reads TimesFM settings from app_settings.json safely."""
+    try:
+        p = CONFIG_DIR / "app_settings.json"
+        if p.exists():
+            with open(p, "r", encoding="utf-8") as f:
+                d = json.load(f)
+                tfm = d.get("timesfm", {})
+                return (
+                    bool(tfm.get("enabled", False)),
+                    float(tfm.get("blend_weight", 0.30)),
+                    bool(tfm.get("use_volatility_forecast", True)),
+                )
+    except Exception:
+        pass
+    return False, 0.30, True
 
 
 class AnalogEngine:
@@ -427,10 +451,11 @@ class AnalogEngine:
         lookback: int = 28,
         forecast_len: int = 21,
         n_top: int = 10,
+        include_timesfm: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """
         Computes analog matches for the most recent bar (today/latest available),
-        with full trajectory detail.
+        with full trajectory detail. Optionally augments with TimesFM 3.0 foundation model forecast.
         """
         clean_id = asset_id.strip().upper()
         prices, dates, df = self._load_price_data(clean_id)
@@ -447,7 +472,7 @@ class AnalogEngine:
             include_trajectories=True,
         )
 
-        return {
+        out: Dict[str, Any] = {
             "asset_id": clean_id,
             "date": str(dates[target_idx])[:10],
             "close": round(float(prices[target_idx]), 4),
@@ -458,6 +483,31 @@ class AnalogEngine:
             "n_top": n_top,
             **result,
         }
+
+        # Optional TimesFM augmentation (non-breaking)
+        tfm_enabled, blend_weight, use_vol = _get_timesfm_config()
+        should_use_tfm = include_timesfm if include_timesfm is not None else tfm_enabled
+
+        if should_use_tfm and timesfm_engine is not None and timesfm_engine.is_available():
+            try:
+                tfm_price = timesfm_engine.forecast_prices(prices, horizon=forecast_len)
+                if tfm_price:
+                    out["timesfm_forecast"] = tfm_price
+                    out["blended_forecast"] = timesfm_engine.blend_signals(
+                        omni_return_pct=result.get("predicted_median_return", 0.0),
+                        omni_direction=result.get("predicted_direction", "UP"),
+                        omni_confidence=75.0,
+                        tfm_forecast=tfm_price,
+                        blend_weight=blend_weight,
+                    )
+                if use_vol and df is not None:
+                    tfm_vol = timesfm_engine.forecast_volatility(df, horizon=forecast_len)
+                    if tfm_vol:
+                        out["timesfm_volatility"] = tfm_vol
+            except Exception as e:
+                logger.warning(f"TimesFM augmentation notice: {e}")
+
+        return out
 
     # ------------------------------------------------------------------
     # Accuracy statistics
@@ -771,6 +821,7 @@ class AnalogEngine:
         forecast_len: int = 21,
         n_top: int = 10,
         include_trajectories: bool = True,
+        include_timesfm: Optional[bool] = None,
     ) -> Dict[str, Any]:
         """
         Returns the KNN analog prediction for a specific asset on a specific
@@ -899,6 +950,29 @@ class AnalogEngine:
             }
         else:
             response["ground_truth"] = None
+
+        # Optional TimesFM augmentation (non-breaking)
+        tfm_enabled, blend_weight, use_vol = _get_timesfm_config()
+        should_use_tfm = include_timesfm if include_timesfm is not None else tfm_enabled
+
+        if should_use_tfm and timesfm_engine is not None and timesfm_engine.is_available():
+            try:
+                tfm_price = timesfm_engine.forecast_prices(prices[:target_idx + 1], horizon=forecast_len)
+                if tfm_price:
+                    response["timesfm_forecast"] = tfm_price
+                    response["blended_forecast"] = timesfm_engine.blend_signals(
+                        omni_return_pct=result.get("predicted_median_return", 0.0),
+                        omni_direction=result.get("predicted_direction", "UP"),
+                        omni_confidence=75.0,
+                        tfm_forecast=tfm_price,
+                        blend_weight=blend_weight,
+                    )
+                if use_vol and df is not None:
+                    tfm_vol = timesfm_engine.forecast_volatility(df.iloc[:target_idx + 1], horizon=forecast_len)
+                    if tfm_vol:
+                        response["timesfm_volatility"] = tfm_vol
+            except Exception as e:
+                logger.warning(f"TimesFM augmentation notice: {e}")
 
         return response
 

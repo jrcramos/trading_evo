@@ -272,3 +272,52 @@ for asset in assets:
 # Cross-asset regime analysis
 print(signals)
 ```
+
+---
+
+## Google TimesFM 3.0 Foundation AI Endpoints
+
+OmniKNN integrates Google's TimesFM 3.0 time-series transformer directly into the API layer. All inference runs locally in-process via PyTorch on CUDA with zero external latency.
+
+### 1. Hybrid OmniKNN + TimesFM 3.0 Prediction
+**`GET /api/v1/predict/{asset_id}/hybrid`**
+
+Returns the full walk-forward analog prediction combined with TimesFM 3.0's 21-day forecast and the 70/30 consensus blended return.
+
+```python
+import requests
+
+r = requests.get("http://localhost:8000/api/v1/predict/BTC/hybrid", params={"blend_weight": 0.30})
+data = r.json()
+
+print("OmniKNN Median Return:", data["predicted_median_return"], "%")
+print("TimesFM 3.0 Return:   ", data["timesfm_forecast"]["predicted_return_pct"], "%")
+print("Blended 70/30 Return: ", data["blended_forecast"]["blended_return_pct"], "%")
+print("Directional Stance:   ", data["blended_forecast"]["agreement"])
+```
+
+### 2. Standalone TimesFM Price Forecast
+**`GET /api/timesfm/{asset_id}/forecast`**
+
+Direct zero-shot 21-day foundation forecast with full quantile uncertainty envelopes (`p10` to `p90`).
+
+```python
+r = requests.get("http://localhost:8000/api/timesfm/BTC/forecast", params={"horizon": 21})
+fc = r.json()["timesfm_forecast"]
+
+print("21D Trajectory:", fc["trajectory"])
+print("80% Confidence Interval:", fc["lower_bound_return_pct"], "% to", fc["upper_bound_return_pct"], "%")
+```
+
+### 3. Forward Realized Volatility Forecast
+**`GET /api/timesfm/{asset_id}/volatility`**
+
+Predicts future 21-day realized volatility conditioned on volume z-scores and classifies future volatility regimes (`LOW`, `MEDIUM`, `HIGH`).
+
+```python
+r = requests.get("http://localhost:8000/api/timesfm/BTC/volatility")
+vol = r.json()["volatility_forecast"]
+
+print("Predicted 21D Volatility:", vol["predicted_avg_volatility"], "%")
+print("Forecasted Regime:      ", vol["regime_name"])
+```

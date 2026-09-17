@@ -186,6 +186,31 @@ class SignalNotifier:
                 "inline": False,
             })
 
+        # TimesFM 3.0 Foundation AI Validation Badge
+        tfm_val = signal_data.get("timesfm_validation")
+        tfm_fc = signal_data.get("timesfm_forecast")
+        if tfm_val and tfm_fc:
+            agree = tfm_val.get("agreement", "")
+            blend_ret = tfm_val.get("blended_return_pct", 0.0)
+            tfm_ret = tfm_fc.get("predicted_return_pct", 0.0)
+            tfm_dir = tfm_fc.get("predicted_direction", "UP")
+            agree_icon = "🟢" if "AGREE" in agree else "⚠️"
+            vol_info = ""
+            if "timesfm_volatility" in signal_data:
+                vol_d = signal_data["timesfm_volatility"]
+                vol_info = f"\n📊 **Forecast 21d Volatility:** `{vol_d.get('predicted_avg_volatility', 'N/A')}%` ({vol_d.get('regime_name', '')})"
+
+            fields.append({
+                "name": f"{agree_icon} TimesFM 3.0 Foundation AI (70/30 Hybrid)",
+                "value": (
+                    f"🤖 **Foundation Model 21d:** `{tfm_ret:+.2f}%` [{tfm_dir}] *(80% Band: {tfm_fc.get('lower_bound_return_pct', 0):+.1f}% to {tfm_fc.get('upper_bound_return_pct', 0):+.1f}%)*\n"
+                    f"⚖️ **Blended 70/30 Signal:** `{blend_ret:+.2f}%` ({agree})\n"
+                    f"🎯 **Model Agreement:** `{agree}` (Conviction Multiplier: `{tfm_val.get('confidence_multiplier', 1.0)}x`)"
+                    f"{vol_info}"
+                ),
+                "inline": False,
+            })
+
         # Fakeout warning if active
         fakeout = signal_data.get("fakeout_analysis", {})
         if fakeout.get("active"):

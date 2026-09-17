@@ -1,6 +1,6 @@
 {
   "capital": 1000.0,
-  "default_leverage": 7.0,
+  "default_leverage": 4.0,
   "risk_per_trade_pct": 2.0,
   "daily_funding_rate": 0.03,
   "discord_webhook_url": "https://discord.com/api/webhooks/1545482976702238787/b3lOdHEkXuCmdeVArwlbDxu1N9t14QkxpiUzs0tdqD4canyBoGMoYneYJ1F_8vY3arAN",
@@ -11,5 +11,16 @@
   "auto_run_time": "18:00",
   "auto_run_timezone": "UTC",
   "port": 8000,
-  "host": "127.0.0.1"
+  "host": "127.0.0.1",
+  "timesfm": {
+    "enabled": true,
+    "blend_weight": 0.3,
+    "use_volatility_forecast": true,
+    "include_in_discord_card": true,
+    "context_lookback": 128,
+    "device": "cuda",
+    "govern_signals": true,
+    "filter_contrarian_shorts": true,
+    "adjust_sizing_on_conflict": true
+  }
 }

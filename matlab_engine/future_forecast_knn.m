@@ -567,13 +567,13 @@ future_x = last_real_date + (1:length(predicted_prices_all));
 % 90% Tail Confidence Band (5th to 95th Percentile)
 X_fill = [future_x, fliplr(future_x)];
 Y_fill_90 = [predicted_p95_all', fliplr(predicted_p5_all')];
-fill(X_fill, Y_fill_90, [0.95, 0.8, 0.8], 'EdgeColor', 'none', 'DisplayName', '90% Tail Band (5th-95th P)');
+fill(X_fill, Y_fill_90, [0.95, 0.8, 0.8], 'EdgeColor', 'none', 'DisplayName', '90% Tail Band (P5-P95)');
 
 % 50% Core Confidence Band (25th to 75th Percentile / IQR)
 Y_fill_50 = [predicted_p75_all', fliplr(predicted_p25_all')];
-fill(X_fill, Y_fill_50, [0.9, 0.65, 0.65], 'EdgeColor', 'none', 'DisplayName', '50% Core IQR Band (25th-75th P)');
+fill(X_fill, Y_fill_50, [0.9, 0.65, 0.65], 'EdgeColor', 'none', 'DisplayName', '50% Core Band (P25-P75)');
 
-% 2. Plot individual analog paths ON TOP of the bands
+% 2. Plot individual analog paths ON TOP of the bands (suppress legend to keep it clean)
 for f = 1:num_forecasts
     block_idx = (f-1)*forecast_len + (1:forecast_len);
     block_x = future_x(block_idx);
@@ -592,20 +592,15 @@ for f = 1:num_forecasts
     
     for j = 1:num_paths
         y_coords = [start_pr, all_paths(j, :)];
-        
-        if f == 1 && j == 1
-            plot(x_coords, y_coords, 'Color', [0.55, 0.55, 0.55], 'LineWidth', 0.85, 'DisplayName', 'Individual Analogs');
-        else
-            plot(x_coords, y_coords, 'Color', [0.55, 0.55, 0.55], 'LineWidth', 0.85, 'HandleVisibility', 'off');
-        end
+        plot(x_coords, y_coords, 'Color', [0.55, 0.55, 0.55], 'LineWidth', 0.85, 'HandleVisibility', 'off');
     end
 end
 
 % 3. Plot the Median Future Forecast Trajectory (Typical Path)
-plot(future_x, predicted_p50_all, 'b-', 'LineWidth', 1.8, 'DisplayName', 'Median Forecast (Typical Path)');
+plot(future_x, predicted_p50_all, 'b-', 'LineWidth', 1.8, 'DisplayName', 'Median Path (P50)');
 
 % 4. Plot the Mean Future Forecast Trajectory (Expected Path)
-plot(future_x, predicted_prices_all, 'r-', 'LineWidth', 2.5, 'DisplayName', sprintf('%d-Day Mean Forecast', forecast_len * num_forecasts));
+plot(future_x, predicted_prices_all, 'r-', 'LineWidth', 2.5, 'DisplayName', sprintf('%d-Day Mean Path', forecast_len * num_forecasts));
 
 % 5. TimesFM 3.0 Foundation AI & 70/30 Hybrid Trajectory Overlay
 has_tfm_plot = false;
@@ -629,19 +624,19 @@ try
         if st_tfm == 0 && exist(tfm_forecast_file, 'file')
             tfm_plot_data = jsondecode(fileread(tfm_forecast_file));
             if isfield(tfm_plot_data, 'timesfm_forecast') && isfield(tfm_plot_data.timesfm_forecast, 'trajectory')
-                tfm_traj = tfm_plot_data.timesfm_forecast.trajectory;
-                if iscolumn(tfm_traj), tfm_traj = tfm_traj'; end
+                tfm_traj = reshape(tfm_plot_data.timesfm_forecast.trajectory, 1, []);
                 if length(tfm_traj) >= length(future_x)
                     tfm_traj_sub = tfm_traj(1:length(future_x));
-                    % Plot TimesFM 3.0 Foundation Forecast
+                    % Plot TimesFM 3.0 Foundation Forecast (single row vector)
                     plot(future_x, tfm_traj_sub, '--', 'Color', [0.65, 0.35, 0.95], 'LineWidth', 2.0, ...
-                        'DisplayName', sprintf('TimesFM 3.0 AI (%+.1f%%)', tfm_plot_data.timesfm_forecast.predicted_return_pct));
+                        'DisplayName', sprintf('TimesFM 3.0 (%+.1f%%)', tfm_plot_data.timesfm_forecast.predicted_return_pct));
                     
-                    % Compute and plot 70/30 Blended Trajectory
-                    blended_traj = 0.70 * predicted_prices_all + 0.30 * tfm_traj_sub;
+                    % Compute and plot 70/30 Blended Trajectory (strictly 1D row vector to avoid matrix expansion)
+                    pred_knn_row = reshape(predicted_prices_all(1:length(future_x)), 1, []);
+                    blended_traj = 0.70 * pred_knn_row + 0.30 * tfm_traj_sub;
                     blend_ret = ((blended_traj(end) - real_btc_prices(end)) / real_btc_prices(end)) * 100;
                     plot(future_x, blended_traj, '-.', 'Color', [0.0, 0.85, 0.75], 'LineWidth', 2.2, ...
-                        'DisplayName', sprintf('70/30 Hybrid Blend (%+.1f%%)', blend_ret));
+                        'DisplayName', sprintf('70/30 Blend (%+.1f%%)', blend_ret));
                     has_tfm_plot = true;
                 end
             end
@@ -659,13 +654,13 @@ if has_tfm_plot
             sprintf('Consensus: %s (%d blocks of %d days)', first_block_consensus, num_forecasts, forecast_len) }, ...
             'FontSize', 10);
 else
-    title({ 'KNN Forecast with Weighted Quantile Bands', ...
+    title({ sprintf('%s KNN Forecast with Weighted Quantile Bands', asset_name), ...
             sprintf('Consensus: %s (%d blocks of %d days)', first_block_consensus, num_forecasts, forecast_len) }, ...
             'FontSize', 10);
 end
 xlabel('Date');
 ylabel('Price (USD)');
-legend('Location', 'best');
+legend('Location', 'northwest', 'NumColumns', 2, 'FontSize', 8, 'Box', 'on', 'Color', [1 1 1 0.9]);
 grid on;
 
 % Save figure to file

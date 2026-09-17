@@ -3,10 +3,11 @@
 ========================================================================
   Raw Model Consensus: ABSTAIN ⊘
   Confidence:          28.9% (VoteMagnitude = 0.289, Threshold = 0.200)
-  Regime:              HIGH VOLATILITY (Regime 3)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 26.9% (STABLE)
   Model Agreement:     11/21 active models agree (52.4%)
 
-  ACTIONABLE ADVICE:   ABSTAIN ⊘
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
 
   Entry Price:     $4,380.70  (current close)
   Take-Profit:     N/A (no trade)
@@ -14,8 +15,20 @@
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move:   -0.9% asset (-6.3% leveraged) over 21 days
+  Expected Move (Blended 70/30): -0.69% asset (-2.75% leveraged) over 21 days
+    • OmniKNN Consensus:         -0.90%
+    • Foundation AI Forecast:    -0.20% (DOWN)
   Forecast Range:  $4,022 (P5) -> $4,765 (P95)
+
+========================================================================
+  AI FOUNDATION MODEL & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Foundation 21-Day Forecast:  -0.20% (DOWN)
+  Forward Realized Volatility: 26.9% annualized (Trend: STABLE)
+  Consensus Agreement:         AGREE_BEARISH
+  70/30 Blended Return:        -0.69%
+  Conviction Multiplier:       1.15x
+========================================================================
 
   STATUS:          NO TRADE — Model abstains (low confidence)
   HORIZON:         Exit by 2026-10-08 if neither TP nor SL is hit

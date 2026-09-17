@@ -344,6 +344,107 @@ else
 end
 
 % =========================================================================
+% Google TimesFM 3.0 Foundation Model & Forward Volatility Bridge
+% =========================================================================
+has_tfm = false;
+tfm_forecast_file = fullfile('data', [asset_name '_timesfm_forecast.json']);
+
+% Automatically invoke Python bridge worker to guarantee fresh forecast & volatility
+try
+    py_script = '';
+    if exist(fullfile('..', 'core', 'export_timesfm.py'), 'file')
+        py_script = fullfile('..', 'core', 'export_timesfm.py');
+    elseif exist(fullfile('core', 'export_timesfm.py'), 'file')
+        py_script = fullfile('core', 'export_timesfm.py');
+    elseif exist(fullfile(pwd, 'core', 'export_timesfm.py'), 'file')
+        py_script = fullfile(pwd, 'core', 'export_timesfm.py');
+    elseif exist(fullfile(pwd, '..', 'core', 'export_timesfm.py'), 'file')
+        py_script = fullfile(pwd, '..', 'core', 'export_timesfm.py');
+    end
+    if ~isempty(py_script)
+        cmd_tfm = sprintf('python "%s" %s', py_script, asset_name);
+        [st_tfm, out_tfm] = system(cmd_tfm);
+        if st_tfm == 0
+            fprintf('[TimesFM] Foundation & Volatility bridge updated for %s.\n', asset_name);
+        else
+            fprintf('[TimesFM] Bridge notice: %s\n', strtrim(out_tfm));
+        end
+    end
+catch ME_tfm
+    fprintf('[TimesFM] Bridge notice: %s\n', ME_tfm.message);
+end
+
+% Read and parse the bridge metadata
+tfm_data = struct();
+tfm_val = struct();
+tfm_fc = struct();
+tfm_vol = struct();
+blended_return_pct = mean_pct;
+tfm_return_pct = 0.0;
+tfm_direction = 'NEUTRAL';
+filter_contrarian_short = false;
+tfm_agreement = 'NEUTRAL';
+tfm_conf_mult = 1.0;
+fwd_vol = 0.0;
+vol_trend = 'FLAT';
+vol_regime = regime_str;
+
+if exist(tfm_forecast_file, 'file')
+    try
+        tfm_raw = fileread(tfm_forecast_file);
+        tfm_data = jsondecode(tfm_raw);
+        if isfield(tfm_data, 'timesfm_forecast') && isfield(tfm_data, 'timesfm_validation')
+            has_tfm = true;
+            tfm_fc = tfm_data.timesfm_forecast;
+            tfm_val = tfm_data.timesfm_validation;
+            tfm_return_pct = tfm_fc.predicted_return_pct;
+            tfm_direction = tfm_fc.predicted_direction;
+            
+            % Dynamically compute exact 70/30 blended return with current mean_pct
+            blended_return_pct = 0.70 * mean_pct + 0.30 * tfm_return_pct;
+            
+            % Check contrarian short trap: OmniKNN has negative lean (mean_pct < -0.05 or direction == -1)
+            % but TimesFM detects positive continuation (tfm_return_pct > 0.05)
+            if (mean_pct < -0.05 || direction == -1) && tfm_return_pct > 0.05
+                filter_contrarian_short = true;
+                tfm_agreement = 'CONTRARIAN_SHORT_CONFLICT';
+                tfm_conf_mult = 0.50;
+            elseif (mean_pct > 0.05 || direction == 1) && tfm_return_pct < -0.05
+                filter_contrarian_short = false;
+                tfm_agreement = 'CONTRARIAN_LONG_CONFLICT';
+                tfm_conf_mult = 0.70;
+            elseif (mean_pct >= 0 && tfm_return_pct >= 0) || (mean_pct <= 0 && tfm_return_pct <= 0)
+                filter_contrarian_short = false;
+                if mean_pct >= 0
+                    tfm_agreement = 'AGREE_BULLISH';
+                else
+                    tfm_agreement = 'AGREE_BEARISH';
+                end
+                tfm_conf_mult = 1.15;
+            else
+                filter_contrarian_short = false;
+                tfm_agreement = 'NEUTRAL';
+                tfm_conf_mult = 1.0;
+            end
+            if isfield(tfm_data, 'timesfm_volatility')
+                tfm_vol = tfm_data.timesfm_volatility;
+                if isfield(tfm_vol, 'predicted_avg_volatility')
+                    fwd_vol = tfm_vol.predicted_avg_volatility;
+                end
+                if isfield(tfm_vol, 'vol_trend')
+                    vol_trend = tfm_vol.vol_trend;
+                end
+                if isfield(tfm_vol, 'regime_name')
+                    vol_regime = tfm_vol.regime_name;
+                end
+            end
+        end
+    catch ME_dec
+        fprintf('[TimesFM] JSON parse notice: %s\n', ME_dec.message);
+    end
+end
+
+% =========================================================================
 % Actionable Recommendation & Path Trajectory-Aware Overrides
 % =========================================================================
 actionable_recommendation = dir_str;
@@ -401,10 +502,16 @@ if direction == 1 % Raw model says LONG
     end
     
 elseif direction == -1 % Raw model says SHORT
+    % TimesFM Foundation AI Contrarian Short Trap Protection
+    if has_tfm && filter_contrarian_short
+        actionable_recommendation = 'ABSTAIN / SHORT BLOCKED';
+        actionable_icon = '🛡️';
+        actionable_reason = sprintf('CONTRARIAN SHORT FILTER: OmniKNN signals SHORT (%+.1f%%), but Foundation Model projects upward momentum (%+.2f%%). Trade filtered to prevent short squeeze trap.', mean_pct, tfm_return_pct);
+        direction = 0; % Operational override to ABSTAIN
     % TACTICAL OVERRIDE: If the 21-day integrated path has a strong bullish bias
     % (average return > 1.0%) and the drawdown downside is extremely capped (min > -0.5%),
     % a LONG is tactically superior as the price spends the vast majority of its lifecycle in profit.
-    if average_path_p50 > 1.0 && min_path_p50 > -0.5
+    elseif average_path_p50 > 1.0 && min_path_p50 > -0.5
         actionable_recommendation = 'LONG';
         actionable_icon = '▲';
         actionable_reason = sprintf('TACTICAL OVERRIDE (SHORT -> LONG): Despite raw endpoint consensus being negative, the 21-day integrated path is heavily Bullish-Biased (average return = %.2f%%) with capped downside (min = %.2f%%). The price spends the vast majority of its lifecycle in upward expansion. Reversing to LONG is safer and highly profitable.', average_path_p50, min_path_p50);
@@ -449,12 +556,26 @@ elseif direction == -1 % Raw model says SHORT
             actionable_reason = sprintf('WARNING: Trajectory is Bullish-Biased (average path return = %.2f%%). Price is expected to spend the vast majority of the 21 days in drawdown for SHORT. Risk of early stop-out is extremely high. Skip SHORT trade.', average_path_p50);
         end
     end
+else % direction == 0 (Raw model says ABSTAIN / NEUTRAL)
+    if has_tfm && filter_contrarian_short
+        actionable_recommendation = 'ABSTAIN / SHORT BLOCKED';
+        actionable_icon = '🛡️';
+        actionable_reason = sprintf('CONTRARIAN TRAP GUARD: Weak/chop consensus with negative lean (%+.1f%%), but Foundation Model forecasts upward momentum (%+.2f%%). Range shorting is strictly blocked.', mean_pct, tfm_return_pct);
+    else
+        actionable_recommendation = 'ABSTAIN / SKIP';
+        actionable_icon = '⊘';
+        actionable_reason = 'Low model consensus / confidence below trading threshold.';
+    end
 end
 
 % Trade quality assessment (Leverage-Aware status overrides)
 if direction == 0
-    status = 'NO TRADE — Model abstains (low confidence)';
-elseif strcmp(actionable_recommendation, 'ABSTAIN / SKIP')
+    if has_tfm && filter_contrarian_short
+        status = sprintf('NO TRADE — Contrarian Short Trap Guarded (OmniKNN %+.1f%% vs Foundation %+.2f%%)', mean_pct, tfm_return_pct);
+    else
+        status = 'NO TRADE — Model abstains (low confidence)';
+    end
+elseif strcmp(actionable_recommendation, 'ABSTAIN / SKIP') || contains(actionable_recommendation, 'ABSTAIN')
     status = ['NO TRADE — ', actionable_reason];
 elseif liq_hazard
     status = sprintf('CRITICAL LEVERAGE HAZARD — %dx leverage liquidates before Stop-Loss! Cap leverage at ≤%dx.', leverage, max_safe_lev);
@@ -793,12 +914,16 @@ card_buf{end+1} = '=============================================================
 card_buf{end+1} = sprintf('  Raw Model Consensus: %s %s', dir_str, dir_icon);
 card_buf{end+1} = sprintf('  Confidence:          %.1f%% (%s = %.3f, Threshold = %.3f)', ...
     confidence * 100, conf_name, confidence, threshold);
-card_buf{end+1} = sprintf('  Regime:              %s', regime_str);
+if has_tfm && fwd_vol > 0
+    card_buf{end+1} = sprintf('  Regime:              %s | 21d Fwd Vol: %.1f%% (%s)', regime_str, fwd_vol, vol_trend);
+else
+    card_buf{end+1} = sprintf('  Regime:              %s', regime_str);
+end
 card_buf{end+1} = sprintf('  Model Agreement:     %d/%d active models agree (%.1f%%)', ...
     num_agree, num_active, num_agree / max(num_active, 1) * 100);
 card_buf{end+1} = '';
 card_buf{end+1} = sprintf('  ACTIONABLE ADVICE:   %s %s', actionable_recommendation, actionable_icon);
-if ~strcmp(actionable_recommendation, dir_str)
+if ~strcmp(actionable_recommendation, dir_str) || ~isempty(actionable_reason)
     card_buf{end+1} = sprintf('  Advice Reason:       %s', actionable_reason);
 end
 card_buf{end+1} = '';
@@ -821,12 +946,12 @@ if direction ~= 0
     card_buf{end+1} = '';
     card_buf{end+1} = sprintf('  KELLY CRITERION POSITION SIZING (Capital = %s):', format_usd(capital));
     if kelly_f > 0
-        card_buf{end+1} = sprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC', ...
-            format_usd(margin_quarter), format_usd(notional_quarter), btc_size_quarter);
-        card_buf{end+1} = sprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC', ...
-            format_usd(margin_half), format_usd(notional_half), btc_size_half);
-        card_buf{end+1} = sprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC', ...
-            format_usd(margin_full), format_usd(notional_full), btc_size_full);
+        card_buf{end+1} = sprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f %s', ...
+            format_usd(margin_quarter), format_usd(notional_quarter), btc_size_quarter, asset_name);
+        card_buf{end+1} = sprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f %s', ...
+            format_usd(margin_half), format_usd(notional_half), btc_size_half, asset_name);
+        card_buf{end+1} = sprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f %s', ...
+            format_usd(margin_full), format_usd(notional_full), btc_size_full, asset_name);
     else
         card_buf{end+1} = '  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.';
     end
@@ -841,8 +966,15 @@ else
     card_buf{end+1} = '  Liquidation:     N/A';
 end
 card_buf{end+1} = '';
-card_buf{end+1} = sprintf('  Expected Move:   %+.1f%% asset (%+.1f%% leveraged) over %d days', ...
-    mean_pct, leveraged_mean, forecast_len);
+if has_tfm
+    card_buf{end+1} = sprintf('  Expected Move (Blended 70/30): %+.2f%% asset (%+.2f%% leveraged) over %d days', ...
+        blended_return_pct, blended_return_pct * leverage, forecast_len);
+    card_buf{end+1} = sprintf('    • OmniKNN Consensus:         %+.2f%%', mean_pct);
+    card_buf{end+1} = sprintf('    • Foundation AI Forecast:    %+.2f%% (%s)', tfm_return_pct, tfm_direction);
+else
+    card_buf{end+1} = sprintf('  Expected Move:   %+.1f%% asset (%+.1f%% leveraged) over %d days', ...
+        mean_pct, leveraged_mean, forecast_len);
+end
 card_buf{end+1} = sprintf('  Forecast Range:  %s (P5) -> %s (P95)', format_usd_int(p5_end), format_usd_int(p95_end));
 card_buf{end+1} = '';
 
@@ -915,6 +1047,24 @@ if direction ~= 0
     card_buf{end+1} = '';
 end
 
+if has_tfm
+    card_buf{end+1} = '========================================================================';
+    card_buf{end+1} = '  AI FOUNDATION MODEL & VOLATILITY VALIDATION (70/30 Hybrid)';
+    card_buf{end+1} = '========================================================================';
+    card_buf{end+1} = sprintf('  Foundation 21-Day Forecast:  %+.2f%% (%s)', tfm_return_pct, tfm_direction);
+    if fwd_vol > 0
+        card_buf{end+1} = sprintf('  Forward Realized Volatility: %.1f%% annualized (Trend: %s)', fwd_vol, vol_trend);
+    end
+    card_buf{end+1} = sprintf('  Consensus Agreement:         %s', tfm_agreement);
+    card_buf{end+1} = sprintf('  70/30 Blended Return:        %+.2f%%', blended_return_pct);
+    card_buf{end+1} = sprintf('  Conviction Multiplier:       %.2fx', tfm_conf_mult);
+    if filter_contrarian_short
+        card_buf{end+1} = '  Contrarian Trap Guard:       ACTIVE (SHORT scalp blocked)';
+    end
+    card_buf{end+1} = '========================================================================';
+    card_buf{end+1} = '';
+end
+
 card_buf{end+1} = sprintf('  STATUS:          %s', status);
 card_buf{end+1} = sprintf('  HORIZON:         Exit by %s if neither TP nor SL is hit', exit_date);
 card_buf{end+1} = '========================================================================';
@@ -938,37 +1088,44 @@ if direction == 0
     fprintf('  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP\n');
     fprintf('  (For active traders wishing to trade the range despite ABSTAIN status)\n');
     fprintf('========================================================================\n');
-    fprintf('  Scalp Direction: %s\n', scalp_dir_str);
-    fprintf('  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
-        format_usd(scalp_tp), scalp_tp_pct, scalp_leveraged_tp, leverage);
-    fprintf('  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
-        format_usd(scalp_sl), scalp_sl_pct, scalp_leveraged_sl, leverage);
-    fprintf('  Risk:Reward:     1 : %.2f\n', scalp_rr);
-    fprintf('  Liquidation:     %s  (estimated at %dx leverage)\n', format_usd(scalp_liq_price), leverage);
-    
-    % Funding discounting metrics
-    fprintf('\n  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):\n', forecast_len, daily_funding);
-    fprintf('  Accumulated Funding:  %+.2f%% asset (%+.2f%% leveraged at %dx)\n', ...
-        ternary(scalp_direction == 1, -funding_acc_pct, funding_acc_pct), ...
-        ternary(scalp_direction == 1, -funding_acc_pct * leverage, funding_acc_pct * leverage), leverage);
-    fprintf('  Net Take-Profit PnL:  %+.1f%% leveraged (Funding Discounted)\n', scalp_net_leveraged_tp);
-    fprintf('  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', scalp_net_leveraged_sl);
-    
-    % Kelly Sizing recommendations
-    fprintf('\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = 55.0%%):\n', format_usd(capital));
-    if scalp_kelly_f > 0
-        fprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
-            format_usd(scalp_margin_quarter), format_usd(scalp_notional_quarter), scalp_btc_size_quarter);
-        fprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
-            format_usd(scalp_margin_half), format_usd(scalp_notional_half), scalp_btc_size_half);
-        fprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
-            format_usd(scalp_margin_full), format_usd(scalp_notional_full), scalp_btc_size_full);
+    if has_tfm && filter_contrarian_short && scalp_direction == -1
+        fprintf('  Scalp Direction: %s\n', scalp_dir_str);
+        fprintf('  ⚠️ HAZARD WARNING: Contrarian Short Trap Detected!\n');
+        fprintf('     OmniKNN endpoints lean negative, but Foundation AI predicts upward continuation (%+.2f%%).\n', tfm_return_pct);
+        fprintf('     Shorting this chop has an asymmetric risk of getting squeezed. Trade BLOCKED.\n');
     else
-        fprintf('  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.\n');
+        fprintf('  Scalp Direction: %s\n', scalp_dir_str);
+        fprintf('  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+            format_usd(scalp_tp), scalp_tp_pct, scalp_leveraged_tp, leverage);
+        fprintf('  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged at %dx)\n', ...
+            format_usd(scalp_sl), scalp_sl_pct, scalp_leveraged_sl, leverage);
+        fprintf('  Risk:Reward:     1 : %.2f\n', scalp_rr);
+        fprintf('  Liquidation:     %s  (estimated at %dx leverage)\n', format_usd(scalp_liq_price), leverage);
+        
+        % Funding discounting metrics
+        fprintf('\n  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):\n', forecast_len, daily_funding);
+        fprintf('  Accumulated Funding:  %+.2f%% asset (%+.2f%% leveraged at %dx)\n', ...
+            ternary(scalp_direction == 1, -funding_acc_pct, funding_acc_pct), ...
+            ternary(scalp_direction == 1, -funding_acc_pct * leverage, funding_acc_pct * leverage), leverage);
+        fprintf('  Net Take-Profit PnL:  %+.1f%% leveraged (Funding Discounted)\n', scalp_net_leveraged_tp);
+        fprintf('  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', scalp_net_leveraged_sl);
+        
+        % Kelly Sizing recommendations
+        fprintf('\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = 55.0%%):\n', format_usd(capital));
+        if scalp_kelly_f > 0
+            fprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f %s\n', ...
+                format_usd(scalp_margin_quarter), format_usd(scalp_notional_quarter), scalp_btc_size_quarter, asset_name);
+            fprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f %s\n', ...
+                format_usd(scalp_margin_half), format_usd(scalp_notional_half), scalp_btc_size_half, asset_name);
+            fprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f %s\n', ...
+                format_usd(scalp_margin_full), format_usd(scalp_notional_full), scalp_btc_size_full, asset_name);
+        else
+            fprintf('  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.\n');
+        end
+        
+        fprintf('\n  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable\n');
+        fprintf('     to random noise hunt. Trade with reduced size and high caution!\n');
     end
-    
-    fprintf('\n  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable\n');
-    fprintf('     to random noise hunt. Trade with reduced size and high caution!\n');
     fprintf('========================================================================\n');
     fprintf('\n');
 end
@@ -997,12 +1154,12 @@ if strcmp(actionable_recommendation, 'ABSTAIN / SKIP')
         % Kelly Sizing recommendations
         fprintf('\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = %.1f%%):\n', format_usd(capital), dip_p_win * 100);
         if dip_kelly_f > 0
-            fprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
-                format_usd(dip_margin_quarter), format_usd(dip_notional_quarter), dip_btc_size_quarter);
-            fprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
-                format_usd(dip_margin_half), format_usd(dip_notional_half), dip_btc_size_half);
-            fprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
-                format_usd(dip_margin_full), format_usd(dip_notional_full), dip_btc_size_full);
+            fprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f %s\n', ...
+                format_usd(dip_margin_quarter), format_usd(dip_notional_quarter), dip_btc_size_quarter, asset_name);
+            fprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f %s\n', ...
+                format_usd(dip_margin_half), format_usd(dip_notional_half), dip_btc_size_half, asset_name);
+            fprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f %s\n', ...
+                format_usd(dip_margin_full), format_usd(dip_notional_full), dip_btc_size_full, asset_name);
         else
             fprintf('  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.\n');
         end
@@ -1032,12 +1189,12 @@ if strcmp(actionable_recommendation, 'ABSTAIN / SKIP')
         % Kelly Sizing recommendations
         fprintf('\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = %.1f%%):\n', format_usd(capital), dip_p_win * 100);
         if dip_kelly_f > 0
-            fprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
-                format_usd(dip_margin_quarter), format_usd(dip_notional_quarter), dip_btc_size_quarter);
-            fprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
-                format_usd(dip_margin_half), format_usd(dip_notional_half), dip_btc_size_half);
-            fprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
-                format_usd(dip_margin_full), format_usd(dip_notional_full), dip_btc_size_full);
+            fprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f %s\n', ...
+                format_usd(dip_margin_quarter), format_usd(dip_notional_quarter), dip_btc_size_quarter, asset_name);
+            fprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f %s\n', ...
+                format_usd(dip_margin_half), format_usd(dip_notional_half), dip_btc_size_half, asset_name);
+            fprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f %s\n', ...
+                format_usd(dip_margin_full), format_usd(dip_notional_full), dip_btc_size_full, asset_name);
         else
             fprintf('  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.\n');
         end
@@ -1412,10 +1569,19 @@ signal.direction_final = direction;
 signal.actionable_recommendation = actionable_recommendation;
 signal.actionable_reason = actionable_reason;
 signal.status_str = status;
-if strcmp(actionable_recommendation, 'ABSTAIN / SKIP')
+if contains(actionable_recommendation, 'ABSTAIN')
     signal.actionable_direction = 0;
 else
     signal.actionable_direction = direction;
+end
+
+if has_tfm
+    signal.has_timesfm = true;
+    signal.timesfm_forecast = tfm_fc;
+    signal.timesfm_volatility = tfm_vol;
+    signal.timesfm_validation = tfm_val;
+    signal.blended_return_pct = blended_return_pct;
+    signal.filter_contrarian_short = filter_contrarian_short;
 end
 
 % Save optional setup details for tracking/UI if needed

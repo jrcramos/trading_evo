@@ -607,12 +607,62 @@ plot(future_x, predicted_p50_all, 'b-', 'LineWidth', 1.8, 'DisplayName', 'Median
 % 4. Plot the Mean Future Forecast Trajectory (Expected Path)
 plot(future_x, predicted_prices_all, 'r-', 'LineWidth', 2.5, 'DisplayName', sprintf('%d-Day Mean Forecast', forecast_len * num_forecasts));
 
+% 5. TimesFM 3.0 Foundation AI & 70/30 Hybrid Trajectory Overlay
+has_tfm_plot = false;
+tfm_plot_data = struct();
+tfm_forecast_file = fullfile('data', [asset_name '_timesfm_forecast.json']);
+
+try
+    py_script = '';
+    if exist(fullfile('..', 'core', 'export_timesfm.py'), 'file')
+        py_script = fullfile('..', 'core', 'export_timesfm.py');
+    elseif exist(fullfile('core', 'export_timesfm.py'), 'file')
+        py_script = fullfile('core', 'export_timesfm.py');
+    elseif exist(fullfile(pwd, 'core', 'export_timesfm.py'), 'file')
+        py_script = fullfile(pwd, 'core', 'export_timesfm.py');
+    elseif exist(fullfile(pwd, '..', 'core', 'export_timesfm.py'), 'file')
+        py_script = fullfile(pwd, '..', 'core', 'export_timesfm.py');
+    end
+    if ~isempty(py_script)
+        cmd_tfm = sprintf('python "%s" %s', py_script, asset_name);
+        [st_tfm, ~] = system(cmd_tfm);
+        if st_tfm == 0 && exist(tfm_forecast_file, 'file')
+            tfm_plot_data = jsondecode(fileread(tfm_forecast_file));
+            if isfield(tfm_plot_data, 'timesfm_forecast') && isfield(tfm_plot_data.timesfm_forecast, 'trajectory')
+                tfm_traj = tfm_plot_data.timesfm_forecast.trajectory;
+                if iscolumn(tfm_traj), tfm_traj = tfm_traj'; end
+                if length(tfm_traj) >= length(future_x)
+                    tfm_traj_sub = tfm_traj(1:length(future_x));
+                    % Plot TimesFM 3.0 Foundation Forecast
+                    plot(future_x, tfm_traj_sub, '--', 'Color', [0.65, 0.35, 0.95], 'LineWidth', 2.0, ...
+                        'DisplayName', sprintf('TimesFM 3.0 AI (%+.1f%%)', tfm_plot_data.timesfm_forecast.predicted_return_pct));
+                    
+                    % Compute and plot 70/30 Blended Trajectory
+                    blended_traj = 0.70 * predicted_prices_all + 0.30 * tfm_traj_sub;
+                    blend_ret = ((blended_traj(end) - real_btc_prices(end)) / real_btc_prices(end)) * 100;
+                    plot(future_x, blended_traj, '-.', 'Color', [0.0, 0.85, 0.75], 'LineWidth', 2.2, ...
+                        'DisplayName', sprintf('70/30 Hybrid Blend (%+.1f%%)', blend_ret));
+                    has_tfm_plot = true;
+                end
+            end
+        end
+    end
+catch ME_tfm_plot
+    fprintf('[TimesFM-Plot] Notice: %s\n', ME_tfm_plot.message);
+end
+
 % Plot a marker at the junction (Today)
 plot(opentimes(end), real_btc_prices(end), 'ko', 'MarkerFaceColor', 'r', 'HandleVisibility', 'off');
 
-title({ 'KNN Forecast with Weighted Quantile Bands', ...
-        sprintf('Consensus: %s (%d blocks of %d days)', first_block_consensus, num_forecasts, forecast_len) }, ...
-        'FontSize', 10);
+if has_tfm_plot
+    title({ sprintf('%s KNN + TimesFM 3.0 Hybrid Forecast (70/30 Blend)', asset_name), ...
+            sprintf('Consensus: %s (%d blocks of %d days)', first_block_consensus, num_forecasts, forecast_len) }, ...
+            'FontSize', 10);
+else
+    title({ 'KNN Forecast with Weighted Quantile Bands', ...
+            sprintf('Consensus: %s (%d blocks of %d days)', first_block_consensus, num_forecasts, forecast_len) }, ...
+            'FontSize', 10);
+end
 xlabel('Date');
 ylabel('Price (USD)');
 legend('Location', 'best');
@@ -662,6 +712,18 @@ else
     signal.abstention_threshold = 0;
     signal.current_regime = 0;
 end
+
+if has_tfm_plot
+    signal.has_timesfm = true;
+    signal.timesfm_forecast = tfm_plot_data.timesfm_forecast;
+    signal.timesfm_validation = tfm_plot_data.timesfm_validation;
+    if isfield(tfm_plot_data, 'timesfm_volatility')
+        signal.timesfm_volatility = tfm_plot_data.timesfm_volatility;
+    end
+    signal.blended_return_pct = blend_ret;
+    signal.blended_trajectory = blended_traj;
+end
+
 sig_file = fullfile('data', [asset_name '_last_signal.mat']);
 save(sig_file, 'signal');
 if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')

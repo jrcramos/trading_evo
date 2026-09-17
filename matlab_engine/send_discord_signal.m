@@ -102,6 +102,31 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
         asset_name = 'BTC';
     end
 
+    % Load TimesFM forecast data if available
+    has_tfm = false;
+    tfm_fc = struct();
+    tfm_vol = struct();
+    tfm_val = struct();
+    tfm_file = fullfile('data', [asset_name '_timesfm_forecast.json']);
+    if ~exist(tfm_file, 'file')
+        tfm_file = fullfile('..', 'matlab_engine', 'data', [asset_name '_timesfm_forecast.json']);
+    end
+    if exist(tfm_file, 'file')
+        try
+            tfm_raw = fileread(tfm_file);
+            tfm_json = jsondecode(tfm_raw);
+            if isfield(tfm_json, 'timesfm_forecast') && isfield(tfm_json, 'timesfm_validation')
+                has_tfm = true;
+                tfm_fc = tfm_json.timesfm_forecast;
+                tfm_val = tfm_json.timesfm_validation;
+                if isfield(tfm_json, 'timesfm_volatility')
+                    tfm_vol = tfm_json.timesfm_volatility;
+                end
+            end
+        catch
+        end
+    end
+
     % Parse card_text if available for detailed strings
     card_text = '';
     if isfield(s, 'card_text')
@@ -171,7 +196,11 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
         embed.title = sprintf('🔴 %s LIVE SIGNAL — %s', asset_name, advice_str);
         embed.color = 16724838; % hex2dec('FF3366') Vivid Red
     else
-        embed.title = sprintf('🟡 %s MARKET REGIME — %s', asset_name, advice_str);
+        if has_tfm && isfield(tfm_val, 'filter_contrarian_short') && tfm_val.filter_contrarian_short
+            embed.title = sprintf('🟡 %s MARKET REGIME — ABSTAIN (Short Scalp Guarded) ⊘', asset_name);
+        else
+            embed.title = sprintf('🟡 %s MARKET REGIME — %s', asset_name, advice_str);
+        end
         embed.color = 16755200; % hex2dec('FFAA00') Amber Gold
     end
 
@@ -180,6 +209,9 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
         r_str = regime_names{s.current_regime};
     else
         r_str = 'Unknown Regime';
+    end
+    if has_tfm && isfield(tfm_vol, 'predicted_avg_volatility')
+        r_str = sprintf('%s (%.1f%% Fwd Vol • %s)', r_str, tfm_vol.predicted_avg_volatility, tfm_vol.vol_trend);
     end
 
     agree_cnt = s.num_agree;
@@ -219,7 +251,12 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
 
     % 21-Day Forecast Projection
     if ~isempty(fc_range_str) || ~isempty(exp_move_str)
-        fc_val = sprintf('• **Expected Move:** `%s`\n• **Forecast Range:** `%s`', exp_move_str, fc_range_str);
+        if has_tfm
+            fc_val = sprintf('• **Expected Move (70/30 Blended):** `%+.2f%%`\n• **OmniKNN Move:** `%s`\n• **AI Foundation Forecast:** `%+.2f%% (%s)`\n• **Forecast Range:** `%s`', ...
+                tfm_val.blended_return_pct, exp_move_str, tfm_fc.predicted_return_pct, tfm_fc.predicted_direction, fc_range_str);
+        else
+            fc_val = sprintf('• **Expected Move:** `%s`\n• **Forecast Range:** `%s`', exp_move_str, fc_range_str);
+        end
         if isfield(s, 'funding_acc_pct') && isfield(s, 'daily_funding')
             fc_val = sprintf('%s\n• **21-Day Funding Discount:** `%+.2f%%` asset (`%+.2f%%` at %dx)', ...
                 fc_val, -s.funding_acc_pct, -s.funding_acc_pct * s.leverage, s.leverage);
@@ -246,10 +283,10 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
 
     % Kelly Sizing
     if isfield(s, 'margin_quarter') && isfield(s, 'capital') && s.margin_quarter > 0
-        k_val = sprintf('• **Quarter Kelly (25%%):** Margin: `%s` | Notional: `%s` | `%.4f BTC`\n• **Half Kelly (50%%):**    Margin: `%s` | Notional: `%s` | `%.4f BTC`\n• **Full Kelly (100%%):**   Margin: `%s` | Notional: `%s` | `%.4f BTC`', ...
-            format_usd(s.margin_quarter), format_usd(s.notional_quarter), s.btc_size_quarter, ...
-            format_usd(s.margin_half), format_usd(s.notional_half), s.btc_size_half, ...
-            format_usd(s.margin_full), format_usd(s.notional_full), s.btc_size_full);
+        k_val = sprintf('• **Quarter Kelly (25%%):** Margin: `%s` | Notional: `%s` | `%.4f %s`\n• **Half Kelly (50%%):**    Margin: `%s` | Notional: `%s` | `%.4f %s`\n• **Full Kelly (100%%):**   Margin: `%s` | Notional: `%s` | `%.4f %s`', ...
+            format_usd(s.margin_quarter), format_usd(s.notional_quarter), s.btc_size_quarter, asset_name, ...
+            format_usd(s.margin_half), format_usd(s.notional_half), s.btc_size_half, asset_name, ...
+            format_usd(s.margin_full), format_usd(s.notional_full), s.btc_size_full, asset_name);
         fields = [fields, struct('name', sprintf('💰 Kelly Position Sizing (Capital = %s)', format_usd(s.capital)), 'value', k_val, 'inline', false)];
     end
 
@@ -265,12 +302,30 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
 
     % Optional range micro-scalp setup
     if isfield(s, 'scalp_direction') && s.scalp_direction ~= 0
-        scalp_val = sprintf('• **Direction:** `%s`\n• **Take-Profit:** `%s`\n• **Stop-Loss:** `%s`\n• **Risk:Reward:** `1 : %.2f`', ...
-            ternary(s.scalp_direction == 1, 'LONG ▲', 'SHORT ▼'), format_usd(s.scalp_tp), format_usd(s.scalp_sl), s.scalp_rr);
-        if isfield(s, 'scalp_liq_price') && s.scalp_liq_price > 0
-            scalp_val = sprintf('%s\n• **Liquidation:** `%s`', scalp_val, format_usd(s.scalp_liq_price));
+        if has_tfm && isfield(tfm_val, 'filter_contrarian_short') && tfm_val.filter_contrarian_short && s.scalp_direction == -1
+            scalp_val = sprintf('• **Status:** ⚠️ **SHORT SCALP BLOCKED / GUARDED**\n• **Foundation Momentum:** `%+.2f%% (%s)`\n• **Risk Advisory:** OmniKNN detects chop but Foundation Model forecasts upward expansion. Shorting range lows has high contrarian squeeze risk. Short scalps suppressed.\n• **Recommended Bias:** Await range breakout or limit dip-buy.', ...
+                tfm_fc.predicted_return_pct, tfm_fc.predicted_direction);
+            fields = [fields, struct('name', '💡 Range Micro-Scalp (Protected)', 'value', scalp_val, 'inline', false)];
+        else
+            scalp_val = sprintf('• **Direction:** `%s`\n• **Take-Profit:** `%s`\n• **Stop-Loss:** `%s`\n• **Risk:Reward:** `1 : %.2f`', ...
+                ternary(s.scalp_direction == 1, 'LONG ▲', 'SHORT ▼'), format_usd(s.scalp_tp), format_usd(s.scalp_sl), s.scalp_rr);
+            if isfield(s, 'scalp_liq_price') && s.scalp_liq_price > 0
+                scalp_val = sprintf('%s\n• **Liquidation:** `%s`', scalp_val, format_usd(s.scalp_liq_price));
+            end
+            fields = [fields, struct('name', '💡 Optional Range-Bound Micro-Scalp', 'value', scalp_val, 'inline', false)];
         end
-        fields = [fields, struct('name', '💡 Optional Range-Bound Micro-Scalp', 'value', scalp_val, 'inline', false)];
+    end
+
+    % AI Foundation Model & Forward Volatility Validation
+    if has_tfm
+        tfm_f_val = sprintf('• **Foundation Model 21d:** `%+.2f%% [%s]`\n• **Forward Volatility (21d):** `%.1f%% annualized (%s)`\n• **Consensus Agreement:** `%s`\n• **70/30 Blended Return:** `%+.2f%%`\n• **Conviction Multiplier:** `%.2fx`', ...
+            tfm_fc.predicted_return_pct, tfm_fc.predicted_direction, ...
+            tfm_vol.predicted_avg_volatility, tfm_vol.vol_trend, ...
+            tfm_val.agreement, tfm_val.blended_return_pct, tfm_val.confidence_multiplier);
+        if isfield(tfm_val, 'filter_contrarian_short') && tfm_val.filter_contrarian_short
+            tfm_f_val = sprintf('%s\n• **Contrarian Guard:** `ACTIVE (Short Scalp Blocked)`', tfm_f_val);
+        end
+        fields = [fields, struct('name', '🤖 Foundation Model Validation (70/30 Hybrid)', 'value', tfm_f_val, 'inline', false)];
     end
 
     embed.fields = fields;
@@ -280,7 +335,7 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
         embed.image = struct('url', sprintf('attachment://%s%s', img_bname, img_bext));
     end
 
-    footer_text = sprintf('BTC-bot KNN Analog v2 • AI Multi-Exchange Volume Pipeline');
+    footer_text = sprintf('%s OmniKNN™ Analog v2 • AI Multi-Exchange Volume Pipeline', asset_name);
     if ~isempty(status_str)
         footer_text = sprintf('%s • Status: %s', footer_text, status_str);
     end

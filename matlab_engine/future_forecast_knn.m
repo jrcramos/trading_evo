@@ -627,9 +627,9 @@ try
                 tfm_traj = reshape(tfm_plot_data.timesfm_forecast.trajectory, 1, []);
                 if length(tfm_traj) >= length(future_x)
                     tfm_traj_sub = tfm_traj(1:length(future_x));
-                    % Plot TimesFM 3.0 Foundation Forecast (single row vector)
+                    % Plot Neural Network Foundation Forecast (single row vector)
                     plot(future_x, tfm_traj_sub, '--', 'Color', [0.65, 0.35, 0.95], 'LineWidth', 2.0, ...
-                        'DisplayName', sprintf('TimesFM 3.0 (%+.1f%%)', tfm_plot_data.timesfm_forecast.predicted_return_pct));
+                        'DisplayName', sprintf('Neural Network (%+.1f%%)', tfm_plot_data.timesfm_forecast.predicted_return_pct));
                     
                     % Compute and plot 70/30 Blended Trajectory (strictly 1D row vector to avoid matrix expansion)
                     pred_knn_row = reshape(predicted_prices_all(1:length(future_x)), 1, []);
@@ -650,7 +650,7 @@ end
 plot(opentimes(end), real_btc_prices(end), 'ko', 'MarkerFaceColor', 'r', 'HandleVisibility', 'off');
 
 if has_tfm_plot
-    title({ sprintf('%s KNN + TimesFM 3.0 Hybrid Forecast (70/30 Blend)', asset_name), ...
+    title({ sprintf('%s KNN + Neural Network Hybrid Forecast (70/30 Blend)', asset_name), ...
             sprintf('Consensus: %s (%d blocks of %d days)', first_block_consensus, num_forecasts, forecast_len) }, ...
             'FontSize', 10);
 else

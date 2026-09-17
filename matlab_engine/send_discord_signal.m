@@ -252,7 +252,7 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
     % 21-Day Forecast Projection
     if ~isempty(fc_range_str) || ~isempty(exp_move_str)
         if has_tfm
-            fc_val = sprintf('• **Expected Move (70/30 Blended):** `%+.2f%%`\n• **OmniKNN Move:** `%s`\n• **AI Foundation Forecast:** `%+.2f%% (%s)`\n• **Forecast Range:** `%s`', ...
+            fc_val = sprintf('• **Expected Move (70/30 Blended):** `%+.2f%%`\n• **OmniKNN Move:** `%s`\n• **Neural Network Forecast:** `%+.2f%% (%s)`\n• **Forecast Range:** `%s`', ...
                 tfm_val.blended_return_pct, exp_move_str, tfm_fc.predicted_return_pct, tfm_fc.predicted_direction, fc_range_str);
         else
             fc_val = sprintf('• **Expected Move:** `%s`\n• **Forecast Range:** `%s`', exp_move_str, fc_range_str);
@@ -303,7 +303,7 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
     % Optional range micro-scalp setup
     if isfield(s, 'scalp_direction') && s.scalp_direction ~= 0
         if has_tfm && isfield(tfm_val, 'filter_contrarian_short') && tfm_val.filter_contrarian_short && s.scalp_direction == -1
-            scalp_val = sprintf('• **Status:** ⚠️ **SHORT SCALP BLOCKED / GUARDED**\n• **Foundation Momentum:** `%+.2f%% (%s)`\n• **Risk Advisory:** OmniKNN detects chop but Foundation Model forecasts upward expansion. Shorting range lows has high contrarian squeeze risk. Short scalps suppressed.\n• **Recommended Bias:** Await range breakout or limit dip-buy.', ...
+            scalp_val = sprintf('• **Status:** ⚠️ **SHORT SCALP BLOCKED / GUARDED**\n• **Neural Network Momentum:** `%+.2f%% (%s)`\n• **Risk Advisory:** OmniKNN detects chop but Neural Network forecasts upward expansion. Shorting range lows has high contrarian squeeze risk. Short scalps suppressed.\n• **Recommended Bias:** Await range breakout or limit dip-buy.', ...
                 tfm_fc.predicted_return_pct, tfm_fc.predicted_direction);
             fields = [fields, struct('name', '💡 Range Micro-Scalp (Protected)', 'value', scalp_val, 'inline', false)];
         else
@@ -316,16 +316,16 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
         end
     end
 
-    % AI Foundation Model & Forward Volatility Validation
+    % Neural Network & Forward Volatility Validation
     if has_tfm
-        tfm_f_val = sprintf('• **Foundation Model 21d:** `%+.2f%% [%s]`\n• **Forward Volatility (21d):** `%.1f%% annualized (%s)`\n• **Consensus Agreement:** `%s`\n• **70/30 Blended Return:** `%+.2f%%`\n• **Conviction Multiplier:** `%.2fx`', ...
+        tfm_f_val = sprintf('• **Neural Network 21d:** `%+.2f%% [%s]`\n• **Forward Volatility (21d):** `%.1f%% annualized (%s)`\n• **Consensus Agreement:** `%s`\n• **70/30 Blended Return:** `%+.2f%%`\n• **Conviction Multiplier:** `%.2fx`', ...
             tfm_fc.predicted_return_pct, tfm_fc.predicted_direction, ...
             tfm_vol.predicted_avg_volatility, tfm_vol.vol_trend, ...
             tfm_val.agreement, tfm_val.blended_return_pct, tfm_val.confidence_multiplier);
         if isfield(tfm_val, 'filter_contrarian_short') && tfm_val.filter_contrarian_short
             tfm_f_val = sprintf('%s\n• **Contrarian Guard:** `ACTIVE (Short Scalp Blocked)`', tfm_f_val);
         end
-        fields = [fields, struct('name', '🤖 Foundation Model Validation (70/30 Hybrid)', 'value', tfm_f_val, 'inline', false)];
+        fields = [fields, struct('name', '🧠 Neural Network Validation (70/30 Hybrid)', 'value', tfm_f_val, 'inline', false)];
     end
 
     embed.fields = fields;

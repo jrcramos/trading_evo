@@ -506,7 +506,7 @@ elseif direction == -1 % Raw model says SHORT
     if has_tfm && filter_contrarian_short
         actionable_recommendation = 'ABSTAIN / SHORT BLOCKED';
         actionable_icon = '🛡️';
-        actionable_reason = sprintf('CONTRARIAN SHORT FILTER: OmniKNN signals SHORT (%+.1f%%), but Foundation Model projects upward momentum (%+.2f%%). Trade filtered to prevent short squeeze trap.', mean_pct, tfm_return_pct);
+        actionable_reason = sprintf('CONTRARIAN SHORT FILTER: OmniKNN signals SHORT (%+.1f%%), but Neural Network projects upward momentum (%+.2f%%). Trade filtered to prevent short squeeze trap.', mean_pct, tfm_return_pct);
         direction = 0; % Operational override to ABSTAIN
     % TACTICAL OVERRIDE: If the 21-day integrated path has a strong bullish bias
     % (average return > 1.0%) and the drawdown downside is extremely capped (min > -0.5%),
@@ -560,7 +560,7 @@ else % direction == 0 (Raw model says ABSTAIN / NEUTRAL)
     if has_tfm && filter_contrarian_short
         actionable_recommendation = 'ABSTAIN / SHORT BLOCKED';
         actionable_icon = '🛡️';
-        actionable_reason = sprintf('CONTRARIAN TRAP GUARD: Weak/chop consensus with negative lean (%+.1f%%), but Foundation Model forecasts upward momentum (%+.2f%%). Range shorting is strictly blocked.', mean_pct, tfm_return_pct);
+        actionable_reason = sprintf('CONTRARIAN TRAP GUARD: Weak/chop consensus with negative lean (%+.1f%%), but Neural Network forecasts upward momentum (%+.2f%%). Range shorting is strictly blocked.', mean_pct, tfm_return_pct);
     else
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
@@ -571,7 +571,7 @@ end
 % Trade quality assessment (Leverage-Aware status overrides)
 if direction == 0
     if has_tfm && filter_contrarian_short
-        status = sprintf('NO TRADE — Contrarian Short Trap Guarded (OmniKNN %+.1f%% vs Foundation %+.2f%%)', mean_pct, tfm_return_pct);
+        status = sprintf('NO TRADE — Contrarian Short Trap Guarded (OmniKNN %+.1f%% vs Neural Network %+.2f%%)', mean_pct, tfm_return_pct);
     else
         status = 'NO TRADE — Model abstains (low confidence)';
     end
@@ -970,7 +970,7 @@ if has_tfm
     card_buf{end+1} = sprintf('  Expected Move (Blended 70/30): %+.2f%% asset (%+.2f%% leveraged) over %d days', ...
         blended_return_pct, blended_return_pct * leverage, forecast_len);
     card_buf{end+1} = sprintf('    • OmniKNN Consensus:         %+.2f%%', mean_pct);
-    card_buf{end+1} = sprintf('    • Foundation AI Forecast:    %+.2f%% (%s)', tfm_return_pct, tfm_direction);
+    card_buf{end+1} = sprintf('    • Neural Network Forecast:   %+.2f%% (%s)', tfm_return_pct, tfm_direction);
 else
     card_buf{end+1} = sprintf('  Expected Move:   %+.1f%% asset (%+.1f%% leveraged) over %d days', ...
         mean_pct, leveraged_mean, forecast_len);
@@ -1049,17 +1049,17 @@ end
 
 if has_tfm
     card_buf{end+1} = '========================================================================';
-    card_buf{end+1} = '  AI FOUNDATION MODEL & VOLATILITY VALIDATION (70/30 Hybrid)';
+    card_buf{end+1} = '  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)';
     card_buf{end+1} = '========================================================================';
-    card_buf{end+1} = sprintf('  Foundation 21-Day Forecast:  %+.2f%% (%s)', tfm_return_pct, tfm_direction);
+    card_buf{end+1} = sprintf('  Neural Network 21-Day Forecast: %+.2f%% (%s)', tfm_return_pct, tfm_direction);
     if fwd_vol > 0
-        card_buf{end+1} = sprintf('  Forward Realized Volatility: %.1f%% annualized (Trend: %s)', fwd_vol, vol_trend);
+        card_buf{end+1} = sprintf('  Forward Realized Volatility:    %.1f%% annualized (Trend: %s)', fwd_vol, vol_trend);
     end
-    card_buf{end+1} = sprintf('  Consensus Agreement:         %s', tfm_agreement);
-    card_buf{end+1} = sprintf('  70/30 Blended Return:        %+.2f%%', blended_return_pct);
-    card_buf{end+1} = sprintf('  Conviction Multiplier:       %.2fx', tfm_conf_mult);
+    card_buf{end+1} = sprintf('  Consensus Agreement:            %s', tfm_agreement);
+    card_buf{end+1} = sprintf('  70/30 Blended Return:           %+.2f%%', blended_return_pct);
+    card_buf{end+1} = sprintf('  Conviction Multiplier:          %.2fx', tfm_conf_mult);
     if filter_contrarian_short
-        card_buf{end+1} = '  Contrarian Trap Guard:       ACTIVE (SHORT scalp blocked)';
+        card_buf{end+1} = '  Contrarian Trap Guard:          ACTIVE (SHORT scalp blocked)';
     end
     card_buf{end+1} = '========================================================================';
     card_buf{end+1} = '';
@@ -1091,7 +1091,7 @@ if direction == 0
     if has_tfm && filter_contrarian_short && scalp_direction == -1
         fprintf('  Scalp Direction: %s\n', scalp_dir_str);
         fprintf('  ⚠️ HAZARD WARNING: Contrarian Short Trap Detected!\n');
-        fprintf('     OmniKNN endpoints lean negative, but Foundation AI predicts upward continuation (%+.2f%%).\n', tfm_return_pct);
+        fprintf('     OmniKNN endpoints lean negative, but Neural Network predicts upward continuation (%+.2f%%).\n', tfm_return_pct);
         fprintf('     Shorting this chop has an asymmetric risk of getting squeezed. Trade BLOCKED.\n');
     else
         fprintf('  Scalp Direction: %s\n', scalp_dir_str);

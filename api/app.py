@@ -206,6 +206,7 @@ def get_studio_indicators_catalog() -> Dict[str, Any]:
     return get_full_indicator_catalog(feat_names)
 
 
+@app.get("/api/live-prices", tags=["Market Data"])
 def get_live_prices() -> Dict[str, Any]:
     """
     Fast streaming quote endpoint for the top live market ticker board.

@@ -12,7 +12,16 @@ root_dir = Path(__file__).resolve().parent.parent
 if str(root_dir) not in sys.path:
     sys.path.insert(0, str(root_dir))
 
+import json
 from core.notifier import SignalNotifier, COLOR_LONG, COLOR_SHORT, COLOR_ABSTAIN
+
+
+def _extract_payload(kwargs):
+    if "json" in kwargs and kwargs["json"] is not None:
+        return kwargs["json"]
+    if "data" in kwargs and "payload_json" in kwargs["data"]:
+        return json.loads(kwargs["data"]["payload_json"])
+    raise KeyError("Neither json nor payload_json found in requests.post call args")
 
 
 def test_notifier_init_defaults():
@@ -69,7 +78,7 @@ def test_notifier_long_signal_embed_formatting():
 
         mock_post.assert_called_once()
         args, kwargs = mock_post.call_args
-        payload = kwargs["json"]
+        payload = _extract_payload(kwargs)
         assert payload["username"] == "OmniKNN Trading Hub"
         embed = payload["embeds"][0]
         assert embed["color"] == COLOR_LONG
@@ -101,7 +110,8 @@ def test_notifier_short_signal_color():
         assert res["success"] is True
 
         args, kwargs = mock_post.call_args
-        embed = kwargs["json"]["embeds"][0]
+        payload = _extract_payload(kwargs)
+        embed = payload["embeds"][0]
         assert embed["color"] == COLOR_SHORT
 
 
@@ -123,7 +133,8 @@ def test_notifier_abstain_color():
         assert res["success"] is True
 
         args, kwargs = mock_post.call_args
-        embed = kwargs["json"]["embeds"][0]
+        payload = _extract_payload(kwargs)
+        embed = payload["embeds"][0]
         assert embed["color"] == COLOR_ABSTAIN
 
 

@@ -92,7 +92,7 @@ def test_notifier_short_signal_color():
     signal_data = {
         "direction": "SHORT",
         "asset_id": "MSTR",
-        "asset_name": "MicroStrategy Inc.",
+        "asset_name": "Strategy Inc. (Strategy₿)",
         "date": "2026-09-10",
         "entry_price": 129.44,
         "take_profit": 97.78,

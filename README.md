@@ -226,7 +226,7 @@ All metrics below are verified on **strict, causal, held-out out-of-sample test 
 | **GOLD** | Gold Futures | Commodity | **69.18%** | **2.73** | **1.71** | **2.19** | Institutional Win Rate | 69.9% (292 trades) |
 | **SP500** | S&P 500 Index | Index | **68.20%** | **2.27** | **1.28** | **1.62** | Institutional Win Rate | 57.2% (239 trades) |
 | **NVDA** | NVIDIA Corp. | Mega-Cap Equity | **61.54%** | **2.64** | **1.60** | **2.05** | **+550,057.2%** | 62.2% (260 trades) |
-| **MSTR** | MicroStrategy Inc. | Equity / Proxy | **59.88%** | **1.92** | **1.07** | **1.21** | **+19,249.5%** | 40.0% (167 trades) |
+| **MSTR** | Strategy Inc. (Strategy₿) | Equity / Proxy | **59.88%** | **1.92** | **1.07** | **1.21** | **+19,249.5%** | 40.0% (167 trades) |
 | **JPY_USD**| JPY / USD | Forex | **59.01%** | **0.96** | -0.07 | -0.06 | Capital Preservation | 38.5% (161 trades) |
 
 ### ⚙️ The 5 Pillars of Institutional Asset Optimization
@@ -253,7 +253,7 @@ When any new asset is registered via the Web UI (**"+ Add Asset"**) or `POST /ap
 | **GOLD** | Gold Futures | Commodity | `GC=F` | `GLD` | 2.0x | **69.18%** | **2.73** |
 | **SP500** | S&P 500 Index | Index | `^GSPC` | `SPY` | 1.0x | **68.20%** | **2.27** |
 | **NVDA** | NVIDIA Corp. | Equity | `NVDA` | — | 2.0x | **61.54%** | **2.64** |
-| **MSTR** | MicroStrategy Inc. | Equity | `MSTR` | — | 2.0x | **59.88%** | **1.92** |
+| **MSTR** | Strategy Inc. (Strategy₿) | Equity | `MSTR` | — | 2.0x | **59.88%** | **1.92** |
 | **JPY_USD** | Japanese Yen / USD | Forex | `JPY=X` | `USDJPY=X` | 5.0x | **59.01%** | **0.96** |
 | **+ CUSTOM** | Any New Ticker | Any | Click **"+ Add Asset"** | Auto-Calibrated | User Selected | Auto-Calibrated | Auto-Calibrated |
 

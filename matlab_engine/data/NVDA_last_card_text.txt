@@ -1,22 +1,35 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-16
+  TRADE SIGNAL CARD — 2026-09-18
 ========================================================================
   Raw Model Consensus: ABSTAIN ⊘
-  Confidence:          1.8% (VoteMagnitude = 0.018, Threshold = 0.860)
-  Regime:              MEDIUM VOLATILITY (Regime 2)
-  Model Agreement:     10/21 active models agree (47.6%)
+  Confidence:          48.7% (Combined = 0.487, Threshold = 0.690)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 41.8% (EXPANDING)
+  Model Agreement:     14/21 active models agree (66.7%)
 
-  ACTIONABLE ADVICE:   ABSTAIN ⊘
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
 
-  Entry Price:     $213.90  (current close)
+  Entry Price:     $222.27  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move:   -2.7% asset (-19.0% leveraged) over 21 days
-  Forecast Range:  $183 (P5) -> $232 (P95)
+  Expected Move (Blended 70/30): -2.03% asset (-8.11% leveraged) over 21 days
+    • OmniKNN Consensus:         -2.07%
+    • Neural Network Forecast:   -1.92% (DOWN)
+  Forecast Range:  $159 (P5) -> $238 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -1.92% (DOWN)
+  Forward Realized Volatility:    41.8% annualized (Trend: EXPANDING)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -2.03%
+  Conviction Multiplier:          1.15x
+========================================================================
 
   STATUS:          NO TRADE — Model abstains (low confidence)
-  HORIZON:         Exit by 2026-10-07 if neither TP nor SL is hit
+  HORIZON:         Exit by 2026-10-09 if neither TP nor SL is hit
 ========================================================================

@@ -116,23 +116,26 @@ function renderForecastChart(signal, activeOverlaysSet = null) {
 
   // Base datasets
   const datasets = [
-    // 1. P95 Upper Bound (fills down to P5 for the 90% outer cloud)
+    // 1. P95 Upper Bound (90% Outer Envelope - Red dashed)
     {
-      label: 'P95 Extreme High',
+      label: '90% Upper Limit (P95)',
       data: p95Data,
-      borderColor: 'transparent',
-      backgroundColor: 'rgba(99, 102, 241, 0.12)',
-      fill: '+4', // Fills down to P5 (dataset index 4)
+      borderColor: '#EF4444',
+      borderWidth: 1.8,
+      borderDash: [5, 4],
+      backgroundColor: 'transparent',
+      fill: false,
       pointRadius: 0,
       tension: 0.3,
     },
-    // 2. P75 Core High (fills down to P25 for the 50% core cloud)
+    // 2. P75 Core High (50% Core Envelope - Green solid)
     {
-      label: 'P75 Core High',
+      label: '50% Core Upper (P75)',
       data: p75Data,
-      borderColor: 'transparent',
-      backgroundColor: isLong ? 'rgba(0, 230, 118, 0.22)' : 'rgba(255, 23, 68, 0.20)',
-      fill: '+2', // Fills down to P25 (dataset index 3)
+      borderColor: '#10B981',
+      borderWidth: 1.8,
+      backgroundColor: 'transparent',
+      fill: false,
       pointRadius: 0,
       tension: 0.3,
     },
@@ -149,21 +152,26 @@ function renderForecastChart(signal, activeOverlaysSet = null) {
       pointBackgroundColor: mainColor,
       tension: 0.3,
     },
-    // 4. P25 Core Low
+    // 4. P25 Core Low (50% Core Envelope - Green solid matching P75)
     {
-      label: 'P25 Core Low',
+      label: '50% Core Lower (P25)',
       data: p25Data,
-      borderColor: 'transparent',
+      borderColor: '#10B981',
+      borderWidth: 1.8,
       backgroundColor: 'transparent',
+      fill: false,
       pointRadius: 0,
       tension: 0.3,
     },
-    // 5. P5 Extreme Low
+    // 5. P5 Extreme Low (90% Outer Envelope - Red dashed matching P95)
     {
-      label: 'P5 Extreme Low',
+      label: '90% Lower Limit (P5)',
       data: p5Data,
-      borderColor: 'transparent',
+      borderColor: '#EF4444',
+      borderWidth: 1.8,
+      borderDash: [5, 4],
       backgroundColor: 'transparent',
+      fill: false,
       pointRadius: 0,
       tension: 0.3,
     },
@@ -947,12 +955,12 @@ function renderStudioMainChart(data, layerConfig = {}) {
       datasets.push({
         label: '90% Upper Tail (P95)',
         data: buildFwdSeries(p95Series),
-        borderColor: 'rgba(0, 230, 118, 0.45)',
-        borderWidth: 1.2,
-        borderDash: [3, 3],
+        borderColor: '#EF4444',
+        borderWidth: 1.8,
+        borderDash: [5, 4],
         pointRadius: 0,
-        fill: '+1',
-        backgroundColor: 'rgba(0, 230, 118, 0.08)',
+        fill: false,
+        backgroundColor: 'transparent',
         tension: 0.25,
         order: 2,
       });
@@ -960,11 +968,12 @@ function renderStudioMainChart(data, layerConfig = {}) {
       datasets.push({
         label: '90% Lower Tail (P5)',
         data: buildFwdSeries(p5Series),
-        borderColor: 'rgba(255, 23, 68, 0.45)',
-        borderWidth: 1.2,
-        borderDash: [3, 3],
+        borderColor: '#EF4444',
+        borderWidth: 1.8,
+        borderDash: [5, 4],
         pointRadius: 0,
         fill: false,
+        backgroundColor: 'transparent',
         tension: 0.25,
         order: 3,
       });
@@ -972,11 +981,11 @@ function renderStudioMainChart(data, layerConfig = {}) {
       datasets.push({
         label: '50% Core Upper (P75)',
         data: buildFwdSeries(p75Series),
-        borderColor: 'rgba(99, 102, 241, 0.65)',
-        borderWidth: 1.2,
+        borderColor: '#10B981',
+        borderWidth: 1.8,
         pointRadius: 0,
-        fill: '+1',
-        backgroundColor: 'rgba(99, 102, 241, 0.15)',
+        fill: false,
+        backgroundColor: 'transparent',
         tension: 0.25,
         order: 2,
       });
@@ -984,10 +993,11 @@ function renderStudioMainChart(data, layerConfig = {}) {
       datasets.push({
         label: '50% Core Lower (P25)',
         data: buildFwdSeries(p25Series),
-        borderColor: 'rgba(99, 102, 241, 0.65)',
-        borderWidth: 1.2,
+        borderColor: '#10B981',
+        borderWidth: 1.8,
         pointRadius: 0,
         fill: false,
+        backgroundColor: 'transparent',
         tension: 0.25,
         order: 3,
       });

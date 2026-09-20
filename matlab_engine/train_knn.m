@@ -55,7 +55,13 @@ elseif ismember('Date', data.Properties.VariableNames)
     end
 end
 
-if height(data) > 3500
+if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
+    data = data(end-2500+1 : end, :);
+    real_btc_prices = data.Close;
+    if exist('opentimes', 'var') && length(opentimes) > 2500
+        opentimes = opentimes(end-2500+1 : end);
+    end
+elseif height(data) > 3500
     data = data(end-3500+1 : end, :);
     real_btc_prices = data.Close;
     if exist('opentimes', 'var') && length(opentimes) > 3500

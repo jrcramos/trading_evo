@@ -11,8 +11,10 @@ function success = send_discord_signal(asset_name, webhook_url)
             asset_name = 'BTC';
         end
     end
-    if nargin < 2
+    if nargin < 2 || islogical(webhook_url) || (~ischar(webhook_url) && ~isstring(webhook_url))
         webhook_url = '';
+    else
+        webhook_url = char(webhook_url);
     end
     if nargin >= 1 && contains(asset_name, 'http')
         webhook_url = asset_name;
@@ -140,7 +142,7 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
 
     lines = strsplit(strtrim(card_text), newline);
     tp_str = ''; sl_str = ''; rr_str = ''; liq_str = ''; advice_str = ''; status_str = '';
-    exp_move_str = ''; fc_range_str = ''; in_table = false;
+    exp_move_str = ''; omni_move_str = ''; fc_range_str = ''; in_table = false;
     table_rows = {};
 
     for i = 1:length(lines)
@@ -151,6 +153,7 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
         elseif startsWith(ln, 'Liquidation:'), liq_str = strtrim(extractAfter(ln, 'Liquidation:'));
         elseif startsWith(ln, 'ACTIONABLE ADVICE:'), advice_str = strtrim(extractAfter(ln, 'ACTIONABLE ADVICE:'));
         elseif startsWith(ln, 'STATUS:'), status_str = strtrim(extractAfter(ln, 'STATUS:'));
+        elseif contains(ln, 'OmniKNN Consensus:'), omni_move_str = strtrim(extractAfter(ln, 'OmniKNN Consensus:'));
         elseif startsWith(ln, 'Expected Move:'), exp_move_str = strtrim(extractAfter(ln, 'Expected Move:'));
         elseif startsWith(ln, 'Forecast Range:'), fc_range_str = strtrim(extractAfter(ln, 'Forecast Range:'));
         elseif contains(ln, 'Multiplier') && contains(ln, 'Leveraged TP')
@@ -250,10 +253,21 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
     end
 
     % 21-Day Forecast Projection
-    if ~isempty(fc_range_str) || ~isempty(exp_move_str)
+    if isempty(omni_move_str)
+        if isfield(s, 'predicted_mean') && isfield(s, 'entry_price') && ~isempty(s.predicted_mean)
+            omni_move_str = sprintf('%+.2f%%', (s.predicted_mean(end) - s.entry_price) / s.entry_price * 100);
+        elseif ~isempty(exp_move_str)
+            omni_move_str = exp_move_str;
+        end
+    end
+    if isempty(fc_range_str) && isfield(s, 'predicted_p5') && isfield(s, 'predicted_p95') && ~isempty(s.predicted_p5)
+        fc_range_str = sprintf('$%s (P5) -> $%s (P95)', format_usd_int(s.predicted_p5(end)), format_usd_int(s.predicted_p95(end)));
+    end
+
+    if ~isempty(fc_range_str) || ~isempty(exp_move_str) || ~isempty(omni_move_str) || has_tfm
         if has_tfm
             fc_val = sprintf('• **Expected Move (70/30 Blended):** `%+.2f%%`\n• **OmniKNN Move:** `%s`\n• **Neural Network Forecast:** `%+.2f%% (%s)`\n• **Forecast Range:** `%s`', ...
-                tfm_val.blended_return_pct, exp_move_str, tfm_fc.predicted_return_pct, tfm_fc.predicted_direction, fc_range_str);
+                tfm_val.blended_return_pct, omni_move_str, tfm_fc.predicted_return_pct, tfm_fc.predicted_direction, fc_range_str);
         else
             fc_val = sprintf('• **Expected Move:** `%s`\n• **Forecast Range:** `%s`', exp_move_str, fc_range_str);
         end
@@ -358,6 +372,12 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
         fwrite(fid, json_str, 'char');
         fclose(fid);
     else
+        return;
+    end
+
+    if isempty(webhook_url)
+        fprintf('[Discord] Webhook URL is not configured. Rich embed saved to %s.\n', json_file);
+        success = true;
         return;
     end
 

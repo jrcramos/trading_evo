@@ -1,35 +1,35 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-17
+  TRADE SIGNAL CARD — 2026-09-19
 ========================================================================
   Raw Model Consensus: ABSTAIN ⊘
-  Confidence:          10.9% (VoteMagnitude = 0.109, Threshold = 0.200)
-  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 39.4% (STABLE)
-  Model Agreement:     13/21 active models agree (61.9%)
+  Confidence:          86.8% (VoteMagnitude = 0.868, Threshold = 0.200)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 44.9% (STABLE)
+  Model Agreement:     20/21 active models agree (95.2%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
   Advice Reason:       Low model consensus / confidence below trading threshold.
 
-  Entry Price:     $2,453.09  (current close)
+  Entry Price:     $2,637.00  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): -0.67% asset (-2.68% leveraged) over 21 days
-    • OmniKNN Consensus:         -0.94%
-    • Foundation AI Forecast:    -0.03% (DOWN)
-  Forecast Range:  $1,838 (P5) -> $3,119 (P95)
+  Expected Move (Blended 70/30): -5.56% asset (-22.23% leveraged) over 21 days
+    • OmniKNN Consensus:         -7.04%
+    • Neural Network Forecast:   -2.09% (DOWN)
+  Forecast Range:  $2,136 (P5) -> $3,049 (P95)
 
 ========================================================================
-  AI FOUNDATION MODEL & VOLATILITY VALIDATION (70/30 Hybrid)
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Foundation 21-Day Forecast:  -0.03% (DOWN)
-  Forward Realized Volatility: 39.4% annualized (Trend: STABLE)
-  Consensus Agreement:         AGREE_BEARISH
-  70/30 Blended Return:        -0.67%
-  Conviction Multiplier:       1.15x
+  Neural Network 21-Day Forecast: -2.09% (DOWN)
+  Forward Realized Volatility:    44.9% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -5.56%
+  Conviction Multiplier:          1.15x
 ========================================================================
 
   STATUS:          NO TRADE — Model abstains (low confidence)
-  HORIZON:         Exit by 2026-10-08 if neither TP nor SL is hit
+  HORIZON:         Exit by 2026-10-10 if neither TP nor SL is hit
 ========================================================================

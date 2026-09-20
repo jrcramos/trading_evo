@@ -39,8 +39,10 @@ if nargin < 1 || isempty(X_raw)
         data_file = fullfile('data', [asset_name '_1d.csv']);
     end
     data = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
-    if height(data) > 3000
-        data = data(end-3000+1:end, :);
+    if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
+        data = data(end-2500+1 : end, :);
+    elseif height(data) > 3000
+        data = data(end-3000+1 : end, :);
     end
     [X_raw, ~, current_volatility, ~, ~, ret_all, feature_names_all] = make_inputs(data);
 else

@@ -23,6 +23,8 @@ All metrics below are computed on **strict, causal, held-out out-of-sample test 
 | **ETH** | Crypto | 50.1% | **73.15%** | **5.26** | **2.31** | **3.16** | 61.5% (257 trades) | ✅ **Institutional Standard (~73.2%)** |
 | **GOLD** | Commodity | 52.4% | **73.17%** | **3.16** | **1.96** | **1.80** | 58.9% (246 trades) | ✅ **Institutional Standard (~73.2%)** |
 | **SP500** | Index | 53.8% | **72.94%** | **2.79** | **1.64** | **1.56** | 40.7% (170 trades) | ✅ **High Precision (Reg 1: 81.8%)** |
+| **GOOGL** | Tech/Big Tech | 51.5% | **87.50%** | **24.08** | **4.75** | **9.08** | 24.9% (104 trades) | ✅ **Multi-Regime Powerhouse (87.5% Acc)** |
+| **BRK_B** | Financials/Value | 46.0% | **69.39%** | **4.26** | **2.32** | **3.22** | 23.4% (98 trades) | ✅ **Value Fortress (Reg 1: 73.7%, PF 4.26)** |
 
 
 ---

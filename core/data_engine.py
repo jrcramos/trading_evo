@@ -48,7 +48,14 @@ def get_asset_by_id(asset_id: str) -> Optional[Dict[str, Any]]:
     assets = load_assets_registry()
     asset_id_clean = asset_id.strip().upper()
     for a in assets:
-        if a["id"].upper() == asset_id_clean or a["symbol"].upper() == asset_id_clean:
+        candidates = {a["id"].upper(), a["symbol"].upper()}
+        if a.get("fallback_symbol"):
+            candidates.add(a["fallback_symbol"].upper())
+        if a["id"].upper() == "GOOGL":
+            candidates.update({"GOOG", "GOOGLE"})
+        if a["id"].upper() == "BRK_B":
+            candidates.update({"BRK-B", "BRKB", "BRK.B", "BERKSHIRE"})
+        if asset_id_clean in candidates:
             return a
     return None
 

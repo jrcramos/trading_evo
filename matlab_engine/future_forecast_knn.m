@@ -85,7 +85,13 @@ end
 
 % Cap maximum history to 3,500 daily bars (~14 years of modern market history)
 % to guarantee rapid causal ranking pre-computation (<15s) and avoid ancient regime bias.
-if height(data) > 3500
+if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
+    data = data(end-2500+1 : end, :);
+    real_btc_prices = data.Close;
+    if exist('opentimes', 'var') && length(opentimes) > 2500
+        opentimes = opentimes(end-2500+1 : end);
+    end
+elseif height(data) > 3500
     data = data(end-3500+1 : end, :);
     real_btc_prices = data.Close;
     if exist('opentimes', 'var') && length(opentimes) > 3500
@@ -563,17 +569,7 @@ hold on;
 last_real_date = opentimes(end);
 future_x = last_real_date + (1:length(predicted_prices_all));
 
-% 1. Plot shaded Quantile Confidence Bands FIRST (so analogs and lines sit on top)
-% 90% Tail Confidence Band (5th to 95th Percentile)
-X_fill = [future_x, fliplr(future_x)];
-Y_fill_90 = [predicted_p95_all', fliplr(predicted_p5_all')];
-fill(X_fill, Y_fill_90, [0.95, 0.8, 0.8], 'EdgeColor', 'none', 'DisplayName', '90% Tail Band (P5-P95)');
-
-% 50% Core Confidence Band (25th to 75th Percentile / IQR)
-Y_fill_50 = [predicted_p75_all', fliplr(predicted_p25_all')];
-fill(X_fill, Y_fill_50, [0.9, 0.65, 0.65], 'EdgeColor', 'none', 'DisplayName', '50% Core Band (P25-P75)');
-
-% 2. Plot individual analog paths ON TOP of the bands (suppress legend to keep it clean)
+% 1. Plot individual analog paths in the background (suppress legend to keep it clean)
 for f = 1:num_forecasts
     block_idx = (f-1)*forecast_len + (1:forecast_len);
     block_x = future_x(block_idx);
@@ -592,9 +588,18 @@ for f = 1:num_forecasts
     
     for j = 1:num_paths
         y_coords = [start_pr, all_paths(j, :)];
-        plot(x_coords, y_coords, 'Color', [0.55, 0.55, 0.55], 'LineWidth', 0.85, 'HandleVisibility', 'off');
+        plot(x_coords, y_coords, 'Color', [0.65, 0.65, 0.65], 'LineWidth', 0.85, 'HandleVisibility', 'off');
     end
 end
+
+% 2. Plot Quantile Confidence Boundary Lines (Clean paired limits without shaded fills)
+% 90% Outer Tail Limits (P5 and P95) in Red (dashed)
+plot(future_x, predicted_p95_all, '--', 'Color', [0.90, 0.20, 0.20], 'LineWidth', 1.8, 'DisplayName', '90% Upper Limit (P95)');
+plot(future_x, predicted_p5_all,  '--', 'Color', [0.90, 0.20, 0.20], 'LineWidth', 1.8, 'DisplayName', '90% Lower Limit (P5)');
+
+% 50% Core Limits (P25 and P75) in Green (solid)
+plot(future_x, predicted_p75_all, '-',  'Color', [0.10, 0.75, 0.35], 'LineWidth', 1.8, 'DisplayName', '50% Core Upper (P75)');
+plot(future_x, predicted_p25_all, '-',  'Color', [0.10, 0.75, 0.35], 'LineWidth', 1.8, 'DisplayName', '50% Core Lower (P25)');
 
 % 3. Plot the Median Future Forecast Trajectory (Typical Path)
 plot(future_x, predicted_p50_all, 'b-', 'LineWidth', 1.8, 'DisplayName', 'Median Path (P50)');

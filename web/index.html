@@ -284,10 +284,12 @@
               <option value="BTC">BTC • Bitcoin</option>
               <option value="ETH">ETH • Ethereum</option>
               <option value="NVDA">NVDA • NVIDIA</option>
-              <option value="MSTR">MSTR • MicroStrategy</option>
+              <option value="MSTR">MSTR • Strategy Inc. (Strategy₿)</option>
               <option value="SP500">SP500 • S&P 500 Index</option>
               <option value="GOLD">GOLD • Gold Futures</option>
               <option value="JPY_USD">JPY_USD • JPY / USD</option>
+              <option value="GOOGL">GOOGL • Alphabet (Google)</option>
+              <option value="BRK_B">BRK_B • Berkshire Hathaway</option>
             </select>
           </div>
 
@@ -325,9 +327,9 @@
                 <span class="signal-timestamp-pill pill-accuracy" id="fc-accuracy-pill">🎯 Causal Accuracy: --%</span>
               </div>
               <div class="chart-legend-custom">
-                <span class="legend-item"><span class="legend-color fan-95"></span> 90% Confidence (P5-P95)</span>
-                <span class="legend-item"><span class="legend-color fan-75"></span> 50% Core (P25-P75)</span>
-                <span class="legend-item"><span class="legend-color fan-median"></span> Median (P50)</span>
+                <span class="legend-item"><span class="legend-line line-red-dashed"></span> 90% Limits (P5 / P95)</span>
+                <span class="legend-item"><span class="legend-line line-green-solid"></span> 50% Core (P25 / P75)</span>
+                <span class="legend-item"><span class="legend-line line-median"></span> Median (P50)</span>
                 <span class="legend-item" id="legend-timesfm" style="display: none;"><span class="legend-color fan-timesfm" style="background-color: #C084FC; width: 14px; height: 3px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> TimesFM 3.0 AI (70/30 Hybrid)</span>
                 <div class="active-overlays-legend" id="active-overlays-legend" style="display: none;"></div>
               </div>
@@ -523,10 +525,12 @@
                 <option value="BTC" selected>BTC • Bitcoin</option>
                 <option value="ETH">ETH • Ethereum</option>
                 <option value="NVDA">NVDA • NVIDIA</option>
-                <option value="MSTR">MSTR • MicroStrategy</option>
+                <option value="MSTR">MSTR • Strategy Inc. (Strategy₿)</option>
                 <option value="SP500">SP500 • S&P 500 Index</option>
                 <option value="GOLD">GOLD • Gold Futures</option>
                 <option value="JPY_USD">JPY_USD • JPY / USD</option>
+                <option value="GOOGL">GOOGL • Alphabet (Google)</option>
+                <option value="BRK_B">BRK_B • Berkshire Hathaway</option>
               </select>
 
               <div class="studio-horizon-pills" id="studio-horizon-pills">
@@ -886,10 +890,12 @@
               <option value="BTC">BTC • Bitcoin</option>
               <option value="ETH">ETH • Ethereum</option>
               <option value="NVDA">NVDA • NVIDIA</option>
-              <option value="MSTR">MSTR • MicroStrategy</option>
+              <option value="MSTR">MSTR • Strategy Inc. (Strategy₿)</option>
               <option value="SP500">SP500 • S&P 500</option>
               <option value="GOLD">GOLD • Gold Futures</option>
               <option value="JPY_USD">JPY_USD • JPY / USD</option>
+              <option value="GOOGL">GOOGL • Alphabet (Google)</option>
+              <option value="BRK_B">BRK_B • Berkshire Hathaway</option>
             </select>
             <span class="asset-tuning-badge" id="asset-tuning-status-badge">Model: Ready</span>
           </div>
@@ -1088,10 +1094,12 @@
                   <option value="BTC">BTC • Bitcoin</option>
                   <option value="ETH">ETH • Ethereum</option>
                   <option value="NVDA">NVDA • NVIDIA</option>
-                  <option value="MSTR">MSTR • MicroStrategy</option>
+                  <option value="MSTR">MSTR • Strategy Inc. (Strategy₿)</option>
                   <option value="SP500">SP500 • S&P 500</option>
                   <option value="GOLD">GOLD • Gold Futures</option>
                   <option value="JPY_USD">JPY_USD • JPY / USD</option>
+                  <option value="GOOGL">GOOGL • Alphabet (Google)</option>
+                  <option value="BRK_B">BRK_B • Berkshire Hathaway</option>
                 </select>
                 <small class="form-help">Optimizes feature selection, regime volatility boundaries, and 3D selective thresholds.</small>
               </div>
@@ -1712,10 +1720,12 @@ for analog in data.get('analogs', [])[:3]:
                     <option value="BTC" selected>BTC (Bitcoin)</option>
                     <option value="ETH">ETH (Ethereum)</option>
                     <option value="NVDA">NVDA (NVIDIA)</option>
-                    <option value="MSTR">MSTR (MicroStrategy)</option>
+                    <option value="MSTR">MSTR (Strategy Inc. / Strategy₿)</option>
                     <option value="SP500">SP500 (S&P 500)</option>
                     <option value="GOLD">GOLD (Gold Futures)</option>
                     <option value="JPY_USD">JPY_USD (JPY/USD)</option>
+                    <option value="GOOGL">GOOGL (Alphabet / Google)</option>
+                    <option value="BRK_B">BRK_B (Berkshire Hathaway)</option>
                   </select>
                 </div>
 

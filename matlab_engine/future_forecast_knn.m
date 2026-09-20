@@ -604,8 +604,8 @@ plot(future_x, predicted_p25_all, '-',  'Color', [0.10, 0.75, 0.35], 'LineWidth'
 % 3. Plot the Median Future Forecast Trajectory (Typical Path)
 plot(future_x, predicted_p50_all, 'b-', 'LineWidth', 1.8, 'DisplayName', 'Median Path (P50)');
 
-% 4. Plot the Mean Future Forecast Trajectory (Expected Path)
-plot(future_x, predicted_prices_all, 'r-', 'LineWidth', 2.5, 'DisplayName', sprintf('%d-Day Mean Path', forecast_len * num_forecasts));
+% 4. Plot the Mean Future Forecast Trajectory (Expected Path - Sky Blue, matching Web UI)
+plot(future_x, predicted_prices_all, '-', 'Color', [0.38, 0.65, 0.98], 'LineWidth', 2.2, 'DisplayName', sprintf('%d-Day Mean Path', forecast_len * num_forecasts));
 
 % 5. TimesFM 3.0 Foundation AI & 70/30 Hybrid Trajectory Overlay
 has_tfm_plot = false;

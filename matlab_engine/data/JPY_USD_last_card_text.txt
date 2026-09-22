@@ -3,30 +3,30 @@
 ========================================================================
   Raw Model Consensus: ABSTAIN ⊘
   Confidence:          0.5% (VoteMagnitude = 0.005, Threshold = 0.980)
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 12.4% (COMPRESSING)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 12.0% (COMPRESSING)
   Model Agreement:     6/21 active models agree (28.6%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
   Advice Reason:       Low model consensus / confidence below trading threshold.
 
-  Entry Price:     $157.46  (current close)
+  Entry Price:     $157.05  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): +0.47% asset (+1.90% leveraged) over 21 days
+  Expected Move (Blended 70/30): +0.44% asset (+1.78% leveraged) over 21 days
     • OmniKNN Consensus:         +0.05%
-    • Neural Network Forecast:   +1.46% (UP)
+    • Neural Network Forecast:   +1.36% (UP)
   Forecast Range:  $150 (P5) -> $165 (P95)
 
 ========================================================================
   NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: +1.46% (UP)
-  Forward Realized Volatility:    12.4% annualized (Trend: COMPRESSING)
+  Neural Network 21-Day Forecast: +1.36% (UP)
+  Forward Realized Volatility:    12.0% annualized (Trend: COMPRESSING)
   Consensus Agreement:            AGREE_BULLISH
-  70/30 Blended Return:           +0.47%
+  70/30 Blended Return:           +0.44%
   Conviction Multiplier:          1.15x
 ========================================================================
 

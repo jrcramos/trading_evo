@@ -42,58 +42,82 @@ logger = logging.getLogger("OmniKNN-Launcher")
 def run_scenario_1(target_asset: str = "ALL", dispatch_discord: bool = False):
     """Daily Price & Volume Update + 21-Day Analog Forecasting"""
     from core.pipeline import OmniKNNPipeline
+    from core.data_engine import load_assets_registry
     pipeline = OmniKNNPipeline()
     print("========================================================================")
-    print("  EXECUTING SCENARIO 1: Daily Multi-Asset Update & 21-Day Forecasting")
+    print(f"  EXECUTING SCENARIO 1: Daily Multi-Asset Update & 21-Day Forecasting ({target_asset})")
     print("========================================================================")
 
     if target_asset.upper() == "ALL":
-        results = pipeline.run_all_pipelines(force_refresh=True, dispatch_discord=dispatch_discord)
-        print(f"\nCompleted 21-Day forecasts for {len(results)} assets:")
-        for r in results:
-            if "error" in r:
-                print(f"  - {r['asset_id']}: ERROR ({r['error']})")
-            else:
-                print(f"  - {r['asset_id']} ({r['asset_name']}): {r['direction']} [{r['status_badge']}] | Confidence: {r['confidence']}% | R:R 1:{r['risk_reward']}")
+        targets = [a["id"] for a in load_assets_registry() if a.get("enabled", True)]
+    elif "," in target_asset:
+        targets = [t.strip().upper() for t in target_asset.split(",") if t.strip()]
     else:
-        sig = pipeline.run_pipeline(target_asset, force_refresh=True, dispatch_discord=dispatch_discord)
-        print(f"\n{sig['card_text']}")
+        targets = [target_asset.strip().upper()]
+
+    for tid in targets:
+        try:
+            sig = pipeline.run_pipeline(tid, force_refresh=True, dispatch_discord=dispatch_discord)
+            print(f"\n{sig.get('card_text', f'Generated signal for {tid}')}")
+        except Exception as e:
+            print(f"\nError running Scenario 1 for {tid}: {e}")
 
 
 def run_scenario_2(target_asset: str = "BTC", test_fraction: float = 0.20):
     """Full Ensemble Refinement & Causal Out-of-Sample Backtesting"""
     from core.pipeline import OmniKNNPipeline
+    from core.data_engine import load_assets_registry
     pipeline = OmniKNNPipeline()
     print("========================================================================")
     print(f"  EXECUTING SCENARIO 2: Causal Walk-Forward Backtesting ({target_asset})")
     print("========================================================================")
 
-    bt = pipeline.run_backtest(target_asset, test_fraction=test_fraction)
-    print(f"\nResults for {bt['asset_name']} ({bt['asset_id']}):")
-    print(f"  Active Directional Win Rate: {bt['win_rate_pct']}%")
-    print(f"  Profit Factor:               {bt['profit_factor']}")
-    print(f"  Net Simulated Return:        {bt['net_return_pct']:+,.2f}%")
-    print(f"  Max Drawdown:                {bt['max_drawdown_pct']:.2f}%")
-    print(f"  Active Trade Coverage:       {bt['coverage_pct']}% ({bt['active_trades']} trades, {bt['abstain_trades']} filtered abstentions)")
+    if target_asset.upper() == "ALL":
+        targets = [a["id"] for a in load_assets_registry() if a.get("enabled", True)]
+    elif "," in target_asset:
+        targets = [t.strip().upper() for t in target_asset.split(",") if t.strip()]
+    else:
+        targets = [target_asset.strip().upper()]
+
+    for tid in targets:
+        print(f"\n>>> Running Scenario 2 (Refinement & Walk-Forward Backtest) for {tid}...")
+        try:
+            bt = pipeline.run_backtest(tid, test_fraction=test_fraction)
+            print(f"  Results for {bt.get('asset_name', tid)} ({bt.get('asset_id', tid)}):")
+            print(f"    Active Directional Win Rate: {bt.get('win_rate_pct')}%")
+            print(f"    Profit Factor:               {bt.get('profit_factor')}")
+            print(f"    Net Simulated Return:        {bt.get('net_return_pct', 0):+,.2f}%")
+            print(f"    Max Drawdown:                {bt.get('max_drawdown_pct', 0):.2f}%")
+            print(f"    Active Trade Coverage:       {bt.get('coverage_pct')}% ({bt.get('active_trades')} trades, {bt.get('abstain_trades')} filtered abstentions)")
+        except Exception as e:
+            print(f"  Error running {tid}: {e}")
 
 
 def run_scenario_3(target_asset: str = "ALL"):
     """Full Rebuild from Scratch & Parameter Re-Optimization"""
     from core.pipeline import OmniKNNPipeline
+    from core.data_engine import load_assets_registry
     pipeline = OmniKNNPipeline()
     print("========================================================================")
-    print("  EXECUTING SCENARIO 3: Full 63-Model Ensemble Rebuild from Scratch")
+    print(f"  EXECUTING SCENARIO 3: Full 63-Model Ensemble Rebuild from Scratch ({target_asset})")
     print("========================================================================")
 
-    from core.data_engine import load_assets_registry
     assets = load_assets_registry()
-    targets = [a["id"] for a in assets] if target_asset.upper() == "ALL" else [target_asset.upper()]
+    if target_asset.upper() == "ALL":
+        targets = [a["id"] for a in assets if a.get("enabled", True)]
+    elif "," in target_asset:
+        targets = [t.strip().upper() for t in target_asset.split(",") if t.strip()]
+    else:
+        targets = [target_asset.strip().upper()]
 
     for tid in targets:
         print(f"\n>>> Rebuilding 63-model ensemble and selective thresholds for {tid}...")
-        res = pipeline.optimize_asset(tid)
-        acc = res.get("historical_accuracy", {})
-        print(f"  Completed! Out-of-Sample Accuracy: {acc.get('directional_accuracy_pct')}% | PF: {acc.get('profit_factor')} | Trades: {acc.get('active_trades')}")
+        try:
+            res = pipeline.optimize_asset(tid)
+            acc = res.get("historical_accuracy", {})
+            print(f"  Completed! Out-of-Sample Accuracy: {acc.get('directional_accuracy_pct')}% | PF: {acc.get('profit_factor')} | Trades: {acc.get('active_trades')}")
+        except Exception as e:
+            print(f"  Error optimizing {tid}: {e}")
 
 
 def launch_web_server(host: str = "127.0.0.1", port: int = 8000, open_browser: bool = True, reload: bool = False):

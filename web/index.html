@@ -117,7 +117,37 @@
             <option value="3">🚀 Scenario 3: Full Rebuild (Scratch)</option>
           </select>
         </div>
-        <button id="btn-run-all" class="btn btn-primary btn-glow" title="Run 21-day forecast pipeline across all registered assets">
+        <!-- Target Assets Scope Selector (All, Single, or Custom Multi-Select) -->
+        <div class="scenario-selector-wrap target-selector-wrap" id="headerTargetWrap">
+          <label class="scenario-label" title="Choose which assets to execute">TARGET:</label>
+          <div class="target-picker-wrapper" id="targetPickerWrapper">
+            <button type="button" class="target-picker-btn" id="btn-target-picker" title="Choose which assets to execute: All, Active, or Custom Selection">
+              <span id="target-picker-icon">🌐</span>
+              <span id="target-picker-label">All Assets (9)</span>
+              <span class="dropdown-chevron">▼</span>
+            </button>
+            <div class="target-picker-dropdown" id="targetPickerDropdown" style="display: none;">
+              <div class="target-dropdown-header">
+                <div class="target-dropdown-title">Select Assets to Run</div>
+                <div class="target-presets-bar">
+                  <button type="button" class="preset-pill active" id="preset-all" title="Select all enabled assets">All</button>
+                  <button type="button" class="preset-pill" id="preset-crypto" title="Select BTC, ETH, SOL">Crypto</button>
+                  <button type="button" class="preset-pill" id="preset-equities" title="Select NVDA, MSTR, SP500, BRK_B">Equities</button>
+                  <button type="button" class="preset-pill" id="preset-active" title="Select only the active asset">Active (<span id="preset-active-ticker">BTC</span>)</button>
+                  <button type="button" class="preset-pill" id="preset-clear" title="Deselect all">Clear</button>
+                </div>
+              </div>
+              <div class="target-assets-checklist" id="targetAssetsChecklist">
+                <!-- Checkboxes populated dynamically from HubState.assets -->
+              </div>
+              <div class="target-dropdown-footer">
+                <span class="target-selection-summary" id="targetSelectionSummary">9 of 9 assets selected</span>
+                <button type="button" class="btn btn-sm btn-primary" id="btn-target-confirm">Done</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button id="btn-run-all" class="btn btn-primary btn-glow" title="Run pipeline across selected assets">
           <span class="btn-icon">▶</span> <span id="btn-run-all-label">Run All Forecasts</span>
         </button>
         <button id="btn-add-asset-modal" class="btn btn-outline" title="Add a new ticker">
@@ -985,10 +1015,61 @@
         <div class="section-toolbar">
           <div class="toolbar-title">
             <h2>Trade Signal Audit Journal</h2>
-            <p class="section-desc">Historical log of all generated trade cards and verification records</p>
+            <p class="section-desc">Historical log of all generated trade cards, closed trades, realized P&amp;L, and verification records</p>
           </div>
           <div class="toolbar-actions">
             <button id="btn-refresh-journal" class="btn btn-secondary">↻ Refresh Journal</button>
+          </div>
+        </div>
+
+        <!-- Journal KPI Summary Cards -->
+        <div class="journal-stats-grid" id="journal-stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Closed Trades</span>
+            <div class="stat-value" id="journal-stat-total">--</div>
+            <span class="stat-sub" id="journal-stat-ratio">-- Long / -- Short</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Causal Win Rate</span>
+            <div class="stat-value text-emerald" id="journal-stat-winrate">--%</div>
+            <span class="stat-sub" id="journal-stat-winloss">-- Wins / -- Losses</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Realized P&amp;L</span>
+            <div class="stat-value text-emerald" id="journal-stat-pnl">$--</div>
+            <span class="stat-sub">Based on $10k Notional</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Avg Return / Trade</span>
+            <div class="stat-value text-cyan" id="journal-stat-avg-pnl">--%</div>
+            <span class="stat-sub" id="journal-stat-range">Best: --% | Worst: --%</span>
+          </div>
+        </div>
+
+        <!-- Journal Filter & Scope Controls -->
+        <div class="journal-controls-bar">
+          <div class="journal-filter-pills" id="journal-filter-pills">
+            <button type="button" class="preset-pill active" data-journal-filter="closed">Closed Trades (Realized PnL)</button>
+            <button type="button" class="preset-pill" data-journal-filter="all">All Records</button>
+            <button type="button" class="preset-pill" data-journal-filter="active">Active Trades</button>
+            <button type="button" class="preset-pill" data-journal-filter="abstain">Abstain / Guarded</button>
+          </div>
+          <div class="journal-filter-selects">
+            <div class="control-group">
+              <label for="journal-asset-filter" class="control-label">Asset:</label>
+              <select id="journal-asset-filter" class="select-sm">
+                <option value="ALL">All Assets</option>
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+            <div class="control-group">
+              <label for="journal-direction-filter" class="control-label">Direction:</label>
+              <select id="journal-direction-filter" class="select-sm">
+                <option value="ALL">All Directions</option>
+                <option value="LONG">LONG Only</option>
+                <option value="SHORT">SHORT Only</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -997,20 +1078,22 @@
             <table class="data-table" id="journal-table">
               <thead>
                 <tr>
-                  <th>Logged Date</th>
+                  <th>Entry Date</th>
+                  <th>Exit Date</th>
                   <th>Asset</th>
                   <th>Direction</th>
                   <th>Confidence</th>
-                  <th>Regime</th>
                   <th>Entry Price</th>
-                  <th>Take-Profit</th>
-                  <th>Stop-Loss</th>
-                  <th>Status</th>
+                  <th>Exit Price</th>
+                  <th>PnL (%)</th>
+                  <th>$ Made (PnL)</th>
+                  <th>Outcome</th>
+                  <th>Era / Mode</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody id="journal-tbody">
-                <tr><td colspan="10" class="text-center">Loading trade journal...</td></tr>
+                <tr><td colspan="12" class="text-center">Loading trade journal...</td></tr>
               </tbody>
             </table>
           </div>

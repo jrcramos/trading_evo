@@ -236,7 +236,8 @@ class JobManager:
 
             now_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
             clean_target = asset_id.strip().upper()
-            job_id = f"job_{now_str}_{clean_target.lower()}_s{scenario}"
+            safe_target_id = clean_target.lower().replace(",", "_").replace(" ", "")[:30]
+            job_id = f"job_{now_str}_{safe_target_id}_s{scenario}"
 
             new_job = Job(
                 job_id=job_id,
@@ -335,8 +336,10 @@ class JobManager:
             if job.target_asset == "ALL":
                 reg = load_assets_registry()
                 target_assets = [a["id"] for a in reg if a.get("enabled", True)]
+            elif "," in job.target_asset:
+                target_assets = [t.strip().upper() for t in job.target_asset.split(",") if t.strip()]
             else:
-                target_assets = [job.target_asset]
+                target_assets = [job.target_asset.strip().upper()]
 
             total_assets = len(target_assets)
             job.total_assets = total_assets

@@ -10,6 +10,7 @@ const HubState = {
   activeTab: 'tab-dashboard',
   selectedAsset: 'BTC',
   selectedScenario: 1,
+  selectedTargetAssets: new Set(),
   activeHorizon: 'forecast',
   settings: {},
   activeFilter: 'all',
@@ -48,6 +49,7 @@ function bootstrapApp() {
   initLiveClock();
   initTabs();
   initEventListeners();
+  initTargetAssetPicker();
   initHorizonToolbars();
   initLivePriceBoard();
   initJobTracker();
@@ -200,7 +202,7 @@ function switchTab(targetId) {
   }
 }
 
-// --- Scenario Synchronization ---
+// --- Scenario Synchronization & Target State Coordination ---
 function syncScenarioSelectors(scenario) {
   const scNum = parseInt(scenario) || 1;
   HubState.selectedScenario = scNum;
@@ -215,31 +217,356 @@ function syncScenarioSelectors(scenario) {
     fcSel.value = String(scNum);
   }
 
-  const runAllBtn = document.getElementById('btn-run-all');
-  let runAllLabel = document.getElementById('btn-run-all-label');
-  if (runAllBtn && !runAllLabel) {
-    runAllBtn.innerHTML = `<span class="btn-icon">▶</span> <span id="btn-run-all-label"></span>`;
-    runAllLabel = document.getElementById('btn-run-all-label');
-  }
   const refreshLabel = document.getElementById('btn-refresh-forecast-label');
   const refreshBtn = document.getElementById('btn-refresh-forecast');
 
   if (scNum === 1) {
-    if (runAllLabel) runAllLabel.textContent = 'Run All (Daily)';
-    if (runAllBtn) runAllBtn.title = 'Run Scenario 1: Daily 21-day forecast pipeline across all registered assets (~5-10s)';
     if (refreshLabel) refreshLabel.textContent = 'Refresh Forecast';
     if (refreshBtn) refreshBtn.title = 'Execute Scenario 1: Daily 21-day forecast for this asset';
   } else if (scNum === 2) {
-    if (runAllLabel) runAllLabel.textContent = 'Run All (Refine & Backtest)';
-    if (runAllBtn) runAllBtn.title = 'Run Scenario 2: Ensemble feature refinement + walk-forward backtest + forecast across all assets';
     if (refreshLabel) refreshLabel.textContent = 'Refine & Backtest';
     if (refreshBtn) refreshBtn.title = 'Execute Scenario 2: Ensemble feature refinement + walk-forward backtest + forecast for this asset';
   } else if (scNum === 3) {
-    if (runAllLabel) runAllLabel.textContent = 'Run All (Full Rebuild)';
-    if (runAllBtn) runAllBtn.title = 'Run Scenario 3: Full 63-model ensemble rebuild from scratch across all assets';
     if (refreshLabel) refreshLabel.textContent = 'Full Rebuild (Scratch)';
     if (refreshBtn) refreshBtn.title = 'Execute Scenario 3: Full 63-model ensemble rebuild from scratch for this asset';
   }
+
+  updateRunButtonState();
+}
+
+// --- Target Assets Scope Selector Logic ---
+function initTargetAssetPicker() {
+  const btnToggle = document.getElementById('btn-target-picker');
+  const dropdown = document.getElementById('targetPickerDropdown');
+  const wrapper = document.getElementById('targetPickerWrapper');
+  const btnDone = document.getElementById('btn-target-confirm');
+
+  if (btnToggle && dropdown && !btnToggle._targetPickerBound) {
+    btnToggle._targetPickerBound = true;
+
+    btnToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isVisible = dropdown.style.display !== 'none';
+      if (isVisible) {
+        closeTargetDropdown();
+      } else {
+        openTargetDropdown();
+      }
+    });
+
+    if (dropdown) {
+      dropdown.addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
+    }
+
+    if (btnDone) {
+      btnDone.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeTargetDropdown();
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      if (wrapper && !wrapper.contains(e.target)) {
+        closeTargetDropdown();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeTargetDropdown();
+      }
+    });
+  }
+
+  // Presets
+  const btnAll = document.getElementById('preset-all');
+  if (btnAll) {
+    btnAll.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectAllTargets();
+    });
+  }
+
+  const btnCrypto = document.getElementById('preset-crypto');
+  if (btnCrypto) {
+    btnCrypto.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectCategoryTargets(['crypto', 'cryptocurrency'], ['BTC', 'ETH', 'SOL']);
+    });
+  }
+
+  const btnEquities = document.getElementById('preset-equities');
+  if (btnEquities) {
+    btnEquities.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectCategoryTargets(['equity', 'equities', 'index', 'etf'], ['NVDA', 'MSTR', 'SP500', 'BRK_B', 'GOOGL']);
+    });
+  }
+
+  const btnActive = document.getElementById('preset-active');
+  if (btnActive) {
+    btnActive.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectSingleTarget(HubState.selectedAsset || 'BTC');
+    });
+  }
+
+  const btnClear = document.getElementById('preset-clear');
+  if (btnClear) {
+    btnClear.addEventListener('click', (e) => {
+      e.stopPropagation();
+      clearAllTargets();
+    });
+  }
+}
+
+function openTargetDropdown() {
+  const dropdown = document.getElementById('targetPickerDropdown');
+  const btnToggle = document.getElementById('btn-target-picker');
+  if (dropdown) dropdown.style.display = 'flex';
+  if (btnToggle) btnToggle.classList.add('open');
+}
+
+function closeTargetDropdown() {
+  const dropdown = document.getElementById('targetPickerDropdown');
+  const btnToggle = document.getElementById('btn-target-picker');
+  if (dropdown) dropdown.style.display = 'none';
+  if (btnToggle) btnToggle.classList.remove('open');
+}
+
+function selectAllTargets() {
+  HubState.selectedTargetAssets.clear();
+  HubState.assets.forEach(a => HubState.selectedTargetAssets.add(a.id));
+  syncTargetSelectorUI();
+}
+
+function selectSingleTarget(assetId) {
+  HubState.selectedTargetAssets.clear();
+  if (assetId) HubState.selectedTargetAssets.add(assetId);
+  syncTargetSelectorUI();
+}
+
+function selectCategoryTargets(categories, fallbackTickers = []) {
+  HubState.selectedTargetAssets.clear();
+  const matched = HubState.assets.filter(a => {
+    const cat = (a.category || '').toLowerCase();
+    return categories.some(c => cat.includes(c)) || fallbackTickers.includes(a.id);
+  });
+  if (matched.length > 0) {
+    matched.forEach(a => HubState.selectedTargetAssets.add(a.id));
+  } else {
+    fallbackTickers.forEach(t => {
+      if (HubState.assets.some(a => a.id === t)) {
+        HubState.selectedTargetAssets.add(t);
+      }
+    });
+  }
+  syncTargetSelectorUI();
+}
+
+function clearAllTargets() {
+  HubState.selectedTargetAssets.clear();
+  syncTargetSelectorUI();
+}
+
+function toggleTargetAsset(assetId) {
+  if (HubState.selectedTargetAssets.has(assetId)) {
+    HubState.selectedTargetAssets.delete(assetId);
+  } else {
+    HubState.selectedTargetAssets.add(assetId);
+  }
+  syncTargetSelectorUI();
+}
+
+function getTargetParam() {
+  const total = HubState.assets.length;
+  const count = HubState.selectedTargetAssets.size;
+  if (count === 0) return '';
+  if (count === total) return 'ALL';
+  return Array.from(HubState.selectedTargetAssets).join(',');
+}
+
+function updateActivePresetLabel() {
+  const el = document.getElementById('preset-active-ticker');
+  if (el) el.textContent = HubState.selectedAsset || 'BTC';
+}
+
+function updateRunButtonState() {
+  const btnRunAll = document.getElementById('btn-run-all');
+  const runAllLabel = document.getElementById('btn-run-all-label');
+  if (!btnRunAll) return;
+
+  const scNum = HubState.selectedScenario || 1;
+  const count = HubState.selectedTargetAssets.size;
+  const total = HubState.assets.length;
+
+  if (count === 0) {
+    btnRunAll.disabled = true;
+    if (runAllLabel) runAllLabel.textContent = 'Select Assets to Run';
+    btnRunAll.title = 'Please select at least one asset to run';
+    return;
+  }
+
+  // If a job is currently running, keep it disabled
+  if (_currentJobId && _jobPollInterval) {
+    return;
+  }
+
+  btnRunAll.disabled = false;
+
+  let targetDesc = 'All';
+  if (count === 1) {
+    targetDesc = Array.from(HubState.selectedTargetAssets)[0];
+  } else if (count < total) {
+    targetDesc = `${count} Assets`;
+  }
+
+  const scenarioNames = {
+    1: 'Daily',
+    2: 'Refine & Backtest',
+    3: 'Full Rebuild'
+  };
+
+  const scName = scenarioNames[scNum] || 'Pipeline';
+  if (runAllLabel) {
+    runAllLabel.textContent = `Run ${targetDesc} (${scName})`;
+  }
+  btnRunAll.title = `Execute Scenario ${scNum} (${scName}) across ${targetDesc}`;
+}
+
+function syncTargetSelectorUI() {
+  const total = HubState.assets.length;
+  const count = HubState.selectedTargetAssets.size;
+
+  // 1. Dropdown checklist state
+  const checklist = document.getElementById('targetAssetsChecklist');
+  if (checklist) {
+    checklist.querySelectorAll('.target-asset-item').forEach(item => {
+      const assetId = item.getAttribute('data-asset');
+      const chk = item.querySelector('.target-asset-checkbox');
+      const isSelected = HubState.selectedTargetAssets.has(assetId);
+      if (chk) chk.checked = isSelected;
+      item.classList.toggle('selected', isSelected);
+    });
+  }
+
+  // 2. Summary text
+  const summaryEl = document.getElementById('targetSelectionSummary');
+  if (summaryEl) {
+    summaryEl.textContent = `${count} of ${total} assets selected`;
+  }
+
+  // 3. Preset pills
+  const btnAll = document.getElementById('preset-all');
+  const btnCrypto = document.getElementById('preset-crypto');
+  const btnEquities = document.getElementById('preset-equities');
+  const btnActive = document.getElementById('preset-active');
+  const btnClear = document.getElementById('preset-clear');
+
+  const cryptoTickers = ['BTC', 'ETH', 'SOL'];
+  const isCryptoOnly = count > 0 && Array.from(HubState.selectedTargetAssets).every(t => cryptoTickers.includes(t)) && cryptoTickers.every(t => !HubState.assets.some(a => a.id === t) || HubState.selectedTargetAssets.has(t));
+
+  const equityTickers = ['NVDA', 'MSTR', 'SP500', 'BRK_B', 'GOOGL'];
+  const isEquitiesOnly = count > 0 && Array.from(HubState.selectedTargetAssets).every(t => equityTickers.includes(t)) && equityTickers.every(t => !HubState.assets.some(a => a.id === t) || HubState.selectedTargetAssets.has(t));
+
+  const isActiveOnly = count === 1 && HubState.selectedTargetAssets.has(HubState.selectedAsset);
+
+  if (btnAll) btnAll.classList.toggle('active', count === total && total > 0);
+  if (btnCrypto) btnCrypto.classList.toggle('active', isCryptoOnly);
+  if (btnEquities) btnEquities.classList.toggle('active', isEquitiesOnly);
+  if (btnActive) btnActive.classList.toggle('active', isActiveOnly);
+  if (btnClear) btnClear.classList.toggle('active', count === 0);
+
+  // 4. Trigger button label & icon
+  const iconEl = document.getElementById('target-picker-icon');
+  const labelEl = document.getElementById('target-picker-label');
+  if (iconEl && labelEl) {
+    if (total === 0) {
+      iconEl.textContent = '🌐';
+      labelEl.textContent = 'All Assets';
+    } else if (count === total) {
+      iconEl.textContent = '🌐';
+      labelEl.textContent = `All Assets (${total})`;
+    } else if (count === 0) {
+      iconEl.textContent = '⚠️';
+      labelEl.textContent = 'No Assets';
+    } else if (count === 1) {
+      const single = Array.from(HubState.selectedTargetAssets)[0];
+      iconEl.textContent = '🎯';
+      labelEl.textContent = `${single} (1 Asset)`;
+    } else if (count <= 3) {
+      iconEl.textContent = '☑️';
+      labelEl.textContent = `${Array.from(HubState.selectedTargetAssets).join(', ')}`;
+    } else {
+      iconEl.textContent = '☑️';
+      labelEl.textContent = `${count} Assets (${Array.from(HubState.selectedTargetAssets).slice(0, 2).join(', ')}...)`;
+    }
+  }
+
+  // 5. Update Run All button text/state
+  updateRunButtonState();
+
+  // 6. Update card target buttons & ring highlight in the asset grid
+  document.querySelectorAll('.asset-card').forEach(card => {
+    const assetId = card.id ? card.id.replace('card-asset-', '') : null;
+    if (assetId) {
+      const isTargeted = HubState.selectedTargetAssets.has(assetId);
+      card.classList.toggle('asset-card-targeted', isTargeted && count < total);
+      const btn = card.querySelector('.asset-card-select-btn');
+      if (btn) {
+        btn.classList.toggle('selected', isTargeted);
+        btn.textContent = isTargeted ? '✓ Target' : '+ Target';
+      }
+    }
+  });
+
+  updateActivePresetLabel();
+}
+
+function renderTargetAssetsChecklist() {
+  const checklist = document.getElementById('targetAssetsChecklist');
+  if (!checklist) return;
+
+  if (!HubState.assets || HubState.assets.length === 0) {
+    checklist.innerHTML = '<div style="padding: 12px; text-align: center; color: var(--text-dim); font-size: 11px;">Loading assets...</div>';
+    return;
+  }
+
+  // If selectedTargetAssets is empty, initialize with all assets by default
+  if (HubState.selectedTargetAssets.size === 0) {
+    HubState.assets.forEach(a => HubState.selectedTargetAssets.add(a.id));
+  }
+
+  checklist.innerHTML = HubState.assets.map(asset => {
+    const isChecked = HubState.selectedTargetAssets.has(asset.id);
+    return `
+      <label class="target-asset-item ${isChecked ? 'selected' : ''}" data-asset="${escapeHtml(asset.id)}">
+        <input type="checkbox" class="target-asset-checkbox" value="${escapeHtml(asset.id)}" ${isChecked ? 'checked' : ''} />
+        <div class="target-asset-info">
+          <span class="target-asset-ticker">${escapeHtml(asset.id)}</span>
+          <span class="target-asset-name">${escapeHtml(asset.name || '')}</span>
+          <span class="target-asset-cat">${escapeHtml((asset.category || '').toUpperCase())}</span>
+        </div>
+      </label>
+    `;
+  }).join('');
+
+  // Attach change listener to checkboxes
+  checklist.querySelectorAll('.target-asset-checkbox').forEach(chk => {
+    chk.addEventListener('change', (e) => {
+      const assetId = e.target.value;
+      if (e.target.checked) {
+        HubState.selectedTargetAssets.add(assetId);
+      } else {
+        HubState.selectedTargetAssets.delete(assetId);
+      }
+      syncTargetSelectorUI();
+    });
+  });
+
+  syncTargetSelectorUI();
 }
 
 // --- Event Listeners ---
@@ -284,6 +611,7 @@ function initEventListeners() {
   if (fcSelect) {
     fcSelect.addEventListener('change', (e) => {
       HubState.selectedAsset = e.target.value;
+      updateActivePresetLabel();
       loadForecast(e.target.value);
     });
   }
@@ -335,6 +663,7 @@ function initEventListeners() {
   if (btSelect) {
     btSelect.addEventListener('change', (e) => {
       HubState.selectedAsset = e.target.value;
+      updateActivePresetLabel();
       const optSel = document.getElementById('cfg-opt-asset-select');
       if (optSel) optSel.value = e.target.value;
       updateTuningBadge(e.target.value);
@@ -347,6 +676,7 @@ function initEventListeners() {
   if (optSelect) {
     optSelect.addEventListener('change', (e) => {
       HubState.selectedAsset = e.target.value;
+      updateActivePresetLabel();
       const btSel = document.getElementById('bt-asset-select');
       if (btSel) btSel.value = e.target.value;
       updateTuningBadge(e.target.value);
@@ -903,6 +1233,9 @@ async function loadAssetsMatrix() {
     // Populate dropdowns
     populateAssetSelects();
 
+    // Populate target assets checklist
+    renderTargetAssetsChecklist();
+
     // Render cards immediately with full cached signals
     renderAssetsGrid();
     updateHeaderStats();
@@ -939,6 +1272,7 @@ function populateAssetSelects() {
 
   const activeAsset = document.getElementById('bt-asset-select')?.value || HubState.selectedAsset;
   updateTuningBadge(activeAsset);
+  updateActivePresetLabel();
 }
 
 function updateTuningBadge(assetId) {
@@ -1082,14 +1416,22 @@ function renderAssetsGrid() {
       `;
     }
 
+    const isTargeted = HubState.selectedTargetAssets.has(asset.id);
+    const targetRingClass = (HubState.selectedTargetAssets.size < HubState.assets.length && isTargeted) ? 'asset-card-targeted' : '';
+
     const card = document.createElement('div');
-    card.className = `asset-card ${sigClass}`;
+    card.className = `asset-card ${sigClass} ${targetRingClass}`;
     card.id = `card-asset-${asset.id}`;
 
     card.innerHTML = `
       <div class="asset-card-top">
         <div class="asset-title-group">
-          <h3>${asset.id} <span class="category-tag">${asset.category}</span></h3>
+          <h3>
+            ${asset.id} <span class="category-tag">${asset.category}</span>
+            <button type="button" class="asset-card-select-btn ${isTargeted ? 'selected' : ''}" data-target-asset="${asset.id}" title="Toggle ${asset.id} for batch runs">
+              ${isTargeted ? '✓ Target' : '+ Target'}
+            </button>
+          </h3>
           <span class="asset-name">${asset.name}</span>
         </div>
         <div class="asset-price-box">
@@ -1148,9 +1490,19 @@ function renderAssetsGrid() {
       </div>
     `;
 
+    // Target Selection button
+    const btnTarget = card.querySelector('.asset-card-select-btn');
+    if (btnTarget) {
+      btnTarget.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleTargetAsset(asset.id);
+      });
+    }
+
     // Attach button events
     card.querySelector('.btn-view-fc').addEventListener('click', () => {
       HubState.selectedAsset = asset.id;
+      updateActivePresetLabel();
       const sel = document.getElementById('forecast-asset-select');
       if (sel) sel.value = asset.id;
       switchTab('tab-forecast');
@@ -1158,6 +1510,7 @@ function renderAssetsGrid() {
 
     card.querySelector('.btn-card-studio').addEventListener('click', () => {
       HubState.selectedAsset = asset.id;
+      updateActivePresetLabel();
       const selBt = document.getElementById('bt-asset-select');
       if (selBt) selBt.value = asset.id;
       const selOpt = document.getElementById('cfg-opt-asset-select');
@@ -1173,6 +1526,7 @@ function renderAssetsGrid() {
       accStrip.title = 'Click to open Backtest & Model Studio for this asset';
       accStrip.addEventListener('click', () => {
         HubState.selectedAsset = asset.id;
+        updateActivePresetLabel();
         const selBt = document.getElementById('bt-asset-select');
         if (selBt) selBt.value = asset.id;
         const selOpt = document.getElementById('cfg-opt-asset-select');
@@ -1934,7 +2288,8 @@ async function startBackgroundJob(scenario, targetAsset = 'ALL') {
     3: 'Full 63-Model Ensemble Rebuild from Scratch'
   };
 
-  showToast(`🚀 Launching Scenario ${scenario} (${scenarioTitles[scenario] || 'Job'}) across ${targetAsset}...`);
+  const targetDesc = targetAsset === 'ALL' ? 'all assets' : targetAsset;
+  showToast(`🚀 Launching Scenario ${scenario} (${scenarioTitles[scenario] || 'Job'}) across ${targetDesc}...`);
 
   try {
     const url = `/api/jobs/start?scenario=${scenario}&asset_id=${encodeURIComponent(targetAsset)}&force_refresh=true`;
@@ -2045,8 +2400,8 @@ function renderJobState(job) {
   // Asset Tag
   const assetTag = document.getElementById('job-banner-asset-tag');
   if (assetTag) {
-    if (job.target_asset === 'ALL') {
-      assetTag.textContent = `[${job.asset_index || 0}/${job.total_assets || 7}] ${job.current_asset || '--'}`;
+    if (job.target_asset === 'ALL' || (job.total_assets && job.total_assets > 1)) {
+      assetTag.textContent = `[${job.asset_index || 0}/${job.total_assets || 1}] ${job.current_asset || '--'}`;
     } else {
       assetTag.textContent = `${job.target_asset}`;
     }
@@ -2137,24 +2492,29 @@ function renderJobState(job) {
   if (job.status === 'COMPLETED' && !job._clientHandledComplete) {
     job._clientHandledComplete = true;
     loadAssetsMatrix();
-    showToast(`✅ Successfully finished Scenario ${job.scenario} across all ${job.total_assets} assets!`);
+    const targetDesc = job.target_asset === 'ALL' ? 'all' : job.target_asset;
+    showToast(`✅ Successfully finished Scenario ${job.scenario} across ${targetDesc} (${job.total_assets || 1} asset${(job.total_assets || 1) > 1 ? 's' : ''})!`);
   }
 }
 
 function resetRunAllButton() {
   const btn = document.getElementById('btn-run-all');
-  const scNum = HubState.selectedScenario || 1;
   if (btn) {
     btn.disabled = false;
     btn.innerHTML = `<span class="btn-icon">▶</span> <span id="btn-run-all-label"></span>`;
   }
-  syncScenarioSelectors(scNum);
+  updateRunButtonState();
 }
 
-// Master Run All Forecasts delegator: utilizes server-side persistent background JobManager
+// Master Run Forecasts delegator: utilizes server-side persistent background JobManager
 async function runAllForecasts() {
   const scenario = HubState.selectedScenario || parseInt(document.getElementById('global-scenario-select')?.value || '1');
-  await startBackgroundJob(scenario, 'ALL');
+  const targetParam = getTargetParam();
+  if (!targetParam) {
+    showToast('Please select at least one asset to run.', 'warn');
+    return;
+  }
+  await startBackgroundJob(scenario, targetParam);
 }
 
 // --- Backtest Runner & Cached Loader ---
@@ -2319,17 +2679,110 @@ async function executeModelOptimization(targetAssetId = null) {
 }
 
 // --- Trade Journal ---
+// Active journal filter state
+let _journalFilterType = 'closed';
+let _journalAssetFilter = 'ALL';
+let _journalDirectionFilter = 'ALL';
+let _journalInitialized = false;
+
+function initJournalFilters() {
+  if (_journalInitialized) return;
+  _journalInitialized = true;
+
+  // Filter type pills
+  const pills = document.querySelectorAll('[data-journal-filter]');
+  pills.forEach(pill => {
+    pill.addEventListener('click', () => {
+      pills.forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      _journalFilterType = pill.getAttribute('data-journal-filter');
+      loadJournal();
+    });
+  });
+
+  // Asset filter select
+  const assetSel = document.getElementById('journal-asset-filter');
+  if (assetSel) {
+    // Populate dynamically from HubState.assets
+    if (HubState.assets && HubState.assets.length > 0) {
+      assetSel.innerHTML = '<option value="ALL">All Assets</option>';
+      HubState.assets.forEach(a => {
+        assetSel.innerHTML += `<option value="${escapeHtml(a.id)}">${escapeHtml(a.id)}</option>`;
+      });
+    }
+    assetSel.addEventListener('change', () => {
+      _journalAssetFilter = assetSel.value;
+      loadJournal();
+    });
+  }
+
+  // Direction filter select
+  const dirSel = document.getElementById('journal-direction-filter');
+  if (dirSel) {
+    dirSel.addEventListener('change', () => {
+      _journalDirectionFilter = dirSel.value;
+      loadJournal();
+    });
+  }
+}
+
 async function loadJournal() {
+  initJournalFilters();
+
   const tbody = document.getElementById('journal-tbody');
   if (!tbody) return;
 
+  // Build query params
+  const params = new URLSearchParams({ limit: '200', filter_type: _journalFilterType });
+  if (_journalAssetFilter && _journalAssetFilter !== 'ALL') {
+    params.set('asset_id', _journalAssetFilter);
+  }
+  if (_journalDirectionFilter && _journalDirectionFilter !== 'ALL') {
+    params.set('direction', _journalDirectionFilter);
+  }
+
   try {
-    const res = await fetch('/api/journal?limit=50');
+    const res = await fetch(`/api/journal?${params.toString()}`);
     const data = await res.json();
     const records = data.records || [];
+    const summary = data.summary || {};
 
+    // --- Populate KPI stat cards ---
+    const elTotal = document.getElementById('journal-stat-total');
+    const elRatio = document.getElementById('journal-stat-ratio');
+    const elWinRate = document.getElementById('journal-stat-winrate');
+    const elWinLoss = document.getElementById('journal-stat-winloss');
+    const elPnl = document.getElementById('journal-stat-pnl');
+    const elAvgPnl = document.getElementById('journal-stat-avg-pnl');
+    const elRange = document.getElementById('journal-stat-range');
+
+    if (elTotal) elTotal.textContent = summary.total_trades ?? '--';
+    if (elRatio) elRatio.textContent = `${summary.long_trades ?? '--'} Long / ${summary.short_trades ?? '--'} Short`;
+    if (elWinRate) {
+      const wr = summary.win_rate ?? 0;
+      elWinRate.textContent = `${wr.toFixed(1)}%`;
+      elWinRate.className = `stat-value ${wr >= 55 ? 'text-emerald' : (wr >= 45 ? 'text-amber' : 'text-rose')}`;
+    }
+    if (elWinLoss) elWinLoss.textContent = `${summary.wins ?? '--'} Wins / ${summary.losses ?? '--'} Losses`;
+    if (elPnl) {
+      const pnl = summary.total_dollar_pnl ?? 0;
+      elPnl.textContent = `${pnl >= 0 ? '+' : ''}$${Math.abs(pnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      elPnl.className = `stat-value ${pnl >= 0 ? 'text-emerald' : 'text-rose'}`;
+    }
+    if (elAvgPnl) {
+      const avg = summary.avg_pnl_pct ?? 0;
+      elAvgPnl.textContent = `${avg >= 0 ? '+' : ''}${avg.toFixed(2)}%`;
+      elAvgPnl.className = `stat-value ${avg >= 0 ? 'text-cyan' : 'text-rose'}`;
+    }
+    if (elRange) {
+      const best = summary.best_pnl_pct ?? 0;
+      const worst = summary.worst_pnl_pct ?? 0;
+      elRange.textContent = `Best: ${best >= 0 ? '+' : ''}${best.toFixed(2)}% | Worst: ${worst >= 0 ? '+' : ''}${worst.toFixed(2)}%`;
+    }
+
+    // --- Populate table rows ---
     if (records.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="10" class="text-center">No trades recorded yet. Run a forecast to log cards.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="12" class="text-center">No trades found for the selected filters.</td></tr>';
       return;
     }
 
@@ -2337,17 +2790,56 @@ async function loadJournal() {
     records.forEach(r => {
       const tr = document.createElement('tr');
       const dirCls = r.direction === 'LONG' ? 'badge-long' : (r.direction === 'SHORT' ? 'badge-short' : 'badge-abstain');
+
+      // Entry / Exit dates
+      const entryDate = r.date || (r.logged_at ? r.logged_at.substring(0, 10) : '--');
+      const exitDate = r.exit_date || '--';
+
+      // Confidence
+      const confStr = (r.confidence != null) ? `${Number(r.confidence).toFixed(1)}%` : '--';
+
+      // Prices
+      const fmtPrice = (p) => {
+        if (!p && p !== 0) return '--';
+        const v = Number(p);
+        if (v >= 10) return `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        if (v >= 0.1) return `$${v.toFixed(4)}`;
+        return `$${v.toFixed(6)}`;
+      };
+
+      // PnL
+      const pnlPct = r.pnl_pct != null ? Number(r.pnl_pct) : null;
+      const pnlStr = pnlPct != null ? `${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%` : '--';
+      const pnlCls = pnlPct != null ? (pnlPct >= 0 ? 'text-emerald' : 'text-rose') : '';
+
+      const dollarPnl = r.dollar_pnl != null ? Number(r.dollar_pnl) : null;
+      const dollarStr = dollarPnl != null ? `${dollarPnl >= 0 ? '+' : ''}$${Math.abs(dollarPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '--';
+      const dollarCls = dollarPnl != null ? (dollarPnl >= 0 ? 'text-emerald' : 'text-rose') : '';
+
+      // Outcome badge
+      const outcome = r.outcome || r.result || '--';
+      let outcomeCls = 'badge-neutral';
+      if (outcome === 'WIN') outcomeCls = 'badge-emerald';
+      else if (outcome === 'LOSS') outcomeCls = 'badge-rose';
+      else if (outcome === 'ACTIVE') outcomeCls = 'badge-indigo';
+      const outcomeIcon = outcome === 'WIN' ? '✅' : (outcome === 'LOSS' ? '❌' : (outcome === 'ACTIVE' ? '⏳' : ''));
+
+      // Era
+      const era = r.era || (r.is_historical ? 'HISTORICAL' : 'LIVE FORWARD');
+
       tr.innerHTML = `
-        <td>${r.date || r.logged_at.substring(0, 10)}</td>
-        <td><strong>${r.asset_id}</strong></td>
-        <td><span class="direction-badge ${dirCls}">${r.direction}</span></td>
-        <td>${r.confidence ? r.confidence.toFixed(1) + '%' : '--'}</td>
-        <td>${r.regime_name || 'Regime ' + r.regime}</td>
-        <td>$${(r.entry_price || 0).toLocaleString()}</td>
-        <td class="text-emerald">$${(r.take_profit || 0).toLocaleString()}</td>
-        <td class="text-rose">$${(r.stop_loss || 0).toLocaleString()}</td>
-        <td><span class="badge badge-neutral">${r.status.substring(0, 20)}...</span></td>
-        <td><button class="btn btn-outline btn-sm btn-view-journal-card" data-idx="${r.id}">View Card</button></td>
+        <td>${escapeHtml(entryDate)}</td>
+        <td>${escapeHtml(exitDate)}</td>
+        <td><strong>${escapeHtml(r.asset_id || '--')}</strong></td>
+        <td><span class="direction-badge ${dirCls}">${escapeHtml(r.direction || 'ABSTAIN')}</span></td>
+        <td>${confStr}</td>
+        <td>${fmtPrice(r.entry_price)}</td>
+        <td>${fmtPrice(r.exit_price)}</td>
+        <td class="${pnlCls}"><strong>${pnlStr}</strong></td>
+        <td class="${dollarCls}"><strong>${dollarStr}</strong></td>
+        <td><span class="badge ${outcomeCls}">${outcomeIcon} ${escapeHtml(outcome)}</span></td>
+        <td><span class="badge badge-neutral">${escapeHtml(era)}</span></td>
+        <td><button class="btn btn-outline btn-sm btn-view-journal-card" data-idx="${escapeHtml(r.id || '')}">View Card</button></td>
       `;
 
       tr.querySelector('.btn-view-journal-card').addEventListener('click', () => {
@@ -2357,7 +2849,8 @@ async function loadJournal() {
       tbody.appendChild(tr);
     });
   } catch (err) {
-    tbody.innerHTML = '<tr><td colspan="10" class="text-center text-rose">Failed to load trade journal.</td></tr>';
+    console.error('Failed to load trade journal:', err);
+    tbody.innerHTML = '<tr><td colspan="12" class="text-center text-rose">Failed to load trade journal.</td></tr>';
   }
 }
 

@@ -359,7 +359,7 @@ def optimize_all_assets_endpoint(
 @app.post("/api/jobs/start")
 def start_job_endpoint(
     scenario: int = Query(1, ge=1, le=3, description="Execution scenario (1: Daily, 2: Refine & Backtest, 3: Full Rebuild)"),
-    asset_id: str = Query("ALL", description="Target asset ticker (e.g. BTC, ETH) or ALL"),
+    asset_id: str = Query("ALL", description="Target asset ticker (e.g. BTC, ETH), comma-separated list (e.g. BTC,ETH,SOL), or ALL"),
     force_refresh: bool = Query(True),
     dispatch_discord: bool = Query(False),
 ) -> Dict[str, Any]:
@@ -467,10 +467,19 @@ def dispatch_signal_discord(asset_id: str) -> Dict[str, Any]:
 
 
 @app.get("/api/journal")
-def get_journal(limit: int = Query(50, ge=1, le=500)) -> Dict[str, Any]:
-    """Retrieves trade journal audit records."""
-    records = pipeline.journal.get_records(limit=limit)
-    return {"records": records, "count": len(records)}
+def get_journal(
+    limit: int = Query(100, ge=1, le=1000),
+    asset_id: Optional[str] = Query(None, description="Filter by asset ticker (e.g. BTC, ETH)"),
+    filter_type: Optional[str] = Query("all", description="Filter type: all, closed, active, abstain"),
+    direction: Optional[str] = Query(None, description="Filter by direction: LONG, SHORT, ABSTAIN"),
+) -> Dict[str, Any]:
+    """Retrieves trade journal audit records and historical closed trade cards."""
+    return pipeline.journal.get_enriched_records(
+        limit=limit,
+        asset_id=asset_id,
+        filter_type=filter_type,
+        direction=direction,
+    )
 
 
 @app.get("/api/settings")

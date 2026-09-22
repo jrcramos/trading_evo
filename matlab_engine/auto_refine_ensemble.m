@@ -95,12 +95,14 @@ for k = 1:min(8, numel(cand_pool))
 end
 
 % Step 2: Causal validation and greedy refinement for each model in the ensemble
-fprintf('\nStep 2: Evaluating causal candidate additions across %d models (Vectorized)...\n', numel(final_ensemble));
+fprintf('\nStep 2: Evaluating causal candidate additions across %d models (Parallel parfor)...\n', numel(final_ensemble));
 t_start_ref = tic;
-num_improved = 0;
-adopted_feature_counts = zeros(num_features, 1);
 
-for mi = 1:numel(final_ensemble)
+num_models = numel(final_ensemble);
+is_improved = false(num_models, 1);
+newly_added_list = cell(num_models, 1);
+
+parfor mi = 1:num_models
     m = final_ensemble{mi};
     curr_f = m.opt_feat_indices;
     seq_len_m = m.seq_len;
@@ -130,14 +132,25 @@ for mi = 1:numel(final_ensemble)
     end
     
     if numel(best_f) > numel(curr_f)
-        num_improved = num_improved + 1;
-        newly_added = setdiff(best_f, curr_f);
+        is_improved(mi) = true;
+        newly_added_list{mi} = setdiff(best_f, curr_f);
+        m_up = m;
+        m_up.opt_feat_indices = best_f;
+        m_up.feature_weights = ones(numel(best_f), 1);
+        m_up.base_acc = best_acc;
+        final_ensemble{mi} = m_up;
+    end
+end
+
+num_improved = sum(is_improved);
+adopted_feature_counts = zeros(num_features, 1);
+for mi = 1:num_models
+    if is_improved(mi)
+        newly_added = newly_added_list{mi};
         for nf_idx = 1:numel(newly_added)
-            adopted_feature_counts(newly_added(nf_idx)) = adopted_feature_counts(newly_added(nf_idx)) + 1;
+            f_idx = newly_added(nf_idx);
+            adopted_feature_counts(f_idx) = adopted_feature_counts(f_idx) + 1;
         end
-        final_ensemble{mi}.opt_feat_indices = best_f;
-        final_ensemble{mi}.feature_weights = ones(numel(best_f), 1);
-        final_ensemble{mi}.base_acc = best_acc;
     end
 end
 
@@ -197,10 +210,8 @@ function [acc, mae] = eval_model_vectorized(X_raw, Y_21, f_set, seq_len, K, fore
         D_all(row_i, 1 : max(1, seq_len - 1)) = inf;
     end
     
-    [D_sort, Idx_sort] = sort(D_all, 2, 'ascend');
     K_eff = min(K, size(D_all, 2));
-    D_topK = D_sort(:, 1:K_eff);
-    Idx_topK = Idx_sort(:, 1:K_eff);
+    [D_topK, Idx_topK] = mink(D_all, K_eff, 2);
     
     W = 1 ./ (D_topK + 1e-8);
     W = W ./ sum(W, 2);

@@ -2834,3 +2834,1332 @@
   Forecast 21d Volatility: 12.13% (LOW VOLATILITY)
 ------------------------------------------------------------------------
 
+
+
+[LOGGED 2026-09-20 10:54:13]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-20
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          82.4% (Agreement = 0.824, Threshold = 0.980)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 36.4% (STABLE)
+  Model Agreement:     18/21 active models agree (85.7%)
+  Historical Accuracy: 79.41% (Walk-Forward Causal Test | PF: 9.56 | 136 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $80,536.00  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -1.44% asset (-5.75% leveraged) over 21 days
+    • OmniKNN Consensus:         -1.49%
+    • Neural Network Forecast:   -1.32% (DOWN)
+  Forecast Range:  $73,423 (P5) -> $82,609 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -1.32% (DOWN)
+  Forward Realized Volatility:    36.4% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -1.44%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-11 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -1.32% [DOWN] (80% Band: -9.9% to +8.2%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -0.40%
+  Forecast 21d Volatility: 36.42% (LOW VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-20 10:59:13]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-18
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          51.0% (VoteMagnitude = 0.510, Threshold = 0.800)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 115.5% (COMPRESSING)
+  Model Agreement:     16/21 active models agree (76.2%)
+  Historical Accuracy: 87.42% (Walk-Forward Causal Test | PF: 19.92 | 151 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $153.92  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -2.86% asset (-11.45% leveraged) over 21 days
+    • OmniKNN Consensus:         -1.03%
+    • Neural Network Forecast:   -7.14% (DOWN)
+  Forecast Range:  $118 (P5) -> $224 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -7.14% (DOWN)
+  Forward Realized Volatility:    115.5% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -2.86%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-09 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -7.14% [DOWN] (80% Band: -35.2% to +38.4%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -2.14%
+  Forecast 21d Volatility: 115.48% (HIGH VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-20 11:14:27]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-18
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          100.0% (Combined = 1.000, Threshold = 0.750)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 12.1% (STABLE)
+  Model Agreement:     21/21 active models agree (100.0%)
+  Historical Accuracy: 84.27% (Walk-Forward Causal Test | PF: 6.66 | 178 Trades)
+
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Meets all risk management and trend alignment parameters.
+
+  Entry Price:     $7,650.50  (current close)
+  Take-Profit:     $7,819.31  (+2.2% asset, +8.8% leveraged)
+  Stop-Loss:       $7,429.41  (-2.9% asset, -11.6% leveraged)
+  Risk:Reward:     1 : 0.76
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  -0.63% asset (-2.52% leveraged at 4x)
+  Net Take-Profit PnL:  +6.3% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -14.1% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $244.23     | Notional: $976.90     | Size: 0.1277 SP500
+  - Half Kelly (50%):    Margin: $488.45     | Notional: $1,953.81   | Size: 0.2554 SP500
+  - Full Kelly (100%):   Margin: $976.90     | Notional: $3,907.61   | Size: 0.5108 SP500
+
+  Liquidation:     $5,766.71  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move (Blended 70/30): +1.55% asset (+6.20% leveraged) over 21 days
+    • OmniKNN Consensus:         +2.14%
+    • Neural Network Forecast:   +0.18% (UP)
+  Forecast Range:  $7,592 (P5) -> $8,061 (P95)
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                 +4.4%         -5.8%             $3,844.47      -49.7%      +46.9%  ✅ SAFE
+     3x                 +6.6%         -8.7%             $5,125.96      -33.0%      +30.1%  ✅ SAFE
+     4x                 +8.8%        -11.6%             $5,766.71      -24.6%      +21.7%  ✅ SAFE (Active)
+     5x                +11.0%        -14.4%             $6,151.16      -19.6%      +16.7%  ✅ SAFE
+     6x                +13.2%        -17.3%             $6,407.45      -16.2%      +13.4%  ✅ SAFE
+     7x                +15.4%        -20.2%             $6,590.52      -13.9%      +11.0%  ✅ SAFE
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $7,429.41  (-2.9% asset move)
+     Maximum Safe Leverage: 29x  (At >29x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +0.18% (UP)
+  Forward Realized Volatility:    12.1% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +1.55%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          CAUTION — Risk exceeds reward, consider skipping
+  HORIZON:         Exit by 2026-10-09 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  +0.18% [UP] (80% Band: -4.5% to +4.0%)
+  Foundation Alignment:    AGREE_BULLISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    +1.60%
+  Forecast 21d Volatility: 12.13% (LOW VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-20 11:20:35]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-18
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          73.9% (VoteMagnitude = 0.739, Threshold = 0.860)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 24.3% (STABLE)
+  Model Agreement:     17/21 active models agree (81.0%)
+  Historical Accuracy: 88.04% (Walk-Forward Causal Test | PF: 28.17 | 184 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $4,424.90  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -2.29% asset (-9.15% leveraged) over 21 days
+    • OmniKNN Consensus:         -3.16%
+    • Neural Network Forecast:   -0.24% (DOWN)
+  Forecast Range:  $3,968 (P5) -> $4,688 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -0.24% (DOWN)
+  Forward Realized Volatility:    24.3% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -2.29%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-09 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -0.24% [DOWN] (80% Band: -9.2% to +8.8%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -0.07%
+  Forecast 21d Volatility: 24.31% (LOW VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-20 11:25:23]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-19
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          0.5% (VoteMagnitude = 0.005, Threshold = 0.980)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 11.8% (COMPRESSING)
+  Model Agreement:     6/21 active models agree (28.6%)
+  Historical Accuracy: 94.55% (Walk-Forward Causal Test | PF: 57.24 | 55 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $156.85  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): +0.43% asset (+1.71% leveraged) over 21 days
+    • OmniKNN Consensus:         +0.05%
+    • Neural Network Forecast:   +1.30% (UP)
+  Forecast Range:  $150 (P5) -> $165 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +1.30% (UP)
+  Forward Realized Volatility:    11.8% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +0.43%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-10 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  +1.30% [UP] (80% Band: -2.4% to +3.3%)
+  Foundation Alignment:    AGREE_BULLISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    +0.39%
+  Forecast 21d Volatility: 11.77% (LOW VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-20 11:30:23]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-20
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          86.8% (VoteMagnitude = 0.868, Threshold = 0.200)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 47.1% (STABLE)
+  Model Agreement:     20/21 active models agree (95.2%)
+  Historical Accuracy: 91.37% (Walk-Forward Causal Test | PF: 71.27 | 139 Trades)
+
+  ACTIONABLE ADVICE:   SHORT ▼
+  Advice Reason:       Meets all risk management and trend alignment parameters.
+
+  Entry Price:     $2,574.12  (current close)
+  Take-Profit:     $2,254.47  (-12.4% asset, +49.7% leveraged)
+  Stop-Loss:       $3,034.43  (+17.9% asset, -71.5% leveraged)
+  Risk:Reward:     1 : 0.69
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  +0.63% asset (+2.52% leveraged at 4x)
+  Net Take-Profit PnL:  +52.2% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -69.0% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $169.71     | Notional: $678.84     | Size: 0.2637 ETH
+  - Half Kelly (50%):    Margin: $339.42     | Notional: $1,357.67   | Size: 0.5274 ETH
+  - Full Kelly (100%):   Margin: $678.84     | Notional: $2,715.35   | Size: 1.0549 ETH
+
+  Liquidation:     $3,201.64  (+24.4% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move (Blended 70/30): -5.80% asset (-23.19% leveraged) over 21 days
+    • OmniKNN Consensus:         -7.67%
+    • Neural Network Forecast:   -1.43% (DOWN)
+  Forecast Range:  $2,123 (P5) -> $2,989 (P95)
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +24.8%        -35.8%             $3,841.97      +49.3%      +31.4%  ✅ SAFE
+     3x                +37.3%        -53.6%             $3,415.08      +32.7%      +14.8%  ⚠️ HIGH DRAWDOWN (54% loss)
+     4x                +49.7%        -71.5%             $3,201.64      +24.4%       +6.5%  ⚠️ HIGH DRAWDOWN (72% loss) (Active)
+     5x                +62.1%        -89.4%             $3,073.58      +19.4%       +1.5%  ⚠️ TIGHT CUSHION (<2% SL to Liq)
+     6x                +74.5%       -107.3%             $2,988.20      +16.1%       -1.8%  💀 LIQ HAZARD (Liquidates before SL!)
+     7x                +86.9%       -125.2%             $2,927.22      +13.7%       -4.2%  💀 LIQ HAZARD (Liquidates before SL!)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $3,034.43  (-17.9% asset move)
+     Maximum Safe Leverage: 5x  (At >5x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -1.43% (DOWN)
+  Forward Realized Volatility:    47.1% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -5.80%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          CAUTION — Risk exceeds reward, consider skipping (Drawdown Advisory: Consider ≤3x leverage for capital protection)
+  HORIZON:         Exit by 2026-10-11 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -1.43% [DOWN] (80% Band: -9.4% to +7.5%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -12.96%
+  Forecast 21d Volatility: 47.14% (MEDIUM VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-20 11:34:53]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-18
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          62.3% (VoteMagnitude = 0.623, Threshold = 0.800)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 41.8% (EXPANDING)
+  Model Agreement:     15/21 active models agree (71.4%)
+  Historical Accuracy: 79.49% (Walk-Forward Causal Test | PF: 5.9 | 117 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $222.27  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -2.18% asset (-8.71% leveraged) over 21 days
+    • OmniKNN Consensus:         -2.29%
+    • Neural Network Forecast:   -1.92% (DOWN)
+  Forecast Range:  $159 (P5) -> $237 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -1.92% (DOWN)
+  Forward Realized Volatility:    41.8% annualized (Trend: EXPANDING)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -2.18%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-09 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -1.92% [DOWN] (80% Band: -12.4% to +9.7%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -0.58%
+  Forecast 21d Volatility: 41.82% (MEDIUM VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-20 11:39:24]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-18
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          37.7% (VoteMagnitude = 0.377, Threshold = 0.200)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 31.8% (STABLE)
+  Model Agreement:     9/21 active models agree (42.9%)
+  Historical Accuracy: 90.3% (Walk-Forward Causal Test | PF: 36.61 | 165 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $349.54  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): +2.72% asset (+10.90% leveraged) over 21 days
+    • OmniKNN Consensus:         +3.74%
+    • Neural Network Forecast:   +0.36% (UP)
+  Forecast Range:  $288 (P5) -> $442 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +0.36% (UP)
+  Forward Realized Volatility:    31.8% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +2.72%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-09 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  +0.36% [UP] (80% Band: -9.9% to +12.1%)
+  Foundation Alignment:    AGREE_BULLISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    +0.11%
+  Forecast 21d Volatility: 31.76% (LOW VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-20 11:44:24]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-18
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          7.1% (VoteMagnitude = 0.071, Threshold = 0.890)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 13.5% (STABLE)
+  Model Agreement:     6/21 active models agree (28.6%)
+  Historical Accuracy: 84.62% (Walk-Forward Causal Test | PF: 19.46 | 78 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $509.77  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): +0.43% asset (+1.71% leveraged) over 21 days
+    • OmniKNN Consensus:         +0.42%
+    • Neural Network Forecast:   +0.45% (UP)
+  Forecast Range:  $495 (P5) -> $537 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +0.45% (UP)
+  Forward Realized Volatility:    13.5% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +0.43%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-09 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  +0.45% [UP] (80% Band: -3.6% to +5.0%)
+  Foundation Alignment:    AGREE_BULLISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    +0.14%
+  Forecast 21d Volatility: 13.54% (LOW VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-21 15:46:58]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-21
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.980)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 41.0% (COMPRESSING)
+  Model Agreement:     21/21 active models agree (100.0%)
+  Historical Accuracy: 79.41% (Walk-Forward Causal Test | PF: 9.56 | 136 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $85,922.59  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -3.68% asset (-14.74% leveraged) over 21 days
+    • OmniKNN Consensus:         -4.22%
+    • Neural Network Forecast:   -2.43% (DOWN)
+  Forecast Range:  $73,622 (P5) -> $88,077 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -2.43% (DOWN)
+  Forward Realized Volatility:    41.0% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -3.68%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-12 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -2.43% [DOWN] (80% Band: -13.7% to +15.6%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -0.73%
+  Forecast 21d Volatility: 40.98% (MEDIUM VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-21 15:51:44]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-21
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          30.8% (VoteMagnitude = 0.308, Threshold = 0.800)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 111.9% (COMPRESSING)
+  Model Agreement:     13/21 active models agree (61.9%)
+  Historical Accuracy: 87.84% (Walk-Forward Causal Test | PF: 19.43 | 148 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $165.59  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -2.37% asset (-9.47% leveraged) over 21 days
+    • OmniKNN Consensus:         +0.56%
+    • Neural Network Forecast:   -9.20% (DOWN)
+  Forecast Range:  $117 (P5) -> $243 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -9.20% (DOWN)
+  Forward Realized Volatility:    111.9% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
+  70/30 Blended Return:           -2.37%
+  Conviction Multiplier:          0.70x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-12 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -9.20% [DOWN] (80% Band: -36.8% to +38.5%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -2.76%
+  Forecast 21d Volatility: 111.89% (HIGH VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-21 16:04:22]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-21
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          75.6% (Combined = 0.756, Threshold = 0.750)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 13.0% (STABLE)
+  Model Agreement:     20/21 active models agree (95.2%)
+  Historical Accuracy: 85.52% (Walk-Forward Causal Test | PF: 9.78 | 145 Trades)
+
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Meets all risk management and trend alignment parameters.
+
+  Entry Price:     $7,720.30  (current close)
+  Take-Profit:     $7,907.13  (+2.4% asset, +9.7% leveraged)
+  Stop-Loss:       $7,499.09  (-2.9% asset, -11.5% leveraged)
+  Risk:Reward:     1 : 0.84
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  -0.63% asset (-2.52% leveraged at 4x)
+  Net Take-Profit PnL:  +7.2% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -14.0% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $116.83     | Notional: $467.30     | Size: 0.0605 SP500
+  - Half Kelly (50%):    Margin: $233.65     | Notional: $934.61     | Size: 0.1211 SP500
+  - Full Kelly (100%):   Margin: $467.30     | Notional: $1,869.21   | Size: 0.2421 SP500
+
+  Liquidation:     $5,819.32  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move (Blended 70/30): +1.75% asset (+7.01% leveraged) over 21 days
+    • OmniKNN Consensus:         +2.34%
+    • Neural Network Forecast:   +0.38% (UP)
+  Forecast Range:  $7,622 (P5) -> $8,163 (P95)
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                 +4.8%         -5.7%             $3,879.55      -49.7%      +46.9%  ✅ SAFE
+     3x                 +7.3%         -8.6%             $5,172.73      -33.0%      +30.1%  ✅ SAFE
+     4x                 +9.7%        -11.5%             $5,819.32      -24.6%      +21.8%  ✅ SAFE (Active)
+     5x                +12.1%        -14.3%             $6,207.28      -19.6%      +16.7%  ✅ SAFE
+     6x                +14.5%        -17.2%             $6,465.91      -16.2%      +13.4%  ✅ SAFE
+     7x                +16.9%        -20.1%             $6,650.65      -13.9%      +11.0%  ✅ SAFE
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $7,499.09  (-2.9% asset move)
+     Maximum Safe Leverage: 29x  (At >29x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +0.38% (UP)
+  Forward Realized Volatility:    13.0% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +1.75%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          CAUTION — Risk exceeds reward, consider skipping
+  HORIZON:         Exit by 2026-10-12 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  +0.38% [UP] (80% Band: -3.7% to +3.9%)
+  Foundation Alignment:    AGREE_BULLISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    +1.81%
+  Forecast 21d Volatility: 13.02% (LOW VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-21 16:10:19]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-21
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          89.7% (Agreement = 0.897, Threshold = 0.920)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 24.7% (STABLE)
+  Model Agreement:     18/21 active models agree (85.7%)
+  Historical Accuracy: 87.13% (Walk-Forward Causal Test | PF: 21.88 | 171 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SHORT BLOCKED 🛡️
+  Advice Reason:       CONTRARIAN TRAP GUARD: Weak/chop consensus with negative lean (-4.3%), but Neural Network forecasts upward momentum (+0.21%). Range shorting is strictly blocked.
+
+  Entry Price:     $4,380.50  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -2.91% asset (-11.66% leveraged) over 21 days
+    • OmniKNN Consensus:         -4.25%
+    • Neural Network Forecast:   +0.21% (UP)
+  Forecast Range:  $3,929 (P5) -> $4,640 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +0.21% (UP)
+  Forward Realized Volatility:    24.7% annualized (Trend: STABLE)
+  Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
+  70/30 Blended Return:           -2.91%
+  Conviction Multiplier:          0.50x
+  Contrarian Trap Guard:          ACTIVE (SHORT scalp blocked)
+========================================================================
+
+  STATUS:          NO TRADE — Contrarian Short Trap Guarded (OmniKNN -4.3% vs Neural Network +0.21%)
+  HORIZON:         Exit by 2026-10-12 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  +0.21% [UP] (80% Band: -8.9% to +9.0%)
+  Foundation Alignment:    AGREE_BULLISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    +0.06%
+  Forecast 21d Volatility: 24.69% (LOW VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-21 16:15:25]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-20
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          0.5% (VoteMagnitude = 0.005, Threshold = 0.980)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 12.4% (COMPRESSING)
+  Model Agreement:     6/21 active models agree (28.6%)
+  Historical Accuracy: 90.38% (Walk-Forward Causal Test | PF: 44.71 | 52 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $157.46  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): +0.47% asset (+1.90% leveraged) over 21 days
+    • OmniKNN Consensus:         +0.05%
+    • Neural Network Forecast:   +1.46% (UP)
+  Forecast Range:  $150 (P5) -> $165 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +1.46% (UP)
+  Forward Realized Volatility:    12.4% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +0.47%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-11 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  +1.46% [UP] (80% Band: -1.9% to +3.6%)
+  Foundation Alignment:    AGREE_BULLISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    +0.44%
+  Forecast 21d Volatility: 12.45% (LOW VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-21 16:20:32]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-21
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          86.8% (VoteMagnitude = 0.868, Threshold = 0.860)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 47.1% (STABLE)
+  Model Agreement:     20/21 active models agree (95.2%)
+  Historical Accuracy: 90.51% (Walk-Forward Causal Test | PF: 67.58 | 137 Trades)
+
+  ACTIONABLE ADVICE:   SHORT ▼
+  Advice Reason:       Meets all risk management and trend alignment parameters.
+
+  Entry Price:     $2,746.02  (current close)
+  Take-Profit:     $2,466.07  (-10.2% asset, +40.8% leveraged)
+  Stop-Loss:       $3,291.88  (+19.9% asset, -79.5% leveraged)
+  Risk:Reward:     1 : 0.51
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  +0.63% asset (+2.52% leveraged at 4x)
+  Net Take-Profit PnL:  +43.3% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -77.0% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $152.93     | Notional: $611.74     | Size: 0.2228 ETH
+  - Half Kelly (50%):    Margin: $305.87     | Notional: $1,223.47   | Size: 0.4455 ETH
+  - Full Kelly (100%):   Margin: $611.74     | Notional: $2,446.94   | Size: 0.8911 ETH
+
+  Liquidation:     $3,415.45  (+24.4% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move (Blended 70/30): -5.29% asset (-21.16% leveraged) over 21 days
+    • OmniKNN Consensus:         -7.01%
+    • Neural Network Forecast:   -1.29% (DOWN)
+  Forecast Range:  $2,292 (P5) -> $3,141 (P95)
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +20.4%        -39.8%             $4,098.54      +49.3%      +29.4%  ✅ SAFE
+     3x                +30.6%        -59.6%             $3,643.14      +32.7%      +12.8%  ⚠️ HIGH DRAWDOWN (60% loss)
+     4x                +40.8%        -79.5%             $3,415.45      +24.4%       +4.5%  ⚠️ HIGH DRAWDOWN (80% loss) (Active)
+     5x                +51.0%        -99.4%             $3,278.83      +19.4%       -0.5%  💀 LIQ HAZARD (Liquidates before SL!)
+     6x                +61.2%       -119.3%             $3,187.75      +16.1%       -3.8%  💀 LIQ HAZARD (Liquidates before SL!)
+     7x                +71.4%       -139.1%             $3,122.70      +13.7%       -6.2%  💀 LIQ HAZARD (Liquidates before SL!)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $3,291.88  (-19.9% asset move)
+     Maximum Safe Leverage: 4x  (At >4x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 4x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -1.29% (DOWN)
+  Forward Realized Volatility:    47.1% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -5.29%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          CAUTION — Risk exceeds reward, consider skipping (Drawdown Advisory: Consider ≤3x leverage for capital protection)
+  HORIZON:         Exit by 2026-10-12 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -1.29% [DOWN] (80% Band: -13.7% to +14.7%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -14.32%
+  Forecast 21d Volatility: 47.15% (MEDIUM VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-21 16:25:23]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-21
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          60.1% (VoteMagnitude = 0.601, Threshold = 0.800)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 41.2% (EXPANDING)
+  Model Agreement:     15/21 active models agree (71.4%)
+  Historical Accuracy: 80.36% (Walk-Forward Causal Test | PF: 5.64 | 112 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $225.10  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -3.21% asset (-12.84% leveraged) over 21 days
+    • OmniKNN Consensus:         -3.46%
+    • Neural Network Forecast:   -2.63% (DOWN)
+  Forecast Range:  $166 (P5) -> $241 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -2.63% (DOWN)
+  Forward Realized Volatility:    41.2% annualized (Trend: EXPANDING)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -3.21%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-12 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -2.63% [DOWN] (80% Band: -13.5% to +10.1%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -0.79%
+  Forecast 21d Volatility: 41.2% (MEDIUM VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-21 16:30:20]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-21
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          93.8% (VoteMagnitude = 0.938, Threshold = 0.200)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 30.1% (STABLE)
+  Model Agreement:     14/21 active models agree (66.7%)
+  Historical Accuracy: 90.06% (Walk-Forward Causal Test | PF: 37.61 | 171 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $355.94  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): +6.38% asset (+25.52% leveraged) over 21 days
+    • OmniKNN Consensus:         +9.38%
+    • Neural Network Forecast:   -0.62% (DOWN)
+  Forecast Range:  $297 (P5) -> $463 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -0.62% (DOWN)
+  Forward Realized Volatility:    30.1% annualized (Trend: STABLE)
+  Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
+  70/30 Blended Return:           +6.38%
+  Conviction Multiplier:          0.70x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-12 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -0.62% [DOWN] (80% Band: -10.9% to +11.8%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -0.19%
+  Forecast 21d Volatility: 30.13% (LOW VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-21 16:35:27]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-21
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          34.3% (VoteMagnitude = 0.343, Threshold = 0.710)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 14.2% (STABLE)
+  Model Agreement:     8/21 active models agree (38.1%)
+  Historical Accuracy: 84.31% (Walk-Forward Causal Test | PF: 14.92 | 102 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $506.98  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): +0.39% asset (+1.56% leveraged) over 21 days
+    • OmniKNN Consensus:         +0.19%
+    • Neural Network Forecast:   +0.85% (UP)
+  Forecast Range:  $492 (P5) -> $531 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +0.85% (UP)
+  Forward Realized Volatility:    14.2% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +0.39%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-12 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  +0.85% [UP] (80% Band: -2.9% to +4.9%)
+  Foundation Alignment:    AGREE_BULLISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    +0.26%
+  Forecast 21d Volatility: 14.19% (LOW VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-22 15:37:18]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-22
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.980)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 43.7% (COMPRESSING)
+  Model Agreement:     21/21 active models agree (100.0%)
+  Historical Accuracy: 79.41% (Walk-Forward Causal Test | PF: 9.56 | 136 Trades)
+
+  ACTIONABLE ADVICE:   SHORT ▼
+  Advice Reason:       Meets all risk management and trend alignment parameters.
+
+  Entry Price:     $85,995.39  (current close)
+  Take-Profit:     $78,582.24  (-8.6% asset, +34.5% leveraged)
+  Stop-Loss:       $95,803.25  (+11.4% asset, -45.6% leveraged)
+  Risk:Reward:     1 : 0.76
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  +0.63% asset (+2.52% leveraged at 4x)
+  Net Take-Profit PnL:  +37.0% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -43.1% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $244.19     | Notional: $976.77     | Size: 0.0114 BTC
+  - Half Kelly (50%):    Margin: $488.38     | Notional: $1,953.54   | Size: 0.0227 BTC
+  - Full Kelly (100%):   Margin: $976.77     | Notional: $3,907.08   | Size: 0.0454 BTC
+
+  Liquidation:     $106,959.44  (+24.4% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move (Blended 70/30): -5.64% asset (-22.55% leveraged) over 21 days
+    • OmniKNN Consensus:         -6.98%
+    • Neural Network Forecast:   -2.50% (DOWN)
+  Forecast Range:  $73,542 (P5) -> $88,050 (P95)
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +17.2%        -22.8%           $128,351.33      +49.3%      +37.8%  ✅ SAFE
+     3x                +25.9%        -34.2%           $114,090.07      +32.7%      +21.3%  ✅ SAFE
+     4x                +34.5%        -45.6%           $106,959.44      +24.4%      +13.0%  ✅ SAFE (Active)
+     5x                +43.1%        -57.0%           $102,681.06      +19.4%       +8.0%  ⚠️ HIGH DRAWDOWN (57% loss)
+     6x                +51.7%        -68.4%            $99,828.81      +16.1%       +4.7%  ⚠️ HIGH DRAWDOWN (68% loss)
+     7x                +60.3%        -79.8%            $97,791.49      +13.7%       +2.3%  ⚠️ HIGH DRAWDOWN (80% loss)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $95,803.25  (-11.4% asset move)
+     Maximum Safe Leverage: 8x  (At >8x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -2.50% (DOWN)
+  Forward Realized Volatility:    43.7% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -5.64%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          CAUTION — Risk exceeds reward, consider skipping
+  HORIZON:         Exit by 2026-10-13 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -2.50% [DOWN] (80% Band: -16.3% to +20.1%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -8.73%
+  Forecast 21d Volatility: 43.71% (MEDIUM VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-22 15:45:49]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-22
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          51.9% (VoteMagnitude = 0.519, Threshold = 0.800)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 104.6% (COMPRESSING)
+  Model Agreement:     14/21 active models agree (66.7%)
+  Historical Accuracy: 87.76% (Walk-Forward Causal Test | PF: 19.31 | 147 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $169.06  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -4.39% asset (-17.54% leveraged) over 21 days
+    • OmniKNN Consensus:         -2.45%
+    • Neural Network Forecast:   -8.91% (DOWN)
+  Forecast Range:  $134 (P5) -> $239 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -8.91% (DOWN)
+  Forward Realized Volatility:    104.6% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -4.39%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-13 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -8.91% [DOWN] (80% Band: -36.3% to +33.5%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -2.67%
+  Forecast 21d Volatility: 104.61% (HIGH VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-22 16:07:16]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-22
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          53.9% (Agreement = 0.539, Threshold = 0.980)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 13.8% (STABLE)
+  Model Agreement:     8/21 active models agree (38.1%)
+  Historical Accuracy: 85.06% (Walk-Forward Causal Test | PF: 8.16 | 154 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SHORT BLOCKED 🛡️
+  Advice Reason:       CONTRARIAN TRAP GUARD: Weak/chop consensus with negative lean (-0.9%), but Neural Network forecasts upward momentum (+0.07%). Range shorting is strictly blocked.
+
+  Entry Price:     $7,774.89  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -0.59% asset (-2.34% leveraged) over 21 days
+    • OmniKNN Consensus:         -0.87%
+    • Neural Network Forecast:   +0.07% (UP)
+  Forecast Range:  $7,324 (P5) -> $8,079 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +0.07% (UP)
+  Forward Realized Volatility:    13.8% annualized (Trend: STABLE)
+  Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
+  70/30 Blended Return:           -0.59%
+  Conviction Multiplier:          0.50x
+  Contrarian Trap Guard:          ACTIVE (SHORT scalp blocked)
+========================================================================
+
+  STATUS:          NO TRADE — Contrarian Short Trap Guarded (OmniKNN -0.9% vs Neural Network +0.07%)
+  HORIZON:         Exit by 2026-10-13 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  +0.07% [UP] (80% Band: -4.2% to +3.7%)
+  Foundation Alignment:    AGREE_BULLISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    +0.02%
+  Forecast 21d Volatility: 13.76% (LOW VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-22 16:18:16]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-21
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          89.7% (Agreement = 0.897, Threshold = 0.920)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 24.7% (STABLE)
+  Model Agreement:     18/21 active models agree (85.7%)
+  Historical Accuracy: 88.56% (Walk-Forward Causal Test | PF: 23.51 | 201 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SHORT BLOCKED 🛡️
+  Advice Reason:       CONTRARIAN TRAP GUARD: Weak/chop consensus with negative lean (-4.3%), but Neural Network forecasts upward momentum (+0.21%). Range shorting is strictly blocked.
+
+  Entry Price:     $4,380.50  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -2.91% asset (-11.66% leveraged) over 21 days
+    • OmniKNN Consensus:         -4.25%
+    • Neural Network Forecast:   +0.21% (UP)
+  Forecast Range:  $3,929 (P5) -> $4,640 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +0.21% (UP)
+  Forward Realized Volatility:    24.7% annualized (Trend: STABLE)
+  Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
+  70/30 Blended Return:           -2.91%
+  Conviction Multiplier:          0.50x
+  Contrarian Trap Guard:          ACTIVE (SHORT scalp blocked)
+========================================================================
+
+  STATUS:          NO TRADE — Contrarian Short Trap Guarded (OmniKNN -4.3% vs Neural Network +0.21%)
+  HORIZON:         Exit by 2026-10-12 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  +0.00% [UP] (80% Band: -9.5% to +8.7%)
+  Foundation Alignment:    AGREE_BULLISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    +0.00%
+  Forecast 21d Volatility: 23.06% (LOW VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-22 16:42:49]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-22
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.980)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 43.8% (COMPRESSING)
+  Model Agreement:     21/21 active models agree (100.0%)
+  Historical Accuracy: 79.41% (Walk-Forward Causal Test | PF: 9.56 | 136 Trades)
+
+  ACTIONABLE ADVICE:   SHORT ▼
+  Advice Reason:       Meets all risk management and trend alignment parameters.
+
+  Entry Price:     $85,728.81  (current close)
+  Take-Profit:     $78,338.64  (-8.6% asset, +34.5% leveraged)
+  Stop-Loss:       $95,506.27  (+11.4% asset, -45.6% leveraged)
+  Risk:Reward:     1 : 0.76
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  +0.63% asset (+2.52% leveraged at 4x)
+  Net Take-Profit PnL:  +37.0% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -43.1% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $244.19     | Notional: $976.77     | Size: 0.0114 BTC
+  - Half Kelly (50%):    Margin: $488.38     | Notional: $1,953.54   | Size: 0.0228 BTC
+  - Full Kelly (100%):   Margin: $976.77     | Notional: $3,907.08   | Size: 0.0456 BTC
+
+  Liquidation:     $106,627.87  (+24.4% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move (Blended 70/30): -5.67% asset (-22.68% leveraged) over 21 days
+    • OmniKNN Consensus:         -6.98%
+    • Neural Network Forecast:   -2.61% (DOWN)
+  Forecast Range:  $73,314 (P5) -> $87,777 (P95)
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +17.2%        -22.8%           $127,953.45      +49.3%      +37.8%  ✅ SAFE
+     3x                +25.9%        -34.2%           $113,736.40      +32.7%      +21.3%  ✅ SAFE
+     4x                +34.5%        -45.6%           $106,627.87      +24.4%      +13.0%  ✅ SAFE (Active)
+     5x                +43.1%        -57.0%           $102,362.76      +19.4%       +8.0%  ⚠️ HIGH DRAWDOWN (57% loss)
+     6x                +51.7%        -68.4%            $99,519.35      +16.1%       +4.7%  ⚠️ HIGH DRAWDOWN (68% loss)
+     7x                +60.3%        -79.8%            $97,488.34      +13.7%       +2.3%  ⚠️ HIGH DRAWDOWN (80% loss)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $95,506.27  (-11.4% asset move)
+     Maximum Safe Leverage: 8x  (At >8x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -2.61% (DOWN)
+  Forward Realized Volatility:    43.8% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -5.67%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          CAUTION — Risk exceeds reward, consider skipping
+  HORIZON:         Exit by 2026-10-13 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -2.61% [DOWN] (80% Band: -16.4% to +19.8%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -8.76%
+  Forecast 21d Volatility: 43.84% (MEDIUM VOLATILITY)
+------------------------------------------------------------------------
+
+
+
+[LOGGED 2026-09-22 16:44:37]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-22
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          51.9% (VoteMagnitude = 0.519, Threshold = 0.800)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 104.6% (COMPRESSING)
+  Model Agreement:     14/21 active models agree (66.7%)
+  Historical Accuracy: 87.76% (Walk-Forward Causal Test | PF: 19.31 | 147 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $169.06  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -4.39% asset (-17.54% leveraged) over 21 days
+    • OmniKNN Consensus:         -2.45%
+    • Neural Network Forecast:   -8.91% (DOWN)
+  Forecast Range:  $134 (P5) -> $239 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -8.91% (DOWN)
+  Forward Realized Volatility:    104.6% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -4.39%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-13 if neither TP nor SL is hit
+========================================================================
+
+------------------------------------------------------------------------
+  TIMESFM 3.0 FOUNDATION AI VALIDATION
+  TimesFM Forecast (21d):  -8.86% [DOWN] (80% Band: -36.2% to +33.3%)
+  Foundation Alignment:    AGREE_BEARISH — CONFIRMATION (High Conviction)
+  Blended 70/30 Return:    -2.66%
+  Forecast 21d Volatility: 104.95% (HIGH VOLATILITY)
+------------------------------------------------------------------------
+

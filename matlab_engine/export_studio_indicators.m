@@ -1,4 +1,4 @@
-function out = export_studio_indicators(asset_name)
+function out = export_studio_indicators(asset_name, data_in)
     % EXPORT_STUDIO_INDICATORS
     % Runs make_inputs(data) natively in MATLAB and exports the exact
     % scale-invariant indicators and price series to data/{asset_name}_studio_indicators.json
@@ -9,27 +9,31 @@ function out = export_studio_indicators(asset_name)
     end
     asset_name = upper(char(asset_name));
     
-    % Find CSV file
-    csv_file = fullfile('data', [asset_name '_1d.csv']);
-    if ~exist(csv_file, 'file') && (strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT'))
-        csv_file = fullfile('data', 'BTCUSDT_1d.csv');
-    end
-    if ~exist(csv_file, 'file')
-        csv_file = fullfile(pwd, 'data', [asset_name '_1d.csv']);
-    end
-    if ~exist(csv_file, 'file')
-        error('Data CSV not found for asset: %s', asset_name);
-    end
-    
-    % Read CSV with comma delimiter
-    try
-        opts = detectImportOptions(csv_file, 'Delimiter', ',');
-        data = readtable(csv_file, opts);
-    catch
-        data = readtable(csv_file);
-    end
-    if ~any(strcmpi(data.Properties.VariableNames, 'Close'))
-        data = readtable(csv_file, 'Delimiter', ',');
+    if nargin >= 2 && ~isempty(data_in) && istable(data_in)
+        data = data_in;
+    else
+        % Find CSV file
+        csv_file = fullfile('data', [asset_name '_1d.csv']);
+        if ~exist(csv_file, 'file') && (strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT'))
+            csv_file = fullfile('data', 'BTCUSDT_1d.csv');
+        end
+        if ~exist(csv_file, 'file')
+            csv_file = fullfile(pwd, 'data', [asset_name '_1d.csv']);
+        end
+        if ~exist(csv_file, 'file')
+            error('Data CSV not found for asset: %s', asset_name);
+        end
+        
+        % Read CSV with comma delimiter
+        try
+            opts = detectImportOptions(csv_file, 'Delimiter', ',');
+            data = readtable(csv_file, opts);
+        catch
+            data = readtable(csv_file);
+        end
+        if ~any(strcmpi(data.Properties.VariableNames, 'Close'))
+            data = readtable(csv_file, 'Delimiter', ',');
+        end
     end
     
     % Run native make_inputs

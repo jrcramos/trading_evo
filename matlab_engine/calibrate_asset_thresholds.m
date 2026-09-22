@@ -65,7 +65,7 @@ num_test = length(test_idx);
 % Precompute causal rank norms for all models
 history_X_rank_norm = cell(num_models, 1);
 mean_vol_ens = cell(num_models, 1);
-for mi = 1:num_models
+parfor mi = 1:num_models
     s_len = ensemble_models(mi).seq_len;
     feats = ensemble_models(mi).opt_feat_indices;
     w = ensemble_models(mi).feature_weights;
@@ -97,7 +97,14 @@ actual_returns = zeros(num_test, 1);
 vote_weights_all = [ensemble_models.vote_weight]';
 model_regimes = [ensemble_models.regime]';
 
-for ti = 1:num_test
+if isempty(gcp('nocreate'))
+    try
+        parpool('Threads');
+    catch
+    end
+end
+
+parfor ti = 1:num_test
     i = test_idx(ti);
     t = i + seq_len - 1;
     valid_history_end = t - forecast_len;
@@ -159,9 +166,7 @@ for ti = 1:num_test
         ag_val = 0;
     end
     
-    confidences_all(ti, 1) = abs(v_sum);
-    confidences_all(ti, 2) = ag_val;
-    confidences_all(ti, 3) = abs(v_sum) * ag_val;
+    confidences_all(ti, :) = [abs(v_sum), ag_val, abs(v_sum) * ag_val];
     pred_dirs(ti) = sign(v_sum);
 end
 

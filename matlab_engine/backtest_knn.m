@@ -145,7 +145,14 @@ if has_ensemble
     temporal_lambdas_ens = zeros(num_models, 1);
     use_adaptive_k_ens = false(num_models, 1);
     
-    for mi = 1:num_models
+    if isempty(gcp('nocreate'))
+        try
+            parpool('Threads');
+        catch
+        end
+    end
+    
+    parfor mi = 1:num_models
         feats = ensemble_models(mi).opt_feat_indices;
         seq_len_m = ensemble_models(mi).seq_len;
         K_m = ensemble_models(mi).K;
@@ -218,7 +225,14 @@ Y_pred_raw_vote_dirs = zeros(num_samples, 1); % Store raw vote directions (no ab
 % Precompute causal volatility vector
 vol_21 = movstd(ret_all, [20 0]);
 
-for i = 1:num_samples
+if isempty(gcp('nocreate'))
+    try
+        parpool('Threads');
+    catch
+    end
+end
+
+parfor i = 1:num_samples
     t = i + seq_len - 1;
     valid_history_end = t - forecast_len;
     
@@ -489,6 +503,7 @@ for i = 1:num_samples
     catch
         Y_pred_traj(i, :) = zeros(1, forecast_len);
         Y_pred_vote_dirs(i) = 0;
+        Y_pred_raw_vote_dirs(i) = 0;
     end
 end
 
@@ -723,14 +738,19 @@ try
         act_ret = actual_cum_return(bar_real_idx);
         pnl = (act_ret * p_dir) * 100;
         reg_val = 2;
-        if exist('current_regime', 'var') && current_regime > 0
-            reg_val = current_regime;
+        thresh_val = 60.0;
+        if has_regime_info
+            t_bar = min(length(vol_21), bar_real_idx + seq_len - 1);
+            vol_c = vol_21(t_bar);
+            vol_p = regime_ensemble_results.vol_percentiles;
+            if vol_c < vol_p(1), reg_val = 1;
+            elseif vol_c < vol_p(2), reg_val = 2;
+            else, reg_val = 3; end
+            if isfield(regime_ensemble_results, 'abstention_thresholds')
+                thresh_val = round(regime_ensemble_results.abstention_thresholds(reg_val) * 100, 1);
+            end
         end
         conf_val = round(dir_acc_test_active_vote, 1);
-        thresh_val = 60.0;
-        if exist('abstention_threshold', 'var') && abstention_threshold > 0
-            thresh_val = round(abstention_threshold * 100, 1);
-        end
         dollar_val = round(10000 * pnl / 100, 2);
         recent_tr{end+1} = struct('date', datestr(opentimes(bar_real_idx), 'yyyy-mm-dd'), ...
             'regime', reg_val, ...

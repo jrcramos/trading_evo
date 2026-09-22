@@ -127,7 +127,14 @@ if has_ensemble
     vote_weights_ens = zeros(num_models, 1);
     feat_weights_ens = cell(num_models, 1);
     
-    for mi = 1:num_models
+    if isempty(gcp('nocreate'))
+        try
+            parpool('Threads');
+        catch
+        end
+    end
+    
+    parfor mi = 1:num_models
         feats = ensemble_models(mi).opt_feat_indices;
         seq_len_m = ensemble_models(mi).seq_len;
         K_m = ensemble_models(mi).K;
@@ -733,7 +740,11 @@ fprintf('Trade signal data saved to %s\n', sig_file);
 
 % Export studio indicators calculated directly by make_inputs
 try
-    export_studio_indicators(asset_name);
+    if exist('data', 'var') && istable(data)
+        export_studio_indicators(asset_name, data);
+    else
+        export_studio_indicators(asset_name);
+    end
 catch ME_ind
     fprintf('[Studio Export] Notice: %s\n', ME_ind.message);
 end

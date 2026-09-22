@@ -72,6 +72,11 @@ function run_pipeline(asset_name, scenario)
         error('Invalid scenario selection. Set the flag "scenario" to 1, 2, or 3.');
     end
 
+    % Initialize Parallel Thread Pool for compute-heavy scenarios
+    if scenario >= 2
+        ensure_parpool();
+    end
+
 tic_id = tic;
 
 if scenario == 1
@@ -199,4 +204,19 @@ function run_isolated(script_name, a_name, sc_num)
         assignin('base', 'scenario', sc_num);
     end
     eval(script_name);
+end
+
+% =========================================================================
+% Helper: Auto-initialize lightweight Parallel Thread Pool for 8-core speed
+% =========================================================================
+function ensure_parpool()
+    try
+        p = gcp('nocreate');
+        if isempty(p)
+            fprintf('\n--- Initializing High-Performance Parallel Thread Pool (Multi-Core parfor) ---\n');
+            parpool('Threads');
+        end
+    catch ME
+        fprintf('Parallel pool notice: %s (falling back to serial execution)\n', ME.message);
+    end
 end

@@ -3,6 +3,36 @@
  * Handles state, API communication, tab switching, and orchestration.
  */
 
+// --- Security & API Key Interceptor ---
+const _origFetch = window.fetch;
+window.fetch = async function(resource, init = {}) {
+  try {
+    const url = typeof resource === 'string' ? resource : (resource?.url || '');
+    if (url.includes('/api/')) {
+      init = init || {};
+      const key = HubState.apiKey || localStorage.getItem('omniknn_api_key');
+      if (key) {
+        if (!init.headers) {
+          init.headers = { 'X-API-Key': key };
+        } else if (init.headers instanceof Headers) {
+          if (!init.headers.has('X-API-Key')) init.headers.set('X-API-Key', key);
+        } else if (Array.isArray(init.headers)) {
+          if (!init.headers.some(([k]) => k.toLowerCase() === 'x-api-key')) {
+            init.headers.push(['X-API-Key', key]);
+          }
+        } else if (typeof init.headers === 'object') {
+          if (!init.headers['X-API-Key'] && !init.headers['x-api-key']) {
+            init.headers['X-API-Key'] = key;
+          }
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('Error in fetch auth interceptor:', e);
+  }
+  return _origFetch.apply(window, [resource, init]);
+};
+
 // State Object
 const HubState = {
   assets: [],
@@ -15,6 +45,7 @@ const HubState = {
   settings: {},
   activeFilter: 'all',
   activeOverlays: new Set(),
+  apiKey: localStorage.getItem('omniknn_api_key') || '',
 };
 window.HubState = HubState;
 
@@ -41,10 +72,38 @@ window.THEMES = THEMES;
 window.setTheme = setTheme;
 window.initTheme = initTheme;
 
+// --- Authentication & API Key Management ---
+async function initAuth() {
+  const savedKey = localStorage.getItem('omniknn_api_key');
+  if (savedKey) {
+    HubState.apiKey = savedKey;
+  } else {
+    // Attempt auto-discovery via loopback
+    try {
+      const res = await _origFetch('/api/auth/token');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.api_key) {
+          HubState.apiKey = data.api_key;
+          localStorage.setItem('omniknn_api_key', data.api_key);
+        }
+      }
+    } catch (err) {
+      console.warn('Could not auto-fetch local API key:', err);
+    }
+  }
+
+  const keyInput = document.getElementById('cfg-api-key');
+  if (keyInput && HubState.apiKey) {
+    keyInput.value = HubState.apiKey;
+  }
+}
+
 // --- Initialization ---
-function bootstrapApp() {
+async function bootstrapApp() {
   if (window._hubAppInitialized) return;
   window._hubAppInitialized = true;
+  await initAuth();
   initTheme();
   initLiveClock();
   initTabs();
@@ -782,6 +841,9 @@ function initEventListeners() {
       testDiscordWebhook(activeUrl, 'Actionable signals webhook');
     });
   }
+
+  // API Security & Key Management Handlers
+  initApiSecurityHandlers();
 
   // Add Asset Modal
   const btnOpenAdd = document.getElementById('btn-add-asset-modal');
@@ -3386,6 +3448,11 @@ async function loadSettings() {
     if (cfgAvatar && HubState.settings.discord_avatar_url) cfgAvatar.value = HubState.settings.discord_avatar_url;
     if (cfgAutoEnabled) cfgAutoEnabled.checked = Boolean(HubState.settings.auto_run_enabled);
     if (cfgAutoTime && HubState.settings.auto_run_time) cfgAutoTime.value = HubState.settings.auto_run_time;
+
+    const cfgKey = document.getElementById('cfg-api-key');
+    if (cfgKey) {
+      cfgKey.value = HubState.apiKey || HubState.settings.api_key || '';
+    }
   } catch (err) {
     console.error('Failed to load settings:', err);
   }
@@ -3488,6 +3555,103 @@ async function testDiscordWebhook(urlOverride, targetName = 'Primary webhook') {
       resultDiv.textContent = '❌ Failed to reach API server.';
       resultDiv.className = 'test-feedback text-rose';
     }
+  }
+}
+
+// --- API Security & Key Management Handlers ---
+function initApiSecurityHandlers() {
+  const keyInput = document.getElementById('cfg-api-key');
+  const toggleBtn = document.getElementById('btn-toggle-key-visibility');
+  const copyBtn = document.getElementById('btn-copy-api-key');
+  const saveBtn = document.getElementById('btn-save-api-key');
+  const regenBtn = document.getElementById('btn-regenerate-api-key');
+  const feedbackDiv = document.getElementById('api-key-feedback');
+
+  if (toggleBtn && keyInput) {
+    toggleBtn.addEventListener('click', () => {
+      if (keyInput.type === 'password') {
+        keyInput.type = 'text';
+        toggleBtn.textContent = '🔒';
+      } else {
+        keyInput.type = 'password';
+        toggleBtn.textContent = '👁️';
+      }
+    });
+  }
+
+  if (copyBtn && keyInput) {
+    copyBtn.addEventListener('click', async () => {
+      const val = keyInput.value.trim();
+      if (!val) {
+        showToast('No API key to copy', 'error');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(val);
+        showToast('API key copied to clipboard!');
+      } catch (e) {
+        keyInput.select();
+        document.execCommand('copy');
+        showToast('API key copied to clipboard!');
+      }
+    });
+  }
+
+  if (saveBtn && keyInput) {
+    saveBtn.addEventListener('click', async () => {
+      const newKey = keyInput.value.trim();
+      if (!newKey) {
+        showToast('API key cannot be empty', 'error');
+        return;
+      }
+      try {
+        const res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ api_key: newKey }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          HubState.apiKey = newKey;
+          localStorage.setItem('omniknn_api_key', newKey);
+          if (feedbackDiv) {
+            feedbackDiv.textContent = '✅ API key saved and verified.';
+            feedbackDiv.className = 'test-feedback text-emerald';
+          }
+          showToast('API key updated and saved successfully!');
+        } else {
+          showToast(data.detail || 'Failed to save API key', 'error');
+        }
+      } catch (err) {
+        showToast('Failed to save API key: ' + err.message, 'error');
+      }
+    });
+  }
+
+  if (regenBtn) {
+    regenBtn.addEventListener('click', async () => {
+      if (!confirm('Are you sure you want to regenerate the API key? Any external clients will need the new key.')) {
+        return;
+      }
+      try {
+        const res = await fetch('/api/auth/regenerate-key', { method: 'POST' });
+        const data = await res.json();
+        if (data.success && data.api_key) {
+          HubState.apiKey = data.api_key;
+          localStorage.setItem('omniknn_api_key', data.api_key);
+          if (keyInput) keyInput.value = data.api_key;
+          if (feedbackDiv) {
+            feedbackDiv.textContent = '✅ New API key generated and stored.';
+            feedbackDiv.className = 'test-feedback text-emerald';
+          }
+          showToast('New API key generated successfully!');
+        } else {
+          showToast(data.detail || 'Failed to regenerate API key', 'error');
+        }
+      } catch (err) {
+        showToast('Error regenerating key: ' + err.message, 'error');
+      }
+    });
   }
 }
 

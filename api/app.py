@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import io
 import logging
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -34,12 +35,25 @@ app = FastAPI(
     version="2.0.0",
 )
 
-# CORS middleware
+# --- CORS Configuration (Hardened from Wildcard) ---
+DEFAULT_ALLOWED_ORIGINS = [
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+custom_origins_env = os.getenv("OMNIKNN_ALLOWED_ORIGINS", os.getenv("CORS_ORIGINS", ""))
+custom_origins = [o.strip() for o in custom_origins_env.split(",") if o.strip()]
+configured_origins = list(set(DEFAULT_ALLOWED_ORIGINS + custom_origins))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=configured_origins,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "DELETE", "PUT", "PATCH", "OPTIONS", "HEAD"],
     allow_headers=["*"],
 )
 
@@ -54,13 +68,55 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 # Cache-control middleware to prevent browser stale-cache issues
 @app.middleware("http")
-async def add_no_cache_headers(request, call_next):
+async def add_no_cache_headers(request: Request, call_next):
     response = await call_next(request)
     if request.url.path.startswith("/static") or request.url.path == "/" or request.url.path.endswith(".html"):
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     return response
+
+
+# --- Authentication Middleware for Destructive / Mutating Operations ---
+MUTATING_METHODS = {"POST", "DELETE", "PUT", "PATCH"}
+EXEMPT_MUTATING_PATHS = {"/api/auth/verify"}
+
+
+@app.middleware("http")
+async def require_auth_for_mutating_operations(request: Request, call_next):
+    """
+    Guards all mutating / destructive operations (POST, DELETE, PUT, PATCH on /api/*)
+    behind API key authentication to prevent unauthorized execution.
+    API keys can be supplied via:
+      1. 'X-API-Key: <key>' header
+      2. 'Authorization: Bearer <key>' header
+      3. '?api_key=<key>' query parameter
+    """
+    path = request.url.path
+    if request.method in MUTATING_METHODS and path.startswith("/api/"):
+        if path not in EXEMPT_MUTATING_PATHS:
+            provided_key = request.headers.get("X-API-Key")
+            if not provided_key:
+                auth_header = request.headers.get("Authorization", "")
+                if auth_header.startswith("Bearer "):
+                    provided_key = auth_header[7:].strip()
+            if not provided_key:
+                provided_key = request.query_params.get("api_key")
+
+            if not pipeline.verify_api_key(provided_key):
+                return JSONResponse(
+                    status_code=401,
+                    content={
+                        "success": False,
+                        "error": "Unauthorized",
+                        "detail": (
+                            "A valid API key is required to perform mutating operations. "
+                            "Please provide a valid key via the 'X-API-Key' header, "
+                            "'Authorization: Bearer <key>', or '?api_key=' parameter."
+                        ),
+                    },
+                )
+    return await call_next(request)
 
 
 # Pydantic models for request bodies
@@ -84,10 +140,56 @@ class SettingsUpdateRequest(BaseModel):
     discord_avatar_url: Optional[str] = None
     auto_run_enabled: Optional[bool] = None
     auto_run_time: Optional[str] = None
+    api_key: Optional[str] = None
 
 
 class WebhookTestRequest(BaseModel):
     webhook_url: str
+
+
+# --- Auth & Security Endpoints ---
+
+@app.get("/api/auth/token", tags=["Authentication & Security"])
+def get_auth_token(request: Request) -> Dict[str, Any]:
+    """
+    Returns active API key only to local loopback clients (localhost / 127.0.0.1 / ::1).
+    Remote network clients receive 403 Forbidden to prevent secret exfiltration.
+    """
+    client_ip = request.client.host if request.client else ""
+    if client_ip in ("127.0.0.1", "::1", "localhost", "testclient"):
+        return {"success": True, "api_key": pipeline.get_api_key(), "is_local": True}
+    return JSONResponse(
+        status_code=403,
+        content={
+            "success": False,
+            "error": "Forbidden",
+            "detail": "API key auto-discovery is restricted to loopback connections (localhost). Please configure API key manually.",
+        },
+    )
+
+
+@app.post("/api/auth/verify", tags=["Authentication & Security"])
+def verify_auth_token(request: Request, payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Verifies whether an API key is valid."""
+    key = request.headers.get("X-API-Key")
+    if not key:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            key = auth_header[7:].strip()
+    if not key and payload and isinstance(payload, dict):
+        key = payload.get("api_key")
+    if not key:
+        key = request.query_params.get("api_key")
+
+    is_valid = pipeline.verify_api_key(key)
+    return {"success": is_valid, "valid": is_valid}
+
+
+@app.post("/api/auth/regenerate-key", tags=["Authentication & Security"])
+def regenerate_auth_key() -> Dict[str, Any]:
+    """Regenerates the system API key (protected by existing key through auth middleware)."""
+    new_key = pipeline.regenerate_api_key()
+    return {"success": True, "api_key": new_key, "message": "API key successfully regenerated."}
 
 
 # --- API Routes ---
@@ -554,9 +656,15 @@ def get_performance_dashboard(
 
 
 @app.get("/api/settings")
-def get_settings() -> Dict[str, Any]:
-    """Retrieves current application settings."""
-    return {"settings": pipeline.settings}
+def get_settings(request: Request) -> Dict[str, Any]:
+    """Retrieves current application settings (masks API key for non-local callers)."""
+    settings_copy = dict(pipeline.settings)
+    client_ip = request.client.host if request.client else ""
+    if client_ip not in ("127.0.0.1", "::1", "localhost", "testclient"):
+        if "api_key" in settings_copy:
+            k = str(settings_copy["api_key"])
+            settings_copy["api_key"] = f"{k[:6]}...{k[-4:]}" if len(k) > 10 else "***"
+    return {"settings": settings_copy}
 
 
 @app.post("/api/settings")

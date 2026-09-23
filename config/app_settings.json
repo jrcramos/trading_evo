@@ -23,5 +23,6 @@
     "govern_signals": true,
     "filter_contrarian_shorts": true,
     "adjust_sizing_on_conflict": true
-  }
+  },
+  "api_key": "omniknn_969a6961cc15e03f0b0772bdabac4dadb02f805d"
 }

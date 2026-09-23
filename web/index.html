@@ -1412,6 +1412,34 @@
             </form>
           </div>
 
+          <!-- API Security & Access Authentication -->
+          <div class="panel-box" id="settings-api-security-panel">
+            <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center;">
+              <h3>🔒 API Security &amp; Access Authentication</h3>
+              <span class="badge badge-success" id="api-security-badge" style="font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4);">Protected</span>
+            </div>
+            <div class="settings-form">
+              <div class="form-group">
+                <label for="cfg-api-key">Active API Key:</label>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                  <input type="password" id="cfg-api-key" class="text-input" placeholder="omniknn_..." style="font-family: monospace; letter-spacing: 1px;">
+                  <button type="button" id="btn-toggle-key-visibility" class="btn btn-secondary" title="Show/Hide API Key" style="padding: 6px 12px;">👁️</button>
+                  <button type="button" id="btn-copy-api-key" class="btn btn-secondary" title="Copy to clipboard" style="padding: 6px 12px;">📋 Copy</button>
+                </div>
+                <small class="form-help">
+                  Required for mutating operations (pipeline runs, settings, asset deletion, Discord dispatches).
+                  Automatically discovered and authenticated on localhost.
+                </small>
+              </div>
+
+              <div class="btn-row" style="margin-top: 14px; display: flex; gap: 10px;">
+                <button type="button" id="btn-save-api-key" class="btn btn-primary">Save Key</button>
+                <button type="button" id="btn-regenerate-api-key" class="btn btn-outline" style="border-color: #f59e0b; color: #f59e0b;">🔄 Regenerate Key</button>
+              </div>
+              <div id="api-key-feedback" class="test-feedback" style="margin-top: 8px;"></div>
+            </div>
+          </div>
+
           <!-- Institutional Model Optimization & Feature Tuning Panel -->
           <div class="panel-box" id="settings-model-optimization-panel">
             <div class="panel-header">

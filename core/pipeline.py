@@ -12,9 +12,16 @@ import logging
 import os
 import subprocess
 import threading
+import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+except Exception:
+    pass
 
 import numpy as np
 import pandas as pd
@@ -58,13 +65,27 @@ class OmniKNNPipeline:
 
     def _load_settings(self) -> Dict[str, Any]:
         p = CONFIG_DIR / "app_settings.json"
+        data: Dict[str, Any] = {}
         if p.exists():
             try:
                 with open(p, "r", encoding="utf-8") as f:
-                    return json.load(f)
+                    data = json.load(f)
             except Exception as e:
                 logger.warning(f"Error loading app_settings.json: {e}")
-        return {
+
+        # Ensure API key exists (check env, then settings, or generate secure key)
+        env_key = os.getenv("OMNIKNN_API_KEY", "").strip()
+        if env_key:
+            data["api_key"] = env_key
+        elif not data.get("api_key"):
+            data["api_key"] = f"omniknn_{secrets.token_hex(20)}"
+            try:
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2)
+            except Exception as e:
+                logger.warning(f"Failed to persist generated api_key to {p}: {e}")
+
+        defaults = {
             "capital": 1000.0,
             "default_leverage": 3,
             "discord_webhook_url": "",
@@ -73,6 +94,29 @@ class OmniKNNPipeline:
             "auto_run_enabled": False,
             "auto_run_time": "18:00",
         }
+        for k, v in defaults.items():
+            if k not in data:
+                data[k] = v
+        return data
+
+    def get_api_key(self) -> str:
+        """Returns the active API key (from environment or settings)."""
+        return os.getenv("OMNIKNN_API_KEY", "").strip() or self.settings.get("api_key", "")
+
+    def verify_api_key(self, provided_key: Optional[str]) -> bool:
+        """Securely verifies a provided API key using constant-time comparison."""
+        active_key = self.get_api_key()
+        if not active_key or not provided_key:
+            return False
+        return secrets.compare_digest(provided_key.strip(), active_key.strip())
+
+    def regenerate_api_key(self) -> str:
+        """Generates a new secure API key and persists it to settings."""
+        new_key = f"omniknn_{secrets.token_hex(20)}"
+        self.settings["api_key"] = new_key
+        self.save_settings({"api_key": new_key})
+        logger.info("API key was regenerated successfully.")
+        return new_key
 
     def save_settings(self, new_settings: Dict[str, Any]) -> None:
         """Saves settings to config/app_settings.json and synchronizes with MATLAB data/app_settings.txt."""

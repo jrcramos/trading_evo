@@ -27,6 +27,7 @@ def _extract_payload(kwargs):
 def test_notifier_init_defaults():
     notifier = SignalNotifier()
     assert notifier.webhook_url is None
+    assert notifier.active_signals_webhook_url is None
     assert notifier.bot_name == "OmniKNN Trading Hub"
     assert "btc.png" in notifier.avatar_url
 
@@ -156,3 +157,62 @@ def test_notifier_test_connection():
         res = notifier.test_connection("https://discord.com/api/webhooks/dummy/123")
         assert res["success"] is True
         assert "verified successfully" in res["message"]
+
+
+def test_notifier_long_signal_crossposts_to_active_signals():
+    """Non-ABSTAIN signals should be crossposted to the active signals webhook."""
+    notifier = SignalNotifier(
+        webhook_url="https://discord.com/api/webhooks/dummy/general",
+        active_signals_webhook_url="https://discord.com/api/webhooks/dummy/active",
+    )
+    signal_data = {
+        "direction": "LONG",
+        "asset_id": "BTC",
+        "asset_name": "Bitcoin",
+        "date": "2026-09-10",
+        "entry_price": 77054.07,
+        "confidence": 88.9,
+        "status": "ACTIVE_TRADE_FOUND",
+    }
+
+    with patch("requests.post") as mock_post:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 204
+        mock_post.return_value = mock_resp
+
+        res = notifier.send_discord_signal(signal_data)
+        assert res["success"] is True
+
+        # Should have been called at least twice: general + active signals
+        assert mock_post.call_count >= 2
+        called_urls = [call.args[0] if call.args else call.kwargs.get("url") for call in mock_post.call_args_list]
+        # First call to general, second to active
+        assert called_urls[0] == "https://discord.com/api/webhooks/dummy/general"
+        assert called_urls[1] == "https://discord.com/api/webhooks/dummy/active"
+
+
+def test_notifier_abstain_does_not_crosspost():
+    """ABSTAIN signals should NOT be crossposted to the active signals webhook."""
+    notifier = SignalNotifier(
+        webhook_url="https://discord.com/api/webhooks/dummy/general",
+        active_signals_webhook_url="https://discord.com/api/webhooks/dummy/active",
+    )
+    signal_data = {
+        "direction": "ABSTAIN",
+        "asset_id": "SP500",
+        "confidence": 33.4,
+        "status": "ABSTAIN",
+    }
+
+    with patch("requests.post") as mock_post:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 204
+        mock_post.return_value = mock_resp
+
+        res = notifier.send_discord_signal(signal_data)
+        assert res["success"] is True
+
+        # Only one call — to the general channel. No crosspost for ABSTAIN.
+        assert mock_post.call_count == 1
+        called_url = mock_post.call_args_list[0].args[0] if mock_post.call_args_list[0].args else mock_post.call_args_list[0].kwargs.get("url")
+        assert called_url == "https://discord.com/api/webhooks/dummy/general"

@@ -29,10 +29,12 @@ class SignalNotifier:
         webhook_url: Optional[str] = None,
         bot_name: str = "OmniKNN Trading Hub",
         avatar_url: Optional[str] = None,
+        active_signals_webhook_url: Optional[str] = None,
     ):
         self.webhook_url = webhook_url
         self.bot_name = bot_name
         self.avatar_url = avatar_url or "https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color/btc.png"
+        self.active_signals_webhook_url = active_signals_webhook_url
 
     def send_discord_signal(
         self,
@@ -282,7 +284,44 @@ class SignalNotifier:
                 )
 
             if resp.status_code in [200, 204]:
-                return {"success": True, "status_code": resp.status_code}
+                result = {"success": True, "status_code": resp.status_code}
+                # Crosspost non-ABSTAIN signals to the active signals channel
+                active_url = self.active_signals_webhook_url
+                if active_url and "ABSTAIN" not in raw_dir:
+                    try:
+                        if files:
+                            # Re-open image bytes for the second post
+                            active_files = {}
+                            if image_path and image_path.exists():
+                                with open(image_path, "rb") as f:
+                                    active_files = {
+                                        "files[0]": (f"{asset_id}_forecast.png", f.read(), "image/png")
+                                    }
+                            if active_files:
+                                requests.post(
+                                    active_url,
+                                    data={"payload_json": json.dumps(payload)},
+                                    files=active_files,
+                                    timeout=20,
+                                )
+                            else:
+                                requests.post(
+                                    active_url,
+                                    json=payload,
+                                    headers={"Content-Type": "application/json"},
+                                    timeout=10,
+                                )
+                        else:
+                            requests.post(
+                                active_url,
+                                json=payload,
+                                headers={"Content-Type": "application/json"},
+                                timeout=10,
+                            )
+                        logger.info(f"Active signal crossposted to active-signals channel for {asset_id}")
+                    except Exception as e_active:
+                        logger.warning(f"Failed to crosspost active signal for {asset_id}: {e_active}")
+                return result
             else:
                 logger.error(f"Discord rejected payload (HTTP {resp.status_code}): {resp.text}")
                 return {"success": False, "status_code": resp.status_code, "error": resp.text}

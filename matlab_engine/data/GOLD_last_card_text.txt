@@ -1,35 +1,35 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-22
+  TRADE SIGNAL CARD — 2026-09-23
 ========================================================================
   Raw Model Consensus: ABSTAIN ⊘
   Confidence:          79.4% (VoteMagnitude = 0.794, Threshold = 0.800)
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 23.0% (STABLE)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 23.8% (EXPANDING)
   Model Agreement:     18/21 active models agree (85.7%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
   Advice Reason:       Low model consensus / confidence below trading threshold.
 
-  Entry Price:     $4,387.10  (current close)
+  Entry Price:     $4,355.50  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): -4.00% asset (-16.01% leveraged) over 21 days
-    • OmniKNN Consensus:         -5.70%
-    • Neural Network Forecast:   -0.03% (DOWN)
-  Forecast Range:  $3,938 (P5) -> $4,631 (P95)
+  Expected Move (Blended 70/30): -4.35% asset (-17.42% leveraged) over 21 days
+    • OmniKNN Consensus:         -6.17%
+    • Neural Network Forecast:   -0.12% (DOWN)
+  Forecast Range:  $3,914 (P5) -> $4,582 (P95)
 
 ========================================================================
   NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: -0.03% (DOWN)
-  Forward Realized Volatility:    23.0% annualized (Trend: STABLE)
+  Neural Network 21-Day Forecast: -0.12% (DOWN)
+  Forward Realized Volatility:    23.8% annualized (Trend: EXPANDING)
   Consensus Agreement:            AGREE_BEARISH
-  70/30 Blended Return:           -4.00%
+  70/30 Blended Return:           -4.35%
   Conviction Multiplier:          1.15x
 ========================================================================
 
   STATUS:          NO TRADE — Model abstains (low confidence)
-  HORIZON:         Exit by 2026-10-13 if neither TP nor SL is hit
+  HORIZON:         Exit by 2026-10-14 if neither TP nor SL is hit
 ========================================================================

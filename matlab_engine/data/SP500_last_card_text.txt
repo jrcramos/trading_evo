@@ -1,36 +1,36 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-22
+  TRADE SIGNAL CARD — 2026-09-21
 ========================================================================
   Raw Model Consensus: ABSTAIN ⊘
-  Confidence:          52.5% (Agreement = 0.525, Threshold = 0.980)
-  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 13.7% (STABLE)
+  Confidence:          40.6% (VoteMagnitude = 0.406, Threshold = 0.980)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 14.2% (STABLE)
   Model Agreement:     14/21 active models agree (66.7%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SHORT BLOCKED 🛡️
-  Advice Reason:       CONTRARIAN TRAP GUARD: Weak/chop consensus with negative lean (-1.0%), but Neural Network forecasts upward momentum (+0.10%). Range shorting is strictly blocked.
+  Advice Reason:       CONTRARIAN TRAP GUARD: Weak/chop consensus with negative lean (-0.7%), but Neural Network forecasts upward momentum (+0.24%). Range shorting is strictly blocked.
 
-  Entry Price:     $7,768.26  (current close)
+  Entry Price:     $7,764.70  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): -0.67% asset (-2.70% leveraged) over 21 days
-    • OmniKNN Consensus:         -1.01%
-    • Neural Network Forecast:   +0.10% (UP)
-  Forecast Range:  $7,317 (P5) -> $8,003 (P95)
+  Expected Move (Blended 70/30): -0.43% asset (-1.73% leveraged) over 21 days
+    • OmniKNN Consensus:         -0.72%
+    • Neural Network Forecast:   +0.24% (UP)
+  Forecast Range:  $7,336 (P5) -> $8,011 (P95)
 
 ========================================================================
   NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: +0.10% (UP)
-  Forward Realized Volatility:    13.7% annualized (Trend: STABLE)
+  Neural Network 21-Day Forecast: +0.24% (UP)
+  Forward Realized Volatility:    14.2% annualized (Trend: STABLE)
   Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
-  70/30 Blended Return:           -0.67%
+  70/30 Blended Return:           -0.43%
   Conviction Multiplier:          0.50x
   Contrarian Trap Guard:          ACTIVE (SHORT scalp blocked)
 ========================================================================
 
-  STATUS:          NO TRADE — Contrarian Short Trap Guarded (OmniKNN -1.0% vs Neural Network +0.10%)
-  HORIZON:         Exit by 2026-10-13 if neither TP nor SL is hit
+  STATUS:          NO TRADE — Contrarian Short Trap Guarded (OmniKNN -0.7% vs Neural Network +0.24%)
+  HORIZON:         Exit by 2026-10-12 if neither TP nor SL is hit
 ========================================================================

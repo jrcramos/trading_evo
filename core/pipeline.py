@@ -47,6 +47,7 @@ class OmniKNNPipeline:
             webhook_url=self.settings.get("discord_webhook_url"),
             bot_name=self.settings.get("discord_bot_name", "OmniKNN Trading Hub"),
             avatar_url=self.settings.get("discord_avatar_url"),
+            active_signals_webhook_url=self.settings.get("discord_active_signals_webhook_url"),
         )
 
     def _load_settings(self) -> Dict[str, Any]:
@@ -78,6 +79,7 @@ class OmniKNNPipeline:
         self.notifier.webhook_url = self.settings.get("discord_webhook_url")
         self.notifier.bot_name = self.settings.get("discord_bot_name", "OmniKNN Trading Hub")
         self.notifier.avatar_url = self.settings.get("discord_avatar_url")
+        self.notifier.active_signals_webhook_url = self.settings.get("discord_active_signals_webhook_url")
 
         # Synchronize settings directly to MATLAB's app_settings.txt
         txt_path = MATLAB_DATA_DIR / "app_settings.txt"
@@ -91,6 +93,7 @@ class OmniKNNPipeline:
                 f.write(f"discord_bot_name={self.settings.get('discord_bot_name', 'OmniKNN Trading Hub')}\n")
                 f.write(f"discord_avatar_url={self.settings.get('discord_avatar_url', '')}\n")
                 f.write("discord_rich_embed=true\n")
+                f.write(f"discord_active_signals_webhook_url={self.settings.get('discord_active_signals_webhook_url', '')}\n")
                 f.write(f"auto_run_time={self.settings.get('auto_run_time', '18:00')}\n")
                 f.write(f"auto_run_enabled={'true' if self.settings.get('auto_run_enabled') else 'false'}\n")
         except Exception as e:

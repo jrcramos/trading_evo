@@ -73,6 +73,34 @@ function success = send_discord_signal(asset_name, webhook_url)
         webhook_url = 'https://discord.com/api/webhooks/1545482976702238787/b3lOdHEkXuCmdeVArwlbDxu1N9t14QkxpiUzs0tdqD4canyBoGMoYneYJ1F_8vY3arAN';
     end
 
+    % Load active signals webhook URL for crossposting non-ABSTAIN signals
+    active_signals_url = '';
+    if exist(settings_file, 'file')
+        try
+            fid_a = fopen(settings_file, 'r');
+            if fid_a ~= -1
+                while ~feof(fid_a)
+                    line_a = strtrim(fgetl(fid_a));
+                    if isempty(line_a) || startsWith(line_a, '%') || startsWith(line_a, '#'), continue; end
+                    parts_a = strsplit(line_a, '=');
+                    if length(parts_a) == 2
+                        k_a = strtrim(parts_a{1});
+                        v_a = strtrim(parts_a{2});
+                        if strcmpi(k_a, 'discord_active_signals_webhook_url') && ~isempty(v_a)
+                            active_signals_url = v_a;
+                        end
+                    end
+                end
+                fclose(fid_a);
+            end
+        catch
+        end
+    end
+    % Fallback: hardcoded active signals webhook
+    if isempty(active_signals_url)
+        active_signals_url = 'https://discord.com/api/webhooks/1552365508387536897/EblGfJ8SxrNbw7uLNT0RHFn4nn6PNGu320iGZ9nwycJfICo2b1sl3ixG3ZeAljWd8KPV';
+    end
+
     % 1. Try sending Rich Embed first
     if use_rich_embed && exist(signal_file, 'file')
         try
@@ -81,6 +109,17 @@ function success = send_discord_signal(asset_name, webhook_url)
                 s = loaded.signal;
                 success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url, img_file, json_file);
                 if success
+                    % Crosspost to active signals channel if not ABSTAIN
+                    if ~isempty(active_signals_url) && isfield(s, 'direction_final') && s.direction_final ~= 0
+                        try
+                            active_ok = send_rich_embed(s, active_signals_url, bot_username, bot_avatar_url, img_file, json_file);
+                            if active_ok
+                                fprintf('[Discord] Active signal crossposted to active-signals channel for %s.\n', asset_name);
+                            end
+                        catch ME_active
+                            fprintf('[Discord] Warning: Failed to crosspost active signal: %s\n', ME_active.message);
+                        end
+                    end
                     return;
                 end
             end
@@ -91,6 +130,18 @@ function success = send_discord_signal(asset_name, webhook_url)
 
     % 2. Fallback: Text Chunk Mode
     success = send_text_chunks(card_file, signal_file, webhook_url, bot_username, bot_avatar_url, img_file, json_file);
+
+    % Crosspost text fallback to active signals channel if not ABSTAIN
+    if success && ~isempty(active_signals_url)
+        try
+            loaded_fb = load(signal_file, 'signal');
+            if isfield(loaded_fb, 'signal') && isfield(loaded_fb.signal, 'direction_final') && loaded_fb.signal.direction_final ~= 0
+                send_text_chunks(card_file, signal_file, active_signals_url, bot_username, bot_avatar_url, img_file, json_file);
+                fprintf('[Discord] Active signal (text) crossposted to active-signals channel for %s.\n', asset_name);
+            end
+        catch
+        end
+    end
 end
 
 % =========================================================================

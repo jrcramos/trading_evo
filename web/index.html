@@ -1991,9 +1991,9 @@
                       <td><code>date</code></td>
                       <td>Query</td>
                       <td><code>string</code></td>
-                      <td><span class="badge badge-rose">Required</span></td>
-                      <td>—</td>
-                      <td>Target query date in <code>YYYY-MM-DD</code> format (falls back to nearest prior trading day)</td>
+                      <td><span class="badge badge-emerald" style="opacity:0.9">Optional</span></td>
+                      <td><code>Latest Day</code></td>
+                      <td>Target query date in <code>YYYY-MM-DD</code> format (if omitted, automatically defaults to latest available trading day)</td>
                     </tr>
                     <tr>
                       <td><code>lookback</code></td>
@@ -2094,18 +2094,29 @@ for analog in data.get('analogs', [])[:3]:
                 <div class="form-group" style="margin: 0;">
                   <label for="sb-endpoint-select" style="font-size: 12px;">Endpoint:</label>
                   <select id="sb-endpoint-select" class="select-input" style="padding: 7px 10px; font-size: 13px;">
-                    <option value="single" selected>/api/v1/predict/{asset} (Single Date)</option>
-                    <option value="latest">/api/v1/predict/{asset}/latest (Today)</option>
+                    <option value="direct" selected>/api/v1/predict/{asset} (Latest Live Market — Direct)</option>
+                    <option value="single">/api/v1/predict/{asset}?date=... (Historical Date)</option>
+                    <option value="latest">/api/v1/predict/{asset}/latest (Today's Live Shorthand)</option>
+                    <option value="hybrid">/api/v1/predict/{asset}/hybrid (Consensus + TimesFM)</option>
                     <option value="catalog">/api/v1/assets (Catalog)</option>
                     <option value="schema">/api/v1/schema (Schema)</option>
                     <option value="live">/api/live-prices (Live Tickers)</option>
                   </select>
                 </div>
 
-                <div class="form-group" style="margin: 0;" id="sb-date-group">
+                <div class="form-group" style="margin: 0; display: none;" id="sb-date-group">
                   <label for="sb-date-input" style="font-size: 12px;">Historical Date:</label>
                   <input type="date" id="sb-date-input" class="text-input" value="2024-03-15" style="padding: 7px 10px; font-size: 13px;">
                 </div>
+              </div>
+
+              <!-- Request URL Live Preview -->
+              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; padding: 6px 12px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px;">
+                <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;">
+                  <span style="color: #94a3b8; font-weight: 600;">Request URL:</span>
+                  <a id="sb-request-url" href="http://localhost:8000/api/v1/predict/BTC" target="_blank" style="color: #38bdf8; text-decoration: underline; font-family: var(--font-mono); font-size: 12px;">http://localhost:8000/api/v1/predict/BTC</a>
+                </div>
+                <span style="font-size: 11px; color: #64748b;">(Click link to test directly in a new browser tab)</span>
               </div>
 
               <div>

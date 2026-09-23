@@ -981,24 +981,28 @@ PREDICTION_RESPONSE_SCHEMA = {
 @app.get("/api/v1/predict/{asset_id}", tags=["External Prediction API"])
 def predict_single_date(
     asset_id: str,
-    date: str = Query(..., description="Target date for prediction (YYYY-MM-DD). If not a trading day, the nearest prior trading day is used."),
+    date: Optional[str] = Query(None, description="Target date for prediction (YYYY-MM-DD). If omitted, automatically defaults to the latest available trading day."),
     lookback: int = Query(28, ge=7, le=120, description="Query window length in bars"),
     forecast_len: int = Query(21, ge=5, le=60, description="Forecast horizon in days"),
     n_top: int = Query(10, ge=3, le=50, description="Number of top analogs to return"),
     include_trajectories: bool = Query(True, description="Include day-by-day return trajectories per analog"),
 ) -> Dict[str, Any]:
     """
-    **Single-date KNN analog prediction for any historical date.**
+    **Single-date KNN analog prediction for any historical date or today's live prediction.**
 
     Returns the top-N Spearman rank correlation analog matches using only
-    data available up to the query date (walk-forward safe). Use these
-    predictions as features/signals in your own trading models.
+    data available up to the query date (walk-forward safe). If `date` is omitted,
+    the endpoint automatically predicts for the latest available trading day.
 
     If the forecast horizon has already elapsed, the response includes
     `ground_truth` with the actual outcome for backtesting.
 
-    **Example:**
+    **Examples:**
     ```
+    # Latest live prediction (no date param needed):
+    GET /api/v1/predict/BTC
+
+    # Historical prediction:
     GET /api/v1/predict/BTC?date=2024-03-15&n_top=10
     ```
     """

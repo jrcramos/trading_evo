@@ -92,7 +92,7 @@ curl "http://localhost:8000/api/v1/schema"
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `asset_id` | path | ✅ | — | Asset ticker (BTC, ETH, GOLD, SP500, etc.) |
-| `date` | query | ✅ | — | Target date (YYYY-MM-DD). Falls back to nearest prior trading day. |
+| `date` | query | — | Latest Day | Target date (YYYY-MM-DD). If omitted, automatically defaults to the latest available trading day. |
 | `lookback` | query | — | 28 | Query window length (7–120 bars) |
 | `forecast_len` | query | — | 21 | Forecast horizon (5–60 days) |
 | `n_top` | query | — | 10 | Number of top analogs (3–50) |

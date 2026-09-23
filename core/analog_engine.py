@@ -816,7 +816,7 @@ class AnalogEngine:
     def predict_for_date(
         self,
         asset_id: str,
-        date_str: str,
+        date_str: Optional[str] = None,
         lookback: int = 28,
         forecast_len: int = 21,
         n_top: int = 10,
@@ -829,7 +829,8 @@ class AnalogEngine:
 
         The prediction is walk-forward safe: only data available up to and
         including ``date_str`` is used, exactly as if the model had been run
-        live on that date.
+        live on that date. If ``date_str`` is omitted, the latest available
+        trading day in the dataset is used.
 
         If the forecast horizon has already elapsed (i.e. the 21 days after
         ``date_str`` are in the dataset), the response includes ground truth
@@ -839,8 +840,9 @@ class AnalogEngine:
         ----------
         asset_id : str
             Registered asset ticker (e.g. "BTC", "ETH", "GOLD").
-        date_str : str
-            ISO date to predict from (YYYY-MM-DD).
+        date_str : str, optional
+            ISO date to predict from (YYYY-MM-DD). If omitted or None, uses the
+            most recent available date.
         lookback : int
             Query window length in bars.
         forecast_len : int
@@ -859,25 +861,29 @@ class AnalogEngine:
         regimes = self._compute_regimes(prices)
         N = len(prices)
 
-        # Resolve date string to bar index
-        target_idx = None
-        for i in range(N):
-            if str(dates[i])[:10] == date_str:
-                target_idx = i
-                break
-
-        if target_idx is None:
-            # Try to find the closest trading day on or before the requested date
-            for i in range(N - 1, -1, -1):
-                if str(dates[i])[:10] <= date_str:
+        if not date_str:
+            target_idx = N - 1
+            date_str = str(dates[target_idx])[:10]
+        else:
+            # Resolve date string to bar index
+            target_idx = None
+            for i in range(N):
+                if str(dates[i])[:10] == date_str:
                     target_idx = i
                     break
 
-        if target_idx is None:
-            raise ValueError(
-                f"Date '{date_str}' is before the earliest available data for {clean_id} "
-                f"(earliest: {dates[0][:10] if N > 0 else 'N/A'})"
-            )
+            if target_idx is None:
+                # Try to find the closest trading day on or before the requested date
+                for i in range(N - 1, -1, -1):
+                    if str(dates[i])[:10] <= date_str:
+                        target_idx = i
+                        break
+
+            if target_idx is None:
+                raise ValueError(
+                    f"Date '{date_str}' is before the earliest available data for {clean_id} "
+                    f"(earliest: {dates[0][:10] if N > 0 else 'N/A'})"
+                )
 
         resolved_date = str(dates[target_idx])[:10]
 

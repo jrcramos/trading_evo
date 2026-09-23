@@ -174,38 +174,60 @@ OmniKNN Trading Hub integrates **Google Research's TimesFM 3.0** (Time-series Fo
 
 ## 🌐 External Prediction API (v1) — Any Asset, Any Date
 
-OmniKNN provides an external REST API under `/api/v1/` designed for **any external system** (custom trading bots, ML feature pipelines, backtesters, Python/R scripts, Zapier, n8n) to query walk-forward KNN analog predictions for **any date in history** and **any supported asset**.
+OmniKNN provides an external institutional REST API under `/api/v1/` designed for **any external system** (custom algorithmic trading bots, Python ML feature pipelines, backtesters, TradingView webhooks, Zapier, n8n) to query walk-forward KNN analog predictions for **any date in history** and **any supported asset**.
 
-> 📖 **Complete API Guide & Interactive Docs**: See [**`docs/openapi_description.md`**](file:///e:/GitHub/knn_trading_bots/docs/openapi_description.md) for full response schemas and code examples, or explore the live interactive Swagger UI at **`http://localhost:8000/docs`**.
+> 📖 **Interactive API Documentation**: Explore schemas and test parameters live via **Swagger UI at [`http://localhost:8000/docs`](http://localhost:8000/docs)**, **ReDoc at [`http://localhost:8000/redoc`](http://localhost:8000/redoc)**, or the in-app **Live Test Console** under the **API & Discord** tab.
 
 ### Core Endpoints
 
-| Endpoint | Method | Description |
-|---|---|---|
-| `/api/v1/predict/{asset_id}` | `GET` | Single-date historical analog prediction (direction, median return, distribution, bullish %, ground-truth) |
-| `/api/v1/predict/{asset_id}/range` | `GET` | Batch range predictions (step-wise historical series in `json` or `csv` for ML feature training) |
-| `/api/v1/predict/{asset_id}/latest` | `GET` | Shorthand for today's / latest live market prediction |
-| `/api/v1/assets` | `GET` | Supported asset catalog, categories, and date ranges |
-| `/api/v1/schema` | `GET` | Self-describing schema of the prediction payload |
+| Endpoint | Method | Required Params | Description |
+|---|---|---|---|
+| `/api/v1/predict/{asset_id}` | `GET` | *None* (defaults to latest) | **Direct analog prediction**. If `?date=YYYY-MM-DD` is omitted, automatically returns today's latest live market forecast. |
+| `/api/v1/predict/{asset_id}/latest` | `GET` | *None* | Explicit shorthand for today's live prediction (no date parameter needed). |
+| `/api/v1/predict/{asset_id}/hybrid` | `GET` | *None* | 70/30 Consensus blend of causal KNN analogs + Google TimesFM 3.0 foundation forecast. |
+| `/api/v1/predict/{asset_id}/range` | `GET` | `start_date`, `end_date` | Batch range walk-forward signals (`json` or `csv`) for training external ML models. |
+| `/api/v1/assets` | `GET` | *None* | Catalog of registered assets, metadata, and historical date coverage. |
+| `/api/v1/schema` | `GET` | *None* | Complete JSON schema self-description of the prediction payload. |
 
-### Quick Python Example
+### How to Use the API
+
+#### 1. Instant Live Prediction (Zero Configuration)
+Simply open the endpoint directly in your web browser, curl, or Python. **No date parameter or authentication key is required for GET requests**:
+```bash
+# Query Bitcoin's latest live forecast
+curl "http://localhost:8000/api/v1/predict/BTC"
+
+# Or query NVDA, ETH, GOLD, SP500, MSTR, etc.
+curl "http://localhost:8000/api/v1/predict/NVDA"
+```
+
+#### 2. Querying a Specific Historical Date (Walk-Forward Safe)
+Add `?date=YYYY-MM-DD` to evaluate any point in history. The engine strictly masks out all future data (zero look-ahead bias) and includes `ground_truth` actual returns if the 21-day horizon has elapsed:
 ```python
 import requests
 
 # Query Bitcoin analogs as of March 15, 2024
-res = requests.get("http://localhost:8000/api/v1/predict/BTC", params={"date": "2024-03-15"}).json()
+res = requests.get("http://localhost:8000/api/v1/predict/BTC", params={"date": "2024-03-15", "n_top": 10}).json()
+
 print(f"Prediction: {res['predicted_direction']} (Median Return: {res['predicted_median_return']}%)")
 print(f"Bullish Analogs: {res['analog_bullish_pct']}% | Regime: {res['regime_name']}")
 ```
 
-### Direct pandas ML Feature Ingestion
+#### 3. Direct pandas ML Feature Training
+Stream multi-year walk-forward prediction matrices directly into pandas DataFrames:
 ```python
 import pandas as pd
 
-# Load historical walk-forward signals directly into pandas
-df = pd.read_csv("http://localhost:8000/api/v1/predict/BTC/range?start_date=2023-01-01&end_date=2024-01-01&step=21&format=csv")
+# Load historical walk-forward signals directly into pandas as CSV
+url = "http://localhost:8000/api/v1/predict/BTC/range?start_date=2023-01-01&end_date=2024-01-01&step=21&format=csv"
+df = pd.read_csv(url)
 print(df[['date', 'close', 'predicted_direction', 'predicted_median_return', 'actual_return']].head())
 ```
+
+### 🔐 Authentication & API Key Management
+- **Public Endpoints**: All `GET` prediction and market data endpoints (`/api/v1/predict/*`, `/api/timesfm/*`, `/api/live-prices`, `/api/assets`) are public and do not require an API key.
+- **Protected Operations**: Mutating operations (`POST`, `PUT`, `DELETE` such as saving settings or initiating background pipeline runs) require an API key sent via header `X-API-Key: <key>`, `Authorization: Bearer <key>`, or query parameter `?api_key=<key>`.
+- **Finding / Regenerating Keys**: You can view or regenerate your API key in the Web UI under **⚙️ Settings & Alerts** -> **Active API Key**, or retrieve it programmatically on localhost via `GET /api/auth/token`.
 
 ---
 

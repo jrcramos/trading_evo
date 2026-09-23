@@ -966,11 +966,11 @@ function initEventListeners() {
 // --- Interactive API Explorer & Code Snippets ---
 const API_ENDPOINTS_DATA = {
   'predict-single': {
-    title: 'GET /api/v1/predict/{asset_id} — Single-Date Analog Prediction',
-    desc: 'Query walk-forward safe KNN analog predictions for any historical or current date. Uses strictly historical data available up to the requested date (zero look-ahead bias).',
+    title: 'GET /api/v1/predict/{asset_id} — Single-Date or Live Analog Prediction',
+    desc: 'Query walk-forward safe KNN analog predictions for any historical date or today\'s live market. If `date` is omitted, the endpoint automatically returns the latest live prediction with full KNN metrics and TimesFM forecast.',
     params: [
       { name: 'asset_id', loc: 'Path', type: 'string', req: true, def: '—', desc: 'Asset ticker symbol (e.g. BTC, ETH, NVDA, GOLD)' },
-      { name: 'date', loc: 'Query', type: 'string', req: true, def: '—', desc: 'Target query date in YYYY-MM-DD format (falls back to nearest prior trading day)' },
+      { name: 'date', loc: 'Query', type: 'string', req: false, def: 'Latest Day', desc: 'Target query date in YYYY-MM-DD format (if omitted, automatically defaults to latest available trading day)' },
       { name: 'lookback', loc: 'Query', type: 'integer', req: false, def: '28', desc: 'Query feature pattern window length (7 to 120 bars)' },
       { name: 'forecast_len', loc: 'Query', type: 'integer', req: false, def: '21', desc: 'Forward forecasting horizon (5 to 60 days)' },
       { name: 'n_top', loc: 'Query', type: 'integer', req: false, def: '10', desc: 'Number of top closest historical analogs to return (3 to 50)' },
@@ -978,46 +978,40 @@ const API_ENDPOINTS_DATA = {
     code: {
       python: `import requests
 
-# Query walk-forward analog prediction for Bitcoin
-url = "http://localhost:8000/api/v1/predict/BTC"
-params = {
-    "date": "2024-03-15",
-    "lookback": 28,
-    "forecast_len": 21,
-    "n_top": 10
-}
-
-response = requests.get(url, params=params)
+# 1. Quickest: Query latest live market prediction for Bitcoin (no date required!)
+# Try it directly in your browser: http://localhost:8000/api/v1/predict/BTC
+response = requests.get("http://localhost:8000/api/v1/predict/BTC")
 data = response.json()
 
-print(f"Direction: {data['predicted_direction']}")
-print(f"Median Return: {data['predicted_median_return']}%")
-print(f"Bullish Analog Ratio: {data['analog_bullish_pct']}%")
-print(f"Regime: {data['regime_name']}")
+print(f"Asset: {data['asset_id']} | Date: {data['query_date']}")
+print(f"Direction: {data['predicted_direction']} | Median Return: {data['predicted_median_return']}%")
+print(f"Bullish Analog Ratio: {data['analog_bullish_pct']}% | Regime: {data['regime_name']}")
 
-# Top historical analogs
-for analog in data.get('analogs', [])[:3]:
-    print(f"Analog Date: {analog['date']} | Similarity: {analog['similarity']:.3f} | Realized Return: {analog['terminal_return_pct']}%")`,
+# 2. Or query a specific historical date (walk-forward safe, includes ground truth):
+res_hist = requests.get("http://localhost:8000/api/v1/predict/BTC", params={"date": "2024-03-15", "n_top": 10}).json()
+print("Historical prediction for March 15, 2024:", res_hist['predicted_direction'])`,
       pandas: `import pandas as pd
 import requests
 
-# Load single prediction into structured dictionary
-res = requests.get("http://localhost:8000/api/v1/predict/BTC", params={"date": "2024-03-15"}).json()
+# Query live prediction directly
+res = requests.get("http://localhost:8000/api/v1/predict/BTC").json()
 
 # Extract top analogs as a DataFrame
 analogs_df = pd.DataFrame(res["analogs"])
 print(analogs_df[["rank", "date", "similarity", "direction", "terminal_return_pct"]])`,
-      js: `// Fetch Bitcoin analog prediction
-const url = new URL("http://localhost:8000/api/v1/predict/BTC");
-url.searchParams.append("date", "2024-03-15");
-url.searchParams.append("n_top", "10");
-
-const res = await fetch(url);
+      js: `// 1. Fetch live prediction (no date param needed)
+const res = await fetch("http://localhost:8000/api/v1/predict/BTC");
 const data = await res.json();
+console.log(\`Predicted: \${data.predicted_direction} (\${data.predicted_median_return}%)\`);
+console.log(\`Regime: \${data.regime_name} | Bullish Ratio: \${data.analog_bullish_pct}%\`);
 
-console.log(\`Predicted Direction: \${data.predicted_direction} (\${data.predicted_median_return}%)\`);
-console.log(\`Regime: \${data.regime_name} | Bullish Ratio: \${data.analog_bullish_pct}%\`);`,
-      curl: `# Single-date Bitcoin analog prediction
+// 2. Or query a specific historical date:
+const histRes = await fetch("http://localhost:8000/api/v1/predict/BTC?date=2024-03-15&n_top=10");
+const histData = await histRes.json();`,
+      curl: `# 1. Query latest live market prediction for Bitcoin
+curl "http://localhost:8000/api/v1/predict/BTC"
+
+# 2. Query specific historical date
 curl "http://localhost:8000/api/v1/predict/BTC?date=2024-03-15&n_top=10"`
     }
   },
@@ -1171,21 +1165,63 @@ function initApiExplorer() {
     });
   }
 
-  // Live Sandbox Runner
+  // Live Sandbox Runner & Dynamic URL Updates
   const btnRunSb = document.getElementById('btn-run-sandbox');
   if (btnRunSb) {
     btnRunSb.addEventListener('click', runSandboxApiRequest);
   }
 
+  const updateSb = () => {
+    const sbEp = document.getElementById('sb-endpoint-select')?.value;
+    const dateGroup = document.getElementById('sb-date-group');
+    if (dateGroup) {
+      dateGroup.style.display = sbEp === 'single' ? 'block' : 'none';
+    }
+    updateSandboxUrlPreview();
+  };
+
   const sbEpSel = document.getElementById('sb-endpoint-select');
-  if (sbEpSel) {
-    sbEpSel.addEventListener('change', () => {
-      const dateGroup = document.getElementById('sb-date-group');
-      if (dateGroup) {
-        dateGroup.style.display = sbEpSel.value === 'single' ? 'block' : 'none';
-      }
-    });
+  if (sbEpSel) sbEpSel.addEventListener('change', updateSb);
+
+  const sbAssetSel = document.getElementById('sb-asset-select');
+  if (sbAssetSel) sbAssetSel.addEventListener('change', updateSb);
+
+  const sbDateInp = document.getElementById('sb-date-input');
+  if (sbDateInp) sbDateInp.addEventListener('input', updateSb);
+
+  updateSb();
+}
+
+function getSandboxTargetUrl() {
+  const asset = document.getElementById('sb-asset-select')?.value || 'BTC';
+  const ep = document.getElementById('sb-endpoint-select')?.value || 'direct';
+  const date = document.getElementById('sb-date-input')?.value || '2024-03-15';
+
+  if (ep === 'direct') {
+    return `/api/v1/predict/${encodeURIComponent(asset)}`;
+  } else if (ep === 'single') {
+    return `/api/v1/predict/${encodeURIComponent(asset)}?date=${encodeURIComponent(date)}&n_top=5`;
+  } else if (ep === 'latest') {
+    return `/api/v1/predict/${encodeURIComponent(asset)}/latest?n_top=5`;
+  } else if (ep === 'hybrid') {
+    return `/api/v1/predict/${encodeURIComponent(asset)}/hybrid`;
+  } else if (ep === 'catalog') {
+    return `/api/v1/assets`;
+  } else if (ep === 'schema') {
+    return `/api/v1/schema`;
+  } else if (ep === 'live') {
+    return `/api/live-prices`;
   }
+  return `/api/v1/predict/${encodeURIComponent(asset)}`;
+}
+
+function updateSandboxUrlPreview() {
+  const urlEl = document.getElementById('sb-request-url');
+  if (!urlEl) return;
+  const path = getSandboxTargetUrl();
+  const fullUrl = `http://localhost:8000${path}`;
+  urlEl.textContent = fullUrl;
+  urlEl.href = path;
 }
 
 function renderApiEndpointDetails() {
@@ -1208,7 +1244,7 @@ function renderApiEndpointDetails() {
           <td><code>${p.name}</code></td>
           <td>${p.loc}</td>
           <td><code>${p.type}</code></td>
-          <td>${p.req ? '<span class="badge badge-rose">Required</span>' : '<span class="text-muted">Optional</span>'}</td>
+          <td>${p.req ? '<span class="badge badge-rose">Required</span>' : '<span class="badge badge-emerald" style="opacity:0.9">Optional</span>'}</td>
           <td><code>${p.def}</code></td>
           <td>${p.desc}</td>
         </tr>
@@ -1231,26 +1267,10 @@ function renderApiCodeSnippet() {
 }
 
 async function runSandboxApiRequest() {
-  const asset = document.getElementById('sb-asset-select')?.value || 'BTC';
-  const ep = document.getElementById('sb-endpoint-select')?.value || 'single';
-  const date = document.getElementById('sb-date-input')?.value || '2024-03-15';
-
+  const targetUrl = getSandboxTargetUrl();
   const resPre = document.getElementById('sb-response-pre');
   const statusBadge = document.getElementById('sb-status-badge');
   const timeLabel = document.getElementById('sb-time-label');
-
-  let targetUrl = '';
-  if (ep === 'single') {
-    targetUrl = `/api/v1/predict/${encodeURIComponent(asset)}?date=${encodeURIComponent(date)}&n_top=5`;
-  } else if (ep === 'latest') {
-    targetUrl = `/api/v1/predict/${encodeURIComponent(asset)}/latest?n_top=5`;
-  } else if (ep === 'catalog') {
-    targetUrl = `/api/v1/assets`;
-  } else if (ep === 'schema') {
-    targetUrl = `/api/v1/schema`;
-  } else if (ep === 'live') {
-    targetUrl = `/api/live-prices`;
-  }
 
   if (resPre) {
     resPre.textContent = `// Fetching ${targetUrl}...`;

@@ -133,6 +133,71 @@ def test_api_serve_ui():
     assert "<!DOCTYPE html>" in response.text
 
 
+def test_api_performance_dashboard():
+    response = client.get("/api/performance")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["success"] is True
+    assert "kpis" in data
+    assert "active_positions" in data
+    assert "equity_curve" in data
+    assert "asset_attribution" in data
+    assert "direction_breakdown" in data
+    assert "sharpe_ratio" in data["kpis"]
+    assert "profit_factor" in data["kpis"]
+    assert "equity" in data["equity_curve"]
+    assert "benchmarks" in data["equity_curve"]
+
+
+def test_api_scheduler_status():
+    response = client.get("/api/scheduler/status")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["success"] is True
+    assert "scheduler" in data
+    sched = data["scheduler"]
+    assert "scheduler_active" in sched
+    assert "auto_run_enabled" in sched
+    assert "scheduled_time_utc" in sched
+
+    # Check that /api/status also contains scheduler metadata
+    status_res = client.get("/api/status")
+    assert status_res.status_code == 200
+    assert "scheduler" in status_res.json()
+
+
+def test_api_jobs_active_and_dismiss():
+    response = client.get("/api/jobs/active")
+    assert response.status_code == 200
+    data = response.json()
+    assert "active" in data
+
+    dismiss_res = client.post("/api/jobs/dismiss")
+    assert dismiss_res.status_code == 200
+    assert dismiss_res.json()["success"] is True
+
+
+def test_api_journal_reconcile():
+    response = client.post("/api/journal/reconcile")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["success"] is True
+    assert "reconciled_count" in data
+
+
+def test_api_active_signals_webhook_setting():
+    hook_url = "https://discord.com/api/webhooks/test/active123"
+    res = client.post("/api/settings", json={"discord_active_signals_webhook_url": hook_url, "auto_run_enabled": True, "auto_run_time": "19:30"})
+    assert res.status_code == 200
+    settings = res.json()["settings"]
+    assert settings["discord_active_signals_webhook_url"] == hook_url
+    assert settings["auto_run_enabled"] is True
+    assert settings["auto_run_time"] == "19:30"
+
+    # Clean up
+    client.post("/api/settings", json={"discord_active_signals_webhook_url": "", "auto_run_enabled": False, "auto_run_time": "18:00"})
+
+
 if __name__ == "__main__":
     test_api_status()
     test_api_assets_list()
@@ -141,5 +206,10 @@ if __name__ == "__main__":
     test_api_backtest_btc()
     test_api_settings_lifecycle()
     test_api_journal()
+    test_api_performance_dashboard()
+    test_api_scheduler_status()
+    test_api_jobs_active_and_dismiss()
+    test_api_journal_reconcile()
+    test_api_active_signals_webhook_setting()
     test_api_serve_ui()
     print("ALL API ENDPOINT TESTS PASSED!")

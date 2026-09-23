@@ -57,6 +57,7 @@ function bootstrapApp() {
   loadSettings();
   loadAssetsMatrix();
   loadJournal();
+  initPerformanceControls();
 }
 
 if (document.readyState === 'loading') {
@@ -199,6 +200,10 @@ function switchTab(targetId) {
   } else if (targetId === 'tab-backtest') {
     const selBt = document.getElementById('bt-asset-select');
     if (selBt) loadCachedBacktest(selBt.value);
+  } else if (targetId === 'tab-journal') {
+    loadJournal();
+  } else if (targetId === 'tab-performance') {
+    loadPerformanceDashboard();
   }
 }
 
@@ -767,7 +772,15 @@ function initEventListeners() {
 
   const btnTestHook = document.getElementById('btn-test-webhook');
   if (btnTestHook) {
-    btnTestHook.addEventListener('click', testDiscordWebhook);
+    btnTestHook.addEventListener('click', () => testDiscordWebhook());
+  }
+
+  const btnTestActiveHook = document.getElementById('btn-test-active-webhook');
+  if (btnTestActiveHook) {
+    btnTestActiveHook.addEventListener('click', () => {
+      const activeUrl = document.getElementById('cfg-active-signals-webhook-url')?.value.trim();
+      testDiscordWebhook(activeUrl, 'Actionable signals webhook');
+    });
   }
 
   // Add Asset Modal
@@ -2052,6 +2065,10 @@ async function updateLivePriceBoard() {
         cardChgEl.className = `asset-change ${chgClass}`;
       }
     });
+
+    if (HubState.activeTab === 'tab-performance') {
+      updatePerformanceLiveTicks(board);
+    }
   } catch (err) {
     console.error('Failed to update live price board:', err);
   }
@@ -2908,6 +2925,441 @@ function showCardViewerModal(record) {
   }
 }
 
+// =========================================================================
+// TAB 5: Live PnL & Performance Studio
+// =========================================================================
+
+let _perfTimeframe = '1Y';
+let _perfAssetFilter = 'ALL';
+let _perfScaleMode = 'pct';
+let _activeBenchmarks = new Set(['BTC', 'SP500']);
+let _perfDataCache = null;
+
+function initPerformanceControls() {
+  const pills = document.querySelectorAll('#perf-timeframe-pills button');
+  pills.forEach(btn => {
+    btn.addEventListener('click', () => {
+      pills.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      _perfTimeframe = btn.getAttribute('data-perf-tf') || '1Y';
+      loadPerformanceDashboard(true);
+    });
+  });
+
+  const scalePills = document.querySelectorAll('#perf-scale-mode-pills button');
+  scalePills.forEach(btn => {
+    btn.addEventListener('click', () => {
+      scalePills.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      _perfScaleMode = btn.getAttribute('data-scale-mode') || 'pct';
+      updateBenchmarkChart();
+    });
+  });
+
+  const assetFilter = document.getElementById('perf-asset-filter');
+  if (assetFilter) {
+    assetFilter.value = _perfAssetFilter;
+    assetFilter.addEventListener('change', () => {
+      _perfAssetFilter = assetFilter.value;
+      loadPerformanceDashboard(true);
+    });
+  }
+
+  const btnDefaults = document.getElementById('btn-perf-bench-defaults');
+  if (btnDefaults) {
+    btnDefaults.addEventListener('click', () => {
+      _activeBenchmarks = new Set(['BTC', 'SP500']);
+      syncBenchmarkChipClasses();
+      updateBenchmarkChart();
+    });
+  }
+
+  const btnAll = document.getElementById('btn-perf-bench-all');
+  if (btnAll) {
+    btnAll.addEventListener('click', () => {
+      if (_perfDataCache && _perfDataCache.equity_curve && _perfDataCache.equity_curve.benchmarks) {
+        _activeBenchmarks = new Set(Object.keys(_perfDataCache.equity_curve.benchmarks));
+      } else {
+        _activeBenchmarks = new Set(['BTC', 'SP500', 'ETH', 'NVDA', 'MSTR', 'GOLD', 'SOL', 'GOOGL', 'BRK_B', 'JPY_USD']);
+      }
+      syncBenchmarkChipClasses();
+      updateBenchmarkChart();
+    });
+  }
+
+  const btnClear = document.getElementById('btn-perf-bench-clear');
+  if (btnClear) {
+    btnClear.addEventListener('click', () => {
+      _activeBenchmarks.clear();
+      syncBenchmarkChipClasses();
+      updateBenchmarkChart();
+    });
+  }
+
+  const btnRefresh = document.getElementById('btn-refresh-performance');
+  if (btnRefresh) {
+    btnRefresh.addEventListener('click', () => loadPerformanceDashboard(true));
+  }
+}
+
+function syncBenchmarkChipClasses() {
+  const container = document.getElementById('perf-benchmark-chips');
+  if (!container) return;
+  container.querySelectorAll('.perf-bench-chip').forEach(chip => {
+    const aid = chip.getAttribute('data-bench-id');
+    if (_activeBenchmarks.has(aid)) {
+      chip.classList.add('active');
+    } else {
+      chip.classList.remove('active');
+    }
+  });
+}
+
+function updateBenchmarkChart() {
+  if (_perfDataCache && _perfDataCache.equity_curve && typeof renderPerformanceEquityChart === 'function') {
+    renderPerformanceEquityChart(_perfDataCache.equity_curve, {
+      activeBenchmarks: _activeBenchmarks,
+      scaleMode: _perfScaleMode,
+    });
+  }
+}
+
+function renderBenchmarkChips(benchmarks = {}) {
+  const container = document.getElementById('perf-benchmark-chips');
+  if (!container) return;
+
+  container.innerHTML = '';
+  const entries = Object.entries(benchmarks);
+  if (entries.length === 0) {
+    container.innerHTML = '<span style="font-size: 0.75rem; color: var(--text-muted);">No benchmark data available</span>';
+    return;
+  }
+
+  entries.forEach(([aid, bm]) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `perf-bench-chip ${_activeBenchmarks.has(aid) ? 'active' : ''}`;
+    chip.setAttribute('data-bench-id', aid);
+    chip.style.setProperty('--chip-color', bm.color || '#00F0FF');
+    chip.style.setProperty('--chip-glow', `${bm.color || '#00F0FF'}44`);
+
+    const retVal = bm.latest_return_pct ?? 0;
+    const retSign = retVal >= 0 ? '+' : '';
+    const retColor = retVal >= 0 ? 'text-emerald' : 'text-rose';
+
+    chip.innerHTML = `
+      <span class="chip-dot"></span>
+      <span>${escapeHtml(bm.name || aid)}</span>
+      <span class="chip-ret ${retColor}">${retSign}${retVal.toFixed(1)}%</span>
+    `;
+
+    chip.addEventListener('click', () => {
+      if (_activeBenchmarks.has(aid)) {
+        _activeBenchmarks.delete(aid);
+        chip.classList.remove('active');
+      } else {
+        _activeBenchmarks.add(aid);
+        chip.classList.add('active');
+      }
+      updateBenchmarkChart();
+    });
+
+    container.appendChild(chip);
+  });
+}
+
+async function loadPerformanceDashboard(forceReload = false) {
+  const tbody = document.getElementById('perf-active-tbody');
+  if (!tbody) return;
+
+  try {
+    const url = `/api/performance?timeframe=${_perfTimeframe}${_perfAssetFilter && _perfAssetFilter !== 'ALL' ? `&asset_id=${_perfAssetFilter}` : ''}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data || !data.success) return;
+
+    _perfDataCache = data;
+    const kpis = data.kpis || {};
+    const active = data.active_positions || [];
+    const equity = data.equity_curve || {};
+    const attribution = data.asset_attribution || [];
+    const dir = data.direction_breakdown || {};
+
+    // 1. Populate KPI Cards
+    const elRealized = document.getElementById('perf-stat-realized-pnl');
+    const elClosedTrades = document.getElementById('perf-stat-closed-trades');
+    const elFloating = document.getElementById('perf-stat-floating-pnl');
+    const elActiveCount = document.getElementById('perf-stat-active-count');
+    const elSharpe = document.getElementById('perf-stat-sharpe');
+    const elSortino = document.getElementById('perf-stat-sortino');
+    const elPF = document.getElementById('perf-stat-profit-factor');
+    const elWR = document.getElementById('perf-stat-winrate');
+    const elWL = document.getElementById('perf-stat-winloss');
+    const elMaxDD = document.getElementById('perf-stat-max-dd');
+    const elExp = document.getElementById('perf-stat-expectancy');
+    const elPayoff = document.getElementById('perf-stat-payoff');
+
+    const fmtMoney = (v) => `${v >= 0 ? '+' : ''}$${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    if (elRealized) {
+      const val = kpis.total_realized_dollar ?? 0;
+      elRealized.textContent = fmtMoney(val);
+      elRealized.className = `stat-value ${val >= 0 ? 'text-emerald' : 'text-rose'}`;
+    }
+    if (elClosedTrades) elClosedTrades.textContent = `${kpis.total_closed_trades ?? '--'} Closed Trades`;
+
+    if (elFloating) {
+      const val = kpis.floating_dollar_pnl ?? 0;
+      elFloating.textContent = fmtMoney(val);
+      elFloating.className = `stat-value ${val >= 0 ? 'text-cyan' : 'text-rose'}`;
+    }
+    if (elActiveCount) elActiveCount.textContent = `${kpis.active_positions_count ?? 0} Active Positions (${kpis.floating_pct ?? 0}%)`;
+
+    if (elSharpe) {
+      const s = kpis.sharpe_ratio ?? 0;
+      elSharpe.textContent = `${s.toFixed(2)}`;
+      elSharpe.className = `stat-value ${s >= 1.5 ? 'text-emerald' : (s >= 1.0 ? 'text-cyan' : 'text-amber')}`;
+    }
+    if (elSortino) elSortino.textContent = `${(kpis.sortino_ratio ?? 0).toFixed(2)}`;
+
+    if (elPF) {
+      const pf = kpis.profit_factor ?? 0;
+      elPF.textContent = `${pf.toFixed(2)}`;
+      elPF.className = `stat-value ${pf >= 2.0 ? 'text-emerald' : (pf >= 1.2 ? 'text-cyan' : 'text-rose')}`;
+    }
+
+    if (elWR) {
+      const wr = kpis.win_rate ?? 0;
+      elWR.textContent = `${wr.toFixed(1)}%`;
+      elWR.className = `stat-value ${wr >= 60 ? 'text-emerald' : (wr >= 50 ? 'text-amber' : 'text-rose')}`;
+    }
+    if (elWL) elWL.textContent = `${kpis.winning_trades ?? 0} Wins / ${kpis.losing_trades ?? 0} Losses`;
+
+    if (elMaxDD) {
+      const dd = kpis.max_drawdown_pct ?? 0;
+      elMaxDD.textContent = `-${dd.toFixed(2)}%`;
+      elMaxDD.className = `stat-value ${dd <= 25 ? 'text-emerald' : (dd <= 45 ? 'text-amber' : 'text-rose')}`;
+    }
+
+    if (elExp) {
+      const exp = kpis.expectancy_pct ?? 0;
+      elExp.textContent = `${exp >= 0 ? '+' : ''}${exp.toFixed(2)}%`;
+      elExp.className = `stat-value ${exp >= 0 ? 'text-cyan' : 'text-rose'}`;
+    }
+
+    if (elPayoff) elPayoff.textContent = `${(kpis.payoff_ratio ?? 0).toFixed(2)}`;
+
+    // 2. Populate Active Mark-to-Market Positions
+    const activeBadge = document.getElementById('perf-active-badge');
+    if (activeBadge) activeBadge.textContent = `${active.length} Open ${active.length === 1 ? 'Trade' : 'Trades'}`;
+
+    if (active.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="10" class="text-center" style="padding: 24px; color: var(--text-muted);">🛡️ No active trades currently open. 100% capital preserved in collateral.</td></tr>';
+    } else {
+      tbody.innerHTML = '';
+      active.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.setAttribute('data-asset-id', p.asset_id);
+        const dirCls = p.direction === 'LONG' ? 'badge-long' : 'badge-short';
+        const unPnlCls = p.unrealized_pct >= 0 ? 'text-emerald' : 'text-rose';
+        const unDollarCls = p.unrealized_dollar >= 0 ? 'text-emerald' : 'text-rose';
+
+        const fmtP = (num) => {
+          if (!num && num !== 0) return '--';
+          const v = Number(num);
+          if (v >= 10) return `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          return `$${v.toFixed(4)}`;
+        };
+
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(p.asset_id)}</strong> <small style="color: var(--text-muted); font-size: 0.75rem;">${escapeHtml(p.asset_name)}</small></td>
+          <td><span class="direction-badge ${dirCls}">${escapeHtml(p.direction)}</span></td>
+          <td>${fmtP(p.entry_price)}</td>
+          <td><strong style="color: var(--color-cyan);" class="perf-live-price">${fmtP(p.current_price)}</strong></td>
+          <td class="perf-cell-pct"><strong class="perf-unrealized-pct ${unPnlCls}">${p.unrealized_pct >= 0 ? '+' : ''}${p.unrealized_pct.toFixed(2)}%</strong></td>
+          <td class="perf-cell-dollar"><strong class="perf-unrealized-dollar ${unDollarCls}">${p.unrealized_dollar >= 0 ? '+' : ''}$${Math.abs(p.unrealized_dollar).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+          <td>
+            <div class="tpsl-progress-wrapper" title="SL: ${fmtP(p.stop_loss)} | Current: ${fmtP(p.current_price)} | TP: ${fmtP(p.take_profit)}">
+              <div class="tpsl-labels">
+                <span class="tpsl-label-sl">SL ${fmtP(p.stop_loss)}</span>
+                <span class="tpsl-label-pct">${p.gauge_pct.toFixed(0)}% to TP</span>
+                <span class="tpsl-label-tp">TP ${fmtP(p.take_profit)}</span>
+              </div>
+              <div class="tpsl-track">
+                <div class="tpsl-fill ${p.unrealized_pct >= 0 ? 'tpsl-fill-win' : 'tpsl-fill-loss'}" style="width: ${p.gauge_pct}%;"></div>
+                <div class="tpsl-needle" style="left: ${p.gauge_pct}%;"></div>
+              </div>
+            </div>
+          </td>
+          <td><span class="badge badge-neutral">Day ${p.days_active}/21</span></td>
+          <td>${fmtP(p.position_size_usd)}</td>
+          <td><span class="badge badge-indigo" style="font-size: 0.75rem;">${escapeHtml(p.regime_name)}</span></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // 3. Render Benchmark Selector & Charts
+    renderBenchmarkChips(equity.benchmarks || {});
+
+    if (typeof renderPerformanceEquityChart === 'function') {
+      renderPerformanceEquityChart(equity, {
+        activeBenchmarks: _activeBenchmarks,
+        scaleMode: _perfScaleMode,
+      });
+    }
+    if (typeof renderPerformanceDrawdownChart === 'function') {
+      renderPerformanceDrawdownChart(equity);
+    }
+
+    const currentDdLabel = document.getElementById('perf-current-dd');
+    if (currentDdLabel && equity.drawdown && equity.drawdown.length) {
+      const lastDd = equity.drawdown[equity.drawdown.length - 1];
+      currentDdLabel.textContent = `${lastDd.toFixed(2)}% from peak`;
+    }
+
+    // 4. Asset Profit Attribution Table
+    const attrTbody = document.getElementById('perf-attribution-tbody');
+    if (attrTbody) {
+      if (attribution.length === 0) {
+        attrTbody.innerHTML = '<tr><td colspan="5" class="text-center">No closed trades for attribution.</td></tr>';
+      } else {
+        attrTbody.innerHTML = '';
+        attribution.forEach(a => {
+          const row = document.createElement('tr');
+          const pnlCls = a.total_dollar_pnl >= 0 ? 'text-emerald' : 'text-rose';
+          row.innerHTML = `
+            <td><strong>${escapeHtml(a.asset_id)}</strong> <small style="color: var(--text-muted);">${escapeHtml(a.asset_name)}</small></td>
+            <td>${a.trades} (${a.wins}W / ${a.losses}L)</td>
+            <td><strong class="${a.win_rate >= 55 ? 'text-emerald' : 'text-amber'}">${a.win_rate.toFixed(1)}%</strong></td>
+            <td class="${a.avg_return_pct >= 0 ? 'text-cyan' : 'text-rose'}">${a.avg_return_pct >= 0 ? '+' : ''}${a.avg_return_pct.toFixed(2)}%</td>
+            <td class="${pnlCls}"><strong>${a.total_dollar_pnl >= 0 ? '+' : ''}$${Math.abs(a.total_dollar_pnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+          `;
+          attrTbody.appendChild(row);
+        });
+      }
+    }
+
+    // 5. Directional Breakdown
+    if (dir.long) {
+      const elLPnl = document.getElementById('perf-long-pnl');
+      const elLWr = document.getElementById('perf-long-wr');
+      const elLCnt = document.getElementById('perf-long-count');
+      if (elLPnl) elLPnl.textContent = fmtMoney(dir.long.total_dollar_pnl);
+      if (elLWr) elLWr.textContent = `${dir.long.win_rate.toFixed(1)}%`;
+      if (elLCnt) elLCnt.textContent = `${dir.long.count} trades`;
+    }
+    if (dir.short) {
+      const elSPnl = document.getElementById('perf-short-pnl');
+      const elSWr = document.getElementById('perf-short-wr');
+      const elSCnt = document.getElementById('perf-short-count');
+      if (elSPnl) elSPnl.textContent = fmtMoney(dir.short.total_dollar_pnl);
+      if (elSWr) elSWr.textContent = `${dir.short.win_rate.toFixed(1)}%`;
+      if (elSCnt) elSCnt.textContent = `${dir.short.count} trades`;
+    }
+  } catch (err) {
+    console.error('Failed to load performance dashboard:', err);
+  }
+}
+
+function updatePerformanceLiveTicks(board) {
+  if (!board || !Array.isArray(board) || !_perfDataCache) return;
+  const tbody = document.getElementById('perf-active-tbody');
+  if (!tbody) return;
+
+  const quoteMap = {};
+  board.forEach(item => {
+    if (item && item.id && item.price) {
+      quoteMap[item.id.toUpperCase()] = Number(item.price);
+    }
+  });
+
+  const active = _perfDataCache.active_positions || [];
+  if (active.length === 0) return;
+
+  let totalFloatingDollar = 0;
+  let hasUpdatedAny = false;
+
+  active.forEach(p => {
+    const aid = (p.asset_id || '').toUpperCase();
+    const liveP = quoteMap[aid];
+    if (liveP && liveP > 0) {
+      p.current_price = liveP;
+      if (p.direction === 'LONG') {
+        p.unrealized_pct = ((liveP - p.entry_price) / p.entry_price) * 100.0;
+      } else {
+        p.unrealized_pct = ((p.entry_price - liveP) / p.entry_price) * 100.0;
+      }
+      p.unrealized_dollar = Number((p.position_size_usd * (p.unrealized_pct / 100.0)).toFixed(2));
+
+      // Update TP/SL gauge
+      let gauge = 50.0;
+      if (p.direction === 'LONG') {
+        const totalR = p.take_profit > p.stop_loss ? (p.take_profit - p.stop_loss) : 1.0;
+        gauge = ((liveP - p.stop_loss) / totalR) * 100.0;
+      } else {
+        const totalR = p.stop_loss > p.take_profit ? (p.stop_loss - p.take_profit) : 1.0;
+        gauge = ((p.stop_loss - liveP) / totalR) * 100.0;
+      }
+      p.gauge_pct = Math.max(0.0, Math.min(100.0, gauge));
+      hasUpdatedAny = true;
+    }
+    totalFloatingDollar += (p.unrealized_dollar || 0);
+  });
+
+  if (!hasUpdatedAny) return;
+
+  // In-place DOM update for table rows
+  const rows = tbody.querySelectorAll('tr[data-asset-id]');
+  rows.forEach(tr => {
+    const aid = tr.getAttribute('data-asset-id');
+    const p = active.find(item => item.asset_id === aid);
+    if (!p) return;
+
+    const fmtP = (num) => {
+      if (!num && num !== 0) return '--';
+      const v = Number(num);
+      if (v >= 10) return `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      return `$${v.toFixed(4)}`;
+    };
+
+    const priceCell = tr.querySelector('.perf-live-price');
+    if (priceCell) priceCell.textContent = fmtP(p.current_price);
+
+    const retCell = tr.querySelector('.perf-unrealized-pct');
+    if (retCell) {
+      retCell.textContent = `${p.unrealized_pct >= 0 ? '+' : ''}${p.unrealized_pct.toFixed(2)}%`;
+      retCell.className = `perf-unrealized-pct ${p.unrealized_pct >= 0 ? 'text-emerald' : 'text-rose'}`;
+    }
+
+    const dollarCell = tr.querySelector('.perf-unrealized-dollar');
+    if (dollarCell) {
+      dollarCell.textContent = `${p.unrealized_dollar >= 0 ? '+' : ''}$${Math.abs(p.unrealized_dollar).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      dollarCell.className = `perf-unrealized-dollar ${p.unrealized_dollar >= 0 ? 'text-emerald' : 'text-rose'}`;
+    }
+
+    const gaugeFill = tr.querySelector('.tpsl-fill');
+    if (gaugeFill) {
+      gaugeFill.style.width = `${p.gauge_pct}%`;
+      gaugeFill.className = `tpsl-fill ${p.unrealized_pct >= 0 ? 'tpsl-fill-win' : 'tpsl-fill-loss'}`;
+    }
+
+    const gaugeNeedle = tr.querySelector('.tpsl-needle');
+    if (gaugeNeedle) gaugeNeedle.style.left = `${p.gauge_pct}%`;
+
+    const gaugePctLabel = tr.querySelector('.tpsl-label-pct');
+    if (gaugePctLabel) gaugePctLabel.textContent = `${p.gauge_pct.toFixed(0)}% to TP`;
+  });
+
+  // Update floating PnL stat card without re-rendering everything
+  const elFloating = document.getElementById('perf-stat-floating-pnl');
+  if (elFloating) {
+    const fmtMoney = (v) => `${v >= 0 ? '+' : ''}$${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    elFloating.textContent = fmtMoney(totalFloatingDollar);
+    elFloating.className = `stat-value ${totalFloatingDollar >= 0 ? 'text-cyan' : 'text-rose'}`;
+  }
+}
+
 // --- Settings & Webhooks ---
 async function loadSettings() {
   try {
@@ -2919,15 +3371,21 @@ async function loadSettings() {
     const cfgLev = document.getElementById('cfg-leverage');
     const cfgRisk = document.getElementById('cfg-risk-pct');
     const cfgHook = document.getElementById('cfg-webhook-url');
+    const cfgActiveHook = document.getElementById('cfg-active-signals-webhook-url');
     const cfgBot = document.getElementById('cfg-bot-name');
     const cfgAvatar = document.getElementById('cfg-avatar-url');
+    const cfgAutoEnabled = document.getElementById('cfg-auto-run-enabled');
+    const cfgAutoTime = document.getElementById('cfg-auto-run-time');
 
     if (cfgCap && HubState.settings.capital) cfgCap.value = HubState.settings.capital;
     if (cfgLev && HubState.settings.default_leverage) cfgLev.value = HubState.settings.default_leverage;
     if (cfgRisk && HubState.settings.risk_per_trade_pct) cfgRisk.value = HubState.settings.risk_per_trade_pct;
     if (cfgHook && HubState.settings.discord_webhook_url) cfgHook.value = HubState.settings.discord_webhook_url;
+    if (cfgActiveHook && HubState.settings.discord_active_signals_webhook_url) cfgActiveHook.value = HubState.settings.discord_active_signals_webhook_url;
     if (cfgBot && HubState.settings.discord_bot_name) cfgBot.value = HubState.settings.discord_bot_name;
     if (cfgAvatar && HubState.settings.discord_avatar_url) cfgAvatar.value = HubState.settings.discord_avatar_url;
+    if (cfgAutoEnabled) cfgAutoEnabled.checked = Boolean(HubState.settings.auto_run_enabled);
+    if (cfgAutoTime && HubState.settings.auto_run_time) cfgAutoTime.value = HubState.settings.auto_run_time;
   } catch (err) {
     console.error('Failed to load settings:', err);
   }
@@ -2938,17 +3396,25 @@ async function savePortfolioSettings(e) {
   const capital = parseFloat(document.getElementById('cfg-capital').value);
   const leverage = parseFloat(document.getElementById('cfg-leverage').value);
   const risk = parseFloat(document.getElementById('cfg-risk-pct').value);
+  const autoEnabled = document.getElementById('cfg-auto-run-enabled')?.checked || false;
+  const autoTime = document.getElementById('cfg-auto-run-time')?.value || '18:00';
 
   try {
     const res = await fetch('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ capital, default_leverage: leverage, risk_per_trade_pct: risk }),
+      body: JSON.stringify({
+        capital,
+        default_leverage: leverage,
+        risk_per_trade_pct: risk,
+        auto_run_enabled: autoEnabled,
+        auto_run_time: autoTime,
+      }),
     });
     const data = await res.json();
     if (data.success) {
       HubState.settings = data.settings;
-      showToast('Portfolio risk settings saved!');
+      showToast('System and portfolio settings saved!');
     }
   } catch (err) {
     showToast('Failed to save settings', 'error');
@@ -2958,6 +3424,7 @@ async function savePortfolioSettings(e) {
 async function saveDiscordSettings(e) {
   e.preventDefault();
   const url = document.getElementById('cfg-webhook-url').value.trim();
+  const activeUrl = document.getElementById('cfg-active-signals-webhook-url')?.value.trim() || '';
   const botName = document.getElementById('cfg-bot-name').value.trim();
   const avatarUrl = document.getElementById('cfg-avatar-url').value.trim();
 
@@ -2967,6 +3434,7 @@ async function saveDiscordSettings(e) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         discord_webhook_url: url,
+        discord_active_signals_webhook_url: activeUrl,
         discord_bot_name: botName,
         discord_avatar_url: avatarUrl,
       }),
@@ -2974,23 +3442,23 @@ async function saveDiscordSettings(e) {
     const data = await res.json();
     if (data.success) {
       HubState.settings = data.settings;
-      showToast('Discord webhook settings updated!');
+      showToast('Discord dual-webhook settings updated!');
     }
   } catch (err) {
     showToast('Failed to save Discord settings', 'error');
   }
 }
 
-async function testDiscordWebhook() {
-  const url = document.getElementById('cfg-webhook-url').value.trim();
+async function testDiscordWebhook(urlOverride, targetName = 'Primary webhook') {
+  const url = urlOverride || document.getElementById('cfg-webhook-url')?.value.trim();
   const resultDiv = document.getElementById('webhook-test-result');
   if (!url) {
-    showToast('Please enter a Discord Webhook URL first', 'error');
+    showToast(`Please enter a URL for ${targetName} first`, 'error');
     return;
   }
 
   if (resultDiv) {
-    resultDiv.textContent = 'Testing webhook connection...';
+    resultDiv.textContent = `Testing ${targetName} connection...`;
     resultDiv.className = 'test-feedback text-slate';
   }
 

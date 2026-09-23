@@ -45,6 +45,8 @@ app.add_middleware(
 
 # Initialize master pipeline (v2.1.0 with interactive analog trajectory overlays)
 pipeline = OmniKNNPipeline()
+if pipeline.scheduler:
+    pipeline.scheduler.start()
 analog_engine = AnalogEngine()
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -77,6 +79,7 @@ class SettingsUpdateRequest(BaseModel):
     default_leverage: Optional[float] = None
     risk_per_trade_pct: Optional[float] = None
     discord_webhook_url: Optional[str] = None
+    discord_active_signals_webhook_url: Optional[str] = None
     discord_bot_name: Optional[str] = None
     discord_avatar_url: Optional[str] = None
     auto_run_enabled: Optional[bool] = None
@@ -95,6 +98,7 @@ def get_status() -> Dict[str, Any]:
     assets = load_assets_registry()
     matlab_dir = Path(__file__).resolve().parent.parent / "matlab_engine"
     mat_models = list((matlab_dir / "data").glob("*_knn_model.mat")) + list(matlab_dir.glob("knn_model.mat"))
+    sched_status = pipeline.scheduler.get_status() if pipeline.scheduler else {"scheduler_active": False}
     return {
         "status": "ONLINE",
         "name": "OmniKNN Trading Prediction Hub",
@@ -102,7 +106,16 @@ def get_status() -> Dict[str, Any]:
         "engine": "MATLAB R2025b (Native Quantitative Core)",
         "tracked_assets_count": len(assets),
         "models_cached": len(mat_models),
+        "scheduler": sched_status,
     }
+
+
+@app.get("/api/scheduler/status", tags=["System & Orchestration"])
+def get_scheduler_status_endpoint() -> Dict[str, Any]:
+    """Returns real-time status of the daily automated background scheduler."""
+    if pipeline.scheduler:
+        return {"success": True, "scheduler": pipeline.scheduler.get_status()}
+    return {"success": False, "error": "Scheduler not initialized"}
 
 
 @app.get("/api/assets")
@@ -480,6 +493,64 @@ def get_journal(
         filter_type=filter_type,
         direction=direction,
     )
+
+
+@app.post("/api/journal/reconcile", tags=["Trade Journal"])
+def reconcile_journal_trades() -> Dict[str, Any]:
+    """
+    Evaluates active forward trades against historical bars and marks
+    concluded trades (21-day horizon or TP/SL hit) as officially CLOSED.
+    """
+    try:
+        res = pipeline.journal.reconcile_and_persist_trades()
+        return {"success": True, **res}
+    except Exception as e:
+        logger.error(f"Journal reconciliation failed: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/performance")
+def get_performance_dashboard(
+    asset_id: Optional[str] = Query(None, description="Optional filter by asset ticker (e.g. BTC, ETH)"),
+    timeframe: str = Query("1Y", description="Timeframe: 1M, 3M, 6M, 1Y, 3Y, 5Y, ALL"),
+    initial_capital: Optional[float] = Query(None, description="Initial capital for equity curve calculations"),
+) -> Dict[str, Any]:
+    """
+    Returns real-time mark-to-market performance analytics:
+    - Institutional risk metrics (Sharpe, Sortino, Profit Factor, Drawdown, Expectancy)
+    - Active open positions with live prices and TP/SL progress
+    - Cumulative equity curves and benchmark overlays (S&P 500 & BTC)
+    - Asset-by-asset profit attribution
+    """
+    try:
+        from core.portfolio_analytics import get_full_performance_dashboard_data
+
+        capital = initial_capital or float(pipeline.settings.get("capital", 10000.0))
+        all_records_data = pipeline.journal.get_enriched_records(limit=None)
+        records = all_records_data.get("records", [])
+
+        # Fetch current live market quotes
+        live_prices: Dict[str, float] = {}
+        try:
+            board = pipeline.data_engine.get_live_ticker_board()
+            for item in board:
+                aid = str(item.get("id", "")).upper()
+                p = float(item.get("price", 0.0))
+                if aid and p > 0:
+                    live_prices[aid] = p
+        except Exception as e_board:
+            logger.warning(f"Could not fetch live ticker board for performance MtM: {e_board}")
+
+        return get_full_performance_dashboard_data(
+            journal_records=records,
+            live_prices=live_prices,
+            initial_capital=capital,
+            timeframe=timeframe,
+            asset_id=asset_id,
+        )
+    except Exception as e:
+        logger.error(f"Error computing performance dashboard: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/api/settings")

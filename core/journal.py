@@ -208,6 +208,52 @@ class TradeJournal:
 
         return signal
 
+    def reconcile_and_persist_trades(self, live_prices: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
+        """
+        Scans all journal entries in trade_journal.json.
+        For active signals, evaluates historical bars and live prices.
+        If a trade reached its 21-day horizon or hit TP/SL, updates its
+        outcome (WIN/LOSS), exit_price, exit_date, pnl_pct, dollar_pnl, and status,
+        and saves trade_journal.json back to disk.
+        """
+        records = self.get_records(limit=None)
+        if not records:
+            return {"reconciled_count": 0, "active_count": 0}
+
+        reconciled = 0
+        still_active = 0
+        modified = False
+
+        for r in records:
+            # Skip if already closed and settled
+            if r.get("outcome") in ("WIN", "LOSS", "ABSTAIN") and r.get("pnl_pct") is not None and str(r.get("status", "")).startswith(("WIN", "LOSS", "ABSTAIN", "CLOSED")):
+                continue
+
+            evaluated = self._evaluate_live_signal(dict(r))
+            if evaluated.get("outcome") in ("WIN", "LOSS") and evaluated.get("status") != "ACTIVE_TRADE":
+                r.update({
+                    "outcome": evaluated["outcome"],
+                    "exit_price": evaluated.get("exit_price"),
+                    "exit_date": evaluated.get("exit_date"),
+                    "pnl_pct": evaluated.get("pnl_pct"),
+                    "dollar_pnl": evaluated.get("dollar_pnl"),
+                    "status": f"CLOSED_{evaluated['outcome']} ({'+' if evaluated.get('pnl_pct', 0) >= 0 else ''}{evaluated.get('pnl_pct', 0):.2f}%)",
+                })
+                reconciled += 1
+                modified = True
+            elif evaluated.get("outcome") == "ACTIVE":
+                still_active += 1
+
+        if modified:
+            try:
+                with open(self.journal_path, "w", encoding="utf-8") as f:
+                    json.dump(records, f, indent=2)
+                logger.info(f"Reconciled and persisted {reconciled} completed trade(s) to {self.journal_path.name}.")
+            except Exception as e:
+                logger.error(f"Failed to persist reconciled trades: {e}")
+
+        return {"reconciled_count": reconciled, "active_count": still_active}
+
     def get_enriched_records(
         self,
         limit: Optional[int] = 100,
@@ -219,6 +265,12 @@ class TradeJournal:
         Retrieves all journal records enriched with authentic historical closed trade cards
         (showing exit price, realized return %, dollar PnL, and WIN/LOSS outcome).
         """
+        # Automatically reconcile any completed trades before returning
+        try:
+            self.reconcile_and_persist_trades()
+        except Exception as e:
+            logger.warning(f"Trade reconciliation skipped: {e}")
+
         DATA_DIR = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"
         all_records: List[Dict[str, Any]] = []
         seen_ids = set()

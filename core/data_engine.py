@@ -78,9 +78,10 @@ class DataEngine:
         period: str = "max",
         force_refresh: bool = False,
         fallback_symbol: Optional[str] = None,
+        allow_stale: bool = False,
     ) -> pd.DataFrame:
         """
-        Fetches daily OHLCV data. Uses cached CSV if less than 12h old unless force_refresh is True.
+        Fetches daily OHLCV data. Uses cached CSV if less than 8h old (or any cache if allow_stale is True) unless force_refresh is True.
         Synchronizes clean data with matlab_engine/data for native MATLAB execution.
         """
         resolved_id = (asset_id or symbol.replace("^", "").replace("=", "").replace("-", "_")).upper()
@@ -91,10 +92,10 @@ class DataEngine:
         target_cache = cache_file if cache_file.exists() else (matlab_file if matlab_file.exists() else None)
         if not force_refresh and target_cache and target_cache.exists():
             mod_time = datetime.fromtimestamp(target_cache.stat().st_mtime, tz=timezone.utc)
-            if datetime.now(timezone.utc) - mod_time < timedelta(hours=8):
+            if allow_stale or (datetime.now(timezone.utc) - mod_time < timedelta(hours=8)):
                 try:
                     df = pd.read_csv(target_cache, index_col=0, parse_dates=True)
-                    if not df.empty and len(df) > 100:
+                    if not df.empty and len(df) > 50:
                         return self._sanitize_dataframe(df)
                 except Exception as e:
                     logger.warning(f"Failed to read cache for {resolved_id}: {e}")
@@ -197,7 +198,9 @@ class DataEngine:
 
         return df
 
-    def get_asset_data(self, asset_id: str, force_refresh: bool = False) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    def get_asset_data(
+        self, asset_id: str, force_refresh: bool = False, allow_stale: bool = False
+    ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
         """High-level convenience method to fetch asset data using registry config."""
         asset_info = get_asset_by_id(asset_id)
         if not asset_info:
@@ -216,13 +219,16 @@ class DataEngine:
             asset_id=asset_info["id"],
             force_refresh=force_refresh,
             fallback_symbol=asset_info.get("fallback_symbol"),
+            allow_stale=allow_stale,
         )
         return df, asset_info
 
-    def get_market_summary(self, asset_id: str, df: Optional[pd.DataFrame] = None) -> Dict[str, Any]:
+    def get_market_summary(
+        self, asset_id: str, df: Optional[pd.DataFrame] = None, allow_stale: bool = True
+    ) -> Dict[str, Any]:
         """Computes summary metrics for UI display."""
         if df is None:
-            df, _ = self.get_asset_data(asset_id)
+            df, _ = self.get_asset_data(asset_id, allow_stale=allow_stale)
 
         if df.empty or len(df) < 2:
             return {
@@ -367,7 +373,7 @@ class DataEngine:
         for a in assets:
             asset_id = a["id"]
             try:
-                summary = self.get_market_summary(asset_id)
+                summary = self.get_market_summary(asset_id, allow_stale=True)
                 board.append({
                     "id": asset_id,
                     "name": a.get("name", asset_id),

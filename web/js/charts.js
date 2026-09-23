@@ -1917,5 +1917,404 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
   window.studioOscChartInstance = studioOscChartInstance;
 }
 
+// =========================================================================
+// Performance Dashboard Charts: Equity Curve & Underwater Drawdown
+// =========================================================================
+
+let perfEquityChartInstance = null;
+let perfDrawdownChartInstance = null;
+
+function renderPerformanceEquityChart(equityData, options = {}) {
+  const canvas = document.getElementById('perfEquityChart');
+  if (!canvas) return;
+
+  const dates = equityData.dates || [];
+  const equity = equityData.equity || [];
+  const bms = equityData.benchmarks || {};
+  const scaleMode = options.scaleMode || 'pct'; // 'pct' (default), 'dual', 'log', 'linear'
+
+  // Determine active benchmarks set
+  let activeSet;
+  if (options.activeBenchmarks) {
+    activeSet = options.activeBenchmarks instanceof Set ? options.activeBenchmarks : new Set(options.activeBenchmarks);
+  } else {
+    activeSet = new Set();
+    if (options.showBtc !== false) activeSet.add('BTC');
+    if (options.showSp !== false) activeSet.add('SP500');
+  }
+
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createLinearGradient(0, 0, 0, 360);
+  gradient.addColorStop(0, 'rgba(0, 240, 255, 0.35)');
+  gradient.addColorStop(0.5, 'rgba(0, 230, 118, 0.12)');
+  gradient.addColorStop(1, 'rgba(0, 230, 118, 0.0)');
+
+  // Baseline values for percentage return calculation
+  const stratBase = equity.length > 0 ? equity[0] : (equityData.initial_capital || 10000);
+  const isPctMode = (scaleMode === 'pct');
+  const isDualMode = (scaleMode === 'dual');
+  const isLogMode = (scaleMode === 'log');
+
+  const stratData = isPctMode
+    ? equity.map(v => Number((((v - stratBase) / (stratBase || 1)) * 100).toFixed(2)))
+    : equity;
+
+  const datasets = [
+    {
+      label: isPctMode ? 'OmniKNN™ Strategy (% Return)' : 'OmniKNN™ Strategy Equity ($)',
+      data: stratData,
+      borderColor: '#00F0FF',
+      borderWidth: 2.8,
+      backgroundColor: gradient,
+      fill: true,
+      tension: 0.25,
+      pointRadius: stratData.length > 60 ? 0 : 2,
+      pointHoverRadius: 6,
+      pointHoverBackgroundColor: '#00E676',
+      pointHoverBorderColor: '#FFFFFF',
+      yAxisID: isDualMode ? 'yStrategy' : 'y',
+      order: 1,
+    }
+  ];
+
+  // Dynamic multi-asset benchmarks
+  if (Object.keys(bms).length > 0) {
+    let orderNum = 2;
+    for (const [bmId, bm] of Object.entries(bms)) {
+      if (activeSet.has(bmId) && Array.isArray(bm.series) && bm.series.length === dates.length) {
+        const bmBase = bm.series.length > 0 ? bm.series[0] : (equityData.initial_capital || 10000);
+        const bmData = isPctMode
+          ? bm.series.map(v => Number((((v - bmBase) / (bmBase || 1)) * 100).toFixed(2)))
+          : bm.series;
+
+        datasets.push({
+          label: isPctMode ? `${bm.name} Buy & Hold (%)` : `${bm.name} Buy & Hold ($)`,
+          data: bmData,
+          bmId: bmId,
+          borderColor: bm.color || '#FFB300',
+          borderWidth: 1.8,
+          borderDash: bmId === 'BTC' ? [4, 4] : (bmId === 'SP500' ? [3, 3] : [2, 2]),
+          backgroundColor: 'transparent',
+          fill: false,
+          tension: 0.2,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          pointHoverBackgroundColor: bm.color || '#FFB300',
+          yAxisID: isDualMode ? 'yBenchmarks' : 'y',
+          order: orderNum++,
+        });
+      }
+    }
+  } else {
+    // Legacy fallback
+    const btcBench = equityData.btc_benchmark || [];
+    const spBench = equityData.sp500_benchmark || [];
+    if (activeSet.has('BTC') && btcBench.length === dates.length) {
+      const btcBase = btcBench[0] || (equityData.initial_capital || 10000);
+      datasets.push({
+        label: isPctMode ? 'Bitcoin Buy & Hold (%)' : 'Bitcoin Buy & Hold ($)',
+        data: isPctMode ? btcBench.map(v => Number((((v - btcBase) / (btcBase || 1)) * 100).toFixed(2))) : btcBench,
+        bmId: 'BTC',
+        borderColor: '#FFB300',
+        borderWidth: 1.8,
+        borderDash: [4, 4],
+        backgroundColor: 'transparent',
+        fill: false,
+        tension: 0.2,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        pointHoverBackgroundColor: '#FFB300',
+        yAxisID: isDualMode ? 'yBenchmarks' : 'y',
+        order: 2,
+      });
+    }
+    if (activeSet.has('SP500') && spBench.length === dates.length) {
+      const spBase = spBench[0] || (equityData.initial_capital || 10000);
+      datasets.push({
+        label: isPctMode ? 'S&P 500 Buy & Hold (%)' : 'S&P 500 Buy & Hold ($)',
+        data: isPctMode ? spBench.map(v => Number((((v - spBase) / (spBase || 1)) * 100).toFixed(2))) : spBench,
+        bmId: 'SP500',
+        borderColor: '#B388FF',
+        borderWidth: 1.8,
+        borderDash: [3, 3],
+        backgroundColor: 'transparent',
+        fill: false,
+        tension: 0.2,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        pointHoverBackgroundColor: '#B388FF',
+        yAxisID: isDualMode ? 'yBenchmarks' : 'y',
+        order: 3,
+      });
+    }
+  }
+
+  // Scales Configuration
+  let scalesConfig = {
+    x: {
+      grid: { color: 'rgba(255, 255, 255, 0.04)' },
+      ticks: {
+        color: '#78909C',
+        font: { family: 'JetBrains Mono', size: 10 },
+        maxTicksLimit: 12,
+      }
+    }
+  };
+
+  if (isDualMode) {
+    scalesConfig.yStrategy = {
+      type: 'linear',
+      position: 'left',
+      grid: { color: 'rgba(0, 240, 255, 0.08)' },
+      ticks: {
+        color: '#00F0FF',
+        font: { family: 'JetBrains Mono', size: 11 },
+        callback: function (val) {
+          if (val >= 1e6) return `$${(val / 1e6).toFixed(2)}M`;
+          if (val >= 1e3) return `$${(val / 1e3).toFixed(1)}k`;
+          return `$${val.toFixed(0)}`;
+        }
+      },
+      title: {
+        display: true,
+        text: 'Strategy Equity ($)',
+        color: '#00F0FF',
+        font: { family: 'Outfit', size: 11, weight: 600 }
+      }
+    };
+    scalesConfig.yBenchmarks = {
+      type: 'linear',
+      position: 'right',
+      grid: { drawOnChartArea: false },
+      ticks: {
+        color: '#B0BEC5',
+        font: { family: 'JetBrains Mono', size: 11 },
+        callback: function (val) {
+          if (val >= 1e6) return `$${(val / 1e6).toFixed(2)}M`;
+          if (val >= 1e3) return `$${(val / 1e3).toFixed(1)}k`;
+          return `$${val.toFixed(0)}`;
+        }
+      },
+      title: {
+        display: true,
+        text: 'Benchmark Value ($)',
+        color: '#B0BEC5',
+        font: { family: 'Outfit', size: 11, weight: 600 }
+      }
+    };
+  } else if (isPctMode) {
+    scalesConfig.y = {
+      position: 'right',
+      grid: { color: 'rgba(255, 255, 255, 0.05)' },
+      ticks: {
+        color: '#00F0FF',
+        font: { family: 'JetBrains Mono', size: 11 },
+        callback: function (val) {
+          return `${val >= 0 ? '+' : ''}${val.toFixed(0)}%`;
+        }
+      },
+      title: {
+        display: true,
+        text: 'Cumulative Return (%)',
+        color: '#00F0FF',
+        font: { family: 'Outfit', size: 11, weight: 600 }
+      }
+    };
+  } else if (isLogMode) {
+    scalesConfig.y = {
+      type: 'logarithmic',
+      position: 'right',
+      grid: { color: 'rgba(255, 255, 255, 0.05)' },
+      ticks: {
+        color: '#00F0FF',
+        font: { family: 'JetBrains Mono', size: 11 },
+        callback: function (val) {
+          if (val >= 1e6) return `$${(val / 1e6).toFixed(1)}M`;
+          if (val >= 1e3) return `$${(val / 1e3).toFixed(0)}k`;
+          return `$${val}`;
+        }
+      },
+      title: {
+        display: true,
+        text: 'Logarithmic Equity Scale ($)',
+        color: '#78909C',
+        font: { family: 'Outfit', size: 11, weight: 600 }
+      }
+    };
+  } else {
+    // Linear Dollar
+    scalesConfig.y = {
+      position: 'right',
+      grid: { color: 'rgba(255, 255, 255, 0.05)' },
+      ticks: {
+        color: '#00F0FF',
+        font: { family: 'JetBrains Mono', size: 11 },
+        callback: function (val) {
+          if (val >= 1e6) return `$${(val / 1e6).toFixed(2)}M`;
+          if (val >= 1e3) return `$${(val / 1e3).toFixed(1)}k`;
+          return `$${val}`;
+        }
+      },
+      title: {
+        display: true,
+        text: 'Equity / Value ($)',
+        color: '#00F0FF',
+        font: { family: 'Outfit', size: 11, weight: 600 }
+      }
+    };
+  }
+
+  // Smooth dataset update if chart already exists with same scale mode and labels
+  if (perfEquityChartInstance &&
+      perfEquityChartInstance._perfScaleMode === scaleMode &&
+      perfEquityChartInstance.data.labels &&
+      perfEquityChartInstance.data.labels.length === dates.length) {
+    perfEquityChartInstance.data.datasets = datasets;
+    perfEquityChartInstance.options.scales = scalesConfig;
+    perfEquityChartInstance.update();
+    return;
+  }
+
+  if (perfEquityChartInstance) {
+    perfEquityChartInstance.destroy();
+    perfEquityChartInstance = null;
+  }
+
+  perfEquityChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: dates,
+      datasets: datasets,
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {
+        mode: 'index',
+        intersect: false,
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top',
+          labels: {
+            color: '#B0BEC5',
+            font: { family: 'Outfit', size: 12, weight: 600 },
+            usePointStyle: true,
+            boxWidth: 8,
+          },
+        },
+        tooltip: {
+          backgroundColor: 'rgba(10, 15, 29, 0.95)',
+          titleColor: '#FFFFFF',
+          bodyColor: '#ECEFF1',
+          borderColor: 'rgba(0, 240, 255, 0.4)',
+          borderWidth: 1,
+          padding: 12,
+          boxPadding: 6,
+          usePointStyle: true,
+          callbacks: {
+            label: function (context) {
+              const val = context.raw || 0;
+              const idx = context.dataIndex;
+              if (isPctMode) {
+                let dollarVal = 0;
+                if (context.datasetIndex === 0) {
+                  dollarVal = equity[idx] || 0;
+                } else {
+                  const bmId = context.dataset.bmId;
+                  if (bmId && bms[bmId] && bms[bmId].series) {
+                    dollarVal = bms[bmId].series[idx] || 0;
+                  }
+                }
+                return `${context.dataset.label}: ${val >= 0 ? '+' : ''}${Number(val).toFixed(2)}% ($${Number(dollarVal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
+              } else {
+                const initial = (context.datasetIndex === 0) ? (equity[0] || 10000) : ((context.dataset.bmId && bms[context.dataset.bmId]?.series[0]) || 10000);
+                const ret = ((val - initial) / (initial || 1)) * 100;
+                return `${context.dataset.label}: $${Number(val).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${ret >= 0 ? '+' : ''}${ret.toFixed(1)}%)`;
+              }
+            }
+          }
+        }
+      },
+      scales: scalesConfig,
+    }
+  });
+  perfEquityChartInstance._perfScaleMode = scaleMode;
+}
+
+function renderPerformanceDrawdownChart(drawdownData) {
+  const canvas = document.getElementById('perfDrawdownChart');
+  if (!canvas) return;
+
+  if (perfDrawdownChartInstance) {
+    perfDrawdownChartInstance.destroy();
+    perfDrawdownChartInstance = null;
+  }
+
+  const dates = drawdownData.dates || [];
+  const dd = drawdownData.drawdown || [];
+
+  const ctx = canvas.getContext('2d');
+  const ddGradient = ctx.createLinearGradient(0, 0, 0, 120);
+  ddGradient.addColorStop(0, 'rgba(255, 23, 68, 0.0)');
+  ddGradient.addColorStop(1, 'rgba(255, 23, 68, 0.35)');
+
+  perfDrawdownChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: dates,
+      datasets: [
+        {
+          label: 'Underwater Drawdown (%)',
+          data: dd,
+          borderColor: '#FF1744',
+          borderWidth: 1.5,
+          backgroundColor: ddGradient,
+          fill: true,
+          tension: 0.15,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          pointHoverBackgroundColor: '#FF1744',
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: 'rgba(10, 15, 29, 0.95)',
+          titleColor: '#FFFFFF',
+          bodyColor: '#FF5252',
+          borderColor: 'rgba(255, 23, 68, 0.4)',
+          borderWidth: 1,
+          padding: 8,
+          callbacks: {
+            label: (ctx) => `Drawdown: ${Number(ctx.raw).toFixed(2)}%`
+          }
+        }
+      },
+      scales: {
+        x: {
+          display: false,
+        },
+        y: {
+          position: 'right',
+          max: 0,
+          grid: { color: 'rgba(255, 255, 255, 0.04)' },
+          ticks: {
+            color: '#FF5252',
+            font: { family: 'JetBrains Mono', size: 9 },
+            callback: (v) => `${v}%`,
+          }
+        }
+      }
+    }
+  });
+}
+
+
 
 

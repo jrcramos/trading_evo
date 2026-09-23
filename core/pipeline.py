@@ -49,6 +49,12 @@ class OmniKNNPipeline:
             avatar_url=self.settings.get("discord_avatar_url"),
             active_signals_webhook_url=self.settings.get("discord_active_signals_webhook_url"),
         )
+        try:
+            from core.scheduler import get_scheduler
+            self.scheduler = get_scheduler(pipeline=self)
+        except Exception as e:
+            logger.warning(f"Could not initialize DailyAutoRunScheduler: {e}")
+            self.scheduler = None
 
     def _load_settings(self) -> Dict[str, Any]:
         p = CONFIG_DIR / "app_settings.json"

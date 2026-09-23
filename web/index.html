@@ -16,7 +16,7 @@
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=31">
+  <link rel="stylesheet" href="/static/css/style.css?v=33">
   <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
   <script>
     (function preApplyTheme() {
@@ -238,6 +238,9 @@
       </button>
       <button class="nav-tab" data-tab="tab-journal" id="nav-tab-journal">
         <span class="tab-icon">📑</span> Trade Journal
+      </button>
+      <button class="nav-tab" data-tab="tab-performance" id="nav-tab-performance">
+        <span class="tab-icon">📈</span> Live PnL &amp; Performance
       </button>
       <button class="nav-tab" data-tab="tab-settings" id="nav-tab-settings">
         <span class="tab-icon">⚙️</span> Settings & Alerts
@@ -1100,7 +1103,234 @@
         </div>
       </section>
 
-      <!-- TAB 5: SETTINGS & ALERTS -->
+      <!-- TAB 5: LIVE PNL & PERFORMANCE STUDIO -->
+      <section id="tab-performance" class="tab-pane">
+        <div class="section-toolbar">
+          <div class="toolbar-title">
+            <h2>Live Mark-to-Market P&amp;L &amp; Performance Studio</h2>
+            <p class="section-desc">Real-time active trade valuation, institutional risk metrics, cumulative equity curves, and benchmark analytics</p>
+          </div>
+          <div class="toolbar-actions">
+            <button id="btn-refresh-performance" class="btn btn-secondary">↻ Refresh Metrics</button>
+          </div>
+        </div>
+
+        <!-- 8-Card Institutional KPI Summary Matrix -->
+        <div class="perf-stats-grid" id="perf-stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Total Realized P&amp;L</span>
+            <div class="stat-value text-emerald" id="perf-stat-realized-pnl">$--</div>
+            <span class="stat-sub" id="perf-stat-closed-trades">-- Closed Trades</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Live Floating (MtM) P&amp;L</span>
+            <div class="stat-value text-cyan" id="perf-stat-floating-pnl">$--</div>
+            <span class="stat-sub" id="perf-stat-active-count">-- Active Positions</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Sharpe Ratio (Ann.)</span>
+            <div class="stat-value text-emerald" id="perf-stat-sharpe">--</div>
+            <span class="stat-sub">Sortino: <strong id="perf-stat-sortino" class="text-emerald">--</strong></span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Profit Factor</span>
+            <div class="stat-value text-emerald" id="perf-stat-profit-factor">--</div>
+            <span class="stat-sub">Gross Win / Gross Loss</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Causal Win Rate</span>
+            <div class="stat-value text-emerald" id="perf-stat-winrate">--%</div>
+            <span class="stat-sub" id="perf-stat-winloss">-- W / -- L</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Max Drawdown (Peak)</span>
+            <div class="stat-value text-amber" id="perf-stat-max-dd">--%</div>
+            <span class="stat-sub">Compounded Peak-to-Trough</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Strategy Expectancy</span>
+            <div class="stat-value text-cyan" id="perf-stat-expectancy">--%</div>
+            <span class="stat-sub">Expected Edge per Trade</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Payoff Ratio</span>
+            <div class="stat-value" id="perf-stat-payoff">--</div>
+            <span class="stat-sub">Avg Win vs Avg Loss</span>
+          </div>
+        </div>
+
+        <!-- Section: Active Mark-to-Market Positions -->
+        <div class="panel-box" style="margin-bottom: 24px;">
+          <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="live-dot-pulse"></span>
+              <h3 style="margin: 0;">Live Active Positions (Mark-to-Market)</h3>
+            </div>
+            <span class="badge-active" id="perf-active-badge">-- Open Trades</span>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="perf-active-table">
+              <thead>
+                <tr>
+                  <th>Asset</th>
+                  <th>Direction</th>
+                  <th>Entry Price</th>
+                  <th>Live Price</th>
+                  <th>Unrealized Return</th>
+                  <th>Unrealized P&amp;L ($)</th>
+                  <th style="min-width: 220px;">TP / SL Progress Gauge</th>
+                  <th>Horizon</th>
+                  <th>Position Size</th>
+                  <th>Regime</th>
+                </tr>
+              </thead>
+              <tbody id="perf-active-tbody">
+                <tr><td colspan="10" class="text-center">Scanning active positions...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Equity Curve & Drawdown Interactive Panel -->
+        <div class="panel-box" style="margin-bottom: 24px;">
+          <div class="panel-header" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+            <div>
+              <h3 style="margin: 0;">Cumulative Portfolio Equity &amp; Benchmark Comparison</h3>
+              <p class="section-desc" style="margin: 4px 0 0 0;">Compounded OmniKNN Strategy Alpha vs. Multi-Asset Monitored Benchmarks</p>
+            </div>
+            <div class="perf-controls-row" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <!-- Asset filter selector -->
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <label for="perf-asset-filter" style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em;">Filter Asset:</label>
+                <select id="perf-asset-filter" class="form-select form-select-sm" style="background: rgba(10, 15, 29, 0.85); border: 1px solid var(--border-subtle); color: var(--text-main); font-size: 0.8rem; border-radius: 6px; padding: 4px 10px; cursor: pointer;">
+                  <option value="ALL">All Assets (Portfolio)</option>
+                  <option value="BTC">BTC Only</option>
+                  <option value="ETH">ETH Only</option>
+                  <option value="SOL">SOL Only</option>
+                  <option value="NVDA">NVDA Only</option>
+                  <option value="MSTR">MSTR Only</option>
+                  <option value="SP500">SP500 Only</option>
+                  <option value="GOLD">GOLD Only</option>
+                  <option value="GOOGL">GOOGL Only</option>
+                  <option value="BRK_B">BRK_B Only</option>
+                  <option value="JPY_USD">JPY_USD Only</option>
+                </select>
+              </div>
+
+              <!-- Scale / Normalization Mode Switcher -->
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <label style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em;">Scale:</label>
+                <div class="journal-filter-pills" id="perf-scale-mode-pills">
+                  <button type="button" class="preset-pill active" data-scale-mode="pct" title="Normalized % Return (All assets start at 0% for true fair comparison)">% Return</button>
+                  <button type="button" class="preset-pill" data-scale-mode="dual" title="Dual Y-Axis (Strategy on Left Axis, Benchmarks on Right Axis)">Dual-Axis ($)</button>
+                  <button type="button" class="preset-pill" data-scale-mode="log" title="Logarithmic Scale (compounding growth comparison)">Log ($)</button>
+                  <button type="button" class="preset-pill" data-scale-mode="linear" title="Absolute Linear Dollar Scale">Linear ($)</button>
+                </div>
+              </div>
+
+              <!-- Timeframe pills -->
+              <div class="journal-filter-pills" id="perf-timeframe-pills">
+                <button type="button" class="preset-pill" data-perf-tf="1M">1M</button>
+                <button type="button" class="preset-pill" data-perf-tf="3M">3M</button>
+                <button type="button" class="preset-pill" data-perf-tf="6M">6M</button>
+                <button type="button" class="preset-pill active" data-perf-tf="1Y">1Y</button>
+                <button type="button" class="preset-pill" data-perf-tf="3Y">3Y</button>
+                <button type="button" class="preset-pill" data-perf-tf="5Y">5Y</button>
+                <button type="button" class="preset-pill" data-perf-tf="ALL">ALL</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic Multi-Asset Benchmark Comparison Bar -->
+          <div class="perf-benchmark-bar" id="perf-benchmark-bar">
+            <span style="font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 600; display: flex; align-items: center; gap: 6px;">
+              <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--color-cyan);"></span>
+              Compare Benchmarks:
+            </span>
+            <div class="perf-benchmark-chips" id="perf-benchmark-chips" style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+              <!-- Dynamically populated benchmark chips (BTC, SP500, ETH, NVDA, MSTR, GOLD, SOL, GOOGL, BRK_B, JPY_USD) -->
+            </div>
+            <div style="margin-left: auto; display: flex; gap: 6px;">
+              <button type="button" class="btn btn-outline btn-xs" id="btn-perf-bench-defaults" style="font-size: 0.72rem; padding: 2px 8px;" title="Reset to BTC & S&P 500">Default (BTC/SP500)</button>
+              <button type="button" class="btn btn-outline btn-xs" id="btn-perf-bench-all" style="font-size: 0.72rem; padding: 2px 8px;" title="Show all benchmarks">All</button>
+              <button type="button" class="btn btn-outline btn-xs" id="btn-perf-bench-clear" style="font-size: 0.72rem; padding: 2px 8px;" title="Hide all benchmarks">Hide All</button>
+            </div>
+          </div>
+
+          <!-- Canvas for Equity Curve -->
+          <div class="chart-container" style="height: 380px; position: relative;">
+            <canvas id="perfEquityChart"></canvas>
+          </div>
+          <!-- Underwater Drawdown Sub-Chart -->
+          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-subtle);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);">Underwater Peak-to-Trough Drawdown (%)</span>
+              <span id="perf-current-dd" style="font-size: 0.8rem; font-family: var(--font-mono); color: var(--color-amber);">--%</span>
+            </div>
+            <div class="chart-container" style="height: 120px; position: relative;">
+              <canvas id="perfDrawdownChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Asset Attribution & Direction Breakdown Row -->
+        <div class="perf-breakdown-grid" style="display: grid; grid-template-columns: 2fr 1fr; gap: 18px;">
+          <!-- Asset Attribution Table / Card -->
+          <div class="panel-box">
+            <div class="panel-header">
+              <h3 style="margin: 0;">Asset Profit Attribution Breakdown</h3>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table" id="perf-attribution-table">
+                <thead>
+                  <tr>
+                    <th>Asset</th>
+                    <th>Total Trades</th>
+                    <th>Win Rate</th>
+                    <th>Avg Return</th>
+                    <th>Cumulative P&amp;L ($)</th>
+                  </tr>
+                </thead>
+                <tbody id="perf-attribution-tbody">
+                  <tr><td colspan="5" class="text-center">Loading attribution...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Direction Performance Summary (Long vs Short) -->
+          <div class="panel-box">
+            <div class="panel-header">
+              <h3 style="margin: 0;">Directional Alpha (Long vs. Short)</h3>
+            </div>
+            <div class="direction-alpha-content" style="padding: 16px; display: flex; flex-direction: column; gap: 16px;">
+              <div class="direction-card long-card" style="padding: 14px; background: rgba(0, 230, 118, 0.06); border: 1px solid rgba(0, 230, 118, 0.25); border-radius: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span class="badge-long" style="font-weight: 700;">LONG ▲</span>
+                  <span id="perf-long-pnl" class="text-emerald" style="font-family: var(--font-mono); font-weight: 700;">+$0.00</span>
+                </div>
+                <div style="margin-top: 8px; font-size: 0.85rem; color: var(--text-muted); display: flex; justify-content: space-between;">
+                  <span>Win Rate: <strong id="perf-long-wr" class="text-emerald">--%</strong></span>
+                  <span id="perf-long-count">-- trades</span>
+                </div>
+              </div>
+
+              <div class="direction-card short-card" style="padding: 14px; background: rgba(255, 23, 68, 0.06); border: 1px solid rgba(255, 23, 68, 0.25); border-radius: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span class="badge-short" style="font-weight: 700;">SHORT ▼</span>
+                  <span id="perf-short-pnl" class="text-rose" style="font-family: var(--font-mono); font-weight: 700;">+$0.00</span>
+                </div>
+                <div style="margin-top: 8px; font-size: 0.85rem; color: var(--text-muted); display: flex; justify-content: space-between;">
+                  <span>Win Rate: <strong id="perf-short-wr" class="text-emerald">--%</strong></span>
+                  <span id="perf-short-count">-- trades</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: SETTINGS & ALERTS -->
       <section id="tab-settings" class="tab-pane">
         <div class="settings-grid">
           <!-- Portfolio Risk Settings -->
@@ -1127,20 +1357,40 @@
                 <small class="form-help">Maximum fractional equity risked on adverse tail stops.</small>
               </div>
 
-              <button type="submit" class="btn btn-primary">Save Risk Settings</button>
+              <div class="form-group" style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-subtle);">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;">
+                  <input type="checkbox" id="cfg-auto-run-enabled" style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
+                  Enable Daily Automated Execution (Scenario 1)
+                </label>
+                <small class="form-help">Automatically updates market data, generates 21-day analog forecasts, and dispatches to Discord.</small>
+              </div>
+
+              <div class="form-group" id="cfg-auto-run-time-group">
+                <label for="cfg-auto-run-time">Daily Execution Time (UTC):</label>
+                <input type="time" id="cfg-auto-run-time" class="text-input" value="18:00" style="max-width: 160px;">
+                <small class="form-help">Time in UTC (24h format) when the automated daily pipeline executes.</small>
+              </div>
+
+              <button type="submit" class="btn btn-primary">Save System &amp; Risk Settings</button>
             </form>
           </div>
 
           <!-- Discord Webhook Settings -->
           <div class="panel-box">
             <div class="panel-header">
-              <h3>Discord Webhook & Member Alerts</h3>
+              <h3>Discord Webhook &amp; Member Alerts</h3>
             </div>
             <form id="form-settings-discord" class="settings-form">
               <div class="form-group">
-                <label for="cfg-webhook-url">Discord Webhook URL:</label>
+                <label for="cfg-webhook-url">Primary Discord Webhook URL (General Feed):</label>
                 <input type="url" id="cfg-webhook-url" class="text-input" placeholder="https://discord.com/api/webhooks/...">
-                <small class="form-help">Paste your Discord channel webhook to send Rich Embed cards.</small>
+                <small class="form-help">Primary channel for all trade cards, analog forecasts, and routine updates.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-active-signals-webhook-url">Actionable Trades Webhook (Optional VIP Feed):</label>
+                <input type="url" id="cfg-active-signals-webhook-url" class="text-input" placeholder="https://discord.com/api/webhooks/...">
+                <small class="form-help">Dedicated channel strictly for active LONG and SHORT entries (skips routine abstentions).</small>
               </div>
 
               <div class="form-group">
@@ -1155,7 +1405,8 @@
 
               <div class="btn-row">
                 <button type="submit" class="btn btn-primary">Save Discord Settings</button>
-                <button type="button" id="btn-test-webhook" class="btn btn-secondary">⚡ Test Connection</button>
+                <button type="button" id="btn-test-webhook" class="btn btn-secondary">⚡ Test Primary</button>
+                <button type="button" id="btn-test-active-webhook" class="btn btn-outline" title="Test Active Signals VIP Webhook">⚡ Test Actionable</button>
               </div>
               <div id="webhook-test-result" class="test-feedback"></div>
             </form>
@@ -2057,8 +2308,8 @@ for analog in data.get('analogs', [])[:3]:
   </div>
 
   <!-- Scripts -->
-  <script src="/static/js/charts.js?v=45"></script>
-  <script src="/static/js/drawings.js?v=45"></script>
-  <script src="/static/js/app.js?v=45"></script>
+  <script src="/static/js/charts.js?v=49"></script>
+  <script src="/static/js/drawings.js?v=49"></script>
+  <script src="/static/js/app.js?v=49"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sqlite3
 import uuid
 from contextlib import contextmanager
@@ -324,8 +325,23 @@ class TradeJournal:
         tp_price = float(signal.get("take_profit") or 0)
         sl_price = float(signal.get("stop_loss") or 0)
         signal_date = str(signal.get("date") or "")[:10]
-        raw_exit = str(signal.get("exit_date") or "").strip()
-        exit_date_target = raw_exit[:10] if (len(raw_exit) >= 10 and raw_exit[0].isdigit() and "-" in raw_exit[:10]) else None
+        # Resolve target scheduled horizon date (e.g. 21 days from entry)
+        exit_date_target = None
+        card_text = signal.get("card_text") or ""
+        m_target = re.search(r"Exit by\s+(\d{4}-\d{2}-\d{2})", card_text)
+        if m_target:
+            exit_date_target = m_target.group(1)
+        if not exit_date_target:
+            raw_exit = str(signal.get("exit_date") or "").strip()
+            if len(raw_exit) >= 10 and raw_exit[0].isdigit() and "-" in raw_exit[:10]:
+                exit_date_target = raw_exit[:10]
+
+        # Guard: If target exit date was mistakenly recorded as <= signal_date, default to 21 days forward
+        if exit_date_target and signal_date and exit_date_target <= signal_date:
+            try:
+                exit_date_target = (pd.to_datetime(signal_date) + pd.Timedelta(days=21)).strftime("%Y-%m-%d")
+            except Exception:
+                pass
 
         if not asset_id or entry_price <= 0 or not signal_date:
             return signal
@@ -429,6 +445,7 @@ class TradeJournal:
                     signal["pnl_pct"] = round(unrealized_pct, 2)
                     signal["dollar_pnl"] = round(10000.0 * (unrealized_pct / 100.0), 2)
                     signal["status"] = f"ACTIVE ({'+' if unrealized_pct >= 0 else ''}{unrealized_pct:.2f}%)"
+                    signal["exit_date"] = exit_date_target
                     return signal
 
             # Realized exit

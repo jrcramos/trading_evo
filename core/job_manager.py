@@ -129,7 +129,30 @@ class JobManager:
         self._active_job: Optional[Job] = None
         self._recent_jobs: List[Job] = []
         self._worker_thread: Optional[threading.Thread] = None
+        self._subscribers: List[Callable[[Dict[str, Any]], None]] = []
         self._load_state()
+
+    def add_subscriber(self, callback: Callable[[Dict[str, Any]], None]) -> None:
+        """Registers a listener for live job events (WebSockets, notifications)."""
+        with self._lock:
+            if callback not in self._subscribers:
+                self._subscribers.append(callback)
+
+    def remove_subscriber(self, callback: Callable[[Dict[str, Any]], None]) -> None:
+        """Unregisters a listener."""
+        with self._lock:
+            if callback in self._subscribers:
+                self._subscribers.remove(callback)
+
+    def _notify_subscribers(self, event_type: str, data: Dict[str, Any]) -> None:
+        """Dispatches event to all subscribers safely."""
+        with self._lock:
+            callbacks = list(self._subscribers)
+        for cb in callbacks:
+            try:
+                cb({"event": event_type, **data})
+            except Exception as e:
+                logger.debug(f"Subscriber callback notice: {e}")
 
     def _load_state(self) -> None:
         if not STATE_FILE.exists():
@@ -248,6 +271,7 @@ class JobManager:
             )
             self._active_job = new_job
             self._save_state()
+            self._notify_subscribers("job_started", {"job": new_job.to_dict()})
 
         # Start worker thread
         self._worker_thread = threading.Thread(
@@ -286,6 +310,7 @@ class JobManager:
                     logger.warning(f"Error terminating process PID {target_job.child_pid}: {e}")
 
             self._save_state()
+            self._notify_subscribers("job_cancelled", {"job": target_job.to_dict()})
             return True
 
     def register_child_pid(self, job_id: str, pid: Optional[int]) -> None:
@@ -321,6 +346,8 @@ class JobManager:
             if log_msg:
                 job.add_log(log_msg)
             self._save_state()
+            job_dict = job.to_dict()
+        self._notify_subscribers("job_progress", {"job": job_dict, "log": log_msg})
 
     def _run_job_worker(self, job: Job) -> None:
         from core.data_engine import load_assets_registry
@@ -425,6 +452,7 @@ class JobManager:
                 job.current_step = f"Completed Scenario {job.scenario} across {total_assets} assets."
                 job.completed_at = datetime.now(timezone.utc).isoformat()
                 job.add_log(f"Job {job.id} finished successfully with {len(job.results)} results.")
+                self._notify_subscribers("job_completed", {"job": job.to_dict()})
 
         except Exception as e:
             job.status = "FAILED"
@@ -432,6 +460,7 @@ class JobManager:
             job.completed_at = datetime.now(timezone.utc).isoformat()
             job.add_log(f"Job failed with critical error: {e}")
             logger.error(f"Job {job.id} fatal error: {e}", exc_info=True)
+            self._notify_subscribers("job_failed", {"job": job.to_dict()})
 
         finally:
             with self._lock:

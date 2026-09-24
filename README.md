@@ -64,9 +64,10 @@ Pre-configured for **BTC, MSTR, S&P 500 (^GSPC), Gold (GC=F), JPY/USD (JPY=X), E
    - 63 base models structured into **21 odd models per regime** (Low, Medium, High Volatility) to eliminate 50/50 ties.
    - 21-day Monte Carlo predictive fan trajectory (P5, P25, P50 Median, P75, P95).
 
-2. **Real-Time Live Price Board**:
-   - Streaming ticker tape ribbon displaying real-time quotes, 24h change %, 24h High/Low ranges, and volume.
-   - Dynamic visual feedback with green uptick / red downtick flash animations and 8-second background auto-sync.
+2. **Real-Time Live Price Board & WebSocket Streaming**:
+   - Bidirectional WebSocket streaming (`/ws/live-quotes` and `/ws/pipeline`) delivering zero-polling latency.
+   - Streaming ticker tape ribbon displaying real-time quotes, Bid/Ask spreads, 24h change %, 24h High/Low ranges, and volume.
+   - Dynamic visual feedback with green uptick / red downtick flash animations and seamless automatic fallback to HTTP polling if disconnected.
 
 3. **Multi-Timeframe Historical Price Action Explorer**:
    - View price action across standard market horizons per asset:

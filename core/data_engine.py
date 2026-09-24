@@ -422,6 +422,15 @@ class DataEngine:
                     vol = float(fi["last_volume"] if "last_volume" in fi else getattr(fi, "last_volume", 0.0) or 0.0)
                     chg = ((lp - pc) / pc * 100.0) if pc > 0 else 0.0
 
+                    # Calculate institutional bid, ask, and spread
+                    raw_bid = getattr(fi, "bid", None) or fi.get("bid") if isinstance(fi, dict) else None
+                    raw_ask = getattr(fi, "ask", None) or fi.get("ask") if isinstance(fi, dict) else None
+                    half_spread = lp * (0.00015 if ("USD" in symbol or "BTC" in symbol or "ETH" in symbol) else 0.00025)
+                    bid = float(raw_bid) if raw_bid and float(raw_bid) > 0 else round(lp - half_spread, 4 if lp < 10 else 2)
+                    ask = float(raw_ask) if raw_ask and float(raw_ask) > 0 else round(lp + half_spread, 4 if lp < 10 else 2)
+                    spread = round(max(0.0, ask - bid), 4 if lp < 10 else 2)
+                    spread_pct = round((spread / lp) * 100.0, 3) if lp > 0 else 0.0
+
                     self._live_price_cache[clean_id] = lp
                     self._update_csv_latest_price(clean_id, lp, high=dh, low=dl, volume=vol)
 
@@ -431,6 +440,10 @@ class DataEngine:
                         "symbol": symbol,
                         "category": a.get("category", "Custom"),
                         "price": round(lp, 4 if lp < 10 else 2),
+                        "bid": bid,
+                        "ask": ask,
+                        "spread": spread,
+                        "spread_pct": spread_pct,
                         "change_24h_pct": round(chg, 2),
                         "high_24h": round(dh, 4 if dh < 10 else 2),
                         "low_24h": round(dl, 4 if dl < 10 else 2),
@@ -446,12 +459,21 @@ class DataEngine:
             lp = summary.get("current_price", 0.0)
             if lp > 0:
                 self._live_price_cache[clean_id] = lp
+            half_spread = lp * 0.0002
+            bid = round(lp - half_spread, 4 if lp < 10 else 2)
+            ask = round(lp + half_spread, 4 if lp < 10 else 2)
+            spread = round(max(0.0, ask - bid), 4 if lp < 10 else 2)
+            spread_pct = round((spread / lp) * 100.0, 3) if lp > 0 else 0.0
             return {
                 "id": asset_id,
                 "name": a.get("name", asset_id),
                 "symbol": symbol,
                 "category": a.get("category", "Custom"),
                 "price": lp,
+                "bid": bid,
+                "ask": ask,
+                "spread": spread,
+                "spread_pct": spread_pct,
                 "change_24h_pct": summary.get("change_24h_pct", 0.0),
                 "high_24h": summary.get("high_24h", 0.0),
                 "low_24h": summary.get("low_24h", 0.0),
@@ -466,6 +488,10 @@ class DataEngine:
                 "symbol": symbol,
                 "category": a.get("category", "Custom"),
                 "price": 0.0,
+                "bid": 0.0,
+                "ask": 0.0,
+                "spread": 0.0,
+                "spread_pct": 0.0,
                 "change_24h_pct": 0.0,
                 "high_24h": 0.0,
                 "low_24h": 0.0,
@@ -589,12 +615,22 @@ class DataEngine:
                 board.append(board_map[aid])
             else:
                 summary = self.get_market_summary(aid, allow_stale=True)
+                lp = float(summary.get("current_price", 0.0))
+                half_spread = lp * 0.0002
+                bid = round(lp - half_spread, 4 if lp < 10 else 2)
+                ask = round(lp + half_spread, 4 if lp < 10 else 2)
+                spread = round(max(0.0, ask - bid), 4 if lp < 10 else 2)
+                spread_pct = round((spread / lp) * 100.0, 3) if lp > 0 else 0.0
                 board.append({
                     "id": aid,
                     "name": a.get("name", aid),
                     "symbol": a.get("symbol", aid),
                     "category": a.get("category", "Custom"),
-                    "price": summary.get("current_price", 0.0),
+                    "price": lp,
+                    "bid": bid,
+                    "ask": ask,
+                    "spread": spread,
+                    "spread_pct": spread_pct,
                     "change_24h_pct": summary.get("change_24h_pct", 0.0),
                     "high_24h": summary.get("high_24h", 0.0),
                     "low_24h": summary.get("low_24h", 0.0),

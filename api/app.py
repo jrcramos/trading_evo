@@ -6,17 +6,21 @@ backtesting, Discord dispatch, trade journaling, and serving the Web UI.
 
 from __future__ import annotations
 
+import asyncio
 import io
 import logging
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+
+from api.websockets import websocket_manager
 
 from core.analog_engine import AnalogEngine
 try:
@@ -62,6 +66,13 @@ pipeline = OmniKNNPipeline()
 if pipeline.scheduler:
     pipeline.scheduler.start()
 analog_engine = AnalogEngine()
+
+
+@app.on_event("startup")
+async def on_startup():
+    websocket_manager.initialize(pipeline)
+    logger.info("OmniKNN WebSocket Manager initialized on server startup.")
+
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
@@ -333,6 +344,56 @@ def get_live_prices() -> Dict[str, Any]:
     except Exception as e:
         logger.error(f"Failed to fetch live ticker board: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# --- Real-Time WebSocket Streaming Endpoints ---
+
+@app.websocket("/ws/live-quotes")
+async def websocket_live_quotes(websocket: WebSocket):
+    """
+    Low-latency real-time streaming market quote ticker board.
+    Streams price ticks, bid/ask spreads, 24h ranges, and timestamps with zero polling delay.
+    """
+    await websocket_manager.connect_quotes(websocket)
+    try:
+        while True:
+            data = await websocket.receive_json()
+            action = data.get("action")
+            if action == "ping":
+                await websocket.send_json({"type": "pong", "time": datetime.now(timezone.utc).isoformat()})
+            elif action == "refresh_quotes":
+                board = await asyncio.to_thread(pipeline.data_engine.get_live_ticker_board, force_refresh=True)
+                await websocket.send_json({
+                    "type": "quotes",
+                    "board": board,
+                    "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+                    "count": len(board),
+                })
+    except WebSocketDisconnect:
+        websocket_manager.disconnect_quotes(websocket)
+    except Exception as e:
+        logger.debug(f"Quote WebSocket connection closed: {e}")
+        websocket_manager.disconnect_quotes(websocket)
+
+
+@app.websocket("/ws/pipeline")
+async def websocket_pipeline(websocket: WebSocket):
+    """
+    Real-time streaming pipeline execution progress, step updates, and log lines.
+    Pushes updates instantly without requiring client HTTP polling.
+    """
+    await websocket_manager.connect_pipeline(websocket)
+    try:
+        while True:
+            data = await websocket.receive_json()
+            action = data.get("action")
+            if action == "ping":
+                await websocket.send_json({"type": "pong"})
+    except WebSocketDisconnect:
+        websocket_manager.disconnect_pipeline(websocket)
+    except Exception as e:
+        logger.debug(f"Pipeline WebSocket connection closed: {e}")
+        websocket_manager.disconnect_pipeline(websocket)
 
 
 

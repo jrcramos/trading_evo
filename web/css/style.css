@@ -1973,6 +1973,32 @@ body {
   color: var(--text-dim);
 }
 
+.ticker-spread-badge {
+  font-size: 9px;
+  font-weight: 600;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.18);
+  padding: 1px 4px;
+  border-radius: 3px;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.ticker-spread-badge:hover {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.ws-live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #00e676;
+  font-weight: 700;
+  text-shadow: 0 0 6px rgba(0, 230, 118, 0.4);
+}
+
 /* Flash Animations */
 .flash-up {
   background-color: rgba(0, 230, 118, 0.3) !important;

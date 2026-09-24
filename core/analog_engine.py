@@ -792,15 +792,20 @@ class AnalogEngine:
         Exports the complete signal history from the trade journal in a flat,
         ML-consumable format with consistent column naming.
         """
-        journal_path = Path(__file__).resolve().parent.parent / "journal" / "trade_journal.json"
-        if not journal_path.exists():
-            return []
-
         try:
-            with open(journal_path, "r", encoding="utf-8") as f:
-                raw = json.load(f)
+            from core.journal import TradeJournal
+            raw = TradeJournal().get_records(limit=limit)
         except Exception:
-            return []
+            raw = []
+
+        if not raw:
+            journal_path = Path(__file__).resolve().parent.parent / "journal" / "trade_journal.json"
+            if journal_path.exists():
+                try:
+                    with open(journal_path, "r", encoding="utf-8") as f:
+                        raw = json.load(f)
+                except Exception:
+                    raw = []
 
         if not isinstance(raw, list):
             return []

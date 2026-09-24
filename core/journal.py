@@ -1,82 +1,301 @@
 """
 Trade Journal & Historical Signal Audit Log
-Persists every generated trade signal in JSON and CSV/text format
+Persists every generated trade signal in SQLite database and human-readable text format
 for ongoing performance verification, compliance, and member tracking.
+Prevents OOM and file corruption by using indexed SQLite instead of full JSON rewrites.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import sqlite3
+import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Generator, List, Optional
 
 logger = logging.getLogger(__name__)
 
 JOURNAL_DIR = Path(__file__).resolve().parent.parent / "journal"
 JOURNAL_DIR.mkdir(parents=True, exist_ok=True)
+JOURNAL_DB = JOURNAL_DIR / "trade_journal.db"
 JOURNAL_FILE = JOURNAL_DIR / "trade_journal.json"
 JOURNAL_TXT = JOURNAL_DIR / "trade_journal.txt"
 
 
-class TradeJournal:
-    """Manages appending and retrieving historical trade cards."""
+def _safe_float(val: Any) -> Optional[float]:
+    if val is None:
+        return None
+    try:
+        return float(val)
+    except (ValueError, TypeError):
+        return None
 
-    def __init__(self, journal_path: Optional[Path] = None):
-        self.journal_path = journal_path or JOURNAL_FILE
-        self.txt_path = JOURNAL_TXT
+
+def _safe_int(val: Any) -> Optional[int]:
+    if val is None:
+        return None
+    try:
+        return int(val)
+    except (ValueError, TypeError):
+        return None
+
+
+class TradeJournal:
+    """Manages appending and retrieving historical trade cards using SQLite."""
+
+    def __init__(
+        self,
+        journal_path: Optional[Path] = None,
+        db_path: Optional[Path] = None,
+        txt_path: Optional[Path] = None,
+        legacy_json_path: Optional[Path] = None,
+    ):
+        if db_path:
+            self.db_path = Path(db_path)
+            self.legacy_json_path = Path(legacy_json_path) if legacy_json_path else None
+        elif journal_path:
+            p = Path(journal_path)
+            if p.suffix == ".json":
+                self.db_path = p.with_suffix(".db")
+                self.legacy_json_path = p
+            else:
+                self.db_path = p
+                self.legacy_json_path = Path(legacy_json_path) if legacy_json_path else None
+        else:
+            self.db_path = JOURNAL_DB
+            self.legacy_json_path = legacy_json_path or JOURNAL_FILE
+
+        self.journal_path = self.db_path  # Backward compatibility alias
+        self.txt_path = Path(txt_path) if txt_path else JOURNAL_TXT
+        self._init_db()
+
+    @contextmanager
+    def _get_connection(self) -> Generator[sqlite3.Connection, None, None]:
+        """Yields a configured SQLite connection and guarantees closure on exit."""
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(self.db_path), timeout=15.0)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("PRAGMA journal_mode = WAL;")
+            conn.execute("PRAGMA synchronous = NORMAL;")
+            conn.execute("PRAGMA busy_timeout = 5000;")
+            yield conn
+        finally:
+            conn.close()
+
+    def _init_db(self) -> None:
+        """Initializes database schema and auto-migrates legacy JSON records if necessary."""
+        try:
+            with self._get_connection() as conn:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS signals (
+                        id TEXT PRIMARY KEY,
+                        logged_at TEXT,
+                        asset_id TEXT,
+                        asset_name TEXT,
+                        date TEXT,
+                        exit_date TEXT,
+                        direction TEXT,
+                        confidence REAL,
+                        regime INTEGER,
+                        regime_name TEXT,
+                        entry_price REAL,
+                        take_profit REAL,
+                        stop_loss REAL,
+                        risk_reward REAL,
+                        status TEXT,
+                        outcome TEXT,
+                        exit_price REAL,
+                        pnl_pct REAL,
+                        dollar_pnl REAL,
+                        card_text TEXT,
+                        extra_json TEXT
+                    );
+                    """
+                )
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_signals_date ON signals(date DESC);")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_signals_asset ON signals(asset_id);")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_signals_direction ON signals(direction);")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_signals_outcome ON signals(outcome);")
+                conn.commit()
+
+                # Check if table is empty and legacy JSON exists to auto-migrate
+                cursor = conn.execute("SELECT COUNT(*) FROM signals;")
+                count = cursor.fetchone()[0]
+                if count == 0 and self.legacy_json_path and self.legacy_json_path.exists():
+                    self._migrate_from_json(conn, self.legacy_json_path)
+        except Exception as e:
+            logger.error(f"Failed to initialize trade journal SQLite database: {e}")
+
+    def _migrate_from_json(self, conn: sqlite3.Connection, json_path: Path) -> int:
+        """Auto-migrates records from a legacy JSON journal file into SQLite."""
+        try:
+            with open(json_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, list) or not data:
+                return 0
+
+            # Insert in chronological order (legacy JSON had newest first at index 0)
+            rows = []
+            known_keys = {
+                "id", "logged_at", "asset_id", "asset_name", "date", "exit_date",
+                "direction", "confidence", "regime", "regime_name", "entry_price",
+                "take_profit", "stop_loss", "risk_reward", "status", "outcome",
+                "exit_price", "pnl_pct", "dollar_pnl", "card_text"
+            }
+            for item in reversed(data):
+                if not isinstance(item, dict):
+                    continue
+                rec_id = item.get("id") or f"{item.get('asset_id')}_{item.get('date')}_{uuid.uuid4().hex[:8]}"
+                logged_at = item.get("logged_at") or datetime.now(timezone.utc).isoformat()
+                extra_keys = {k: v for k, v in item.items() if k not in known_keys}
+                extra_json = json.dumps(extra_keys) if extra_keys else None
+
+                rows.append((
+                    rec_id,
+                    logged_at,
+                    item.get("asset_id"),
+                    item.get("asset_name"),
+                    item.get("date"),
+                    item.get("exit_date"),
+                    item.get("direction"),
+                    _safe_float(item.get("confidence")),
+                    _safe_int(item.get("regime")),
+                    item.get("regime_name"),
+                    _safe_float(item.get("entry_price")),
+                    _safe_float(item.get("take_profit")),
+                    _safe_float(item.get("stop_loss")),
+                    _safe_float(item.get("risk_reward")),
+                    item.get("status"),
+                    item.get("outcome"),
+                    _safe_float(item.get("exit_price")),
+                    _safe_float(item.get("pnl_pct")),
+                    _safe_float(item.get("dollar_pnl")),
+                    item.get("card_text"),
+                    extra_json,
+                ))
+
+            if rows:
+                conn.executemany(
+                    """
+                    INSERT OR REPLACE INTO signals (
+                        id, logged_at, asset_id, asset_name, date, exit_date,
+                        direction, confidence, regime, regime_name, entry_price,
+                        take_profit, stop_loss, risk_reward, status, outcome,
+                        exit_price, pnl_pct, dollar_pnl, card_text, extra_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                    """,
+                    rows
+                )
+                conn.commit()
+                logger.info(f"Successfully migrated {len(rows)} records from {json_path.name} to {self.db_path.name}.")
+                return len(rows)
+        except Exception as e:
+            logger.warning(f"Could not migrate legacy JSON journal from {json_path}: {e}")
+        return 0
 
     def log_signal(self, signal_data: Dict[str, Any]) -> None:
-        """Appends signal record to trade journal."""
-        records = self.get_records(limit=None)
+        """Appends signal record to trade journal in SQLite and human-readable TXT."""
+        now_utc = datetime.now(timezone.utc)
+        now_ts = now_utc.timestamp()
+        asset_id = signal_data.get("asset_id")
+        date_str = signal_data.get("date")
+        rec_id = signal_data.get("id") or f"{asset_id}_{date_str}_{now_ts:.6f}_{uuid.uuid4().hex[:6]}"
+        logged_at = signal_data.get("logged_at") or now_utc.isoformat()
 
         entry = {
-            "id": f"{signal_data.get('asset_id')}_{signal_data.get('date')}_{int(datetime.now().timestamp())}",
-            "logged_at": datetime.now(timezone.utc).isoformat(),
-            "asset_id": signal_data.get("asset_id"),
+            "id": rec_id,
+            "logged_at": logged_at,
+            "asset_id": asset_id,
             "asset_name": signal_data.get("asset_name"),
-            "date": signal_data.get("date"),
+            "date": date_str,
             "exit_date": signal_data.get("exit_date"),
             "direction": signal_data.get("direction"),
-            "confidence": signal_data.get("confidence"),
-            "regime": signal_data.get("regime"),
+            "confidence": _safe_float(signal_data.get("confidence")),
+            "regime": _safe_int(signal_data.get("regime")),
             "regime_name": signal_data.get("regime_name"),
-            "entry_price": signal_data.get("entry_price"),
-            "take_profit": signal_data.get("take_profit"),
-            "stop_loss": signal_data.get("stop_loss"),
-            "risk_reward": signal_data.get("risk_reward"),
+            "entry_price": _safe_float(signal_data.get("entry_price")),
+            "take_profit": _safe_float(signal_data.get("take_profit")),
+            "stop_loss": _safe_float(signal_data.get("stop_loss")),
+            "risk_reward": _safe_float(signal_data.get("risk_reward")),
             "status": signal_data.get("status"),
+            "outcome": signal_data.get("outcome"),
+            "exit_price": _safe_float(signal_data.get("exit_price")),
+            "pnl_pct": _safe_float(signal_data.get("pnl_pct")),
+            "dollar_pnl": _safe_float(signal_data.get("dollar_pnl")),
             "card_text": signal_data.get("card_text"),
         }
 
-        records.insert(0, entry)  # Prepend latest
+        extra_keys = {k: v for k, v in signal_data.items() if k not in entry}
+        extra_json = json.dumps(extra_keys) if extra_keys else None
 
-        # Save to JSON
+        # O(1) single-record SQLite insert
         try:
-            with open(self.journal_path, "w", encoding="utf-8") as f:
-                json.dump(records, f, indent=2)
+            with self._get_connection() as conn:
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO signals (
+                        id, logged_at, asset_id, asset_name, date, exit_date,
+                        direction, confidence, regime, regime_name, entry_price,
+                        take_profit, stop_loss, risk_reward, status, outcome,
+                        exit_price, pnl_pct, dollar_pnl, card_text, extra_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                    """,
+                    (
+                        entry["id"], entry["logged_at"], entry["asset_id"], entry["asset_name"],
+                        entry["date"], entry["exit_date"], entry["direction"], entry["confidence"],
+                        entry["regime"], entry["regime_name"], entry["entry_price"],
+                        entry["take_profit"], entry["stop_loss"], entry["risk_reward"],
+                        entry["status"], entry["outcome"], entry["exit_price"],
+                        entry["pnl_pct"], entry["dollar_pnl"], entry["card_text"],
+                        extra_json
+                    )
+                )
+                conn.commit()
         except Exception as e:
-            logger.error(f"Failed to write journal JSON: {e}")
+            logger.error(f"Failed to insert signal into SQLite journal: {e}")
 
         # Append to human-readable TXT
-        try:
-            with open(self.txt_path, "a", encoding="utf-8") as f:
-                f.write(f"\n\n[LOGGED {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}]\n")
-                f.write(signal_data.get("card_text", "") + "\n")
-        except Exception as e:
-            logger.error(f"Failed to append journal TXT: {e}")
+        if self.txt_path:
+            try:
+                self.txt_path.parent.mkdir(parents=True, exist_ok=True)
+                with open(self.txt_path, "a", encoding="utf-8") as f:
+                    f.write(f"\n\n[LOGGED {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}]\n")
+                    f.write(str(signal_data.get("card_text", "")) + "\n")
+            except Exception as e:
+                logger.error(f"Failed to append journal TXT: {e}")
 
     def get_records(self, limit: Optional[int] = 100) -> List[Dict[str, Any]]:
-        """Retrieves historical journal records."""
-        if not self.journal_path.exists():
+        """Retrieves historical journal records from SQLite, newest first."""
+        if not self.db_path.exists():
             return []
         try:
-            with open(self.journal_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if not isinstance(data, list):
-                return []
-            return data[:limit] if limit is not None else data
+            with self._get_connection() as conn:
+                if limit is not None and limit > 0:
+                    cursor = conn.execute("SELECT * FROM signals ORDER BY rowid DESC LIMIT ?;", (limit,))
+                else:
+                    cursor = conn.execute("SELECT * FROM signals ORDER BY rowid DESC;")
+                rows = cursor.fetchall()
+
+            records = []
+            for row in rows:
+                rec = dict(row)
+                extra = rec.pop("extra_json", None)
+                if extra:
+                    try:
+                        extra_dict = json.loads(extra)
+                        if isinstance(extra_dict, dict):
+                            for k, v in extra_dict.items():
+                                if k not in rec:
+                                    rec[k] = v
+                    except Exception:
+                        pass
+                records.append(rec)
+            return records
         except Exception as e:
             logger.error(f"Failed to load journal records: {e}")
             return []
@@ -162,7 +381,7 @@ class TradeJournal:
                         exit_price = tp_price
                         exit_date = row_date
                         break
-                    elif sl_price > 0 and curr_h >= sl_price:
+                    elif sl_price > 0 and curr_l <= sl_price:
                         outcome = "LOSS"
                         exit_price = sl_price
                         exit_date = row_date
@@ -215,11 +434,11 @@ class TradeJournal:
 
     def reconcile_and_persist_trades(self, live_prices: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
         """
-        Scans all journal entries in trade_journal.json.
+        Scans all journal entries in SQLite.
         For active signals, evaluates historical bars and live prices.
         If a trade reached its 21-day horizon or hit TP/SL, updates its
         outcome (WIN/LOSS), exit_price, exit_date, pnl_pct, dollar_pnl, and status,
-        and saves trade_journal.json back to disk.
+        and saves updates back to SQLite.
         """
         records = self.get_records(limit=None)
         if not records:
@@ -227,7 +446,7 @@ class TradeJournal:
 
         reconciled = 0
         still_active = 0
-        modified = False
+        updates_to_persist = []
 
         for r in records:
             # Skip if already closed and settled
@@ -236,24 +455,38 @@ class TradeJournal:
 
             evaluated = self._evaluate_live_signal(dict(r), live_prices=live_prices)
             if evaluated.get("outcome") in ("WIN", "LOSS") and evaluated.get("status") != "ACTIVE_TRADE":
-                r.update({
-                    "outcome": evaluated["outcome"],
-                    "exit_price": evaluated.get("exit_price"),
-                    "exit_date": evaluated.get("exit_date"),
-                    "pnl_pct": evaluated.get("pnl_pct"),
-                    "dollar_pnl": evaluated.get("dollar_pnl"),
-                    "status": f"CLOSED_{evaluated['outcome']} ({'+' if evaluated.get('pnl_pct', 0) >= 0 else ''}{evaluated.get('pnl_pct', 0):.2f}%)",
-                })
+                status_str = f"CLOSED_{evaluated['outcome']} ({'+' if evaluated.get('pnl_pct', 0) >= 0 else ''}{evaluated.get('pnl_pct', 0):.2f}%)"
+                updates_to_persist.append((
+                    evaluated["outcome"],
+                    evaluated.get("exit_price"),
+                    evaluated.get("exit_date"),
+                    evaluated.get("pnl_pct"),
+                    evaluated.get("dollar_pnl"),
+                    status_str,
+                    r["id"]
+                ))
                 reconciled += 1
-                modified = True
             elif evaluated.get("outcome") == "ACTIVE":
                 still_active += 1
 
-        if modified:
+        if updates_to_persist:
             try:
-                with open(self.journal_path, "w", encoding="utf-8") as f:
-                    json.dump(records, f, indent=2)
-                logger.info(f"Reconciled and persisted {reconciled} completed trade(s) to {self.journal_path.name}.")
+                with self._get_connection() as conn:
+                    conn.executemany(
+                        """
+                        UPDATE signals SET
+                            outcome = ?,
+                            exit_price = ?,
+                            exit_date = ?,
+                            pnl_pct = ?,
+                            dollar_pnl = ?,
+                            status = ?
+                        WHERE id = ?;
+                        """,
+                        updates_to_persist
+                    )
+                    conn.commit()
+                logger.info(f"Reconciled and persisted {reconciled} completed trade(s) to {self.db_path.name}.")
             except Exception as e:
                 logger.error(f"Failed to persist reconciled trades: {e}")
 
@@ -289,7 +522,7 @@ class TradeJournal:
         all_records: List[Dict[str, Any]] = []
         seen_ids = set()
 
-        # 1. Load live audit records from trade_journal.json
+        # 1. Load live audit records from SQLite
         live_records = self.get_records(limit=None)
         for r in live_records:
             eval_r = dict(r)
@@ -410,4 +643,3 @@ class TradeJournal:
             "total_available": len(all_records),
             "summary": summary,
         }
-

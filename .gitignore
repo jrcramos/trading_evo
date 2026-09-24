@@ -42,6 +42,10 @@ ENV/
 .env.local
 .env.*.local
 
+# App settings & job state (contain API keys, webhook URLs, and runtime state)
+config/app_settings.json
+config/jobs_state.json
+
 # IDEs & System files
 .vscode/
 .idea/

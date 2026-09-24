@@ -12,10 +12,10 @@ if str(root_dir) not in sys.path:
     sys.path.insert(0, str(root_dir))
 
 from fastapi.testclient import TestClient
-from api.app import app
+from api.app import app, pipeline
 from core.data_engine import DataEngine
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-API-Key": pipeline.get_api_key()})
 
 
 def test_invalid_asset_history():

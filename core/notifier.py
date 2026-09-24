@@ -284,10 +284,18 @@ class SignalNotifier:
                 )
 
             if resp.status_code in [200, 204]:
-                result = {"success": True, "status_code": resp.status_code}
-                # Crosspost non-ABSTAIN signals to the active signals channel
+                result = {"success": True, "status_code": resp.status_code, "crosspost_sent": False}
+                # Strictly crosspost ONLY genuine active trades (LONG or SHORT) to the active signals channel
                 active_url = self.active_signals_webhook_url
-                if active_url and "ABSTAIN" not in raw_dir:
+                is_abstain = (
+                    "ABSTAIN" in raw_dir
+                    or raw_dir in ("0", "NO_TRADE", "NONE", "NEUTRAL", "")
+                    or "NO_TRADE" in str(signal_data.get("status", "")).upper()
+                    or "ABSTAIN" in str(signal_data.get("actionable_recommendation", "")).upper()
+                    or "ABSTAIN" in str(signal_data.get("status_badge", "")).upper()
+                    or "SKIP" in str(signal_data.get("actionable_recommendation", "")).upper()
+                )
+                if active_url and not is_abstain and raw_dir in ("LONG", "SHORT"):
                     try:
                         if files:
                             # Re-open image bytes for the second post
@@ -298,28 +306,34 @@ class SignalNotifier:
                                         "files[0]": (f"{asset_id}_forecast.png", f.read(), "image/png")
                                     }
                             if active_files:
-                                requests.post(
+                                cp_resp = requests.post(
                                     active_url,
                                     data={"payload_json": json.dumps(payload)},
                                     files=active_files,
                                     timeout=20,
                                 )
                             else:
-                                requests.post(
+                                cp_resp = requests.post(
                                     active_url,
                                     json=payload,
                                     headers={"Content-Type": "application/json"},
                                     timeout=10,
                                 )
                         else:
-                            requests.post(
+                            cp_resp = requests.post(
                                 active_url,
                                 json=payload,
                                 headers={"Content-Type": "application/json"},
                                 timeout=10,
                             )
-                        logger.info(f"Active signal crossposted to active-signals channel for {asset_id}")
+                        if cp_resp.status_code in [200, 204]:
+                            result["crosspost_sent"] = True
+                            logger.info(f"Active signal crossposted to active-signals channel for {asset_id}")
+                        else:
+                            result["crosspost_error"] = f"HTTP {cp_resp.status_code}: {cp_resp.text}"
+                            logger.warning(f"Active signal crosspost rejected for {asset_id}: HTTP {cp_resp.status_code}")
                     except Exception as e_active:
+                        result["crosspost_error"] = str(e_active)
                         logger.warning(f"Failed to crosspost active signal for {asset_id}: {e_active}")
                 return result
             else:

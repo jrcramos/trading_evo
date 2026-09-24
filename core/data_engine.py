@@ -9,9 +9,14 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+import re
+import threading
 
 import numpy as np
 import pandas as pd
@@ -24,6 +29,29 @@ CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 MATLAB_DATA_DIR = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 MATLAB_DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+# Regex for validating asset IDs to prevent path traversal
+_VALID_ASSET_ID_RE = re.compile(r'^[A-Za-z0-9_=^\-\.]{1,30}$')
+
+# Per-file write locks to prevent CSV corruption from concurrent threads
+_csv_write_locks: Dict[str, threading.Lock] = {}
+_csv_locks_guard = threading.Lock()
+
+
+def _get_csv_lock(path: str) -> threading.Lock:
+    """Returns a per-file threading lock for safe concurrent CSV writes."""
+    with _csv_locks_guard:
+        if path not in _csv_write_locks:
+            _csv_write_locks[path] = threading.Lock()
+        return _csv_write_locks[path]
+
+
+def validate_asset_id(asset_id: str) -> str:
+    """Validates and sanitizes an asset ID to prevent path traversal or injection."""
+    clean = asset_id.strip().upper()
+    if not _VALID_ASSET_ID_RE.match(clean):
+        raise ValueError(f"Invalid asset ID: '{asset_id}'. Must be 1-30 alphanumeric/underscore characters.")
+    return clean
 
 
 def load_assets_registry() -> List[Dict[str, Any]]:
@@ -67,6 +95,7 @@ class DataEngine:
         self.cache_dir = cache_dir or CACHE_DIR
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._ticker_board_cache: Dict[str, Any] = {"timestamp": 0.0, "data": []}
+        self._live_price_cache: Dict[str, float] = {}
 
     def get_cache_path(self, asset_id: str) -> Path:
         return self.cache_dir / f"{asset_id.upper()}_1d.csv"
@@ -129,25 +158,37 @@ class DataEngine:
 
         return df
 
-    def _fetch_yfinance(self, symbol: str) -> Optional[pd.DataFrame]:
-        try:
-            ticker = yf.Ticker(symbol)
-            # Fetch maximum available history with daily interval
-            df = ticker.history(period="max", interval="1d", auto_adjust=False)
-            if df.empty:
-                # Try download approach
-                df = yf.download(symbol, period="max", interval="1d", progress=False, auto_adjust=False)
-            if df.empty:
-                return None
+    def _fetch_yfinance(self, symbol: str, max_retries: int = 3) -> Optional[pd.DataFrame]:
+        """Fetches data from Yahoo Finance with exponential backoff retry logic."""
+        for attempt in range(1, max_retries + 1):
+            try:
+                ticker = yf.Ticker(symbol)
+                # Fetch maximum available history with daily interval
+                df = ticker.history(period="max", interval="1d", auto_adjust=False)
+                if df.empty:
+                    # Try download approach
+                    df = yf.download(symbol, period="max", interval="1d", progress=False, auto_adjust=False)
+                if df.empty:
+                    if attempt < max_retries:
+                        wait = 2 ** attempt
+                        logger.info(f"yfinance returned empty for {symbol} (attempt {attempt}/{max_retries}), retrying in {wait}s...")
+                        time.sleep(wait)
+                        continue
+                    return None
 
-            # Handle multi-index columns if returned
-            if isinstance(df.columns, pd.MultiIndex):
-                df.columns = [c[0] for c in df.columns]
+                # Handle multi-index columns if returned
+                if isinstance(df.columns, pd.MultiIndex):
+                    df.columns = [c[0] for c in df.columns]
 
-            return df
-        except Exception as e:
-            logger.error(f"Error fetching {symbol} via yfinance: {e}")
-            return None
+                return df
+            except Exception as e:
+                if attempt < max_retries:
+                    wait = 2 ** attempt
+                    logger.warning(f"yfinance error for {symbol} (attempt {attempt}/{max_retries}): {e}. Retrying in {wait}s...")
+                    time.sleep(wait)
+                else:
+                    logger.error(f"yfinance failed for {symbol} after {max_retries} attempts: {e}")
+        return None
 
     def _sanitize_dataframe(self, df: pd.DataFrame) -> pd.DataFrame:
         """Sanitizes columns, removes duplicates, handles zero volumes, and forward fills."""
@@ -356,28 +397,202 @@ class DataEngine:
             "volume": [round(float(x), 2) for x in df["Volume"]],
         }
 
-    def get_live_ticker_board(self) -> List[Dict[str, Any]]:
+    def _fetch_single_live_quote(self, a: Dict[str, Any], now_utc: str) -> Dict[str, Any]:
+        """Fetches real-time market quote using yfinance fast_info, with fallback to local summary."""
+        asset_id = a["id"]
+        clean_id = asset_id.strip().upper()
+        symbol = a.get("symbol", asset_id)
+        fallback = a.get("fallback_symbol")
+
+        for sym in [symbol, fallback]:
+            if not sym:
+                continue
+            try:
+                t = yf.Ticker(sym)
+                fi = t.fast_info
+                lp = fi["last_price"] if "last_price" in fi else getattr(fi, "last_price", None)
+                if lp is not None and float(lp) > 0:
+                    lp = float(lp)
+                    pc_raw = fi["previous_close"] if "previous_close" in fi else getattr(fi, "previous_close", None)
+                    if pc_raw is None:
+                        pc_raw = fi["regular_market_previous_close"] if "regular_market_previous_close" in fi else getattr(fi, "regular_market_previous_close", lp)
+                    pc = float(pc_raw or lp)
+                    dh = float(fi["day_high"] if "day_high" in fi else getattr(fi, "day_high", lp) or lp)
+                    dl = float(fi["day_low"] if "day_low" in fi else getattr(fi, "day_low", lp) or lp)
+                    vol = float(fi["last_volume"] if "last_volume" in fi else getattr(fi, "last_volume", 0.0) or 0.0)
+                    chg = ((lp - pc) / pc * 100.0) if pc > 0 else 0.0
+
+                    self._live_price_cache[clean_id] = lp
+                    self._update_csv_latest_price(clean_id, lp, high=dh, low=dl, volume=vol)
+
+                    return {
+                        "id": asset_id,
+                        "name": a.get("name", asset_id),
+                        "symbol": symbol,
+                        "category": a.get("category", "Custom"),
+                        "price": round(lp, 4 if lp < 10 else 2),
+                        "change_24h_pct": round(chg, 2),
+                        "high_24h": round(dh, 4 if dh < 10 else 2),
+                        "low_24h": round(dl, 4 if dl < 10 else 2),
+                        "volume_24h": round(vol, 2),
+                        "updated_at": now_utc,
+                    }
+            except Exception as e:
+                logger.debug(f"Fast quote fetch notice for {sym}: {e}")
+
+        # Fallback to local summary
+        try:
+            summary = self.get_market_summary(asset_id, allow_stale=True)
+            lp = summary.get("current_price", 0.0)
+            if lp > 0:
+                self._live_price_cache[clean_id] = lp
+            return {
+                "id": asset_id,
+                "name": a.get("name", asset_id),
+                "symbol": symbol,
+                "category": a.get("category", "Custom"),
+                "price": lp,
+                "change_24h_pct": summary.get("change_24h_pct", 0.0),
+                "high_24h": summary.get("high_24h", 0.0),
+                "low_24h": summary.get("low_24h", 0.0),
+                "volume_24h": summary.get("volume_24h", 0.0),
+                "updated_at": now_utc,
+            }
+        except Exception as e:
+            logger.warning(f"Failed to get fallback ticker board item for {asset_id}: {e}")
+            return {
+                "id": asset_id,
+                "name": a.get("name", asset_id),
+                "symbol": symbol,
+                "category": a.get("category", "Custom"),
+                "price": 0.0,
+                "change_24h_pct": 0.0,
+                "high_24h": 0.0,
+                "low_24h": 0.0,
+                "volume_24h": 0.0,
+                "updated_at": now_utc,
+            }
+
+    def _update_csv_latest_price(
+        self, asset_id: str, live_price: float, high: float = 0.0, low: float = 0.0, volume: float = 0.0
+    ) -> None:
+        """Updates the latest bar in the asset CSV or appends today's bar so calculations have the latest price."""
+        if live_price <= 0:
+            return
+        clean_id = asset_id.strip().upper()
+        target_files = [
+            self.cache_dir / f"{clean_id}_1d.csv",
+            MATLAB_DATA_DIR / f"{clean_id}_1d.csv",
+        ]
+        if clean_id == "BTC":
+            target_files.append(MATLAB_DATA_DIR / "BTCUSDT_1d.csv")
+
+        today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+        for c_path in target_files:
+            if not c_path.exists():
+                continue
+            lock = _get_csv_lock(str(c_path))
+            with lock:
+                try:
+                    df = pd.read_csv(c_path, index_col=0)
+                    if df.empty or "Close" not in df.columns:
+                        continue
+                    last_idx = str(df.index[-1])[:10]
+                    hi_val = max(float(df["High"].iloc[-1]), live_price, high) if "High" in df.columns else live_price
+                    lo_val = min(float(df["Low"].iloc[-1]), live_price, low if low > 0 else live_price) if "Low" in df.columns else live_price
+                    vol_val = max(float(df["Volume"].iloc[-1]), volume) if "Volume" in df.columns else volume
+
+                    if last_idx == today_utc:
+                        df.iloc[-1, df.columns.get_loc("Close")] = live_price
+                        if "High" in df.columns:
+                            df.iloc[-1, df.columns.get_loc("High")] = hi_val
+                        if "Low" in df.columns:
+                            df.iloc[-1, df.columns.get_loc("Low")] = lo_val
+                        if "Volume" in df.columns and volume > 0:
+                            df.iloc[-1, df.columns.get_loc("Volume")] = vol_val
+                    elif last_idx < today_utc:
+                        new_idx = f"{today_utc} 00:00:00+00:00"
+                        new_row = {
+                            "Open": live_price,
+                            "High": hi_val,
+                            "Low": lo_val,
+                            "Close": live_price,
+                            "Volume": vol_val,
+                        }
+                        new_df = pd.DataFrame([new_row], index=[new_idx])
+                        df = pd.concat([df, new_df])
+
+                    # Write to temp file first, then atomically replace
+                    tmp_path = c_path.with_suffix(".tmp")
+                    df.to_csv(tmp_path)
+                    tmp_path.replace(c_path)
+                except Exception as e:
+                    logger.debug(f"Failed to update CSV with latest price for {clean_id} at {c_path}: {e}")
+
+    def get_live_price(self, asset_id: str) -> Optional[float]:
+        """Returns the latest real-time market price for an asset."""
+        clean_id = asset_id.strip().upper()
+        if clean_id in self._live_price_cache and self._live_price_cache[clean_id] > 0:
+            return self._live_price_cache[clean_id]
+        for item in self._ticker_board_cache.get("data", []):
+            if str(item.get("id", "")).upper() == clean_id:
+                p = float(item.get("price", 0.0))
+                if p > 0:
+                    self._live_price_cache[clean_id] = p
+                    return p
+        asset_info = get_asset_by_id(clean_id)
+        if asset_info:
+            try:
+                t = yf.Ticker(asset_info.get("symbol", clean_id))
+                fi = t.fast_info
+                lp = fi["last_price"] if "last_price" in fi else getattr(fi, "last_price", None)
+                if lp and float(lp) > 0:
+                    val = float(lp)
+                    self._live_price_cache[clean_id] = val
+                    return val
+            except Exception:
+                pass
+        return None
+
+    def get_live_ticker_board(self, force_refresh: bool = False) -> List[Dict[str, Any]]:
         """
         Fast multi-asset live price board with real-time quotes, 24h change %,
-        24h range (High/Low), and last tick timestamp. Cached for 5s for fast polling.
+        24h range (High/Low), and last tick timestamp. Cached for 10s for responsive polling.
         """
-        import time
         now_ts = time.time()
-        if now_ts - self._ticker_board_cache.get("timestamp", 0) < 5.0 and self._ticker_board_cache.get("data"):
+        if not force_refresh and (now_ts - self._ticker_board_cache.get("timestamp", 0) < 10.0) and self._ticker_board_cache.get("data"):
             return self._ticker_board_cache["data"]
 
         assets = load_assets_registry()
-        board: List[Dict[str, Any]] = []
         now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
+        board_map: Dict[str, Dict[str, Any]] = {}
+        with ThreadPoolExecutor(max_workers=min(len(assets), 10)) as executor:
+            future_to_asset = {
+                executor.submit(self._fetch_single_live_quote, a, now_utc): a
+                for a in assets
+            }
+            for future in future_to_asset:
+                try:
+                    res = future.result(timeout=4.0)
+                    if res and res.get("id"):
+                        board_map[res["id"]] = res
+                except Exception as e:
+                    a = future_to_asset[future]
+                    logger.debug(f"Live quote fetch error for {a.get('id')}: {e}")
+
+        board: List[Dict[str, Any]] = []
         for a in assets:
-            asset_id = a["id"]
-            try:
-                summary = self.get_market_summary(asset_id, allow_stale=True)
+            aid = a["id"]
+            if aid in board_map:
+                board.append(board_map[aid])
+            else:
+                summary = self.get_market_summary(aid, allow_stale=True)
                 board.append({
-                    "id": asset_id,
-                    "name": a.get("name", asset_id),
-                    "symbol": a.get("symbol", asset_id),
+                    "id": aid,
+                    "name": a.get("name", aid),
+                    "symbol": a.get("symbol", aid),
                     "category": a.get("category", "Custom"),
                     "price": summary.get("current_price", 0.0),
                     "change_24h_pct": summary.get("change_24h_pct", 0.0),
@@ -386,8 +601,6 @@ class DataEngine:
                     "volume_24h": summary.get("volume_24h", 0.0),
                     "updated_at": now_utc,
                 })
-            except Exception as e:
-                logger.warning(f"Failed to get ticker board item for {asset_id}: {e}")
 
         self._ticker_board_cache = {"timestamp": now_ts, "data": board}
         return board

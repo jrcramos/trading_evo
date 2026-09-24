@@ -452,13 +452,32 @@ class AnalogEngine:
         forecast_len: int = 21,
         n_top: int = 10,
         include_timesfm: Optional[bool] = None,
+        live_price: Optional[float] = None,
     ) -> Dict[str, Any]:
         """
         Computes analog matches for the most recent bar (today/latest available),
-        with full trajectory detail. Optionally augments with TimesFM 3.0 foundation model forecast.
+        with full trajectory detail. Uses real-time live market price if available.
+        Optionally augments with TimesFM 3.0 foundation model forecast.
         """
         clean_id = asset_id.strip().upper()
         prices, dates, df = self._load_price_data(clean_id)
+
+        # Incorporate real-time live price for latest bar if available
+        if live_price is None or live_price <= 0:
+            try:
+                from core.data_engine import DataEngine
+                live_price = DataEngine().get_live_price(clean_id)
+            except Exception:
+                pass
+
+        if live_price and live_price > 0:
+            today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            if len(dates) > 0 and str(dates[-1])[:10] == today_str:
+                prices[-1] = float(live_price)
+            elif len(dates) > 0 and str(dates[-1])[:10] < today_str:
+                prices = np.append(prices, float(live_price))
+                dates = np.append(dates, today_str)
+
         regimes = self._compute_regimes(prices)
         target_idx = len(prices) - 1
 
@@ -822,6 +841,7 @@ class AnalogEngine:
         n_top: int = 10,
         include_trajectories: bool = True,
         include_timesfm: Optional[bool] = None,
+        live_price: Optional[float] = None,
     ) -> Dict[str, Any]:
         """
         Returns the KNN analog prediction for a specific asset on a specific
@@ -830,7 +850,7 @@ class AnalogEngine:
         The prediction is walk-forward safe: only data available up to and
         including ``date_str`` is used, exactly as if the model had been run
         live on that date. If ``date_str`` is omitted, the latest available
-        trading day in the dataset is used.
+        trading day in the dataset is used (augmented with real-time live price).
 
         If the forecast horizon has already elapsed (i.e. the 21 days after
         ``date_str`` are in the dataset), the response includes ground truth
@@ -851,6 +871,8 @@ class AnalogEngine:
             Number of top analogs to return.
         include_trajectories : bool
             If True, each analog includes full day-by-day return trajectories.
+        live_price : float, optional
+            Optional live price override.
 
         Returns
         -------
@@ -858,6 +880,22 @@ class AnalogEngine:
         """
         clean_id = asset_id.strip().upper()
         prices, dates, df = self._load_price_data(clean_id)
+
+        if not date_str:
+            if live_price is None or live_price <= 0:
+                try:
+                    from core.data_engine import DataEngine
+                    live_price = DataEngine().get_live_price(clean_id)
+                except Exception:
+                    pass
+            if live_price and live_price > 0:
+                today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                if len(dates) > 0 and str(dates[-1])[:10] == today_str:
+                    prices[-1] = float(live_price)
+                elif len(dates) > 0 and str(dates[-1])[:10] < today_str:
+                    prices = np.append(prices, float(live_price))
+                    dates = np.append(dates, today_str)
+
         regimes = self._compute_regimes(prices)
         N = len(prices)
 

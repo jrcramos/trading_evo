@@ -486,12 +486,11 @@ if direction == 1 % Raw model says LONG
             rr_ratio = reward / risk;
         else
             rr_ratio = Inf;
-        end
-        
-    % Standard skip/abstain rules for bad risk/reward or mild bearish bias
+        end    % Standard skip/abstain rules for bad risk/reward or mild bearish bias
     elseif rr_ratio < 0.5 || average_path_p50 < -0.5
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
+        direction = 0; % Operational override to ABSTAIN
         if rr_ratio < 0.5 && average_path_p50 < -0.5
             actionable_reason = sprintf('CRITICAL: Violates Risk Management (Risk:Reward = 1:%.2f < 1:0.5) & Trajectory is heavily Bearish-Biased (average path return = %.2f%%). Price spends the vast majority of the 21 days in drawdown. Skip LONG trade.', rr_ratio, average_path_p50);
         elseif rr_ratio < 0.5
@@ -548,10 +547,11 @@ elseif direction == -1 % Raw model says SHORT
     elseif rr_ratio < 0.5 || average_path_p50 > 0.5
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
+        direction = 0; % Operational override to ABSTAIN
         if rr_ratio < 0.5 && average_path_p50 > 0.5
             actionable_reason = sprintf('CRITICAL: Violates Risk Management (Risk:Reward = 1:%.2f < 1:0.5) & Trajectory is heavily Bullish-Biased (average path return = %.2f%%). Price spends the vast majority of the 21 days in drawdown for SHORT. Skip SHORT trade.', rr_ratio, average_path_p50);
         elseif rr_ratio < 0.5
-            actionable_reason = sprintf('WARNING: Violates Risk Management (Risk:Reward = 1:%.2f < 1:0.5). Upside tail risk is highly disproportionate to the target reward. Skip SHORT trade.', rr_ratio);
+            actionable_reason = sprintf('WARNING: Violates Risk Management (Risk:Reward = 1:%.2f < 1:0.5). Downside tail risk is highly disproportionate to the target reward. Skip SHORT trade.', rr_ratio);
         else
             actionable_reason = sprintf('WARNING: Trajectory is Bullish-Biased (average path return = %.2f%%). Price is expected to spend the vast majority of the 21 days in drawdown for SHORT. Risk of early stop-out is extremely high. Skip SHORT trade.', average_path_p50);
         end
@@ -566,6 +566,11 @@ else % direction == 0 (Raw model says ABSTAIN / NEUTRAL)
         actionable_icon = '⊘';
         actionable_reason = 'Low model consensus / confidence below trading threshold.';
     end
+end
+
+% Universal Guard: Any ABSTAIN, SKIP, or NO_TRADE advice strictly zeroes out active direction
+if contains(upper(actionable_recommendation), 'ABSTAIN') || contains(upper(actionable_recommendation), 'SKIP') || contains(upper(actionable_recommendation), 'NO TRADE') || contains(upper(actionable_recommendation), 'NO_TRADE')
+    direction = 0;
 end
 
 % Trade quality assessment (Leverage-Aware status overrides)
@@ -1565,15 +1570,14 @@ signal.net_unleveraged_sl = net_unleveraged_sl;
 signal.net_leveraged_tp = net_leveraged_tp;
 signal.net_leveraged_sl = net_leveraged_sl;
 signal.funding_acc_pct = funding_acc_pct;
+if contains(upper(actionable_recommendation), 'ABSTAIN') || contains(upper(actionable_recommendation), 'SKIP') || contains(upper(actionable_recommendation), 'NO TRADE') || contains(upper(actionable_recommendation), 'NO_TRADE')
+    direction = 0;
+end
 signal.direction_final = direction;
 signal.actionable_recommendation = actionable_recommendation;
 signal.actionable_reason = actionable_reason;
 signal.status_str = status;
-if contains(actionable_recommendation, 'ABSTAIN')
-    signal.actionable_direction = 0;
-else
-    signal.actionable_direction = direction;
-end
+signal.actionable_direction = direction;
 
 if has_tfm
     signal.has_timesfm = true;

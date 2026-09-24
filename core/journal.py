@@ -10,7 +10,7 @@ import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -81,10 +81,10 @@ class TradeJournal:
             logger.error(f"Failed to load journal records: {e}")
             return []
 
-    def _evaluate_live_signal(self, signal: Dict[str, Any]) -> Dict[str, Any]:
+    def _evaluate_live_signal(self, signal: Dict[str, Any], live_prices: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
         """
         Evaluates an active or logged signal against actual historical price bars
-        if the exit date has passed or price touched TP/SL.
+        and real-time live prices if exit date has passed or price touched TP/SL.
         """
         import pandas as pd
         DATA_DIR = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"
@@ -179,6 +179,11 @@ class TradeJournal:
                         outcome = "WIN" if exit_price <= entry_price else "LOSS"
                 else:
                     curr_c = float(sub_df.iloc[-1]["Close"])
+                    if live_prices and asset_id in live_prices and live_prices[asset_id] > 0:
+                        curr_c = float(live_prices[asset_id])
+                    elif live_prices and asset_id == "BTC" and "BTCUSDT" in live_prices and live_prices["BTCUSDT"] > 0:
+                        curr_c = float(live_prices["BTCUSDT"])
+
                     if direction == "LONG":
                         unrealized_pct = ((curr_c - entry_price) / entry_price) * 100
                     else:
@@ -229,7 +234,7 @@ class TradeJournal:
             if r.get("outcome") in ("WIN", "LOSS", "ABSTAIN") and r.get("pnl_pct") is not None and str(r.get("status", "")).startswith(("WIN", "LOSS", "ABSTAIN", "CLOSED")):
                 continue
 
-            evaluated = self._evaluate_live_signal(dict(r))
+            evaluated = self._evaluate_live_signal(dict(r), live_prices=live_prices)
             if evaluated.get("outcome") in ("WIN", "LOSS") and evaluated.get("status") != "ACTIVE_TRADE":
                 r.update({
                     "outcome": evaluated["outcome"],
@@ -260,14 +265,23 @@ class TradeJournal:
         asset_id: Optional[str] = None,
         filter_type: Optional[str] = "all",
         direction: Optional[str] = None,
+        live_prices: Optional[Dict[str, float]] = None,
     ) -> Dict[str, Any]:
         """
         Retrieves all journal records enriched with authentic historical closed trade cards
         (showing exit price, realized return %, dollar PnL, and WIN/LOSS outcome).
         """
+        if live_prices is None:
+            try:
+                from core.data_engine import DataEngine
+                de = DataEngine()
+                live_prices = de._live_price_cache or {}
+            except Exception:
+                live_prices = {}
+
         # Automatically reconcile any completed trades before returning
         try:
-            self.reconcile_and_persist_trades()
+            self.reconcile_and_persist_trades(live_prices=live_prices)
         except Exception as e:
             logger.warning(f"Trade reconciliation skipped: {e}")
 
@@ -279,7 +293,7 @@ class TradeJournal:
         live_records = self.get_records(limit=None)
         for r in live_records:
             eval_r = dict(r)
-            eval_r = self._evaluate_live_signal(eval_r)
+            eval_r = self._evaluate_live_signal(eval_r, live_prices=live_prices)
             eval_r["is_historical"] = False
             eval_r["era"] = eval_r.get("era") or "LIVE FORWARD"
             rec_id = eval_r.get("id")

@@ -109,8 +109,28 @@ function success = send_discord_signal(asset_name, webhook_url)
                 s = loaded.signal;
                 success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url, img_file, json_file);
                 if success
-                    % Crosspost to active signals channel if not ABSTAIN
-                    if ~isempty(active_signals_url) && isfield(s, 'direction_final') && s.direction_final ~= 0
+                    % Strictly filter out ANY abstain signal before crossposting to active signals channel
+                    is_active_trade = false;
+                    if isfield(s, 'direction_final') && s.direction_final ~= 0
+                        is_active_trade = true;
+                    end
+                    if isfield(s, 'actionable_direction') && s.actionable_direction == 0
+                        is_active_trade = false;
+                    end
+                    if isfield(s, 'actionable_recommendation')
+                        rec_chk = upper(char(s.actionable_recommendation));
+                        if contains(rec_chk, 'ABSTAIN') || contains(rec_chk, 'SKIP') || contains(rec_chk, 'NO TRADE') || contains(rec_chk, 'NO_TRADE')
+                            is_active_trade = false;
+                        end
+                    end
+                    if isfield(s, 'card_text')
+                        c_chk = upper(char(s.card_text));
+                        if contains(c_chk, 'ACTIONABLE ADVICE:   ABSTAIN') || contains(c_chk, 'ACTIONABLE ADVICE: ABSTAIN')
+                            is_active_trade = false;
+                        end
+                    end
+
+                    if ~isempty(active_signals_url) && is_active_trade
                         try
                             active_ok = send_rich_embed(s, active_signals_url, bot_username, bot_avatar_url, img_file, json_file);
                             if active_ok
@@ -131,13 +151,29 @@ function success = send_discord_signal(asset_name, webhook_url)
     % 2. Fallback: Text Chunk Mode
     success = send_text_chunks(card_file, signal_file, webhook_url, bot_username, bot_avatar_url, img_file, json_file);
 
-    % Crosspost text fallback to active signals channel if not ABSTAIN
+    % Crosspost text fallback to active signals channel strictly if active trade (not ABSTAIN)
     if success && ~isempty(active_signals_url)
         try
             loaded_fb = load(signal_file, 'signal');
-            if isfield(loaded_fb, 'signal') && isfield(loaded_fb.signal, 'direction_final') && loaded_fb.signal.direction_final ~= 0
-                send_text_chunks(card_file, signal_file, active_signals_url, bot_username, bot_avatar_url, img_file, json_file);
-                fprintf('[Discord] Active signal (text) crossposted to active-signals channel for %s.\n', asset_name);
+            if isfield(loaded_fb, 'signal')
+                s_fb = loaded_fb.signal;
+                is_active_fb = false;
+                if isfield(s_fb, 'direction_final') && s_fb.direction_final ~= 0
+                    is_active_fb = true;
+                end
+                if isfield(s_fb, 'actionable_direction') && s_fb.actionable_direction == 0
+                    is_active_fb = false;
+                end
+                if isfield(s_fb, 'actionable_recommendation')
+                    rec_fb = upper(char(s_fb.actionable_recommendation));
+                    if contains(rec_fb, 'ABSTAIN') || contains(rec_fb, 'SKIP') || contains(rec_fb, 'NO TRADE') || contains(rec_fb, 'NO_TRADE')
+                        is_active_fb = false;
+                    end
+                end
+                if is_active_fb
+                    send_text_chunks(card_file, signal_file, active_signals_url, bot_username, bot_avatar_url, img_file, json_file);
+                    fprintf('[Discord] Active signal (text) crossposted to active-signals channel for %s.\n', asset_name);
+                end
             end
         catch
         end
@@ -241,12 +277,24 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
         end
     end
 
+    % Determine if advice is ABSTAIN
+    is_abstain_embed = contains(upper(advice_str), 'ABSTAIN') || contains(upper(advice_str), 'SKIP') || contains(upper(advice_str), 'NO TRADE') || contains(upper(advice_str), 'NO_TRADE');
+    if isfield(s, 'actionable_recommendation')
+        rec_emb = upper(char(s.actionable_recommendation));
+        if contains(rec_emb, 'ABSTAIN') || contains(rec_emb, 'SKIP') || contains(rec_emb, 'NO TRADE') || contains(rec_emb, 'NO_TRADE')
+            is_abstain_embed = true;
+        end
+    end
+    if isfield(s, 'actionable_direction') && s.actionable_direction == 0
+        is_abstain_embed = true;
+    end
+
     % Build Embed
     embed = struct();
-    if s.direction_final == 1
+    if ~is_abstain_embed && s.direction_final == 1
         embed.title = sprintf('🟢 %s LIVE SIGNAL — %s', asset_name, advice_str);
         embed.color = 65416; % hex2dec('00FF88') Vivid Green
-    elseif s.direction_final == -1
+    elseif ~is_abstain_embed && s.direction_final == -1
         embed.title = sprintf('🔴 %s LIVE SIGNAL — %s', asset_name, advice_str);
         embed.color = 16724838; % hex2dec('FF3366') Vivid Red
     else

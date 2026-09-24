@@ -3181,7 +3181,7 @@ async function loadPerformanceDashboard(forceReload = false) {
     const elExp = document.getElementById('perf-stat-expectancy');
     const elPayoff = document.getElementById('perf-stat-payoff');
 
-    const fmtMoney = (v) => `${v >= 0 ? '+' : ''}$${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const fmtMoney = (v) => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
     if (elRealized) {
       const val = kpis.total_realized_dollar ?? 0;
@@ -3259,7 +3259,7 @@ async function loadPerformanceDashboard(forceReload = false) {
           <td>${fmtP(p.entry_price)}</td>
           <td><strong style="color: var(--color-cyan);" class="perf-live-price">${fmtP(p.current_price)}</strong></td>
           <td class="perf-cell-pct"><strong class="perf-unrealized-pct ${unPnlCls}">${p.unrealized_pct >= 0 ? '+' : ''}${p.unrealized_pct.toFixed(2)}%</strong></td>
-          <td class="perf-cell-dollar"><strong class="perf-unrealized-dollar ${unDollarCls}">${p.unrealized_dollar >= 0 ? '+' : ''}$${Math.abs(p.unrealized_dollar).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+          <td class="perf-cell-dollar"><strong class="perf-unrealized-dollar ${unDollarCls}">${p.unrealized_dollar >= 0 ? '+' : '-'}$${Math.abs(p.unrealized_dollar).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
           <td>
             <div class="tpsl-progress-wrapper" title="SL: ${fmtP(p.stop_loss)} | Current: ${fmtP(p.current_price)} | TP: ${fmtP(p.take_profit)}">
               <div class="tpsl-labels">
@@ -3416,7 +3416,7 @@ function updatePerformanceLiveTicks(board) {
 
     const dollarCell = tr.querySelector('.perf-unrealized-dollar');
     if (dollarCell) {
-      dollarCell.textContent = `${p.unrealized_dollar >= 0 ? '+' : ''}$${Math.abs(p.unrealized_dollar).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      dollarCell.textContent = `${p.unrealized_dollar >= 0 ? '+' : '-'}$${Math.abs(p.unrealized_dollar).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       dollarCell.className = `perf-unrealized-dollar ${p.unrealized_dollar >= 0 ? 'text-emerald' : 'text-rose'}`;
     }
 
@@ -3431,14 +3431,24 @@ function updatePerformanceLiveTicks(board) {
 
     const gaugePctLabel = tr.querySelector('.tpsl-label-pct');
     if (gaugePctLabel) gaugePctLabel.textContent = `${p.gauge_pct.toFixed(0)}% to TP`;
+
+    const wrapper = tr.querySelector('.tpsl-progress-wrapper');
+    if (wrapper) wrapper.title = `SL: ${fmtP(p.stop_loss)} | Current: ${fmtP(p.current_price)} | TP: ${fmtP(p.take_profit)}`;
   });
 
-  // Update floating PnL stat card without re-rendering everything
+  // Update floating PnL stat card and active count % without re-rendering everything
   const elFloating = document.getElementById('perf-stat-floating-pnl');
   if (elFloating) {
-    const fmtMoney = (v) => `${v >= 0 ? '+' : ''}$${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const fmtMoney = (v) => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     elFloating.textContent = fmtMoney(totalFloatingDollar);
     elFloating.className = `stat-value ${totalFloatingDollar >= 0 ? 'text-cyan' : 'text-rose'}`;
+  }
+
+  const elActiveCount = document.getElementById('perf-stat-active-count');
+  if (elActiveCount && _perfDataCache) {
+    const initCap = (_perfDataCache.meta && _perfDataCache.meta.initial_capital) ? _perfDataCache.meta.initial_capital : 10000.0;
+    const floatPct = initCap > 0 ? ((totalFloatingDollar / initCap) * 100.0).toFixed(2) : '0.00';
+    elActiveCount.textContent = `${active.length} Active Positions (${floatPct}%)`;
   }
 }
 

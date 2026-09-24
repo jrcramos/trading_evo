@@ -1,35 +1,36 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-23
+  TRADE SIGNAL CARD — 2026-09-24
 ========================================================================
-  Raw Model Consensus: ABSTAIN ⊘
-  Confidence:          79.4% (VoteMagnitude = 0.794, Threshold = 0.800)
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 23.8% (EXPANDING)
-  Model Agreement:     18/21 active models agree (85.7%)
+  Raw Model Consensus: SHORT ▼
+  Confidence:          96.1% (VoteMagnitude = 0.961, Threshold = 0.800)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 21.3% (EXPANDING)
+  Model Agreement:     19/21 active models agree (90.5%)
 
-  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       Low model consensus / confidence below trading threshold.
+  ACTIONABLE ADVICE:   ABSTAIN / SHORT BLOCKED 🛡️
+  Advice Reason:       CONTRARIAN SHORT FILTER: OmniKNN signals SHORT (-6.6%), but Neural Network projects upward momentum (+0.22%). Trade filtered to prevent short squeeze trap.
 
-  Entry Price:     $4,355.50  (current close)
+  Entry Price:     $4,316.20  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): -4.35% asset (-17.42% leveraged) over 21 days
-    • OmniKNN Consensus:         -6.17%
-    • Neural Network Forecast:   -0.12% (DOWN)
-  Forecast Range:  $3,914 (P5) -> $4,582 (P95)
+  Expected Move (Blended 70/30): -4.56% asset (-18.23% leveraged) over 21 days
+    • OmniKNN Consensus:         -6.60%
+    • Neural Network Forecast:   +0.22% (UP)
+  Forecast Range:  $3,882 (P5) -> $4,432 (P95)
 
 ========================================================================
   NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: -0.12% (DOWN)
-  Forward Realized Volatility:    23.8% annualized (Trend: EXPANDING)
-  Consensus Agreement:            AGREE_BEARISH
-  70/30 Blended Return:           -4.35%
-  Conviction Multiplier:          1.15x
+  Neural Network 21-Day Forecast: +0.22% (UP)
+  Forward Realized Volatility:    21.3% annualized (Trend: EXPANDING)
+  Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
+  70/30 Blended Return:           -4.56%
+  Conviction Multiplier:          0.50x
+  Contrarian Trap Guard:          ACTIVE (SHORT scalp blocked)
 ========================================================================
 
-  STATUS:          NO TRADE — Model abstains (low confidence)
-  HORIZON:         Exit by 2026-10-14 if neither TP nor SL is hit
+  STATUS:          NO TRADE — Contrarian Short Trap Guarded (OmniKNN -6.6% vs Neural Network +0.22%)
+  HORIZON:         Exit by 2026-10-15 if neither TP nor SL is hit
 ========================================================================

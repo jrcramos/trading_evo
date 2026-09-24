@@ -216,3 +216,32 @@ def test_notifier_abstain_does_not_crosspost():
         assert mock_post.call_count == 1
         called_url = mock_post.call_args_list[0].args[0] if mock_post.call_args_list[0].args else mock_post.call_args_list[0].kwargs.get("url")
         assert called_url == "https://discord.com/api/webhooks/dummy/general"
+
+
+def test_notifier_contrarian_short_blocked_does_not_crosspost():
+    """Signals with actionable_recommendation ABSTAIN or status NO_TRADE should NEVER crosspost."""
+    notifier = SignalNotifier(
+        webhook_url="https://discord.com/api/webhooks/dummy/general",
+        active_signals_webhook_url="https://discord.com/api/webhooks/dummy/active",
+    )
+    signal_data = {
+        "direction": "SHORT",
+        "asset_id": "GOLD",
+        "actionable_recommendation": "ABSTAIN / SHORT BLOCKED",
+        "status": "NO_TRADE",
+        "status_badge": "ABSTAIN",
+    }
+
+    with patch("requests.post") as mock_post:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 204
+        mock_post.return_value = mock_resp
+
+        res = notifier.send_discord_signal(signal_data)
+        assert res["success"] is True
+
+        # Only one call to general, NEVER crosspost to active channel
+        assert mock_post.call_count == 1
+        called_url = mock_post.call_args_list[0].args[0] if mock_post.call_args_list[0].args else mock_post.call_args_list[0].kwargs.get("url")
+        assert called_url == "https://discord.com/api/webhooks/dummy/general"
+

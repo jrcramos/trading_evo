@@ -1,64 +1,35 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-23
+  TRADE SIGNAL CARD — 2026-09-24
 ========================================================================
-  Raw Model Consensus: SHORT ▼
+  Raw Model Consensus: ABSTAIN ⊘
   Confidence:          100.0% (VoteMagnitude = 1.000, Threshold = 0.200)
-  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 43.8% (COMPRESSING)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 43.4% (COMPRESSING)
   Model Agreement:     21/21 active models agree (100.0%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       WARNING: Violates Risk Management (Risk:Reward = 1:0.47 < 1:0.5). Upside tail risk is highly disproportionate to the target reward. Skip SHORT trade.
+  Advice Reason:       Low model consensus / confidence below trading threshold.
 
-  Entry Price:     $85,712.81  (current close)
-  Take-Profit:     $78,269.52  (-8.7% asset, +34.7% leveraged)
-  Stop-Loss:       $101,467.63  (+18.4% asset, -73.5% leveraged)
-  Risk:Reward:     1 : 0.47
+  Entry Price:     $84,577.52  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
 
-  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
-  Accumulated Funding:  +0.63% asset (+2.52% leveraged at 4x)
-  Net Take-Profit PnL:  +37.3% leveraged (Funding Discounted)
-  Net Stop-Loss PnL:    -71.0% leveraged (Funding Discounted)
-
-  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
-  - Quarter Kelly (25%): Margin: $242.21     | Notional: $968.83     | Size: 0.0113 BTC
-  - Half Kelly (50%):    Margin: $484.42     | Notional: $1,937.67   | Size: 0.0226 BTC
-  - Full Kelly (100%):   Margin: $968.83     | Notional: $3,875.33   | Size: 0.0452 BTC
-
-  Liquidation:     $106,607.97  (+24.4% from entry, at 4x leverage with 0.5% MMR)
-
-  Expected Move (Blended 70/30): -6.22% asset (-24.87% leveraged) over 21 days
-    • OmniKNN Consensus:         -7.76%
-    • Neural Network Forecast:   -2.62% (DOWN)
-  Forecast Range:  $73,318 (P5) -> $95,068 (P95)
-
-========================================================================
-  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
-========================================================================
-  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
-  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
-     2x                +17.4%        -36.8%           $127,929.57      +49.3%      +30.9%  ✅ SAFE
-     3x                +26.1%        -55.1%           $113,715.17      +32.7%      +14.3%  ⚠️ HIGH DRAWDOWN (55% loss)
-     4x                +34.7%        -73.5%           $106,607.97      +24.4%       +6.0%  ⚠️ HIGH DRAWDOWN (74% loss) (Active)
-     5x                +43.4%        -91.9%           $102,343.65      +19.4%       +1.0%  ⚠️ TIGHT CUSHION (<2% SL to Liq)
-     6x                +52.1%       -110.3%            $99,500.77      +16.1%       -2.3%  💀 LIQ HAZARD (Liquidates before SL!)
-     7x                +60.8%       -128.7%            $97,470.15      +13.7%       -4.7%  💀 LIQ HAZARD (Liquidates before SL!)
-========================================================================
-  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
-     Trade Stop-Loss:       $101,467.63  (-18.4% asset move)
-     Maximum Safe Leverage: 5x  (At >5x leverage, liquidation occurs BEFORE Stop-Loss!)
-     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
-========================================================================
+  Expected Move (Blended 70/30): -5.20% asset (-20.81% leveraged) over 21 days
+    • OmniKNN Consensus:         -6.65%
+    • Neural Network Forecast:   -1.83% (DOWN)
+  Forecast Range:  $72,351 (P5) -> $93,721 (P95)
 
 ========================================================================
   NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: -2.62% (DOWN)
-  Forward Realized Volatility:    43.8% annualized (Trend: COMPRESSING)
+  Neural Network 21-Day Forecast: -1.83% (DOWN)
+  Forward Realized Volatility:    43.4% annualized (Trend: COMPRESSING)
   Consensus Agreement:            AGREE_BEARISH
-  70/30 Blended Return:           -6.22%
+  70/30 Blended Return:           -5.20%
   Conviction Multiplier:          1.15x
 ========================================================================
 
-  STATUS:          NO TRADE — WARNING: Violates Risk Management (Risk:Reward = 1:0.47 < 1:0.5). Upside tail risk is highly disproportionate to the target reward. Skip SHORT trade.
-  HORIZON:         Exit by 2026-10-14 if neither TP nor SL is hit
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-15 if neither TP nor SL is hit
 ========================================================================

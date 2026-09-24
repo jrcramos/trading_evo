@@ -98,8 +98,8 @@ class DailyAutoRunScheduler:
         current_time_str = now_utc.strftime("%H:%M")
         current_date_str = now_utc.strftime("%Y-%m-%d")
 
-        # If current minute matches target and haven't run today
-        if current_time_str == scheduled_time and self._last_run_date != current_date_str:
+        # If current time has passed the target and haven't run today
+        if current_time_str >= scheduled_time and self._last_run_date != current_date_str:
             logger.info(
                 f"⏰ Scheduled auto-run time reached ({scheduled_time} UTC). "
                 f"Triggering Scenario 1 (Multi-Asset Update + Discord Dispatch)..."

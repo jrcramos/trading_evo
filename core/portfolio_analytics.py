@@ -399,9 +399,15 @@ def _load_asset_price_map(csv_path: Path) -> Dict[str, float]:
         if cached and cached[0] == mtime:
             return cached[1]
 
-        price_map: Dict[str, float] = {}
         df = pd.read_csv(csv_path)
-        date_col = "Date" if "Date" in df.columns else "OpenTime"
+        price_map: Dict[str, float] = {}
+        date_col = None
+        for col in ["Date", "OpenTime", "Unnamed: 0", "index"]:
+            if col in df.columns:
+                date_col = col
+                break
+        if not date_col and len(df.columns) > 0:
+            date_col = df.columns[0]
         if date_col in df.columns and "Close" in df.columns:
             dates = df[date_col].astype(str).str[:10]
             closes = pd.to_numeric(df["Close"], errors="coerce")

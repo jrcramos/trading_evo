@@ -15,7 +15,7 @@ import threading
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 try:
     from dotenv import load_dotenv
@@ -440,7 +440,6 @@ class OmniKNNPipeline:
                 "active": bool(s.get("fo_active", False)),
                 "direction": s.get("fo_dir", "NORMAL"),
                 "description": "Dynamic Liquidity Sweep Active." if s.get("fo_active") else "Normal market structure (No liquidity fakeout detected).",
-                "rsi_14": 52.0,
                 "upper_bb": p95[0] if p95 else entry_pr * 1.05,
                 "lower_bb": p5[0] if p5 else entry_pr * 0.95,
             },
@@ -720,6 +719,12 @@ class OmniKNNPipeline:
         if not force_refresh and not force_rebuild_model and scenario == 1:
             cached_sig = self.load_matlab_signal(clean_id, df)
             if cached_sig:
+                # Mark signal as stale if it's not from today
+                sig_date = cached_sig.get("date", "")
+                today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                if sig_date and sig_date != today_str:
+                    cached_sig["stale"] = True
+                    cached_sig["stale_note"] = f"Signal from {sig_date} (cached). Run pipeline to refresh."
                 if dispatch_discord:
                     res = self.notifier.send_discord_signal(cached_sig)
                     cached_sig["discord_dispatched"] = res.get("success", False)

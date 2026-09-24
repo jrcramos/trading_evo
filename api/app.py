@@ -628,10 +628,8 @@ def get_performance_dashboard(
         from core.portfolio_analytics import get_full_performance_dashboard_data
 
         capital = initial_capital or float(pipeline.settings.get("capital", 10000.0))
-        all_records_data = pipeline.journal.get_enriched_records(limit=None)
-        records = all_records_data.get("records", [])
 
-        # Fetch current live market quotes
+        # Fetch current live market quotes first so mark-to-market uses fresh ticks
         live_prices: Dict[str, float] = {}
         try:
             board = pipeline.data_engine.get_live_ticker_board()
@@ -642,6 +640,9 @@ def get_performance_dashboard(
                     live_prices[aid] = p
         except Exception as e_board:
             logger.warning(f"Could not fetch live ticker board for performance MtM: {e_board}")
+
+        all_records_data = pipeline.journal.get_enriched_records(limit=None, live_prices=live_prices)
+        records = all_records_data.get("records", [])
 
         return get_full_performance_dashboard_data(
             journal_records=records,

@@ -324,6 +324,8 @@ class TradeJournal:
         tp_price = float(signal.get("take_profit") or 0)
         sl_price = float(signal.get("stop_loss") or 0)
         signal_date = str(signal.get("date") or "")[:10]
+        raw_exit = str(signal.get("exit_date") or "").strip()
+        exit_date_target = raw_exit[:10] if (len(raw_exit) >= 10 and raw_exit[0].isdigit() and "-" in raw_exit[:10]) else None
 
         if not asset_id or entry_price <= 0 or not signal_date:
             return signal
@@ -381,14 +383,29 @@ class TradeJournal:
                         exit_price = tp_price
                         exit_date = row_date
                         break
-                    elif sl_price > 0 and curr_l <= sl_price:
+                    elif sl_price > 0 and curr_h >= sl_price:
                         outcome = "LOSS"
                         exit_price = sl_price
                         exit_date = row_date
                         break
 
+                # If bar reached or passed scheduled exit date, close trade on expiration
+                if exit_date_target and row_date >= exit_date_target:
+                    last_c = float(row["Close"])
+                    exit_price = last_c
+                    exit_date = row_date
+                    if direction == "LONG":
+                        outcome = "WIN" if exit_price >= entry_price else "LOSS"
+                    else:
+                        outcome = "WIN" if exit_price <= entry_price else "LOSS"
+                    break
+
             if outcome is None:
-                if len(sub_df) >= 22:
+                has_reached_horizon = len(sub_df) >= 22
+                today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                is_past_exit_date = bool(exit_date_target and today_str > exit_date_target)
+
+                if has_reached_horizon or is_past_exit_date:
                     last_row = sub_df.iloc[-1]
                     exit_price = float(last_row["Close"])
                     exit_date = str(last_row["_DateStr"])

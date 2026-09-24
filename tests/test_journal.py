@@ -192,3 +192,39 @@ def test_journal_concurrent_writes():
         records = journal.get_records(limit=None)
         assert len(records) == 100, f"Expected 100 records from 5 workers x 20 writes, got {len(records)}"
 
+
+def test_journal_evaluate_tp_sl_and_expiry_logic():
+    journal = TradeJournal()
+
+    # 1. Short trade with SL above entry and TP below entry (should stay ACTIVE if price between TP and SL)
+    active_short = {
+        "asset_id": "BTC",
+        "date": "2026-09-22",
+        "exit_date": "2026-10-13",
+        "direction": "SHORT",
+        "entry_price": 85728.81,
+        "take_profit": 78338.64,
+        "stop_loss": 95506.27,
+        "status": "ACTIVE_TRADE"
+    }
+    eval_short = journal._evaluate_live_signal(dict(active_short), live_prices={"BTC": 83500.0})
+    assert eval_short["outcome"] == "ACTIVE"
+    assert "ACTIVE" in eval_short["status"]
+    assert eval_short["pnl_pct"] > 0  # In profit since BTC fell below entry
+
+    # 2. Trade that expired because exit_date has passed (e.g. historical date)
+    expired_trade = {
+        "asset_id": "BTC",
+        "date": "2026-01-01",
+        "exit_date": "2026-01-22",
+        "direction": "LONG",
+        "entry_price": 70000.0,
+        "take_profit": 999999.0,  # Unreachable TP
+        "stop_loss": 1.0,         # Unreachable SL
+        "status": "ACTIVE_TRADE"
+    }
+    eval_expired = journal._evaluate_live_signal(dict(expired_trade))
+    assert eval_expired["outcome"] in ("WIN", "LOSS")
+    assert eval_expired["exit_date"] == "2026-01-22"
+
+

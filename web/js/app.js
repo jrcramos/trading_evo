@@ -2912,7 +2912,7 @@ async function loadJournal() {
       const pnlCls = pnlPct != null ? (pnlPct >= 0 ? 'text-emerald' : 'text-rose') : '';
 
       const dollarPnl = r.dollar_pnl != null ? Number(r.dollar_pnl) : null;
-      const dollarStr = dollarPnl != null ? `${dollarPnl >= 0 ? '+' : ''}$${Math.abs(dollarPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '--';
+      const dollarStr = dollarPnl != null ? `${dollarPnl < 0 ? '-' : (dollarPnl > 0 ? '+' : '')}$${Math.abs(dollarPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '--';
       const dollarCls = dollarPnl != null ? (dollarPnl >= 0 ? 'text-emerald' : 'text-rose') : '';
 
       // Outcome badge

@@ -1,0 +1,34 @@
+"""
+OmniKNN API - Pydantic Request & Response Schemas
+Provides validated models for asset management, configuration updates, and webhooks.
+"""
+
+from typing import Optional
+from pydantic import BaseModel
+
+
+class AssetCreateRequest(BaseModel):
+    id: str
+    name: str
+    symbol: str
+    category: str = "Custom"
+    fallback_symbol: Optional[str] = None
+    default_leverage: float = 2.0
+    tick_decimals: int = 2
+
+
+class SettingsUpdateRequest(BaseModel):
+    capital: Optional[float] = None
+    default_leverage: Optional[float] = None
+    risk_per_trade_pct: Optional[float] = None
+    discord_webhook_url: Optional[str] = None
+    discord_active_signals_webhook_url: Optional[str] = None
+    discord_bot_name: Optional[str] = None
+    discord_avatar_url: Optional[str] = None
+    auto_run_enabled: Optional[bool] = None
+    auto_run_time: Optional[str] = None
+    api_key: Optional[str] = None
+
+
+class WebhookTestRequest(BaseModel):
+    webhook_url: str

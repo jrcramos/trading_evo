@@ -24,13 +24,21 @@ Pre-configured for **BTC, MSTR, S&P 500 (^GSPC), Gold (GC=F), JPY/USD (JPY=X), E
                                   │           OmniKNN™ Web Trading Terminal (Port 8000)         │
                                   │  • Market Matrix  • 21-Day Forecast  • Backtest  • Journal   │
                                   │  • Real-Time Live Price Board  • 1D/7D/30D/1Y History Explorer│
+                                  │  • ES6 Modular Client State, Security Interceptor & Sockets │
                                   └──────────────────────────────┬──────────────────────────────┘
                                                                  │
                                                                  ▼
                                   ┌─────────────────────────────────────────────────────────────┐
-                                  │                 FastAPI Service Layer (/api)                │
-                                  │  Endpoints: /api/assets, /api/live-prices, /api/history     │
-                                  │             /api/v1/predict (External API), /api/backtest   │
+                                  │           Modular FastAPI Service Layer (/api)              │
+                                  │  • api/app.py: Clean Lifespan Application Factory           │
+                                  │  • api/routers/market.py     → Asset Matrix & Live Quotes   │
+                                  │  • api/routers/pipeline.py   → Scenarios 1/2/3 & Jobs       │
+                                  │  • api/routers/journal.py    → SQLite Audit & MtM Analytics │
+                                  │  • api/routers/system.py     → Telemetry & Settings Sync    │
+                                  │  • api/routers/auth.py       → Security & Loopback Discovery│
+                                  │  • api/routers/predict.py    → External API v1 & TimesFM    │
+                                  │  • api/routers/analogs_export→ Walk-Forward ML Datasets     │
+                                  │  • api/routers/websockets.py → Real-Time Streaming Feeds    │
                                   └──────────────┬───────────────────────────────┬──────────────┘
                                                  │                               │
                                                  ▼                               ▼
@@ -54,6 +62,7 @@ Pre-configured for **BTC, MSTR, S&P 500 (^GSPC), Gold (GC=F), JPY/USD (JPY=X), E
                       │  6. run_pipeline.m           → Master Orchestrator (run_pipeline(ASSET))│
                       └─────────────────────────────────────────────────────────────────────────┘
 ```
+
 
 ---
 
@@ -297,20 +306,47 @@ knn_trading_bots/
 │
 ├── core/                           # Platform Service Layer & Web Bridge
 │   ├── data_engine.py              # Real-time quotes, 1D/7D/30D/1Y historical series & CSV sync
-│   ├── pipeline.py                 # FastAPI bridge to MATLAB batch execution
+│   ├── pipeline.py                 # Coordinator bridging FastAPI to native MATLAB execution
 │   ├── notifier.py                 # Discord Webhook integration
 │   ├── journal.py                  # SQLite persistent trade signal audit database
-│   └── README.md                   # Core architecture documentation
+│   ├── job_manager.py              # Background job execution & process management
+│   ├── portfolio_analytics.py      # Mark-to-market Sharpe, Sortino & equity curves
+│   └── analog_engine.py            # Walk-forward historical analog computation
 │
-├── api/                            # FastAPI REST Backend
-│   └── app.py                      # REST endpoints (/assets, /live-prices, /history, /backtest)
+├── api/                            # Modular FastAPI REST & Streaming Backend
+│   ├── app.py                      # Lightweight Application Factory & Middleware
+│   ├── context.py                  # Shared Execution Context & Engine Singletons
+│   ├── schemas.py                  # Pydantic Request & Response Schemas
+│   ├── websockets.py               # WebSocket Connection Pool Manager
+│   └── routers/                    # Domain-Specific API Routers
+│       ├── auth.py                 # Loopback discovery, verification & key rotation
+│       ├── system.py               # Health checks, scheduler telemetry & settings
+│       ├── market.py               # Assets matrix, live quotes & history explorers
+│       ├── pipeline.py             # Scenarios 1/2/3 triggers, jobs & backtests
+│       ├── journal.py              # SQLite audit journal & mark-to-market analytics
+│       ├── analogs_export.py       # Walk-forward analogs & ML dataset export
+│       ├── predict.py              # External Prediction API v1 & TimesFM
+│       └── websockets.py           # Real-time WebSocket streaming endpoints
 │
 ├── web/                            # Institutional Web Trading Terminal
 │   ├── index.html                  # Master Dashboard HTML (Live Ticker, Matrix, Forecast, Studio)
 │   ├── css/style.css               # Obsidian Glassmorphism theme
 │   └── js/
-│       ├── app.js                  # Master state, live polling & tab controller
-│       └── charts.js               # High-res Chart.js fan & historical price action renderer
+│       ├── app.js                  # Master application orchestrator
+│       ├── charts.js               # High-res Chart.js fan & historical price action renderer
+│       ├── drawings.js             # TradingView-style interactive chart drawing tools
+│       └── modules/                # Modular ES components
+│           ├── state.js            # HubState & institutional color themes
+│           ├── auth.js             # API key management & fetch interceptor
+│           ├── socket.js           # Bi-directional WebSocket stream client
+│           └── ui.js               # Toast notifications, live clocks & tabs
+│
+├── tests/                          # Automated Pytest Suite (77 Integration & Unit Tests)
+│   ├── test_routers_modular_structure.py # Modularity & router verification tests
+│   ├── test_api_endpoints.py       # REST API integration tests
+│   ├── test_matlab_pipeline.py     # Native MATLAB execution bridge tests
+│   ├── test_security_cors_and_auth.py # CORS & API key security tests
+│   └── ...
 │
 ├── config/                         # Configuration
 │   ├── assets.json                 # Monitored asset registry
@@ -319,7 +355,7 @@ knn_trading_bots/
 ├── docs/                           # Documentation
 │   └── openapi_description.md      # External Prediction API Specification & Integration Guide
 │
-├── run_hub.bat                     # 1-Click Windows Launcher
+├── run_hub.bat                     # 1-Click Native Windows Launcher
 ├── run_hub.py                      # CLI & Web Server Orchestrator
 └── README.md                       # Master Documentation
 ```

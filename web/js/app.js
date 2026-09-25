@@ -80,7 +80,7 @@ async function initAuth() {
   } else {
     // Attempt auto-discovery via loopback
     try {
-      const res = await _origFetch('/api/auth/token');
+      const res = await _origFetch('/api/auth/token', { signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined });
       if (res.ok) {
         const data = await res.json();
         if (data.api_key) {
@@ -103,7 +103,8 @@ async function initAuth() {
 async function bootstrapApp() {
   if (window._hubAppInitialized) return;
   window._hubAppInitialized = true;
-  await initAuth();
+
+  // 1. Immediately initialize DOM UI components (themes, tabs, clocks, controls) so UI renders instantly (0ms)
   initTheme();
   initLiveClock();
   initTabs();
@@ -113,10 +114,13 @@ async function bootstrapApp() {
   initLivePriceBoard();
   initJobTracker();
   initStudio();
+  initPerformanceControls();
+
+  // 2. Fetch data in parallel without blocking the UI rendering
+  initAuth();
   loadSettings();
   loadAssetsMatrix();
   loadJournal();
-  initPerformanceControls();
 }
 
 if (document.readyState === 'loading') {

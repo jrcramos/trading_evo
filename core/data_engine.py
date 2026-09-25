@@ -506,6 +506,13 @@ class DataEngine:
         if live_price <= 0:
             return
         clean_id = asset_id.strip().upper()
+        now_ts = time.time()
+        if not hasattr(self, "_last_csv_update"):
+            self._last_csv_update = {}
+        if now_ts - self._last_csv_update.get(clean_id, 0) < 60.0:
+            return
+        self._last_csv_update[clean_id] = now_ts
+
         target_files = [
             self.cache_dir / f"{clean_id}_1d.csv",
             MATLAB_DATA_DIR / f"{clean_id}_1d.csv",
@@ -587,7 +594,7 @@ class DataEngine:
         24h range (High/Low), and last tick timestamp. Cached for 10s for responsive polling.
         """
         now_ts = time.time()
-        if not force_refresh and (now_ts - self._ticker_board_cache.get("timestamp", 0) < 10.0) and self._ticker_board_cache.get("data"):
+        if not force_refresh and (now_ts - self._ticker_board_cache.get("timestamp", 0) < 15.0) and self._ticker_board_cache.get("data"):
             return self._ticker_board_cache["data"]
 
         assets = load_assets_registry()

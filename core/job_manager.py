@@ -125,7 +125,7 @@ class JobManager:
     """Coordinates background job runs, persistence, progress updates, and process lifetime."""
 
     def __init__(self):
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._active_job: Optional[Job] = None
         self._recent_jobs: List[Job] = []
         self._worker_thread: Optional[threading.Thread] = None
@@ -165,8 +165,8 @@ class JobManager:
             active_raw = data.get("active_job")
             if active_raw and isinstance(active_raw, dict):
                 loaded_job = Job.from_dict(active_raw)
-                # If a job was marked RUNNING when the server was killed/reloaded, mark it FAILED
-                if loaded_job.status == "RUNNING":
+                # If a job was marked RUNNING or PENDING when the server was killed/reloaded, mark it FAILED
+                if loaded_job.status in ("RUNNING", "PENDING"):
                     loaded_job.status = "FAILED"
                     loaded_job.error = "Server reloaded while job was in progress."
                     loaded_job.completed_at = datetime.now(timezone.utc).isoformat()
@@ -252,10 +252,17 @@ class JobManager:
         dispatch_discord: bool = False,
     ) -> Job:
         with self._lock:
-            if self._active_job and self._active_job.status == "RUNNING":
-                raise RuntimeError(
-                    f"Another job ({self._active_job.id}) is currently running for {self._active_job.target_asset} (Scenario {self._active_job.scenario})."
-                )
+            if self._active_job and self._active_job.status in ("RUNNING", "PENDING"):
+                if self._worker_thread and self._worker_thread.is_alive():
+                    raise RuntimeError(
+                        f"Another job ({self._active_job.id}) is currently running for {self._active_job.target_asset} (Scenario {self._active_job.scenario})."
+                    )
+                else:
+                    self._active_job.status = "FAILED"
+                    self._active_job.error = "Previous job worker thread terminated unexpectedly."
+                    self._active_job.completed_at = datetime.now(timezone.utc).isoformat()
+                    self._recent_jobs.insert(0, self._active_job)
+                    self._active_job = None
 
             now_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
             clean_target = asset_id.strip().upper()
@@ -271,7 +278,10 @@ class JobManager:
             )
             self._active_job = new_job
             self._save_state()
-            self._notify_subscribers("job_started", {"job": new_job.to_dict()})
+            job_dict = new_job.to_dict()
+
+        # Notify subscribers outside the lock to prevent deadlock
+        self._notify_subscribers("job_started", {"job": job_dict})
 
         # Start worker thread
         self._worker_thread = threading.Thread(
@@ -310,8 +320,11 @@ class JobManager:
                     logger.warning(f"Error terminating process PID {target_job.child_pid}: {e}")
 
             self._save_state()
-            self._notify_subscribers("job_cancelled", {"job": target_job.to_dict()})
-            return True
+            job_dict = target_job.to_dict()
+
+        # Notify subscribers outside the lock
+        self._notify_subscribers("job_cancelled", {"job": job_dict})
+        return True
 
     def register_child_pid(self, job_id: str, pid: Optional[int]) -> None:
         with self._lock:
@@ -353,12 +366,15 @@ class JobManager:
         from core.data_engine import load_assets_registry
         from core.pipeline import get_pipeline
 
-        pipeline = get_pipeline()
-        job.status = "RUNNING"
-        job.add_log(f"Job {job.id} started. Scenario: {job.scenario}, Target: {job.target_asset}")
-        self._save_state()
-
         try:
+            pipeline = get_pipeline()
+            with self._lock:
+                job.status = "RUNNING"
+                job.add_log(f"Job {job.id} started. Scenario: {job.scenario}, Target: {job.target_asset}")
+                self._save_state()
+                started_dict = job.to_dict()
+            self._notify_subscribers("job_progress", {"job": started_dict, "log": f"Started {job.id}"})
+
             # Determine target assets
             if job.target_asset == "ALL":
                 reg = load_assets_registry()

@@ -10,6 +10,7 @@ import asyncio
 import io
 import logging
 import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -31,7 +32,36 @@ from core.data_engine import get_asset_by_id, load_assets_registry, save_assets_
 from core.pipeline import OmniKNNPipeline
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 logger = logging.getLogger("OmniKNN-API")
+
+# Windows CPython asyncio fix: silence harmless WinError 10054 when browser tabs close or refresh
+if sys.platform.startswith("win"):
+    try:
+        from asyncio.proactor_events import _ProactorBasePipeTransport
+        _orig_call_connection_lost = _ProactorBasePipeTransport._call_connection_lost
+
+        def _safe_call_connection_lost(self, exc):
+            try:
+                _orig_call_connection_lost(self, exc)
+            except (ConnectionResetError, BrokenPipeError, OSError):
+                if hasattr(self, "_sock") and self._sock is not None:
+                    try:
+                        self._sock.close()
+                    except Exception:
+                        pass
+                    self._sock = None
+                if hasattr(self, "_server") and self._server is not None:
+                    try:
+                        self._server._detach()
+                    except Exception:
+                        pass
+                    self._server = None
+                self._called_connection_lost = True
+
+        _ProactorBasePipeTransport._call_connection_lost = _safe_call_connection_lost
+    except Exception:
+        pass
 
 app = FastAPI(
     title="OmniKNN Trading Prediction Hub",
@@ -70,6 +100,19 @@ analog_engine = AnalogEngine()
 
 @app.on_event("startup")
 async def on_startup():
+    try:
+        loop = asyncio.get_running_loop()
+        def _silence_winerror_10054(l, context):
+            exc = context.get("exception")
+            if isinstance(exc, (ConnectionResetError, BrokenPipeError)) or (
+                isinstance(exc, OSError) and getattr(exc, "winerror", None) in (10054, 10053, 10038)
+            ):
+                return
+            l.default_exception_handler(context)
+        loop.set_exception_handler(_silence_winerror_10054)
+    except Exception:
+        pass
+
     websocket_manager.initialize(pipeline)
     logger.info("OmniKNN WebSocket Manager initialized on server startup.")
 

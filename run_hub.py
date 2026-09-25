@@ -38,6 +38,34 @@ if sys.stderr and hasattr(sys.stderr, "reconfigure"):
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("OmniKNN-Launcher")
 
+# Windows CPython asyncio fix: silence harmless WinError 10054 when browser tabs close or refresh
+if sys.platform.startswith("win"):
+    try:
+        from asyncio.proactor_events import _ProactorBasePipeTransport
+        _orig_call_connection_lost = _ProactorBasePipeTransport._call_connection_lost
+
+        def _safe_call_connection_lost(self, exc):
+            try:
+                _orig_call_connection_lost(self, exc)
+            except (ConnectionResetError, BrokenPipeError, OSError):
+                if hasattr(self, "_sock") and self._sock is not None:
+                    try:
+                        self._sock.close()
+                    except Exception:
+                        pass
+                    self._sock = None
+                if hasattr(self, "_server") and self._server is not None:
+                    try:
+                        self._server._detach()
+                    except Exception:
+                        pass
+                    self._server = None
+                self._called_connection_lost = True
+
+        _ProactorBasePipeTransport._call_connection_lost = _safe_call_connection_lost
+    except Exception:
+        pass
+
 
 def run_scenario_1(target_asset: str = "ALL", dispatch_discord: bool = False):
     """Daily Price & Volume Update + 21-Day Analog Forecasting"""

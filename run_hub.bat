@@ -4,7 +4,7 @@ color 0A
 
 echo ========================================================================
 echo                 OMNIKNN(TM) TRADING PREDICTION HUB
-echo         Multi-Asset Analog Forecasting & Execution Engine
+echo         Multi-Asset Analog Forecasting ^& Execution Engine
 echo ========================================================================
 echo.
 echo Initializing environment and launching Trading Terminal...

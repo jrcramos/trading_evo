@@ -10,7 +10,7 @@ import json
 import logging
 import os
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -20,7 +20,11 @@ import threading
 
 import numpy as np
 import pandas as pd
+import requests
 import yfinance as yf
+
+# Silence noisy scraping logs from yfinance (delisted warnings, 404s, curl internal messages)
+logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +100,11 @@ class DataEngine:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._ticker_board_cache: Dict[str, Any] = {"timestamp": 0.0, "data": []}
         self._live_price_cache: Dict[str, float] = {}
+        self._board_lock = threading.Lock()
+        self._http_session = requests.Session()
+        self._http_session.headers.update({
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        })
 
     def get_cache_path(self, asset_id: str) -> Path:
         return self.cache_dir / f"{asset_id.upper()}_1d.csv"
@@ -398,62 +407,112 @@ class DataEngine:
         }
 
     def _fetch_single_live_quote(self, a: Dict[str, Any], now_utc: str) -> Dict[str, Any]:
-        """Fetches real-time market quote using yfinance fast_info, with fallback to local summary."""
+        """Fetches real-time market quote using Binance (crypto) or Yahoo v8 chart API, with fallback to yfinance and local summary."""
         asset_id = a["id"]
         clean_id = asset_id.strip().upper()
         symbol = a.get("symbol", asset_id)
         fallback = a.get("fallback_symbol")
+        category = str(a.get("category", "")).lower()
 
-        for sym in [symbol, fallback]:
-            if not sym:
-                continue
-            try:
-                t = yf.Ticker(sym)
-                fi = t.fast_info
-                lp = fi["last_price"] if "last_price" in fi else getattr(fi, "last_price", None)
-                if lp is not None and float(lp) > 0:
-                    lp = float(lp)
-                    pc_raw = fi["previous_close"] if "previous_close" in fi else getattr(fi, "previous_close", None)
-                    if pc_raw is None:
-                        pc_raw = fi["regular_market_previous_close"] if "regular_market_previous_close" in fi else getattr(fi, "regular_market_previous_close", lp)
-                    pc = float(pc_raw or lp)
-                    dh = float(fi["day_high"] if "day_high" in fi else getattr(fi, "day_high", lp) or lp)
-                    dl = float(fi["day_low"] if "day_low" in fi else getattr(fi, "day_low", lp) or lp)
-                    vol = float(fi["last_volume"] if "last_volume" in fi else getattr(fi, "last_volume", 0.0) or 0.0)
-                    chg = ((lp - pc) / pc * 100.0) if pc > 0 else 0.0
+        quote_data = None
 
-                    # Calculate institutional bid, ask, and spread
-                    raw_bid = getattr(fi, "bid", None) or fi.get("bid") if isinstance(fi, dict) else None
-                    raw_ask = getattr(fi, "ask", None) or fi.get("ask") if isinstance(fi, dict) else None
-                    half_spread = lp * (0.00015 if ("USD" in symbol or "BTC" in symbol or "ETH" in symbol) else 0.00025)
-                    bid = float(raw_bid) if raw_bid and float(raw_bid) > 0 else round(lp - half_spread, 4 if lp < 10 else 2)
-                    ask = float(raw_ask) if raw_ask and float(raw_ask) > 0 else round(lp + half_spread, 4 if lp < 10 else 2)
-                    spread = round(max(0.0, ask - bid), 4 if lp < 10 else 2)
-                    spread_pct = round((spread / lp) * 100.0, 3) if lp > 0 else 0.0
+        # 1. High-speed crypto feed via Binance API (50ms, zero rate limits)
+        if category == "crypto" or clean_id in ("BTC", "ETH"):
+            bin_pair = "BTCUSDT" if clean_id == "BTC" else ("ETHUSDT" if clean_id == "ETH" else None)
+            if bin_pair:
+                try:
+                    r = self._http_session.get(f"https://api.binance.com/api/v3/ticker/24hr?symbol={bin_pair}", timeout=3.0)
+                    if r.status_code == 200:
+                        d = r.json()
+                        lp = float(d["lastPrice"])
+                        chg = float(d["priceChangePercent"])
+                        dh = float(d["highPrice"])
+                        dl = float(d["lowPrice"])
+                        vol = float(d.get("volume", 0.0))
+                        quote_data = (lp, chg, dh, dl, vol)
+                except Exception as e:
+                    logger.debug(f"Binance quote fetch notice for {clean_id}: {e}")
 
-                    self._live_price_cache[clean_id] = lp
-                    self._update_csv_latest_price(clean_id, lp, high=dh, low=dl, volume=vol)
+        # 2. Yahoo Finance v8 chart API (direct fast JSON endpoint, thread-safe via requests)
+        if not quote_data:
+            for sym in [symbol, fallback]:
+                if not sym or sym in ("BTCUSDT", "ETHUSDT", "BRKB"):
+                    continue
+                try:
+                    r = self._http_session.get(
+                        f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?interval=1d&range=5d",
+                        timeout=3.5,
+                    )
+                    if r.status_code == 200:
+                        res_list = r.json().get("chart", {}).get("result")
+                        if res_list and len(res_list) > 0:
+                            meta = res_list[0].get("meta", {})
+                            lp = meta.get("regularMarketPrice")
+                            if lp is not None and float(lp) > 0:
+                                lp = float(lp)
+                                prev = float(meta.get("chartPreviousClose") or meta.get("previousClose") or lp)
+                                chg = ((lp - prev) / prev * 100.0) if prev > 0 else 0.0
+                                dh = float(meta.get("regularMarketDayHigh") or meta.get("dayHigh") or lp)
+                                dl = float(meta.get("regularMarketDayLow") or meta.get("dayLow") or lp)
+                                vol = float(meta.get("regularMarketVolume") or 0.0)
+                                quote_data = (lp, chg, dh, dl, vol)
+                                break
+                except Exception as e:
+                    logger.debug(f"Yahoo chart quote fetch notice for {sym}: {e}")
 
-                    return {
-                        "id": asset_id,
-                        "name": a.get("name", asset_id),
-                        "symbol": symbol,
-                        "category": a.get("category", "Custom"),
-                        "price": round(lp, 4 if lp < 10 else 2),
-                        "bid": bid,
-                        "ask": ask,
-                        "spread": spread,
-                        "spread_pct": spread_pct,
-                        "change_24h_pct": round(chg, 2),
-                        "high_24h": round(dh, 4 if dh < 10 else 2),
-                        "low_24h": round(dl, 4 if dl < 10 else 2),
-                        "volume_24h": round(vol, 2),
-                        "updated_at": now_utc,
-                    }
-            except Exception as e:
-                logger.debug(f"Fast quote fetch notice for {sym}: {e}")
+        # 3. Fallback to yfinance with thread-safe requests session
+        if not quote_data:
+            for sym in [symbol, fallback]:
+                if not sym or sym in ("BTCUSDT", "ETHUSDT", "BRKB"):
+                    continue
+                try:
+                    t = yf.Ticker(sym, session=self._http_session)
+                    fi = t.fast_info
+                    lp = fi["last_price"] if "last_price" in fi else getattr(fi, "last_price", None)
+                    if lp is not None and float(lp) > 0:
+                        lp = float(lp)
+                        pc_raw = fi["previous_close"] if "previous_close" in fi else getattr(fi, "previous_close", None)
+                        if pc_raw is None:
+                            pc_raw = fi["regular_market_previous_close"] if "regular_market_previous_close" in fi else getattr(fi, "regular_market_previous_close", lp)
+                        pc = float(pc_raw or lp)
+                        dh = float(fi["day_high"] if "day_high" in fi else getattr(fi, "day_high", lp) or lp)
+                        dl = float(fi["day_low"] if "day_low" in fi else getattr(fi, "day_low", lp) or lp)
+                        vol = float(fi["last_volume"] if "last_volume" in fi else getattr(fi, "last_volume", 0.0) or 0.0)
+                        chg = ((lp - pc) / pc * 100.0) if pc > 0 else 0.0
+                        quote_data = (lp, chg, dh, dl, vol)
+                        break
+                except Exception as e:
+                    logger.debug(f"yfinance quote fetch notice for {sym}: {e}")
 
-        # Fallback to local summary
+        if quote_data:
+            lp, chg, dh, dl, vol = quote_data
+            half_spread = lp * (0.00015 if ("USD" in symbol or "BTC" in symbol or "ETH" in symbol) else 0.00025)
+            bid = round(lp - half_spread, 4 if lp < 10 else 2)
+            ask = round(lp + half_spread, 4 if lp < 10 else 2)
+            spread = round(max(0.0, ask - bid), 4 if lp < 10 else 2)
+            spread_pct = round((spread / lp) * 100.0, 3) if lp > 0 else 0.0
+
+            self._live_price_cache[clean_id] = lp
+            self._update_csv_latest_price(clean_id, lp, high=dh, low=dl, volume=vol)
+
+            return {
+                "id": asset_id,
+                "name": a.get("name", asset_id),
+                "symbol": symbol,
+                "category": a.get("category", "Custom"),
+                "price": round(lp, 4 if lp < 10 else 2),
+                "bid": bid,
+                "ask": ask,
+                "spread": spread,
+                "spread_pct": spread_pct,
+                "change_24h_pct": round(chg, 2),
+                "high_24h": round(dh, 4 if dh < 10 else 2),
+                "low_24h": round(dl, 4 if dl < 10 else 2),
+                "volume_24h": round(vol, 2),
+                "updated_at": now_utc,
+            }
+
+        # 4. Fallback to local summary
         try:
             summary = self.get_market_summary(asset_id, allow_stale=True)
             lp = summary.get("current_price", 0.0)
@@ -576,77 +635,93 @@ class DataEngine:
                     return p
         asset_info = get_asset_by_id(clean_id)
         if asset_info:
-            try:
-                t = yf.Ticker(asset_info.get("symbol", clean_id))
-                fi = t.fast_info
-                lp = fi["last_price"] if "last_price" in fi else getattr(fi, "last_price", None)
-                if lp and float(lp) > 0:
-                    val = float(lp)
-                    self._live_price_cache[clean_id] = val
-                    return val
-            except Exception:
-                pass
+            now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+            res = self._fetch_single_live_quote(asset_info, now_utc)
+            if res and res.get("price", 0.0) > 0:
+                val = float(res["price"])
+                self._live_price_cache[clean_id] = val
+                return val
         return None
 
     def get_live_ticker_board(self, force_refresh: bool = False) -> List[Dict[str, Any]]:
         """
         Fast multi-asset live price board with real-time quotes, 24h change %,
-        24h range (High/Low), and last tick timestamp. Cached for 10s for responsive polling.
+        24h range (High/Low), and last tick timestamp. Cached for 8s for responsive polling.
         """
         now_ts = time.time()
-        if not force_refresh and (now_ts - self._ticker_board_cache.get("timestamp", 0) < 15.0) and self._ticker_board_cache.get("data"):
-            return self._ticker_board_cache["data"]
+        cached_data = self._ticker_board_cache.get("data")
+        last_ts = self._ticker_board_cache.get("timestamp", 0.0)
 
-        assets = load_assets_registry()
-        now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        if not force_refresh and cached_data and (now_ts - last_ts < 8.0):
+            return cached_data
 
-        board_map: Dict[str, Dict[str, Any]] = {}
-        with ThreadPoolExecutor(max_workers=min(len(assets), 10)) as executor:
-            future_to_asset = {
-                executor.submit(self._fetch_single_live_quote, a, now_utc): a
-                for a in assets
-            }
-            for future in future_to_asset:
+        # Thread lock to prevent stampede from multiple concurrent callers
+        acquired = self._board_lock.acquire(blocking=not bool(cached_data))
+        if not acquired:
+            # If another thread is refreshing and we already have cached data, return it immediately
+            return cached_data or []
+
+        try:
+            # Re-check under lock
+            now_ts = time.time()
+            if not force_refresh and self._ticker_board_cache.get("data") and (now_ts - self._ticker_board_cache.get("timestamp", 0.0) < 8.0):
+                return self._ticker_board_cache["data"]
+
+            assets = load_assets_registry()
+            now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+            board_map: Dict[str, Dict[str, Any]] = {}
+            with ThreadPoolExecutor(max_workers=min(len(assets), 5)) as executor:
+                future_to_asset = {
+                    executor.submit(self._fetch_single_live_quote, a, now_utc): a
+                    for a in assets
+                }
                 try:
-                    res = future.result(timeout=4.0)
-                    if res and res.get("id"):
-                        board_map[res["id"]] = res
+                    for future in as_completed(future_to_asset, timeout=6.0):
+                        try:
+                            res = future.result()
+                            if res and res.get("id"):
+                                board_map[res["id"]] = res
+                        except Exception as e:
+                            a = future_to_asset.get(future, {})
+                            logger.debug(f"Live quote fetch error for {a.get('id')}: {e}")
                 except Exception as e:
-                    a = future_to_asset[future]
-                    logger.debug(f"Live quote fetch error for {a.get('id')}: {e}")
+                    logger.debug(f"Timeout or error awaiting quote futures: {e}")
 
-        board: List[Dict[str, Any]] = []
-        for a in assets:
-            aid = a["id"]
-            if aid in board_map:
-                board.append(board_map[aid])
-            else:
-                summary = self.get_market_summary(aid, allow_stale=True)
-                lp = float(summary.get("current_price", 0.0))
-                half_spread = lp * 0.0002
-                bid = round(lp - half_spread, 4 if lp < 10 else 2)
-                ask = round(lp + half_spread, 4 if lp < 10 else 2)
-                spread = round(max(0.0, ask - bid), 4 if lp < 10 else 2)
-                spread_pct = round((spread / lp) * 100.0, 3) if lp > 0 else 0.0
-                board.append({
-                    "id": aid,
-                    "name": a.get("name", aid),
-                    "symbol": a.get("symbol", aid),
-                    "category": a.get("category", "Custom"),
-                    "price": lp,
-                    "bid": bid,
-                    "ask": ask,
-                    "spread": spread,
-                    "spread_pct": spread_pct,
-                    "change_24h_pct": summary.get("change_24h_pct", 0.0),
-                    "high_24h": summary.get("high_24h", 0.0),
-                    "low_24h": summary.get("low_24h", 0.0),
-                    "volume_24h": summary.get("volume_24h", 0.0),
-                    "updated_at": now_utc,
-                })
+            board: List[Dict[str, Any]] = []
+            for a in assets:
+                aid = a["id"]
+                if aid in board_map:
+                    board.append(board_map[aid])
+                else:
+                    summary = self.get_market_summary(aid, allow_stale=True)
+                    lp = float(summary.get("current_price", 0.0))
+                    half_spread = lp * 0.0002
+                    bid = round(lp - half_spread, 4 if lp < 10 else 2)
+                    ask = round(lp + half_spread, 4 if lp < 10 else 2)
+                    spread = round(max(0.0, ask - bid), 4 if lp < 10 else 2)
+                    spread_pct = round((spread / lp) * 100.0, 3) if lp > 0 else 0.0
+                    board.append({
+                        "id": aid,
+                        "name": a.get("name", aid),
+                        "symbol": a.get("symbol", aid),
+                        "category": a.get("category", "Custom"),
+                        "price": lp,
+                        "bid": bid,
+                        "ask": ask,
+                        "spread": spread,
+                        "spread_pct": spread_pct,
+                        "change_24h_pct": summary.get("change_24h_pct", 0.0),
+                        "high_24h": summary.get("high_24h", 0.0),
+                        "low_24h": summary.get("low_24h", 0.0),
+                        "volume_24h": summary.get("volume_24h", 0.0),
+                        "updated_at": now_utc,
+                    })
 
-        self._ticker_board_cache = {"timestamp": now_ts, "data": board}
-        return board
+            self._ticker_board_cache = {"timestamp": time.time(), "data": board}
+            return board
+        finally:
+            self._board_lock.release()
 
     def sync_macro_indicators(self, force_refresh: bool = False) -> pd.DataFrame:
         """

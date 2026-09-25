@@ -7486,3 +7486,1194 @@
 
 [LOGGED 2026-09-24 23:27:37]
 
+
+
+[LOGGED 2026-09-25 15:15:09]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-25
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          100.0% (VoteMagnitude = 1.000, Threshold = 0.200)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 43.2% (COMPRESSING)
+  Model Agreement:     21/21 active models agree (100.0%)
+  Historical Accuracy: 78.91% (Walk-Forward Causal Test | PF: 10.01 | 147 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $84,473.57  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -2.98% asset (-11.92% leveraged) over 21 days
+    • OmniKNN Consensus:         -3.52%
+    • Neural Network Forecast:   -1.72% (DOWN)
+  Forecast Range:  $72,741 (P5) -> $91,559 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -1.72% (DOWN)
+  Forward Realized Volatility:    43.2% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -2.98%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-16 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-25 15:16:56]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-23
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          78.0% (VoteMagnitude = 0.780, Threshold = 0.800)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 106.6% (COMPRESSING)
+  Model Agreement:     17/21 active models agree (81.0%)
+  Historical Accuracy: 87.59% (Walk-Forward Causal Test | PF: 18.76 | 145 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $162.20  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -9.42% asset (-37.68% leveraged) over 21 days
+    • OmniKNN Consensus:         -10.35%
+    • Neural Network Forecast:   -7.26% (DOWN)
+  Forecast Range:  $111 (P5) -> $227 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -7.26% (DOWN)
+  Forward Realized Volatility:    106.6% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -9.42%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-14 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-25 15:18:52]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-23
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          52.5% (Agreement = 0.525, Threshold = 0.980)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 14.2% (STABLE)
+  Model Agreement:     14/21 active models agree (66.7%)
+  Historical Accuracy: 85.16% (Walk-Forward Causal Test | PF: 8.24 | 155 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SHORT BLOCKED 🛡️
+  Advice Reason:       CONTRARIAN TRAP GUARD: Weak/chop consensus with negative lean (-1.0%), but Neural Network forecasts upward momentum (+0.39%). Range shorting is strictly blocked.
+
+  Entry Price:     $7,706.03  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -0.59% asset (-2.35% leveraged) over 21 days
+    • OmniKNN Consensus:         -1.01%
+    • Neural Network Forecast:   +0.39% (UP)
+  Forecast Range:  $7,259 (P5) -> $7,939 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +0.39% (UP)
+  Forward Realized Volatility:    14.2% annualized (Trend: STABLE)
+  Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
+  70/30 Blended Return:           -0.59%
+  Conviction Multiplier:          0.50x
+  Contrarian Trap Guard:          ACTIVE (SHORT scalp blocked)
+========================================================================
+
+  STATUS:          NO TRADE — Contrarian Short Trap Guarded (OmniKNN -1.0% vs Neural Network +0.39%)
+  HORIZON:         Exit by 2026-10-14 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-25 15:23:11]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-25
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          79.4% (VoteMagnitude = 0.794, Threshold = 0.200)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 21.2% (EXPANDING)
+  Model Agreement:     18/21 active models agree (85.7%)
+  Historical Accuracy: 86.62% (Walk-Forward Causal Test | PF: 16.77 | 157 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SHORT BLOCKED 🛡️
+  Advice Reason:       CONTRARIAN SHORT FILTER: OmniKNN signals SHORT (-6.8%), but Neural Network projects upward momentum (+0.06%). Trade filtered to prevent short squeeze trap.
+
+  Entry Price:     $4,331.60  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -4.75% asset (-19.02% leveraged) over 21 days
+    • OmniKNN Consensus:         -6.82%
+    • Neural Network Forecast:   +0.06% (UP)
+  Forecast Range:  $3,905 (P5) -> $4,408 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +0.06% (UP)
+  Forward Realized Volatility:    21.2% annualized (Trend: EXPANDING)
+  Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
+  70/30 Blended Return:           -4.75%
+  Conviction Multiplier:          0.50x
+  Contrarian Trap Guard:          ACTIVE (SHORT scalp blocked)
+========================================================================
+
+  STATUS:          NO TRADE — Contrarian Short Trap Guarded (OmniKNN -6.8% vs Neural Network +0.06%)
+  HORIZON:         Exit by 2026-10-16 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-25 15:25:25]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-22
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          45.5% (VoteMagnitude = 0.455, Threshold = 0.980)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 11.6% (COMPRESSING)
+  Model Agreement:     16/21 active models agree (76.2%)
+  Historical Accuracy: 91.49% (Walk-Forward Causal Test | PF: 65.25 | 47 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $157.46  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): +1.25% asset (+4.99% leveraged) over 21 days
+    • OmniKNN Consensus:         +1.43%
+    • Neural Network Forecast:   +0.82% (UP)
+  Forecast Range:  $151 (P5) -> $164 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +0.82% (UP)
+  Forward Realized Volatility:    11.6% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +1.25%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-13 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-25 15:30:01]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-25
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          73.1% (VoteMagnitude = 0.731, Threshold = 0.980)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 48.1% (STABLE)
+  Model Agreement:     19/21 active models agree (90.5%)
+  Historical Accuracy: 91.43% (Walk-Forward Causal Test | PF: 79.58 | 105 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SHORT BLOCKED 🛡️
+  Advice Reason:       CONTRARIAN TRAP GUARD: Weak/chop consensus with negative lean (-4.8%), but Neural Network forecasts upward momentum (+4.02%). Range shorting is strictly blocked.
+
+  Entry Price:     $2,698.58  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -2.15% asset (-8.60% leveraged) over 21 days
+    • OmniKNN Consensus:         -4.80%
+    • Neural Network Forecast:   +4.02% (UP)
+  Forecast Range:  $2,353 (P5) -> $2,836 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +4.02% (UP)
+  Forward Realized Volatility:    48.1% annualized (Trend: STABLE)
+  Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
+  70/30 Blended Return:           -2.15%
+  Conviction Multiplier:          0.50x
+  Contrarian Trap Guard:          ACTIVE (SHORT scalp blocked)
+========================================================================
+
+  STATUS:          NO TRADE — Contrarian Short Trap Guarded (OmniKNN -4.8% vs Neural Network +4.02%)
+  HORIZON:         Exit by 2026-10-16 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-25 15:31:31]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-23
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          87.8% (Agreement = 0.878, Threshold = 0.890)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 39.5% (EXPANDING)
+  Model Agreement:     18/21 active models agree (85.7%)
+  Historical Accuracy: 80.51% (Walk-Forward Causal Test | PF: 5.57 | 118 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $225.51  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): -5.27% asset (-21.08% leveraged) over 21 days
+    • OmniKNN Consensus:         -6.36%
+    • Neural Network Forecast:   -2.72% (DOWN)
+  Forecast Range:  $163 (P5) -> $242 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: -2.72% (DOWN)
+  Forward Realized Volatility:    39.5% annualized (Trend: EXPANDING)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -5.27%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-14 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-25 15:35:06]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-25
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          97.9% (VoteMagnitude = 0.979, Threshold = 0.710)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 34.6% (STABLE)
+  Model Agreement:     19/21 active models agree (90.5%)
+  Historical Accuracy: 89.27% (Walk-Forward Causal Test | PF: 33.97 | 177 Trades)
+
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Meets all risk management and trend alignment parameters.
+
+  Entry Price:     $345.51  (current close)
+  Take-Profit:     $363.90  (+5.3% asset, +21.3% leveraged)
+  Stop-Loss:       $316.91  (-8.3% asset, -33.1% leveraged)
+  Risk:Reward:     1 : 0.64
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  -0.63% asset (-2.52% leveraged at 4x)
+  Net Take-Profit PnL:  +18.8% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -35.6% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $236.67     | Notional: $946.69     | Size: 2.7400 GOOGL
+  - Half Kelly (50%):    Margin: $473.35     | Notional: $1,893.39   | Size: 5.4801 GOOGL
+  - Full Kelly (100%):   Margin: $946.69     | Notional: $3,786.78   | Size: 10.9601 GOOGL
+
+  Liquidation:     $260.43  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move (Blended 70/30): +9.03% asset (+36.10% leveraged) over 21 days
+    • OmniKNN Consensus:         +12.86%
+    • Neural Network Forecast:   +0.09% (UP)
+  Forecast Range:  $343 (P5) -> $439 (P95)
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +10.6%        -16.6%               $173.62      -49.7%      +41.5%  ✅ SAFE
+     3x                +16.0%        -24.8%               $231.49      -33.0%      +24.7%  ✅ SAFE
+     4x                +21.3%        -33.1%               $260.43      -24.6%      +16.3%  ✅ SAFE (Active)
+     5x                +26.6%        -41.4%               $277.79      -19.6%      +11.3%  ✅ SAFE
+     6x                +31.9%        -49.7%               $289.37      -16.2%       +8.0%  ✅ SAFE
+     7x                +37.3%        -57.9%               $297.64      -13.9%       +5.6%  ⚠️ HIGH DRAWDOWN (58% loss)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $316.91  (-8.3% asset move)
+     Maximum Safe Leverage: 11x  (At >11x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +0.09% (UP)
+  Forward Realized Volatility:    34.6% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +9.03%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          CAUTION — Risk exceeds reward, consider skipping
+  HORIZON:         Exit by 2026-10-16 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-25 15:38:39]
+========================================================================
+  TRADE SIGNAL CARD — 2026-09-25
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          23.4% (VoteMagnitude = 0.234, Threshold = 0.920)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 15.2% (STABLE)
+  Model Agreement:     13/21 active models agree (61.9%)
+  Historical Accuracy: 87.88% (Walk-Forward Causal Test | PF: 30.79 | 66 Trades)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $505.06  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): +0.48% asset (+1.92% leveraged) over 21 days
+    • OmniKNN Consensus:         +0.29%
+    • Neural Network Forecast:   +0.92% (UP)
+  Forecast Range:  $493 (P5) -> $529 (P95)
+
+========================================================================
+  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Neural Network 21-Day Forecast: +0.92% (UP)
+  Forward Realized Volatility:    15.2% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +0.48%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-10-16 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-09-25 20:34:51]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 20:34:52]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+
+
+
+[LOGGED 2026-09-25 21:37:18]
+

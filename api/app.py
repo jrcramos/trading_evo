@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from api.context import analog_engine, pipeline, timesfm_engine
 from api.routers.analogs_export import router as analogs_export_router
 from api.routers.auth import router as auth_router
+from api.routers.backups import router as backups_router
 from api.routers.journal import router as journal_router
 from api.routers.market import router as market_router
 from api.routers.pipeline import router as pipeline_router
@@ -174,6 +175,7 @@ async def require_auth_for_mutating_operations(request: Request, call_next):
 # --- Register Modular Domain Routers ---
 app.include_router(auth_router)
 app.include_router(system_router)
+app.include_router(backups_router)
 app.include_router(market_router)
 app.include_router(pipeline_router)
 app.include_router(journal_router)

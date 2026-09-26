@@ -32,3 +32,15 @@ class SettingsUpdateRequest(BaseModel):
 
 class WebhookTestRequest(BaseModel):
     webhook_url: str
+
+
+class BackupCreateRequest(BaseModel):
+    backup_type: str = "essential"  # "essential", "full", "models"
+    asset_id: Optional[str] = None
+    note: Optional[str] = ""
+
+
+class BackupRestoreRequest(BaseModel):
+    filename: str
+    safety_snapshot: bool = True
+

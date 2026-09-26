@@ -38,6 +38,7 @@ Pre-configured for **BTC, MSTR, S&P 500 (^GSPC), Gold (GC=F), JPY/USD (JPY=X), E
                                   │  • api/routers/auth.py       → Security & Loopback Discovery│
                                   │  • api/routers/predict.py    → External API v1 & TimesFM    │
                                   │  • api/routers/analogs_export→ Walk-Forward ML Datasets     │
+                                  │  • api/routers/backups.py    → Instant Snapshots & Restore  │
                                   │  • api/routers/websockets.py → Real-Time Streaming Feeds    │
                                   └──────────────┬───────────────────────────────┬──────────────┘
                                                  │                               │
@@ -307,6 +308,7 @@ knn_trading_bots/
 ├── core/                           # Platform Service Layer & Web Bridge
 │   ├── data_engine.py              # Real-time quotes, 1D/7D/30D/1Y historical series & CSV sync
 │   ├── pipeline.py                 # Coordinator bridging FastAPI to native MATLAB execution
+│   ├── backup_manager.py           # Automated zero-loss snapshot creation, listing & restoration
 │   ├── notifier.py                 # Discord Webhook integration
 │   ├── journal.py                  # SQLite persistent trade signal audit database
 │   ├── job_manager.py              # Background job execution & process management
@@ -321,6 +323,7 @@ knn_trading_bots/
 │   └── routers/                    # Domain-Specific API Routers
 │       ├── auth.py                 # Loopback discovery, verification & key rotation
 │       ├── system.py               # Health checks, scheduler telemetry & settings
+│       ├── backups.py              # Snapshot management, zip downloads & safe restoration
 │       ├── market.py               # Assets matrix, live quotes & history explorers
 │       ├── pipeline.py             # Scenarios 1/2/3 triggers, jobs & backtests
 │       ├── journal.py              # SQLite audit journal & mark-to-market analytics
@@ -361,6 +364,47 @@ knn_trading_bots/
 ```
 
 ---
+
+## 💾 Automated Backups & Disaster Recovery Engine
+
+OmniKNN features a built-in, zero-data-loss transactional snapshot engine for protecting multi-gigabyte trained MATLAB model weights, SQLite trade journals, and system configurations.
+
+### 🛡️ Core Capabilities:
+- **Transactional Zip Archives**: Fast, atomic snapshots stored in `backups/` with normalized paths, metadata manifests, and SHA256 file checksums.
+- **Safety Pre-Restore Snapshot**: Restoring any archive automatically creates an emergency safety snapshot first to prevent accidental overwrites.
+- **Zip Slip Path Traversal Protection**: Rejects archives attempting relative directory traversal outside the project root.
+- **Three Granular Snapshot Profiles**:
+  - `essential` (~1 MB, < 1 sec): SQLite trade journal (`trade_journal.db`), JSON audit records, system settings, asset registries, and latest signal JSONs.
+  - `models` (~200 MB to 2 GB): Heavy native MATLAB binary model weights (`*_knn_model.mat`), heterogeneous search results, and 63-model ensemble states.
+  - `full`: Complete system state combining both essential databases and all model weights.
+
+### 💻 CLI Snapshot Commands:
+```bash
+# 1. Create an essential snapshot (Journal + Configs + Signals)
+python run_hub.py --backup essential --note "Pre-update baseline"
+
+# 2. Backup trained MATLAB models for a specific asset (or all)
+python run_hub.py --backup models --asset BTC
+python run_hub.py --backup models --asset ALL
+
+# 3. Create full system backup (Essential + All Models)
+python run_hub.py --backup-all --note "Quarterly archive"
+
+# 4. List all available local backup snapshots
+python run_hub.py --list-backups
+
+# 5. Restore system state from an archive (with automated safety rollback snapshot)
+python run_hub.py --restore omniknn_essential_20260925_204048.zip
+```
+
+### 🌐 Web Terminal & REST API:
+- **Web UI**: Navigate to **⚙️ Settings & Alerts** -> **💾 Automated Backups & System Snapshots** to create, download, delete, or restore snapshots with 1 click.
+- **API Endpoints**:
+  - `GET /api/backups`: Chronological listing of available snapshots with byte sizes and file counts.
+  - `POST /api/backups/create`: Generate snapshot (`{backup_type: "essential"|"models"|"full", note: "..."}`).
+  - `POST /api/backups/restore`: Apply snapshot (`{filename: "...", safety_snapshot: true}`).
+  - `GET /api/backups/download/{filename}`: Download zip archive directly to client.
+  - `DELETE /api/backups/{filename}`: Remove archive from disk.
 
 ## 📋 Sample Institutional Trade Card Output
 

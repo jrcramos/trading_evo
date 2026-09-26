@@ -849,6 +849,9 @@ function initEventListeners() {
   // API Security & Key Management Handlers
   initApiSecurityHandlers();
 
+  // Automated Backups & System Snapshots Handlers
+  initBackupsHandlers();
+
   // Add Asset Modal
   const btnOpenAdd = document.getElementById('btn-add-asset-modal');
   const modalAdd = document.getElementById('modal-add-asset');
@@ -3884,6 +3887,201 @@ function initApiSecurityHandlers() {
       }
     });
   }
+}
+
+// --- Automated Backups & System Snapshots Handlers ---
+function initBackupsHandlers() {
+  const typeSelect = document.getElementById('cfg-backup-type');
+  const assetGroup = document.getElementById('cfg-backup-asset-group');
+  const assetSelect = document.getElementById('cfg-backup-asset');
+  const noteInput = document.getElementById('cfg-backup-note');
+  const createBtn = document.getElementById('btn-create-backup');
+  const refreshBtn = document.getElementById('btn-refresh-backups');
+  const listBody = document.getElementById('backups-list-body');
+  const feedback = document.getElementById('backup-status-feedback');
+
+  if (typeSelect && assetGroup) {
+    typeSelect.addEventListener('change', () => {
+      assetGroup.style.display = typeSelect.value === 'models' ? 'block' : 'none';
+    });
+  }
+
+  async function loadBackups() {
+    if (!listBody) return;
+    try {
+      const res = await fetch('/api/backups');
+      const data = await res.json();
+      if (!Array.isArray(data) || data.length === 0) {
+        listBody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 18px; color: var(--text-muted);">
+              No backup snapshots found in backups/ directory. Click 'Create Snapshot' above to create one.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      listBody.innerHTML = data.map(b => {
+        const typeBadge = b.backup_type === 'essential' 
+          ? '<span class="badge" style="background: rgba(6, 182, 212, 0.2); color: #06b6d4; border: 1px solid rgba(6, 182, 212, 0.4); padding: 2px 6px; border-radius: 4px; font-size: 0.75rem;">ESSENTIAL</span>'
+          : b.backup_type === 'models'
+          ? '<span class="badge" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); padding: 2px 6px; border-radius: 4px; font-size: 0.75rem;">MODELS</span>'
+          : '<span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4); padding: 2px 6px; border-radius: 4px; font-size: 0.75rem;">FULL</span>';
+        
+        const dateStr = (b.created_at || b.modified_at || '').substring(0, 19).replace('T', ' ');
+
+        return `
+          <tr style="border-bottom: 1px solid var(--border-subtle);">
+            <td style="padding: 10px 12px; font-family: monospace; font-weight: 600; color: var(--text-normal);">
+              ${escapeHtml(b.filename)}
+            </td>
+            <td style="padding: 10px 12px;">${typeBadge}</td>
+            <td style="padding: 10px 12px; font-family: monospace;">${b.size_mb} MB</td>
+            <td style="padding: 10px 12px;">${b.files_count} files</td>
+            <td style="padding: 10px 12px; font-size: 0.8rem; color: var(--text-muted);">${dateStr}</td>
+            <td style="padding: 10px 12px; font-size: 0.85rem; color: var(--text-muted);">${escapeHtml(b.note || '—')}</td>
+            <td style="padding: 10px 12px; text-align: right; white-space: nowrap;">
+              <a href="/api/backups/download/${encodeURIComponent(b.filename)}" class="btn btn-outline btn-xs" style="text-decoration: none; padding: 4px 8px; margin-right: 4px;" title="Download ZIP archive">
+                📥 Download
+              </a>
+              <button type="button" class="btn btn-secondary btn-xs btn-restore-backup" data-filename="${escapeHtml(b.filename)}" style="padding: 4px 8px; margin-right: 4px;">
+                ↺ Restore
+              </button>
+              <button type="button" class="btn btn-outline btn-xs btn-delete-backup" data-filename="${escapeHtml(b.filename)}" style="padding: 4px 8px; color: #ef4444; border-color: rgba(239, 68, 68, 0.4);" title="Delete archive">
+                🗑️
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Wire restore buttons
+      listBody.querySelectorAll('.btn-restore-backup').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const fn = btn.dataset.filename;
+          if (!confirm(`Are you sure you want to restore system state from '${fn}'?\n\nAn automatic pre-restore safety snapshot will be created before applying.`)) {
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = 'Restoring...';
+          try {
+            const resp = await fetch('/api/backups/restore', {
+              method: 'POST',
+              headers: { 
+                'Content-Type': 'application/json',
+                ...(HubState.apiKey ? { 'X-API-Key': HubState.apiKey } : {})
+              },
+              body: JSON.stringify({ filename: fn, safety_snapshot: true }),
+            });
+            const resData = await resp.json();
+            if (resData.success) {
+              showToast(`Restored ${resData.restored_count} files from ${fn}!`);
+              loadBackups();
+            } else {
+              showToast(resData.detail || 'Restoration failed', 'error');
+            }
+          } catch (err) {
+            showToast('Error restoring: ' + err.message, 'error');
+          } finally {
+            btn.disabled = false;
+            btn.textContent = '↺ Restore';
+          }
+        });
+      });
+
+      // Wire delete buttons
+      listBody.querySelectorAll('.btn-delete-backup').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const fn = btn.dataset.filename;
+          if (!confirm(`Permanently delete backup snapshot '${fn}'?`)) return;
+          try {
+            const resp = await fetch(`/api/backups/${encodeURIComponent(fn)}`, {
+              method: 'DELETE',
+              headers: {
+                ...(HubState.apiKey ? { 'X-API-Key': HubState.apiKey } : {})
+              }
+            });
+            const resData = await resp.json();
+            if (resData.success) {
+              showToast(`Deleted snapshot ${fn}`);
+              loadBackups();
+            } else {
+              showToast(resData.detail || 'Delete failed', 'error');
+            }
+          } catch (err) {
+            showToast('Error deleting backup: ' + err.message, 'error');
+          }
+        });
+      });
+    } catch (e) {
+      if (listBody) {
+        listBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #ef4444; padding: 14px;">Failed to load backups: ${escapeHtml(e.message)}</td></tr>`;
+      }
+    }
+  }
+
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', loadBackups);
+  }
+
+  if (createBtn) {
+    createBtn.addEventListener('click', async () => {
+      const backupType = typeSelect ? typeSelect.value : 'essential';
+      const assetId = (typeSelect && typeSelect.value === 'models' && assetSelect) ? assetSelect.value : null;
+      const note = noteInput ? noteInput.value.trim() : '';
+
+      createBtn.disabled = true;
+      createBtn.innerHTML = '<span>⏳ Creating Snapshot...</span>';
+      if (feedback) {
+        feedback.textContent = 'Generating archive and computing SHA256 checksums...';
+        feedback.className = 'test-feedback';
+      }
+
+      try {
+        const resp = await fetch('/api/backups/create', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(HubState.apiKey ? { 'X-API-Key': HubState.apiKey } : {})
+          },
+          body: JSON.stringify({
+            backup_type: backupType,
+            asset_id: assetId === 'ALL' ? null : assetId,
+            note: note
+          })
+        });
+        const resData = await resp.json();
+        if (resp.ok && resData.success) {
+          showToast(`Snapshot created: ${resData.filename} (${resData.size_mb} MB)`);
+          if (noteInput) noteInput.value = '';
+          if (feedback) {
+            feedback.textContent = `✅ Successfully created snapshot '${resData.filename}' (${resData.files_count} files, ${resData.size_mb} MB).`;
+            feedback.className = 'test-feedback text-emerald';
+          }
+          loadBackups();
+        } else {
+          const errMsg = resData.detail || 'Failed to create backup';
+          showToast(errMsg, 'error');
+          if (feedback) {
+            feedback.textContent = `❌ ${errMsg}`;
+            feedback.className = 'test-feedback text-rose';
+          }
+        }
+      } catch (err) {
+        showToast('Error creating backup: ' + err.message, 'error');
+        if (feedback) {
+          feedback.textContent = `❌ Network error: ${err.message}`;
+          feedback.className = 'test-feedback text-rose';
+        }
+      } finally {
+        createBtn.disabled = false;
+        createBtn.innerHTML = '<span>⚡ Create Snapshot</span>';
+      }
+    });
+  }
+
+  // Load backups list immediately on tab switch or initialization
+  loadBackups();
 }
 
 // --- Add Asset Handler ---

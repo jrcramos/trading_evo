@@ -1475,6 +1475,85 @@
               </div>
             </div>
           </div>
+
+          <!-- Automated Backups & System Snapshots Panel -->
+          <div class="panel-box" id="settings-backups-panel" style="grid-column: 1 / -1;">
+            <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <h3>💾 Automated Backups &amp; System Snapshots</h3>
+                <p class="section-desc" style="margin-top: 4px; font-size: 0.85rem; color: var(--text-muted);">
+                  Transactional snapshots of SQLite trade journal, configuration registries, signal states, and trained MATLAB model weights.
+                </p>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-backups">🔄 Refresh</button>
+              </div>
+            </div>
+
+            <div class="settings-form" style="margin-top: 14px;">
+              <!-- Quick Snapshot Action Row -->
+              <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; padding: 14px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle); border-radius: 8px;">
+                <div class="form-group" style="margin-bottom: 0; min-width: 220px;">
+                  <label for="cfg-backup-type" style="font-weight: 600; font-size: 0.85rem;">Snapshot Profile:</label>
+                  <select id="cfg-backup-type" class="select-input select-sm" style="width: 100%;">
+                    <option value="essential">Essential (Journal + Configs + Signals ~1MB, Fast)</option>
+                    <option value="models">Models Only (Native MATLAB *.mat Weights)</option>
+                    <option value="full">Full Archive (Essential + All Models)</option>
+                  </select>
+                </div>
+
+                <div class="form-group" id="cfg-backup-asset-group" style="margin-bottom: 0; min-width: 160px; display: none;">
+                  <label for="cfg-backup-asset" style="font-weight: 600; font-size: 0.85rem;">Asset Target:</label>
+                  <select id="cfg-backup-asset" class="select-input select-sm" style="width: 100%;">
+                    <option value="ALL">All Assets</option>
+                    <option value="BTC">BTC</option>
+                    <option value="ETH">ETH</option>
+                    <option value="MSTR">MSTR</option>
+                    <option value="NVDA">NVDA</option>
+                    <option value="SP500">SP500</option>
+                    <option value="GOLD">GOLD</option>
+                    <option value="JPY_USD">JPY_USD</option>
+                    <option value="GOOGL">GOOGL</option>
+                    <option value="BRK_B">BRK_B</option>
+                  </select>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 180px;">
+                  <label for="cfg-backup-note" style="font-weight: 600; font-size: 0.85rem;">Note / Label (Optional):</label>
+                  <input type="text" id="cfg-backup-note" class="text-input" placeholder="e.g. Pre-retraining baseline" style="padding: 6px 10px; font-size: 0.85rem;">
+                </div>
+
+                <button type="button" id="btn-create-backup" class="btn btn-primary btn-glow" style="padding: 7px 18px;">
+                  <span>⚡ Create Snapshot</span>
+                </button>
+              </div>
+
+              <!-- Backups Table -->
+              <div style="margin-top: 18px; overflow-x: auto;">
+                <table class="data-table" id="table-backups" style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+                  <thead>
+                    <tr style="border-bottom: 1px solid var(--border-subtle); text-align: left; color: var(--text-muted);">
+                      <th style="padding: 8px 12px;">Archive Name</th>
+                      <th style="padding: 8px 12px;">Profile</th>
+                      <th style="padding: 8px 12px;">Size</th>
+                      <th style="padding: 8px 12px;">Files</th>
+                      <th style="padding: 8px 12px;">Created (UTC)</th>
+                      <th style="padding: 8px 12px;">Note</th>
+                      <th style="padding: 8px 12px; text-align: right;">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="backups-list-body">
+                    <tr>
+                      <td colspan="7" style="text-align: center; padding: 18px; color: var(--text-muted);">
+                        Loading system backup snapshots...
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div id="backup-status-feedback" class="test-feedback" style="margin-top: 10px;"></div>
+            </div>
+          </div>
         </div>
       </section>
 

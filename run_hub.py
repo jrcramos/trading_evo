@@ -184,6 +184,62 @@ def launch_web_server(host: str = "127.0.0.1", port: int = 8000, open_browser: b
         uvicorn.run("api.app:app", host=host, port=port, log_level="info", reload=False)
 
 
+def cli_create_backup(backup_type: str = "essential", asset_id: str = "ALL", note: str = ""):
+    """Creates a local system backup snapshot."""
+    from core.backup_manager import backup_manager
+    print("========================================================================")
+    print(f"  OMNIKNN™ BACKUP MANAGER: Creating [{backup_type.upper()}] Snapshot")
+    print("========================================================================")
+    target_asset = None if asset_id.upper() == "ALL" else asset_id
+    res = backup_manager.create_backup(backup_type=backup_type, asset_id=target_asset, note=note)
+    print(f"  Archive Name:  {res['filename']}")
+    print(f"  Profile Type:  {res['backup_type'].upper()}")
+    print(f"  Archive Size:  {res['size_mb']} MB ({res['files_count']} files)")
+    print(f"  Full Path:     {res['path']}")
+    if note:
+        print(f"  Note:          {note}")
+    print("========================================================================")
+
+
+def cli_list_backups():
+    """Lists all local system backup archives."""
+    from core.backup_manager import backup_manager
+    print("========================================================================")
+    print("  OMNIKNN™ LOCAL SYSTEM SNAPSHOT ARCHIVES")
+    print("========================================================================")
+    backups = backup_manager.list_backups()
+    if not backups:
+        print("  No backup snapshots found in backups/ directory.")
+        print("  Run 'python run_hub.py --backup essential' to create one.")
+    else:
+        for idx, b in enumerate(backups, 1):
+            created = b.get("created_at", b.get("modified_at", "Unknown"))[:19].replace("T", " ")
+            print(f"  [{idx}] {b['filename']}")
+            print(f"      Size: {b['size_mb']} MB | Files: {b['files_count']} | Type: {b['backup_type'].upper()} | Date: {created} UTC")
+            if b.get("note"):
+                print(f"      Note: {b['note']}")
+    print("========================================================================")
+
+
+def cli_restore_backup(target_file: str):
+    """Restores local system state from a backup archive."""
+    from core.backup_manager import backup_manager
+    print("========================================================================")
+    print(f"  OMNIKNN™ SYSTEM RESTORATION: {target_file}")
+    print("========================================================================")
+    try:
+        res = backup_manager.restore_backup(target_file, safety_snapshot=True)
+        print("  Status: RESTORATION SUCCESSFUL")
+        if res.get("safety_snapshot"):
+            print(f"  Pre-Restore Safety Snapshot Created: {res['safety_snapshot']}")
+        print(f"  Restored Files Count: {res['restored_count']}")
+        print("========================================================================")
+    except Exception as e:
+        print(f"  [ERROR] Restoration failed: {e}")
+        print("========================================================================")
+        sys.exit(1)
+
+
 def main():
     parser = argparse.ArgumentParser(description="OmniKNN Trading Prediction Hub")
     parser.add_argument("--server", action="store_true", help="Launch FastAPI Web Hub UI (default)")
@@ -195,9 +251,24 @@ def main():
     parser.add_argument("--no-browser", action="store_true", help="Do not automatically launch web browser")
     parser.add_argument("--reload", action="store_true", help="Enable auto-reload for development (restricted to api/ directory)")
 
+    # Backup & Snapshot orchestration
+    parser.add_argument("--backup", type=str, nargs="?", const="essential", choices=["essential", "full", "models"], help="Create backup snapshot (essential, full, or models)")
+    parser.add_argument("--backup-all", action="store_true", help="Shorthand to create a full backup including all .mat models")
+    parser.add_argument("--restore", type=str, metavar="BACKUP_FILE", help="Restore system state from a backup ZIP archive")
+    parser.add_argument("--list-backups", action="store_true", help="List all available local backup snapshots")
+    parser.add_argument("--note", type=str, default="", help="Optional note to attach to the backup archive")
+
     args = parser.parse_args()
 
-    if args.optimize:
+    if args.list_backups:
+        cli_list_backups()
+    elif args.restore:
+        cli_restore_backup(args.restore)
+    elif args.backup_all:
+        cli_create_backup(backup_type="full", asset_id=args.asset, note=args.note)
+    elif args.backup:
+        cli_create_backup(backup_type=args.backup, asset_id=args.asset, note=args.note)
+    elif args.optimize:
         run_scenario_3(target_asset=args.optimize)
     elif args.scenario == 1:
         run_scenario_1(target_asset=args.asset, dispatch_discord=args.discord)
@@ -208,6 +279,7 @@ def main():
     else:
         # Default action: launch web trading hub server
         launch_web_server(port=args.port, open_browser=not args.no_browser, reload=args.reload)
+
 
 
 if __name__ == "__main__":

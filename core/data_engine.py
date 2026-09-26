@@ -158,10 +158,11 @@ class DataEngine:
 
         # Save to both data_cache and matlab_engine/data for native MATLAB consumption
         try:
-            df.to_csv(cache_file)
-            df.to_csv(matlab_file)
+            df.index.name = "Date"
+            df.to_csv(cache_file, index_label="Date")
+            df.to_csv(matlab_file, index_label="Date")
             if resolved_id == "BTC":
-                df.to_csv(MATLAB_DATA_DIR / "BTCUSDT_1d.csv")
+                df.to_csv(MATLAB_DATA_DIR / "BTCUSDT_1d.csv", index_label="Date")
         except Exception as e:
             logger.warning(f"Failed to write cache / sync MATLAB data for {resolved_id}: {e}")
 
@@ -225,6 +226,7 @@ class DataEngine:
 
         # Clean index
         df.index = pd.to_datetime(df.index, utc=True)
+        df.index.name = "Date"
         df = df[~df.index.duplicated(keep="last")]
         df = df.sort_index()
 
@@ -617,7 +619,8 @@ class DataEngine:
 
                     # Write to temp file first, then atomically replace
                     tmp_path = c_path.with_suffix(".tmp")
-                    df.to_csv(tmp_path)
+                    df.index.name = "Date"
+                    df.to_csv(tmp_path, index_label="Date")
                     tmp_path.replace(c_path)
                 except Exception as e:
                     logger.debug(f"Failed to update CSV with latest price for {clean_id} at {c_path}: {e}")

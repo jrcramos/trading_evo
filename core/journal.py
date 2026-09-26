@@ -205,7 +205,24 @@ class TradeJournal:
         now_ts = now_utc.timestamp()
         asset_id = signal_data.get("asset_id")
         date_str = signal_data.get("date")
-        rec_id = signal_data.get("id") or f"{asset_id}_{date_str}_{now_ts:.6f}_{uuid.uuid4().hex[:6]}"
+        rec_id = signal_data.get("id")
+
+        # If no explicit ID passed, check if a record for this asset and date already exists
+        if not rec_id and asset_id and date_str:
+            try:
+                with self._get_connection() as conn:
+                    cur = conn.execute(
+                        "SELECT id FROM signals WHERE asset_id = ? AND date = ? ORDER BY rowid DESC LIMIT 1;",
+                        (asset_id, date_str)
+                    )
+                    row = cur.fetchone()
+                    if row and row[0]:
+                        rec_id = row[0]
+            except Exception:
+                pass
+
+        if not rec_id:
+            rec_id = f"{asset_id}_{date_str}_{now_ts:.6f}_{uuid.uuid4().hex[:6]}"
         logged_at = signal_data.get("logged_at") or now_utc.isoformat()
 
         entry = {
@@ -558,11 +575,20 @@ class TradeJournal:
 
         # 1. Load live audit records from SQLite
         live_records = self.get_records(limit=None)
+        seen_asset_dates = set()
         for r in live_records:
             eval_r = dict(r)
             eval_r = self._evaluate_live_signal(eval_r, live_prices=live_prices)
             eval_r["is_historical"] = False
             eval_r["era"] = eval_r.get("era") or "LIVE FORWARD"
+
+            # Deduplicate multiple runs for the exact same asset on the exact same date
+            # (keeps the newest record since get_records is ordered by rowid DESC)
+            a_key = (eval_r.get("asset_id"), str(eval_r.get("date") or eval_r.get("logged_at"))[:10])
+            if a_key[0] and a_key[1] and a_key in seen_asset_dates:
+                continue
+            seen_asset_dates.add(a_key)
+
             rec_id = eval_r.get("id")
             if rec_id and rec_id not in seen_ids:
                 seen_ids.add(rec_id)

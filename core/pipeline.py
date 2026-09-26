@@ -673,7 +673,12 @@ class OmniKNNPipeline:
 
             logger.info(f"MATLAB run completed with return code {proc.returncode}")
             if proc.returncode != 0:
-                logger.warning(f"MATLAB output:\n" + "\n".join(stdout_lines) + "\n" + "\n".join(stderr_lines))
+                err_text = "\n".join(stderr_lines).strip()
+                if not err_text:
+                    err_lines = [l for l in stdout_lines if "Error" in l or "error" in l]
+                    err_text = "\n".join(err_lines[-10:]) if err_lines else "\n".join(stdout_lines[-15:])
+                logger.error(f"MATLAB process failed for {asset_clean} (exit code {proc.returncode}):\n{err_text}")
+                raise RuntimeError(f"MATLAB pipeline failed for {asset_clean} (exit code {proc.returncode}):\n{err_text}")
         except subprocess.TimeoutExpired:
             logger.error(f"MATLAB process timed out after {timeout_sec}s for {asset_clean} (Scenario {scenario})")
             if proc:

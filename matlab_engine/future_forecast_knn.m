@@ -81,6 +81,15 @@ elseif ismember('Date', data.Properties.VariableNames)
     else
         opentimes = data.Date;
     end
+else
+    col1 = data{:, 1};
+    if iscell(col1) || isstring(col1)
+        opentimes = datetime(extractBefore(string(col1), 11), 'InputFormat', 'yyyy-MM-dd');
+    elseif isa(col1, 'datetime')
+        opentimes = col1;
+    else
+        opentimes = datetime(col1, 'ConvertFrom', 'posixtime');
+    end
 end
 
 % Cap maximum history to 3,500 daily bars (~14 years of modern market history)

@@ -9,6 +9,7 @@ export const HubState = {
   selectedAsset: 'BTC',
   selectedScenario: 1,
   selectedTargetAssets: new Set(),
+  _targetUserManuallyChanged: false,
   activeHorizon: 'forecast',
   settings: {},
   activeFilter: 'all',

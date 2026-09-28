@@ -1,50 +1,50 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-25
+  TRADE SIGNAL CARD — 2026-09-28
 ========================================================================
   Raw Model Consensus: LONG ▲
-  Confidence:          97.9% (VoteMagnitude = 0.979, Threshold = 0.710)
-  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 34.6% (STABLE)
-  Model Agreement:     19/21 active models agree (90.5%)
+  Confidence:          96.5% (VoteMagnitude = 0.965, Threshold = 0.200)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 33.9% (STABLE)
+  Model Agreement:     18/21 active models agree (85.7%)
 
   ACTIONABLE ADVICE:   LONG ▲
   Advice Reason:       Meets all risk management and trend alignment parameters.
 
-  Entry Price:     $345.51  (current close)
-  Take-Profit:     $363.90  (+5.3% asset, +21.3% leveraged)
-  Stop-Loss:       $316.91  (-8.3% asset, -33.1% leveraged)
-  Risk:Reward:     1 : 0.64
+  Entry Price:     $343.92  (current close)
+  Take-Profit:     $358.78  (+4.3% asset, +17.3% leveraged)
+  Stop-Loss:       $314.72  (-8.5% asset, -34.0% leveraged)
+  Risk:Reward:     1 : 0.51
 
   FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
   Accumulated Funding:  -0.63% asset (-2.52% leveraged at 4x)
-  Net Take-Profit PnL:  +18.8% leveraged (Funding Discounted)
-  Net Stop-Loss PnL:    -35.6% leveraged (Funding Discounted)
+  Net Take-Profit PnL:  +14.8% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -36.5% leveraged (Funding Discounted)
 
   KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
-  - Quarter Kelly (25%): Margin: $236.67     | Notional: $946.69     | Size: 2.7400 GOOGL
-  - Half Kelly (50%):    Margin: $473.35     | Notional: $1,893.39   | Size: 5.4801 GOOGL
-  - Full Kelly (100%):   Margin: $946.69     | Notional: $3,786.78   | Size: 10.9601 GOOGL
+  - Quarter Kelly (25%): Margin: $223.85     | Notional: $895.40     | Size: 2.6035 GOOGL
+  - Half Kelly (50%):    Margin: $447.70     | Notional: $1,790.80   | Size: 5.2070 GOOGL
+  - Full Kelly (100%):   Margin: $895.40     | Notional: $3,581.60   | Size: 10.4141 GOOGL
 
-  Liquidation:     $260.43  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+  Liquidation:     $259.24  (-24.6% from entry, at 4x leverage with 0.5% MMR)
 
-  Expected Move (Blended 70/30): +9.03% asset (+36.10% leveraged) over 21 days
-    • OmniKNN Consensus:         +12.86%
-    • Neural Network Forecast:   +0.09% (UP)
-  Forecast Range:  $343 (P5) -> $439 (P95)
+  Expected Move (Blended 70/30): +7.66% asset (+30.63% leveraged) over 21 days
+    • OmniKNN Consensus:         +10.68%
+    • Neural Network Forecast:   +0.60% (UP)
+  Forecast Range:  $340 (P5) -> $432 (P95)
 
 ========================================================================
   LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
 ========================================================================
   Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
   ----------  ------------  ------------  -----------------  --------  ----------  ---------------
-     2x                +10.6%        -16.6%               $173.62      -49.7%      +41.5%  ✅ SAFE
-     3x                +16.0%        -24.8%               $231.49      -33.0%      +24.7%  ✅ SAFE
-     4x                +21.3%        -33.1%               $260.43      -24.6%      +16.3%  ✅ SAFE (Active)
-     5x                +26.6%        -41.4%               $277.79      -19.6%      +11.3%  ✅ SAFE
-     6x                +31.9%        -49.7%               $289.37      -16.2%       +8.0%  ✅ SAFE
-     7x                +37.3%        -57.9%               $297.64      -13.9%       +5.6%  ⚠️ HIGH DRAWDOWN (58% loss)
+     2x                 +8.6%        -17.0%               $172.82      -49.7%      +41.3%  ✅ SAFE
+     3x                +13.0%        -25.5%               $230.43      -33.0%      +24.5%  ✅ SAFE
+     4x                +17.3%        -34.0%               $259.24      -24.6%      +16.1%  ✅ SAFE (Active)
+     5x                +21.6%        -42.5%               $276.52      -19.6%      +11.1%  ✅ SAFE
+     6x                +25.9%        -50.9%               $288.04      -16.2%       +7.8%  ⚠️ HIGH DRAWDOWN (51% loss)
+     7x                +30.2%        -59.4%               $296.27      -13.9%       +5.4%  ⚠️ HIGH DRAWDOWN (59% loss)
 ========================================================================
   🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
-     Trade Stop-Loss:       $316.91  (-8.3% asset move)
+     Trade Stop-Loss:       $314.72  (-8.5% asset move)
      Maximum Safe Leverage: 11x  (At >11x leverage, liquidation occurs BEFORE Stop-Loss!)
      Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
 ========================================================================
@@ -52,13 +52,13 @@
 ========================================================================
   NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: +0.09% (UP)
-  Forward Realized Volatility:    34.6% annualized (Trend: STABLE)
+  Neural Network 21-Day Forecast: +0.60% (UP)
+  Forward Realized Volatility:    33.9% annualized (Trend: STABLE)
   Consensus Agreement:            AGREE_BULLISH
-  70/30 Blended Return:           +9.03%
+  70/30 Blended Return:           +7.66%
   Conviction Multiplier:          1.15x
 ========================================================================
 
   STATUS:          CAUTION — Risk exceeds reward, consider skipping
-  HORIZON:         Exit by 2026-10-16 if neither TP nor SL is hit
+  HORIZON:         Exit by 2026-10-19 if neither TP nor SL is hit
 ========================================================================

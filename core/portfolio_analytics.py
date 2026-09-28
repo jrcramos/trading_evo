@@ -131,7 +131,7 @@ def evaluate_active_positions(
     Calculates live unrealized PnL, dollar PnL, progress to TP/SL, and trade status.
     """
     active_positions = []
-    seen_assets = set()
+    seen_trade_ids = set()
 
     for r in journal_records:
         dir_raw = str(r.get("direction", "")).upper()
@@ -146,10 +146,10 @@ def evaluate_active_positions(
             continue
 
         asset_id = str(r.get("asset_id", "")).upper().strip()
-        # Keep latest active trade per asset
-        if asset_id in seen_assets:
+        rec_id = r.get("id") or f"{asset_id}_{r.get('date')}_{r.get('entry_price')}"
+        if rec_id in seen_trade_ids:
             continue
-        seen_assets.add(asset_id)
+        seen_trade_ids.add(rec_id)
 
         entry_price = float(r.get("entry_price") or 0.0)
         tp_price = float(r.get("take_profit") or 0.0)

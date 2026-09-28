@@ -41,6 +41,7 @@ const HubState = {
   selectedAsset: 'BTC',
   selectedScenario: 1,
   selectedTargetAssets: new Set(),
+  _targetUserManuallyChanged: false,
   activeHorizon: 'forecast',
   settings: {},
   activeFilter: 'all',
@@ -404,29 +405,64 @@ function closeTargetDropdown() {
   if (btnToggle) btnToggle.classList.remove('open');
 }
 
+function isWeekendDay(date = new Date()) {
+  const day = date.getDay(); // 0 = Sunday, 6 = Saturday
+  return day === 0 || day === 6;
+}
+
+function isCryptoAsset(asset) {
+  if (!asset) return false;
+  const cat = (asset.category || '').toLowerCase();
+  const id = (asset.id || '').toUpperCase();
+  const knownCrypto = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'ADA', 'AVAX', 'BNB', 'LINK', 'DOT'];
+  return cat.includes('crypto') || knownCrypto.includes(id);
+}
+
+function getCryptoAssets() {
+  const matched = HubState.assets.filter(a => isCryptoAsset(a));
+  if (matched.length > 0) return matched;
+  return HubState.assets.filter(a => ['BTC', 'ETH', 'SOL'].includes(a.id.toUpperCase()));
+}
+
+function applyScheduleAwareDefaultTargets() {
+  HubState.selectedTargetAssets.clear();
+  const isWeekend = isWeekendDay();
+  if (isWeekend) {
+    // Weekend default: traditional equity/commodity/forex markets are closed, run only 24/7 crypto
+    const cryptos = getCryptoAssets();
+    cryptos.forEach(a => HubState.selectedTargetAssets.add(a.id));
+  } else {
+    // Weekday default: all enabled assets
+    HubState.assets.forEach(a => HubState.selectedTargetAssets.add(a.id));
+  }
+}
+
 function selectAllTargets() {
+  HubState._targetUserManuallyChanged = true;
   HubState.selectedTargetAssets.clear();
   HubState.assets.forEach(a => HubState.selectedTargetAssets.add(a.id));
   syncTargetSelectorUI();
 }
 
 function selectSingleTarget(assetId) {
+  HubState._targetUserManuallyChanged = true;
   HubState.selectedTargetAssets.clear();
   if (assetId) HubState.selectedTargetAssets.add(assetId);
   syncTargetSelectorUI();
 }
 
 function selectCategoryTargets(categories, fallbackTickers = []) {
+  HubState._targetUserManuallyChanged = true;
   HubState.selectedTargetAssets.clear();
   const matched = HubState.assets.filter(a => {
     const cat = (a.category || '').toLowerCase();
-    return categories.some(c => cat.includes(c)) || fallbackTickers.includes(a.id);
+    return categories.some(c => cat.includes(c)) || fallbackTickers.includes(a.id.toUpperCase());
   });
   if (matched.length > 0) {
     matched.forEach(a => HubState.selectedTargetAssets.add(a.id));
   } else {
     fallbackTickers.forEach(t => {
-      if (HubState.assets.some(a => a.id === t)) {
+      if (HubState.assets.some(a => a.id.toUpperCase() === t)) {
         HubState.selectedTargetAssets.add(t);
       }
     });
@@ -435,11 +471,13 @@ function selectCategoryTargets(categories, fallbackTickers = []) {
 }
 
 function clearAllTargets() {
+  HubState._targetUserManuallyChanged = true;
   HubState.selectedTargetAssets.clear();
   syncTargetSelectorUI();
 }
 
 function toggleTargetAsset(assetId) {
+  HubState._targetUserManuallyChanged = true;
   if (HubState.selectedTargetAssets.has(assetId)) {
     HubState.selectedTargetAssets.delete(assetId);
   } else {
@@ -485,8 +523,16 @@ function updateRunButtonState() {
   btnRunAll.disabled = false;
 
   let targetDesc = 'All';
+  const cryptoAssets = getCryptoAssets();
+  const isCryptoOnly = count > 0 &&
+    cryptoAssets.length > 0 &&
+    count === cryptoAssets.length &&
+    cryptoAssets.every(a => HubState.selectedTargetAssets.has(a.id));
+
   if (count === 1) {
     targetDesc = Array.from(HubState.selectedTargetAssets)[0];
+  } else if (isCryptoOnly) {
+    targetDesc = 'Crypto';
   } else if (count < total) {
     targetDesc = `${count} Assets`;
   }
@@ -520,10 +566,16 @@ function syncTargetSelectorUI() {
     });
   }
 
-  // 2. Summary text
+  // 2. Summary text & Title with Weekend / Weekday badge
   const summaryEl = document.getElementById('targetSelectionSummary');
   if (summaryEl) {
     summaryEl.textContent = `${count} of ${total} assets selected`;
+  }
+
+  const titleEl = document.querySelector('.target-dropdown-title');
+  if (titleEl) {
+    const isWeekend = isWeekendDay();
+    titleEl.innerHTML = `Select Assets to Run <span style="font-size: 0.68rem; font-weight: 500; opacity: 0.85; margin-left: 6px; padding: 2px 7px; border-radius: 4px; background: ${isWeekend ? 'rgba(56, 189, 248, 0.18); color: var(--color-cyan, #38bdf8);' : 'rgba(255, 255, 255, 0.08); color: var(--text-muted);'}">${isWeekend ? 'Weekend: Crypto Default' : 'Weekday: All Assets Default'}</span>`;
   }
 
   // 3. Preset pills
@@ -533,8 +585,11 @@ function syncTargetSelectorUI() {
   const btnActive = document.getElementById('preset-active');
   const btnClear = document.getElementById('preset-clear');
 
-  const cryptoTickers = ['BTC', 'ETH', 'SOL'];
-  const isCryptoOnly = count > 0 && Array.from(HubState.selectedTargetAssets).every(t => cryptoTickers.includes(t)) && cryptoTickers.every(t => !HubState.assets.some(a => a.id === t) || HubState.selectedTargetAssets.has(t));
+  const cryptoAssets = getCryptoAssets();
+  const isCryptoOnly = count > 0 &&
+    cryptoAssets.length > 0 &&
+    count === cryptoAssets.length &&
+    cryptoAssets.every(a => HubState.selectedTargetAssets.has(a.id));
 
   const equityTickers = ['NVDA', 'MSTR', 'SP500', 'BRK_B', 'GOOGL'];
   const isEquitiesOnly = count > 0 && Array.from(HubState.selectedTargetAssets).every(t => equityTickers.includes(t)) && equityTickers.every(t => !HubState.assets.some(a => a.id === t) || HubState.selectedTargetAssets.has(t));
@@ -560,6 +615,9 @@ function syncTargetSelectorUI() {
     } else if (count === 0) {
       iconEl.textContent = '⚠️';
       labelEl.textContent = 'No Assets';
+    } else if (isCryptoOnly) {
+      iconEl.textContent = '🪙';
+      labelEl.textContent = `Crypto (${count})`;
     } else if (count === 1) {
       const single = Array.from(HubState.selectedTargetAssets)[0];
       iconEl.textContent = '🎯';
@@ -602,9 +660,9 @@ function renderTargetAssetsChecklist() {
     return;
   }
 
-  // If selectedTargetAssets is empty, initialize with all assets by default
-  if (HubState.selectedTargetAssets.size === 0) {
-    HubState.assets.forEach(a => HubState.selectedTargetAssets.add(a.id));
+  // If selectedTargetAssets is empty or untouched, initialize with weekend/weekday defaults
+  if (HubState.selectedTargetAssets.size === 0 && !HubState._targetUserManuallyChanged) {
+    applyScheduleAwareDefaultTargets();
   }
 
   checklist.innerHTML = HubState.assets.map(asset => {
@@ -624,6 +682,7 @@ function renderTargetAssetsChecklist() {
   // Attach change listener to checkboxes
   checklist.querySelectorAll('.target-asset-checkbox').forEach(chk => {
     chk.addEventListener('change', (e) => {
+      HubState._targetUserManuallyChanged = true;
       const assetId = e.target.value;
       if (e.target.checked) {
         HubState.selectedTargetAssets.add(assetId);
@@ -3059,6 +3118,39 @@ async function loadJournal() {
     const elAvgPnl = document.getElementById('journal-stat-avg-pnl');
     const elRange = document.getElementById('journal-stat-range');
 
+    // --- Dynamically update KPI labels and column header based on filter ---
+    const lblTotal = document.getElementById('journal-stat-label-total');
+    const lblWinRate = document.getElementById('journal-stat-label-winrate');
+    const lblPnl = document.getElementById('journal-stat-label-pnl');
+    const lblPnlSub = document.getElementById('journal-stat-pnl-sub');
+    const thExitPrice = document.getElementById('journal-th-exit-price');
+
+    if (_journalFilterType === 'active') {
+      if (lblTotal) lblTotal.textContent = 'Active Trades';
+      if (lblWinRate) lblWinRate.textContent = 'Active Win Rate (MtM)';
+      if (lblPnl) lblPnl.textContent = 'Unrealized Floating P&L';
+      if (lblPnlSub) lblPnlSub.textContent = 'Mark-to-Market ($10k Notional)';
+      if (thExitPrice) thExitPrice.textContent = 'Mark Price (Live)';
+    } else if (_journalFilterType === 'closed') {
+      if (lblTotal) lblTotal.textContent = 'Closed Trades';
+      if (lblWinRate) lblWinRate.textContent = 'Causal Win Rate';
+      if (lblPnl) lblPnl.textContent = 'Total Realized P&L';
+      if (lblPnlSub) lblPnlSub.textContent = 'Based on $10k Notional';
+      if (thExitPrice) thExitPrice.textContent = 'Exit Price';
+    } else if (_journalFilterType === 'abstain') {
+      if (lblTotal) lblTotal.textContent = 'Abstained Signals';
+      if (lblWinRate) lblWinRate.textContent = 'Capital Preserved';
+      if (lblPnl) lblPnl.textContent = 'Guarded Capital';
+      if (lblPnlSub) lblPnlSub.textContent = 'Drawdown Avoided';
+      if (thExitPrice) thExitPrice.textContent = 'Reference Price';
+    } else {
+      if (lblTotal) lblTotal.textContent = 'Total Records';
+      if (lblWinRate) lblWinRate.textContent = 'Win Rate / Accuracy';
+      if (lblPnl) lblPnl.textContent = 'Net Cumulative P&L';
+      if (lblPnlSub) lblPnlSub.textContent = 'Realized + Floating ($10k)';
+      if (thExitPrice) thExitPrice.textContent = 'Exit / Mark Price';
+    }
+
     if (elTotal) elTotal.textContent = summary.total_trades ?? '--';
     if (elRatio) elRatio.textContent = `${summary.long_trades ?? '--'} Long / ${summary.short_trades ?? '--'} Short`;
     if (elWinRate) {
@@ -3446,6 +3538,7 @@ async function loadPerformanceDashboard(forceReload = false) {
       active.forEach(p => {
         const tr = document.createElement('tr');
         tr.setAttribute('data-asset-id', p.asset_id);
+        if (p.id) tr.setAttribute('data-trade-id', p.id);
         const dirCls = p.direction === 'LONG' ? 'badge-long' : 'badge-short';
         const unPnlCls = p.unrealized_pct >= 0 ? 'text-emerald' : 'text-rose';
         const unDollarCls = p.unrealized_dollar >= 0 ? 'text-emerald' : 'text-rose';
@@ -3458,7 +3551,10 @@ async function loadPerformanceDashboard(forceReload = false) {
         };
 
         tr.innerHTML = `
-          <td><strong>${escapeHtml(p.asset_id)}</strong> <small style="color: var(--text-muted); font-size: 0.75rem;">${escapeHtml(p.asset_name)}</small></td>
+          <td>
+            <div><strong>${escapeHtml(p.asset_id)}</strong> <small style="color: var(--text-muted); font-size: 0.75rem;">${escapeHtml(p.asset_name)}</small></div>
+            <div style="font-size: 0.72rem; color: var(--color-cyan); margin-top: 2px;">Entry: ${escapeHtml(p.entry_date || '--')}</div>
+          </td>
           <td><span class="direction-badge ${dirCls}">${escapeHtml(p.direction)}</span></td>
           <td>${fmtP(p.entry_price)}</td>
           <td><strong style="color: var(--color-cyan);" class="perf-live-price">${fmtP(p.current_price)}</strong></td>
@@ -3596,10 +3692,11 @@ function updatePerformanceLiveTicks(board) {
   if (!hasUpdatedAny) return;
 
   // In-place DOM update for table rows
-  const rows = tbody.querySelectorAll('tr[data-asset-id]');
+  const rows = tbody.querySelectorAll('tr[data-trade-id], tr[data-asset-id]');
   rows.forEach(tr => {
+    const tid = tr.getAttribute('data-trade-id');
     const aid = tr.getAttribute('data-asset-id');
-    const p = active.find(item => item.asset_id === aid);
+    const p = (tid ? active.find(item => String(item.id) === String(tid)) : null) || active.find(item => item.asset_id === aid);
     if (!p) return;
 
     const fmtP = (num) => {
@@ -3668,20 +3765,26 @@ async function loadSettings() {
     const cfgRisk = document.getElementById('cfg-risk-pct');
     const cfgHook = document.getElementById('cfg-webhook-url');
     const cfgActiveHook = document.getElementById('cfg-active-signals-webhook-url');
+    const cfgClosedHook = document.getElementById('cfg-closed-signals-webhook-url');
     const cfgBot = document.getElementById('cfg-bot-name');
     const cfgAvatar = document.getElementById('cfg-avatar-url');
     const cfgAutoEnabled = document.getElementById('cfg-auto-run-enabled');
     const cfgAutoTime = document.getElementById('cfg-auto-run-time');
+    const cfgTradeMonEnabled = document.getElementById('cfg-trade-monitor-enabled');
+    const cfgTradeMonInterval = document.getElementById('cfg-trade-monitor-interval');
 
     if (cfgCap && HubState.settings.capital) cfgCap.value = HubState.settings.capital;
     if (cfgLev && HubState.settings.default_leverage) cfgLev.value = HubState.settings.default_leverage;
     if (cfgRisk && HubState.settings.risk_per_trade_pct) cfgRisk.value = HubState.settings.risk_per_trade_pct;
     if (cfgHook && HubState.settings.discord_webhook_url) cfgHook.value = HubState.settings.discord_webhook_url;
     if (cfgActiveHook && HubState.settings.discord_active_signals_webhook_url) cfgActiveHook.value = HubState.settings.discord_active_signals_webhook_url;
+    if (cfgClosedHook && HubState.settings.discord_closed_signals_webhook_url) cfgClosedHook.value = HubState.settings.discord_closed_signals_webhook_url;
     if (cfgBot && HubState.settings.discord_bot_name) cfgBot.value = HubState.settings.discord_bot_name;
     if (cfgAvatar && HubState.settings.discord_avatar_url) cfgAvatar.value = HubState.settings.discord_avatar_url;
     if (cfgAutoEnabled) cfgAutoEnabled.checked = Boolean(HubState.settings.auto_run_enabled);
     if (cfgAutoTime && HubState.settings.auto_run_time) cfgAutoTime.value = HubState.settings.auto_run_time;
+    if (cfgTradeMonEnabled) cfgTradeMonEnabled.checked = HubState.settings.trade_monitor_enabled !== false;
+    if (cfgTradeMonInterval && HubState.settings.trade_monitor_interval_minutes) cfgTradeMonInterval.value = HubState.settings.trade_monitor_interval_minutes;
 
     const cfgKey = document.getElementById('cfg-api-key');
     if (cfgKey) {
@@ -3699,6 +3802,8 @@ async function savePortfolioSettings(e) {
   const risk = parseFloat(document.getElementById('cfg-risk-pct').value);
   const autoEnabled = document.getElementById('cfg-auto-run-enabled')?.checked || false;
   const autoTime = document.getElementById('cfg-auto-run-time')?.value || '18:00';
+  const tradeMonEnabled = document.getElementById('cfg-trade-monitor-enabled')?.checked ?? true;
+  const tradeMonInterval = parseInt(document.getElementById('cfg-trade-monitor-interval')?.value || '30', 10);
 
   try {
     const res = await fetch('/api/settings', {
@@ -3710,6 +3815,8 @@ async function savePortfolioSettings(e) {
         risk_per_trade_pct: risk,
         auto_run_enabled: autoEnabled,
         auto_run_time: autoTime,
+        trade_monitor_enabled: tradeMonEnabled,
+        trade_monitor_interval_minutes: tradeMonInterval,
       }),
     });
     const data = await res.json();
@@ -3726,6 +3833,7 @@ async function saveDiscordSettings(e) {
   e.preventDefault();
   const url = document.getElementById('cfg-webhook-url').value.trim();
   const activeUrl = document.getElementById('cfg-active-signals-webhook-url')?.value.trim() || '';
+  const closedUrl = document.getElementById('cfg-closed-signals-webhook-url')?.value.trim() || '';
   const botName = document.getElementById('cfg-bot-name').value.trim();
   const avatarUrl = document.getElementById('cfg-avatar-url').value.trim();
 
@@ -3736,6 +3844,7 @@ async function saveDiscordSettings(e) {
       body: JSON.stringify({
         discord_webhook_url: url,
         discord_active_signals_webhook_url: activeUrl,
+        discord_closed_signals_webhook_url: closedUrl,
         discord_bot_name: botName,
         discord_avatar_url: avatarUrl,
       }),
@@ -3743,7 +3852,7 @@ async function saveDiscordSettings(e) {
     const data = await res.json();
     if (data.success) {
       HubState.settings = data.settings;
-      showToast('Discord dual-webhook settings updated!');
+      showToast('Discord multi-webhook settings updated (General, Actionable & #closed)!');
     }
   } catch (err) {
     showToast('Failed to save Discord settings', 'error');

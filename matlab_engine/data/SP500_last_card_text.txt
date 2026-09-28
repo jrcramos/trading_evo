@@ -1,10 +1,10 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-26
+  TRADE SIGNAL CARD — 2026-09-28
 ========================================================================
   Raw Model Consensus: ABSTAIN ⊘
-  Confidence:          15.5% (VoteMagnitude = 0.155, Threshold = 0.980)
+  Confidence:          59.4% (VoteMagnitude = 0.594, Threshold = 0.980)
   Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 11.5% (COMPRESSING)
-  Model Agreement:     14/21 active models agree (66.7%)
+  Model Agreement:     16/21 active models agree (76.2%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
   Advice Reason:       Low model consensus / confidence below trading threshold.
@@ -15,8 +15,8 @@
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): -0.72% asset (-2.88% leveraged) over 21 days
-    • OmniKNN Consensus:         -0.97%
+  Expected Move (Blended 70/30): -0.92% asset (-3.67% leveraged) over 21 days
+    • OmniKNN Consensus:         -1.25%
     • Neural Network Forecast:   -0.14% (DOWN)
   Forecast Range:  $7,236 (P5) -> $8,130 (P95)
 
@@ -26,10 +26,10 @@
   Neural Network 21-Day Forecast: -0.14% (DOWN)
   Forward Realized Volatility:    11.5% annualized (Trend: COMPRESSING)
   Consensus Agreement:            AGREE_BEARISH
-  70/30 Blended Return:           -0.72%
+  70/30 Blended Return:           -0.92%
   Conviction Multiplier:          1.15x
 ========================================================================
 
   STATUS:          NO TRADE — Model abstains (low confidence)
-  HORIZON:         Exit by 2026-10-17 if neither TP nor SL is hit
+  HORIZON:         Exit by 2026-10-19 if neither TP nor SL is hit
 ========================================================================

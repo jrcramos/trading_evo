@@ -7,5 +7,6 @@ discord_bot_name=OmniKNN Trading Hub
 discord_avatar_url=https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color/btc.png
 discord_rich_embed=true
 discord_active_signals_webhook_url=
+discord_closed_signals_webhook_url=https://discord.com/api/webhooks/1554059188412358760/YO1uHXhztpVQzkHTEFoIb5umvlYPE6ycL1DbdG9zFeVw2VJhjcvBm5IfuCieGnwuMZ7Y
 auto_run_time=18:00
 auto_run_enabled=false

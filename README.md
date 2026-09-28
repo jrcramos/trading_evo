@@ -102,6 +102,15 @@ Pre-configured for **BTC, MSTR, S&P 500 (^GSPC), Gold (GC=F), JPY/USD (JPY=X), E
 6. **Causal Walk-Forward Backtester**:
    - Zero look-ahead bias out-of-sample backtesting verifying active win rates (~78-85% on held-out data) and capital preservation via selective abstention.
 
+7. **Automated Trade Lifecycle & 30-Minute Monitoring Daemon**:
+   - **Continuous Zero-Cost Background Tracking**: A lightweight background daemon checks active trades every 30 minutes (configurable from 5 to 360 mins).
+   - **Automated Exit Discipline**: Automatically evaluates open positions against real-time quotes and daily bars for:
+     - 🎯 **Take-Profit (TP)**: Hits forecast target; transitions to `CLOSED_WIN`.
+     - 🛑 **Stop-Loss (SL)**: Crosses protective threshold; transitions to `CLOSED_LOSS`.
+     - ⏳ **21-Day Holding Horizon**: Liquidated at the 21st bar's close upon time expiration.
+   - **Discord Closure Alerts**: Automatically broadcasts rich embed closure cards to your Discord channel when positions conclude.
+   - **On-Demand & Real-Time Sync**: Instant SQLite auto-reconciliation whenever the Journal or Performance Studio is viewed, plus real-time mark-to-market WebSocket ticks.
+
 ---
 
 ## 🚀 Quick Start
@@ -365,6 +374,42 @@ knn_trading_bots/
 
 ---
 
+## ⏱️ Automated Trade Monitoring & Background Scheduler
+
+OmniKNN Trading Hub features a dual-layer automated background daemon scheduler (`DailyAutoRunScheduler` in `core/scheduler.py`):
+1. **Daily Auto-Run Pipeline**: Automatically triggers Scenario 1 (Multi-asset ingestion, 21-day KNN analog forecasts, Kelly sizing, and Discord broadcasting) at a configured daily UTC time (e.g. `18:00` UTC / market close).
+2. **Automated Trade Lifecycle Daemon (Default: Every 30 Minutes)**: Continuously evaluates all open positions against live market quotes and price history with zero perceptible overhead (< 15ms per cycle), ensuring trades are classified and settled automatically without manual intervention.
+
+### 🎯 Automated Exit Conditions Monitored:
+- **Take-Profit (TP) Target**:
+  - *LONG*: `High >= TP` (or live price `>= TP`)
+  - *SHORT*: `Low <= TP` (or live price `<= TP`)
+  - *Status Transition*: Concludes as **`CLOSED_WIN`**, locking exit price at the TP target.
+- **Stop-Loss (SL) Protection**:
+  - *LONG*: `Low <= SL` (or live price `<= SL`)
+  - *SHORT*: `High >= SL` (or live price `>= SL`)
+  - *Status Transition*: Concludes as **`CLOSED_LOSS`**, locking exit price at the protective tail stop.
+- **21-Day Maximum Horizon Expiration**:
+  - If neither TP nor SL is breached within 21 trading bars (or when the 21-day target date arrives), the trade is liquidated at the market closing price.
+  - *Status Transition*: Concludes as **`CLOSED_WIN`** (if net return was positive) or **`CLOSED_LOSS`** (if net return was negative).
+- **Active State**:
+  - Open trades within the 21-day window remain marked as **`ACTIVE`** (`ACTIVE_TRADE`) with dynamic mark-to-market floating return % and gauge needle telemetry.
+
+### 🔔 Automated Discord Closure Alerts (Dedicated `#closed` Channel):
+When an active position reaches its Take-Profit target, triggers its Stop-Loss, or expires after 21 days, the daemon automatically dispatches an institutional Discord Rich Embed alert directly to your dedicated **`#closed`** webhook channel:
+- **Dedicated Routing**: Routed to `discord_closed_signals_webhook_url` (e.g. `#closed` channel) so closing trades never clutter active entry feeds.
+- **Color Coded**: Vibrant Emerald Green for profitable closures (`CLOSED_WIN`), Razor Crimson for risk-managed stops (`CLOSED_LOSS`).
+- **Telemetry Fields**: Asset, Direction, Entry Price, Settlement Exit Price, Realized Return %, Dollar P&L, and Exit Timestamp.
+
+### ⚙️ Configuration & Endpoints:
+- **Web UI**: Open **⚙️ Settings & Alerts** -> **System & Risk Settings** to toggle the trade monitor and adjust the check frequency (e.g. 15, 30, or 60 minutes).
+- **REST Endpoints**:
+  - `GET /api/scheduler/status`: Real-time status of both daily pipeline and trade monitor (`trade_monitor_enabled`, `trade_monitor_interval_minutes`, `last_trade_monitor_timestamp`, `last_trade_monitor_status`, `next_estimated_trade_monitor`).
+  - `POST /api/scheduler/trade-monitor`: Manually trigger an immediate trade reconciliation cycle on demand.
+  - `POST /api/settings`: Update settings programmatically (`{"trade_monitor_enabled": true, "trade_monitor_interval_minutes": 30}`).
+
+---
+
 ## 💾 Automated Backups & Disaster Recovery Engine
 
 OmniKNN features a built-in, zero-data-loss transactional snapshot engine for protecting multi-gigabyte trained MATLAB model weights, SQLite trade journals, and system configurations.
@@ -440,9 +485,19 @@ python run_hub.py --restore omniknn_essential_20260925_204048.zip
 
 ---
 
-## 🛡️ Discord Setup for Paying Members
+## 🛡️ Multi-Channel Discord Setup for Paying Members
 
-1. In the Web UI, navigate to **⚙️ Settings & Alerts**.
-2. Paste your Discord Webhook URL into the **Discord Webhook URL** field.
-3. Click **"Test Connection"** to verify delivery.
-4. Click **"Dispatch to Discord"** on any asset to broadcast the Trade Card and 21-day trajectory chart to your members.
+OmniKNN Hub supports a 3-channel institutional Discord notification architecture:
+
+1. **General / Daily Signals Feed** (`discord_webhook_url`): Broadcasts daily Scenario 1 updates, 21-day Monte Carlo fan charts, and ASCII trade cards.
+2. **Actionable Signals VIP Channel** (`discord_active_signals_webhook_url`): Dedicated channel strictly for new actionable LONG and SHORT entries (skips routine abstentions).
+3. **Closed Trades Channel (`#closed`)** (`discord_closed_signals_webhook_url`): Dedicated channel for automated real-time trade conclusion alerts (Take-Profit targets hit, Stop-Loss triggers, and 21-day holding horizon settlements).
+
+### How to Configure:
+1. In the Web UI, navigate to **⚙️ Settings & Alerts** -> **Discord Webhook & Member Alerts**.
+2. Paste your channel webhooks:
+   - Primary General Feed
+   - Actionable Trades VIP Webhook
+   - Closed Trades Webhook (`#closed` channel)
+3. Click **"⚡ Test Primary"**, **"⚡ Test Actionable"**, or **"⚡ Test #closed"** to verify delivery.
+4. Click **"Save Discord Settings"**. The 30-minute background daemon will now automatically route all closed trade notifications straight to `#closed`!

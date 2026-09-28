@@ -1,35 +1,35 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-22
+  TRADE SIGNAL CARD — 2026-09-28
 ========================================================================
   Raw Model Consensus: ABSTAIN ⊘
-  Confidence:          45.5% (VoteMagnitude = 0.455, Threshold = 0.980)
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 11.6% (COMPRESSING)
-  Model Agreement:     16/21 active models agree (76.2%)
+  Confidence:          83.6% (VoteMagnitude = 0.836, Threshold = 0.980)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 11.5% (EXPANDING)
+  Model Agreement:     17/21 active models agree (81.0%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
   Advice Reason:       Low model consensus / confidence below trading threshold.
 
-  Entry Price:     $157.46  (current close)
+  Entry Price:     $156.82  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): +1.25% asset (+4.99% leveraged) over 21 days
-    • OmniKNN Consensus:         +1.43%
-    • Neural Network Forecast:   +0.82% (UP)
-  Forecast Range:  $151 (P5) -> $164 (P95)
+  Expected Move (Blended 70/30): +2.06% asset (+8.25% leveraged) over 21 days
+    • OmniKNN Consensus:         +2.52%
+    • Neural Network Forecast:   +1.00% (UP)
+  Forecast Range:  $153 (P5) -> $163 (P95)
 
 ========================================================================
   NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: +0.82% (UP)
-  Forward Realized Volatility:    11.6% annualized (Trend: COMPRESSING)
+  Neural Network 21-Day Forecast: +1.00% (UP)
+  Forward Realized Volatility:    11.5% annualized (Trend: EXPANDING)
   Consensus Agreement:            AGREE_BULLISH
-  70/30 Blended Return:           +1.25%
+  70/30 Blended Return:           +2.06%
   Conviction Multiplier:          1.15x
 ========================================================================
 
   STATUS:          NO TRADE — Model abstains (low confidence)
-  HORIZON:         Exit by 2026-10-13 if neither TP nor SL is hit
+  HORIZON:         Exit by 2026-10-19 if neither TP nor SL is hit
 ========================================================================

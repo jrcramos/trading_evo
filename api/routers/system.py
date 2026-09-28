@@ -36,9 +36,18 @@ def get_status() -> Dict[str, Any]:
 
 @router.get("/scheduler/status")
 def get_scheduler_status_endpoint() -> Dict[str, Any]:
-    """Returns real-time status of the daily automated background scheduler."""
+    """Returns real-time status of the daily automated background scheduler and trade monitor."""
     if pipeline.scheduler:
         return {"success": True, "scheduler": pipeline.scheduler.get_status()}
+    return {"success": False, "error": "Scheduler not initialized"}
+
+
+@router.post("/scheduler/trade-monitor")
+def trigger_trade_monitor_endpoint() -> Dict[str, Any]:
+    """Manually triggers an immediate trade lifecycle monitoring & reconciliation cycle."""
+    if pipeline.scheduler:
+        res = pipeline.scheduler.trigger_trade_monitor_now()
+        return res
     return {"success": False, "error": "Scheduler not initialized"}
 
 

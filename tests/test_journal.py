@@ -8,6 +8,7 @@ import sys
 import tempfile
 import json
 import pytest
+from datetime import datetime, timezone
 
 root_dir = Path(__file__).resolve().parent.parent
 if str(root_dir) not in sys.path:
@@ -226,5 +227,36 @@ def test_journal_evaluate_tp_sl_and_expiry_logic():
     eval_expired = journal._evaluate_live_signal(dict(expired_trade))
     assert eval_expired["outcome"] in ("WIN", "LOSS")
     assert eval_expired["exit_date"] == "2026-01-22"
+
+    # 3. Active trade hitting live Take-Profit price
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    tp_live_trade = {
+        "asset_id": "BTC",
+        "date": today_str,
+        "exit_date": "2099-01-01",
+        "direction": "LONG",
+        "entry_price": 60000.0,
+        "take_profit": 66000.0,
+        "stop_loss": 57000.0,
+        "status": "ACTIVE_TRADE",
+    }
+    eval_tp = journal._evaluate_live_signal(dict(tp_live_trade), live_prices={"BTC": 66500.0})
+    assert eval_tp["outcome"] == "WIN"
+    assert eval_tp["exit_price"] == 66000.0
+
+    # 4. Active trade hitting live Stop-Loss price
+    sl_live_trade = {
+        "asset_id": "BTC",
+        "date": today_str,
+        "exit_date": "2099-01-01",
+        "direction": "LONG",
+        "entry_price": 60000.0,
+        "take_profit": 66000.0,
+        "stop_loss": 57000.0,
+        "status": "ACTIVE_TRADE",
+    }
+    eval_sl = journal._evaluate_live_signal(dict(sl_live_trade), live_prices={"BTC": 56000.0})
+    assert eval_sl["outcome"] == "LOSS"
+    assert eval_sl["exit_price"] == 57000.0
 
 

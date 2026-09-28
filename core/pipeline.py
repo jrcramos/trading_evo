@@ -55,6 +55,7 @@ class OmniKNNPipeline:
             bot_name=self.settings.get("discord_bot_name", "OmniKNN Trading Hub"),
             avatar_url=self.settings.get("discord_avatar_url"),
             active_signals_webhook_url=self.settings.get("discord_active_signals_webhook_url"),
+            closed_signals_webhook_url=self.settings.get("discord_closed_signals_webhook_url"),
         )
         try:
             from core.scheduler import get_scheduler
@@ -89,10 +90,14 @@ class OmniKNNPipeline:
             "capital": 1000.0,
             "default_leverage": 3,
             "discord_webhook_url": "",
+            "discord_active_signals_webhook_url": "",
+            "discord_closed_signals_webhook_url": "",
             "discord_bot_name": "OmniKNN Trading Hub",
             "discord_avatar_url": "",
             "auto_run_enabled": False,
             "auto_run_time": "18:00",
+            "trade_monitor_enabled": True,
+            "trade_monitor_interval_minutes": 30,
         }
         for k, v in defaults.items():
             if k not in data:
@@ -130,6 +135,7 @@ class OmniKNNPipeline:
         self.notifier.bot_name = self.settings.get("discord_bot_name", "OmniKNN Trading Hub")
         self.notifier.avatar_url = self.settings.get("discord_avatar_url")
         self.notifier.active_signals_webhook_url = self.settings.get("discord_active_signals_webhook_url")
+        self.notifier.closed_signals_webhook_url = self.settings.get("discord_closed_signals_webhook_url")
 
         # Synchronize settings directly to MATLAB's app_settings.txt
         txt_path = MATLAB_DATA_DIR / "app_settings.txt"
@@ -144,6 +150,7 @@ class OmniKNNPipeline:
                 f.write(f"discord_avatar_url={self.settings.get('discord_avatar_url', '')}\n")
                 f.write("discord_rich_embed=true\n")
                 f.write(f"discord_active_signals_webhook_url={self.settings.get('discord_active_signals_webhook_url', '')}\n")
+                f.write(f"discord_closed_signals_webhook_url={self.settings.get('discord_closed_signals_webhook_url', '')}\n")
                 f.write(f"auto_run_time={self.settings.get('auto_run_time', '18:00')}\n")
                 f.write(f"auto_run_enabled={'true' if self.settings.get('auto_run_enabled') else 'false'}\n")
         except Exception as e:

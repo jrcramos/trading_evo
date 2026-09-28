@@ -19,7 +19,10 @@ logger = logging.getLogger("OmniKNN-Scheduler")
 class DailyAutoRunScheduler:
     """
     Thread-safe background daemon scheduler for OmniKNN Trading Hub.
-    Periodically checks settings and triggers daily automated execution.
+    Periodically checks settings and triggers:
+    1. Daily automated pipeline execution (Scenario 1) at user-specified UTC time (e.g. 18:00 UTC).
+    2. Continuous automated active trade lifecycle monitoring (TP / SL / 21d Expiration)
+       every 30 minutes (configurable) with zero cost and Discord alerts.
     """
 
     _instance: Optional["DailyAutoRunScheduler"] = None
@@ -29,9 +32,13 @@ class DailyAutoRunScheduler:
         self.pipeline = pipeline
         self._thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
+        self._start_time = time.time()
         self._last_run_date: Optional[str] = None
         self._last_run_timestamp: Optional[str] = None
         self._last_run_status: Optional[str] = None
+        self._last_trade_monitor_time: float = 0.0
+        self._last_trade_monitor_timestamp: Optional[str] = None
+        self._last_trade_monitor_status: Optional[str] = None
 
     @classmethod
     def get_instance(cls, pipeline=None) -> "DailyAutoRunScheduler":
@@ -68,12 +75,19 @@ class DailyAutoRunScheduler:
 
     def _run_loop(self) -> None:
         """Main evaluation loop, wakes up every 15 seconds."""
-        logger.info("DailyAutoRunScheduler monitor loop initialized.")
+        logger.info("OmniKNN background daemon scheduler monitor loop initialized.")
         while not self._stop_event.is_set():
             try:
+                # 1. Daily Scenario 1 Auto-Run (18:00 UTC)
                 self._check_and_trigger()
             except Exception as e:
                 logger.error(f"Error in scheduler check loop: {e}", exc_info=True)
+
+            try:
+                # 2. Automated Active Trade Lifecycle Monitor (default: every 30 mins)
+                self._check_trade_monitor()
+            except Exception as e:
+                logger.error(f"Error in trade monitor check loop: {e}", exc_info=True)
 
             # Sleep in short increments to allow graceful shutdown
             for _ in range(15):
@@ -109,20 +123,130 @@ class DailyAutoRunScheduler:
             self._last_run_status = "TRIGGERING"
 
             try:
+                # Detect weekend: traditional exchanges are closed, so only run 24/7 crypto assets
+                is_weekend = now_utc.weekday() in (5, 6)  # 5 = Saturday, 6 = Sunday
+                target_scope = "ALL"
+                if is_weekend:
+                    from core.data_engine import load_assets_registry
+                    assets = load_assets_registry()
+                    crypto_ids = [
+                        a["id"] for a in assets
+                        if a.get("enabled", True) and (
+                            "crypto" in str(a.get("category", "")).lower()
+                            or a["id"].upper() in ("BTC", "ETH", "SOL")
+                        )
+                    ]
+                    if crypto_ids:
+                        target_scope = ",".join(crypto_ids)
+                        logger.info(
+                            f"Weekend schedule: Traditional markets closed. "
+                            f"Restricting scheduled daily pipeline to crypto targets ({target_scope})."
+                        )
+
                 # Launch via JobManager so progress is visible in the UI banner
                 from core.job_manager import get_job_manager
                 jm = get_job_manager()
                 job = jm.start_job(
                     scenario=1,
-                    asset_id="ALL",
+                    asset_id=target_scope,
                     force_refresh=True,
                     dispatch_discord=True,
                 )
                 self._last_run_status = f"JOB_STARTED_{job.id}"
-                logger.info(f"Scheduled pipeline successfully launched as background job {job.id}.")
+                logger.info(f"Scheduled pipeline successfully launched as background job {job.id} (targets: {target_scope}).")
             except Exception as e:
                 self._last_run_status = f"ERROR: {str(e)}"
                 logger.error(f"Failed to start scheduled pipeline job: {e}", exc_info=True)
+
+    def _check_trade_monitor(self) -> None:
+        """
+        Periodically checks and reconciles active trades against live prices,
+        TP/SL limits, and 21-day holding horizon expirations (default: every 30 mins).
+        Dispatches Discord closure alerts if any trade concludes.
+        """
+        if not self.pipeline:
+            from core.pipeline import get_pipeline
+            self.pipeline = get_pipeline()
+
+        settings = self.pipeline.settings if self.pipeline else {}
+        enabled = bool(settings.get("trade_monitor_enabled", True))
+        if not enabled:
+            return
+
+        interval_mins = max(1, int(settings.get("trade_monitor_interval_minutes", 30)))
+        interval_secs = interval_mins * 60
+
+        now_ts = time.time()
+        # Give 5s grace period on initial daemon startup
+        if self._last_trade_monitor_time == 0.0:
+            if now_ts - self._start_time < 5.0:
+                return
+
+        if now_ts - self._last_trade_monitor_time < interval_secs:
+            return
+
+        self._last_trade_monitor_time = now_ts
+        now_utc = datetime.now(timezone.utc)
+        self._last_trade_monitor_timestamp = now_utc.isoformat()
+
+        try:
+            from core.journal import TradeJournal
+            journal = TradeJournal()
+            res = journal.reconcile_and_persist_trades()
+            rec_count = res.get("reconciled_count", 0)
+            active_count = res.get("active_count", 0)
+            self._last_trade_monitor_status = f"CHECKED (Reconciled: {rec_count}, Active: {active_count})"
+
+            if rec_count > 0:
+                logger.info(
+                    f"🎯 Automated Trade Monitor reconciled {rec_count} completed trade(s). "
+                    f"Active positions remaining: {active_count}."
+                )
+                closed_trades = res.get("closed_trades", [])
+                if closed_trades and self.pipeline and self.pipeline.notifier:
+                    for trade in closed_trades:
+                        try:
+                            self.pipeline.notifier.send_trade_closure_alert(trade)
+                        except Exception as e_alert:
+                            logger.warning(f"Failed to dispatch trade closure alert: {e_alert}")
+            else:
+                logger.debug(f"Trade Monitor cycle finished. Active positions: {active_count}.")
+        except Exception as e:
+            self._last_trade_monitor_status = f"ERROR: {str(e)}"
+            logger.error(f"Error during automated trade monitor cycle: {e}", exc_info=True)
+
+    def trigger_trade_monitor_now(self) -> Dict[str, Any]:
+        """Manually trigger immediate execution of trade monitoring & reconciliation."""
+        if not self.pipeline:
+            from core.pipeline import get_pipeline
+            self.pipeline = get_pipeline()
+
+        from core.journal import TradeJournal
+        journal = TradeJournal()
+        res = journal.reconcile_and_persist_trades()
+        now_ts = time.time()
+        self._last_trade_monitor_time = now_ts
+        now_utc = datetime.now(timezone.utc)
+        self._last_trade_monitor_timestamp = now_utc.isoformat()
+        rec_count = res.get("reconciled_count", 0)
+        active_count = res.get("active_count", 0)
+        self._last_trade_monitor_status = f"MANUAL_TRIGGER (Reconciled: {rec_count}, Active: {active_count})"
+
+        closed_trades = res.get("closed_trades", [])
+        if closed_trades and self.pipeline and self.pipeline.notifier:
+            for trade in closed_trades:
+                try:
+                    self.pipeline.notifier.send_trade_closure_alert(trade)
+                except Exception as e_alert:
+                    logger.warning(f"Failed to dispatch trade closure alert: {e_alert}")
+
+        return {
+            "success": True,
+            "reconciled_count": rec_count,
+            "active_count": active_count,
+            "closed_trades": closed_trades,
+            "timestamp": self._last_trade_monitor_timestamp,
+        }
 
     def trigger_now(self) -> Dict[str, Any]:
         """Manually trigger immediate execution of scheduled job."""
@@ -141,15 +265,18 @@ class DailyAutoRunScheduler:
         return {"success": True, "job_id": job.id}
 
     def get_status(self) -> Dict[str, Any]:
-        """Returns comprehensive status of the scheduler."""
+        """Returns comprehensive status of the scheduler and trade monitor."""
         settings = self.pipeline.settings if self.pipeline else {}
         enabled = bool(settings.get("auto_run_enabled", False))
         scheduled_time = str(settings.get("auto_run_time", "18:00")).strip()
 
+        enabled_tm = bool(settings.get("trade_monitor_enabled", True))
+        interval_tm = max(1, int(settings.get("trade_monitor_interval_minutes", 30)))
+
         now_utc = datetime.now(timezone.utc)
         is_alive = self._thread is not None and self._thread.is_alive()
 
-        # Compute next estimated run time
+        # Compute next estimated daily run time
         try:
             target_hour, target_minute = map(int, scheduled_time.split(":"))
             next_run = now_utc.replace(hour=target_hour, minute=target_minute, second=0, microsecond=0)
@@ -158,6 +285,17 @@ class DailyAutoRunScheduler:
             next_run_str = next_run.strftime("%Y-%m-%d %H:%M:%S UTC")
         except Exception:
             next_run_str = f"{scheduled_time} UTC (daily)"
+
+        # Compute next estimated trade monitor check
+        if enabled_tm:
+            if self._last_trade_monitor_time > 0:
+                next_tm_ts = self._last_trade_monitor_time + (interval_tm * 60)
+                next_tm_dt = datetime.fromtimestamp(next_tm_ts, timezone.utc)
+                next_tm_str = next_tm_dt.strftime("%Y-%m-%d %H:%M:%S UTC")
+            else:
+                next_tm_str = "PENDING_FIRST_CYCLE"
+        else:
+            next_tm_str = "DISABLED"
 
         return {
             "scheduler_active": is_alive,
@@ -168,6 +306,11 @@ class DailyAutoRunScheduler:
             "last_run_date": self._last_run_date,
             "last_run_timestamp": self._last_run_timestamp,
             "last_run_status": self._last_run_status or "IDLE",
+            "trade_monitor_enabled": enabled_tm,
+            "trade_monitor_interval_minutes": interval_tm,
+            "last_trade_monitor_timestamp": self._last_trade_monitor_timestamp,
+            "last_trade_monitor_status": self._last_trade_monitor_status or "IDLE",
+            "next_estimated_trade_monitor": next_tm_str,
         }
 
 

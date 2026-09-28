@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 import requests
@@ -30,11 +31,13 @@ class SignalNotifier:
         bot_name: str = "OmniKNN Trading Hub",
         avatar_url: Optional[str] = None,
         active_signals_webhook_url: Optional[str] = None,
+        closed_signals_webhook_url: Optional[str] = None,
     ):
         self.webhook_url = webhook_url
         self.bot_name = bot_name
         self.avatar_url = avatar_url or "https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color/btc.png"
         self.active_signals_webhook_url = active_signals_webhook_url
+        self.closed_signals_webhook_url = closed_signals_webhook_url
 
     def send_discord_signal(
         self,
@@ -363,3 +366,86 @@ class SignalNotifier:
             return {"success": False, "error": f"Discord returned status {resp.status_code}: {resp.text}"}
         except Exception as e:
             return {"success": False, "error": str(e)}
+
+    def send_trade_closure_alert(
+        self,
+        trade_data: Dict[str, Any],
+        webhook_url_override: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Sends an institutional-grade Discord alert when an active position concludes
+        by hitting Take-Profit, Stop-Loss, or the 21-day holding horizon.
+        """
+        url = webhook_url_override or self.closed_signals_webhook_url or self.active_signals_webhook_url or self.webhook_url
+        if not url:
+            return {"success": False, "error": "No Discord webhook URL configured for closed signals."}
+
+        asset_id = str(trade_data.get("asset_id", "ASSET")).upper().strip()
+        asset_name = trade_data.get("asset_name", asset_id)
+        direction = str(trade_data.get("direction", "LONG")).upper().strip()
+        outcome = str(trade_data.get("outcome", "WIN")).upper().strip()
+        entry_price = float(trade_data.get("entry_price", 0.0))
+        exit_price = float(trade_data.get("exit_price", 0.0))
+        tp_price = float(trade_data.get("take_profit", 0.0))
+        sl_price = float(trade_data.get("stop_loss", 0.0))
+        pnl_pct = float(trade_data.get("pnl_pct", 0.0))
+        dollar_pnl = float(trade_data.get("dollar_pnl", 0.0))
+        exit_date = trade_data.get("exit_date", "")
+
+        is_win = outcome == "WIN" or pnl_pct >= 0
+        color = COLOR_LONG if is_win else COLOR_SHORT
+
+        # Determine trigger reason
+        if tp_price > 0 and abs(exit_price - tp_price) / tp_price < 0.001:
+            title = f"🎯 TAKE-PROFIT TARGET HIT — {direction} {asset_id}"
+            desc = f"**{asset_name}** ({asset_id}) has reached its quantitative **Take-Profit** target."
+        elif sl_price > 0 and abs(exit_price - sl_price) / sl_price < 0.001:
+            title = f"🛑 STOP-LOSS TRIGGERED — {direction} {asset_id}"
+            desc = f"**{asset_name}** ({asset_id}) touched its adverse tail **Stop-Loss** and was safely closed."
+        else:
+            title = f"⏳ 21-DAY HORIZON REACHED — {direction} {asset_id}"
+            desc = f"**{asset_name}** ({asset_id}) reached the maximum 21-day holding period and was closed at the market price."
+
+        pnl_prefix = "+" if pnl_pct >= 0 else ""
+        dollar_prefix = "+" if dollar_pnl >= 0 else ""
+
+        fields = [
+            {"name": "Direction", "value": f"**{direction}**", "inline": True},
+            {"name": "Outcome", "value": f"**{'✅ WIN' if is_win else '❌ LOSS'}**", "inline": True},
+            {"name": "Settlement Date", "value": f"`{exit_date}`", "inline": True},
+            {"name": "Entry Price", "value": f"${entry_price:,.2f}" if entry_price >= 1 else f"${entry_price:,.4f}", "inline": True},
+            {"name": "Exit Price", "value": f"${exit_price:,.2f}" if exit_price >= 1 else f"${exit_price:,.4f}", "inline": True},
+            {"name": "Realized Return", "value": f"**{pnl_prefix}{pnl_pct:.2f}%**", "inline": True},
+            {"name": "Net Dollar P&L", "value": f"**{dollar_prefix}${dollar_pnl:,.2f}**\n*(on $10k notional)*", "inline": True},
+        ]
+
+        embed = {
+            "title": title,
+            "description": desc,
+            "color": color,
+            "fields": fields,
+            "footer": {
+                "text": "OmniKNN™ Automated Trade Lifecycle Monitor • 30-min Recurring Daemon",
+                "icon_url": self.avatar_url,
+            },
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+
+        payload = {
+            "username": self.bot_name,
+            "avatar_url": self.avatar_url,
+            "embeds": [embed],
+        }
+
+        try:
+            resp = requests.post(url, json=payload, headers={"Content-Type": "application/json"}, timeout=12)
+            if resp.status_code in [200, 204]:
+                logger.info(f"Dispatched trade closure alert to Discord for {asset_id} ({outcome})")
+                return {"success": True}
+            else:
+                logger.warning(f"Discord rejected trade closure alert: HTTP {resp.status_code}: {resp.text}")
+                return {"success": False, "status_code": resp.status_code, "error": resp.text}
+        except Exception as e:
+            logger.error(f"Failed to post trade closure alert to Discord: {e}")
+            return {"success": False, "error": str(e)}
+

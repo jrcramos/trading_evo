@@ -1,36 +1,64 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-25
+  TRADE SIGNAL CARD — 2026-09-28
 ========================================================================
   Raw Model Consensus: SHORT ▼
-  Confidence:          79.4% (VoteMagnitude = 0.794, Threshold = 0.200)
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 21.2% (EXPANDING)
-  Model Agreement:     18/21 active models agree (85.7%)
+  Confidence:          96.1% (VoteMagnitude = 0.961, Threshold = 0.200)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 26.1% (EXPANDING)
+  Model Agreement:     19/21 active models agree (90.5%)
 
-  ACTIONABLE ADVICE:   ABSTAIN / SHORT BLOCKED 🛡️
-  Advice Reason:       CONTRARIAN SHORT FILTER: OmniKNN signals SHORT (-6.8%), but Neural Network projects upward momentum (+0.06%). Trade filtered to prevent short squeeze trap.
+  ACTIONABLE ADVICE:   SHORT ▼
+  Advice Reason:       Meets all risk management and trend alignment parameters.
 
-  Entry Price:     $4,331.60  (current close)
-  Take-Profit:     N/A (no trade)
-  Stop-Loss:       N/A (no trade)
-  Risk:Reward:     N/A
-  Liquidation:     N/A
+  Entry Price:     $4,182.10  (current close)
+  Take-Profit:     $3,849.95  (-7.9% asset, +31.8% leveraged)
+  Stop-Loss:       $4,336.43  (+3.7% asset, -14.8% leveraged)
+  Risk:Reward:     1 : 2.15
 
-  Expected Move (Blended 70/30): -4.75% asset (-19.02% leveraged) over 21 days
-    • OmniKNN Consensus:         -6.82%
-    • Neural Network Forecast:   +0.06% (UP)
-  Forecast Range:  $3,905 (P5) -> $4,408 (P95)
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  +0.63% asset (+2.52% leveraged at 4x)
+  Net Take-Profit PnL:  +34.3% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -12.2% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $235.87     | Notional: $943.48     | Size: 0.2256 GOLD
+  - Half Kelly (50%):    Margin: $471.74     | Notional: $1,886.97   | Size: 0.4512 GOLD
+  - Full Kelly (100%):   Margin: $943.48     | Notional: $3,773.93   | Size: 0.9024 GOLD
+
+  Liquidation:     $5,201.62  (+24.4% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move (Blended 70/30): -5.09% asset (-20.37% leveraged) over 21 days
+    • OmniKNN Consensus:         -7.24%
+    • Neural Network Forecast:   -0.09% (DOWN)
+  Forecast Range:  $3,771 (P5) -> $4,093 (P95)
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +15.9%         -7.4%             $6,241.94      +49.3%      +45.6%  ✅ SAFE
+     3x                +23.8%        -11.1%             $5,548.39      +32.7%      +29.0%  ✅ SAFE
+     4x                +31.8%        -14.8%             $5,201.62      +24.4%      +20.7%  ✅ SAFE (Active)
+     5x                +39.7%        -18.5%             $4,993.55      +19.4%      +15.7%  ✅ SAFE
+     6x                +47.7%        -22.1%             $4,854.84      +16.1%      +12.4%  ✅ SAFE
+     7x                +55.6%        -25.8%             $4,755.76      +13.7%      +10.0%  ✅ SAFE
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $4,336.43  (-3.7% asset move)
+     Maximum Safe Leverage: 23x  (At >23x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
 
 ========================================================================
   NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: +0.06% (UP)
-  Forward Realized Volatility:    21.2% annualized (Trend: EXPANDING)
-  Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
-  70/30 Blended Return:           -4.75%
-  Conviction Multiplier:          0.50x
-  Contrarian Trap Guard:          ACTIVE (SHORT scalp blocked)
+  Neural Network 21-Day Forecast: -0.09% (DOWN)
+  Forward Realized Volatility:    26.1% annualized (Trend: EXPANDING)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -5.09%
+  Conviction Multiplier:          1.15x
 ========================================================================
 
-  STATUS:          NO TRADE — Contrarian Short Trap Guarded (OmniKNN -6.8% vs Neural Network +0.06%)
-  HORIZON:         Exit by 2026-10-16 if neither TP nor SL is hit
+  STATUS:          STRONG TRADE — Excellent risk/reward
+  HORIZON:         Exit by 2026-10-19 if neither TP nor SL is hit
 ========================================================================

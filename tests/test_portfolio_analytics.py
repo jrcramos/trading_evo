@@ -102,6 +102,39 @@ def test_evaluate_active_positions_short_in_profit():
     assert pos["unrealized_dollar"] == 500.0
 
 
+def test_evaluate_multiple_active_positions_same_asset():
+    records = [
+        {
+            "id": "GOOGL_trade_1",
+            "asset_id": "GOOGL",
+            "direction": "LONG",
+            "outcome": "ACTIVE",
+            "entry_price": 343.92,
+            "take_profit": 361.87,
+            "stop_loss": 314.72,
+            "date": "2026-09-27",
+            "status": "ACTIVE_TRADE",
+        },
+        {
+            "id": "GOOGL_trade_2",
+            "asset_id": "GOOGL",
+            "direction": "LONG",
+            "outcome": "ACTIVE",
+            "entry_price": 345.51,
+            "take_profit": 363.90,
+            "stop_loss": 316.91,
+            "date": "2026-09-25",
+            "status": "ACTIVE_TRADE",
+        },
+    ]
+    live_prices = {"GOOGL": 343.92}
+    active = evaluate_active_positions(records, live_prices, default_capital_per_trade=1000.0)
+    assert len(active) == 2
+    prices = [p["entry_price"] for p in active]
+    assert 343.92 in prices
+    assert 345.51 in prices
+
+
 def test_build_portfolio_equity_series():
     closed_trades = [
         {"date": "2026-01-01", "pnl_pct": 5.0, "dollar_pnl": 500.0, "asset_id": "BTC"},

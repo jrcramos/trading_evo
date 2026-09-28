@@ -206,21 +206,6 @@ class TradeJournal:
         asset_id = signal_data.get("asset_id")
         date_str = signal_data.get("date")
         rec_id = signal_data.get("id")
-
-        # If no explicit ID passed, check if a record for this asset and date already exists
-        if not rec_id and asset_id and date_str:
-            try:
-                with self._get_connection() as conn:
-                    cur = conn.execute(
-                        "SELECT id FROM signals WHERE asset_id = ? AND date = ? ORDER BY rowid DESC LIMIT 1;",
-                        (asset_id, date_str)
-                    )
-                    row = cur.fetchone()
-                    if row and row[0]:
-                        rec_id = row[0]
-            except Exception:
-                pass
-
         if not rec_id:
             rec_id = f"{asset_id}_{date_str}_{now_ts:.6f}_{uuid.uuid4().hex[:6]}"
         logged_at = signal_data.get("logged_at") or now_utc.isoformat()
@@ -386,9 +371,47 @@ class TradeJournal:
             start_idx = match_idx[0]
             sub_df = df.iloc[start_idx:start_idx + 22]
             if len(sub_df) <= 1:
-                signal["outcome"] = "ACTIVE"
-                signal["status"] = "ACTIVE_TRADE"
-                return signal
+                curr_c = float(sub_df.iloc[0]["Close"]) if len(sub_df) == 1 else entry_price
+                if live_prices and asset_id in live_prices and live_prices[asset_id] > 0:
+                    curr_c = float(live_prices[asset_id])
+                elif live_prices and asset_id == "BTC" and "BTCUSDT" in live_prices and live_prices["BTCUSDT"] > 0:
+                    curr_c = float(live_prices["BTCUSDT"])
+
+                today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                outcome = None
+                exit_price = None
+                exit_date = None
+                if direction == "LONG":
+                    if tp_price > 0 and curr_c >= tp_price:
+                        outcome = "WIN"
+                        exit_price = tp_price
+                        exit_date = today_str
+                    elif sl_price > 0 and curr_c <= sl_price:
+                        outcome = "LOSS"
+                        exit_price = sl_price
+                        exit_date = today_str
+                elif direction == "SHORT":
+                    if tp_price > 0 and curr_c <= tp_price:
+                        outcome = "WIN"
+                        exit_price = tp_price
+                        exit_date = today_str
+                    elif sl_price > 0 and curr_c >= sl_price:
+                        outcome = "LOSS"
+                        exit_price = sl_price
+                        exit_date = today_str
+
+                if outcome is None:
+                    if direction == "LONG":
+                        unrealized_pct = ((curr_c - entry_price) / entry_price) * 100
+                    else:
+                        unrealized_pct = ((entry_price - curr_c) / entry_price) * 100
+                    signal["outcome"] = "ACTIVE"
+                    signal["exit_price"] = round(curr_c, 4)
+                    signal["pnl_pct"] = round(unrealized_pct, 2)
+                    signal["dollar_pnl"] = round(10000.0 * (unrealized_pct / 100.0), 2)
+                    signal["status"] = f"ACTIVE ({'+' if unrealized_pct >= 0 else ''}{unrealized_pct:.2f}%)"
+                    signal["exit_date"] = exit_date_target
+                    return signal
 
             outcome = None
             exit_price = None
@@ -453,17 +476,39 @@ class TradeJournal:
                     elif live_prices and asset_id == "BTC" and "BTCUSDT" in live_prices and live_prices["BTCUSDT"] > 0:
                         curr_c = float(live_prices["BTCUSDT"])
 
+                    # Check if live quote crossed TP or SL
+                    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
                     if direction == "LONG":
-                        unrealized_pct = ((curr_c - entry_price) / entry_price) * 100
-                    else:
-                        unrealized_pct = ((entry_price - curr_c) / entry_price) * 100
-                    signal["outcome"] = "ACTIVE"
-                    signal["exit_price"] = round(curr_c, 4)
-                    signal["pnl_pct"] = round(unrealized_pct, 2)
-                    signal["dollar_pnl"] = round(10000.0 * (unrealized_pct / 100.0), 2)
-                    signal["status"] = f"ACTIVE ({'+' if unrealized_pct >= 0 else ''}{unrealized_pct:.2f}%)"
-                    signal["exit_date"] = exit_date_target
-                    return signal
+                        if tp_price > 0 and curr_c >= tp_price:
+                            outcome = "WIN"
+                            exit_price = tp_price
+                            exit_date = today_str
+                        elif sl_price > 0 and curr_c <= sl_price:
+                            outcome = "LOSS"
+                            exit_price = sl_price
+                            exit_date = today_str
+                    elif direction == "SHORT":
+                        if tp_price > 0 and curr_c <= tp_price:
+                            outcome = "WIN"
+                            exit_price = tp_price
+                            exit_date = today_str
+                        elif sl_price > 0 and curr_c >= sl_price:
+                            outcome = "LOSS"
+                            exit_price = sl_price
+                            exit_date = today_str
+
+                    if outcome is None:
+                        if direction == "LONG":
+                            unrealized_pct = ((curr_c - entry_price) / entry_price) * 100
+                        else:
+                            unrealized_pct = ((entry_price - curr_c) / entry_price) * 100
+                        signal["outcome"] = "ACTIVE"
+                        signal["exit_price"] = round(curr_c, 4)
+                        signal["pnl_pct"] = round(unrealized_pct, 2)
+                        signal["dollar_pnl"] = round(10000.0 * (unrealized_pct / 100.0), 2)
+                        signal["status"] = f"ACTIVE ({'+' if unrealized_pct >= 0 else ''}{unrealized_pct:.2f}%)"
+                        signal["exit_date"] = exit_date_target
+                        return signal
 
             # Realized exit
             if direction == "LONG":
@@ -491,13 +536,24 @@ class TradeJournal:
         outcome (WIN/LOSS), exit_price, exit_date, pnl_pct, dollar_pnl, and status,
         and saves updates back to SQLite.
         """
+        if live_prices is None:
+            try:
+                from core.data_engine import DataEngine
+                de = DataEngine()
+                if not de._live_price_cache:
+                    de.get_live_ticker_board(force_refresh=True)
+                live_prices = de._live_price_cache or {}
+            except Exception:
+                live_prices = {}
+
         records = self.get_records(limit=None)
         if not records:
-            return {"reconciled_count": 0, "active_count": 0}
+            return {"reconciled_count": 0, "active_count": 0, "closed_trades": []}
 
         reconciled = 0
         still_active = 0
         updates_to_persist = []
+        closed_trades = []
 
         for r in records:
             # Skip if already closed and settled
@@ -517,6 +573,7 @@ class TradeJournal:
                     r["id"]
                 ))
                 reconciled += 1
+                closed_trades.append(evaluated)
             elif evaluated.get("outcome") == "ACTIVE":
                 still_active += 1
 
@@ -541,7 +598,7 @@ class TradeJournal:
             except Exception as e:
                 logger.error(f"Failed to persist reconciled trades: {e}")
 
-        return {"reconciled_count": reconciled, "active_count": still_active}
+        return {"reconciled_count": reconciled, "active_count": still_active, "closed_trades": closed_trades}
 
     def get_enriched_records(
         self,

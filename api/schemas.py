@@ -23,10 +23,13 @@ class SettingsUpdateRequest(BaseModel):
     risk_per_trade_pct: Optional[float] = None
     discord_webhook_url: Optional[str] = None
     discord_active_signals_webhook_url: Optional[str] = None
+    discord_closed_signals_webhook_url: Optional[str] = None
     discord_bot_name: Optional[str] = None
     discord_avatar_url: Optional[str] = None
     auto_run_enabled: Optional[bool] = None
     auto_run_time: Optional[str] = None
+    trade_monitor_enabled: Optional[bool] = None
+    trade_monitor_interval_minutes: Optional[int] = None
     api_key: Optional[str] = None
 
 

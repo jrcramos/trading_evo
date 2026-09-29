@@ -132,9 +132,16 @@ class DataEngine:
             mod_time = datetime.fromtimestamp(target_cache.stat().st_mtime, tz=timezone.utc)
             if allow_stale or (datetime.now(timezone.utc) - mod_time < timedelta(hours=8)):
                 try:
-                    df = pd.read_csv(target_cache, index_col=0, parse_dates=True)
-                    if not df.empty and len(df) > 50:
-                        return self._sanitize_dataframe(df)
+                    df_raw = pd.read_csv(target_cache, index_col=0, parse_dates=True)
+                    if not df_raw.empty and len(df_raw) > 50:
+                        df_clean = self._sanitize_dataframe(df_raw)
+                        if not df_clean.equals(df_raw):
+                            try:
+                                df_clean.to_csv(cache_file, index_label="Date")
+                                df_clean.to_csv(matlab_file, index_label="Date")
+                            except Exception:
+                                pass
+                        return df_clean
                 except Exception as e:
                     logger.warning(f"Failed to read cache for {resolved_id}: {e}")
 
@@ -232,6 +239,32 @@ class DataEngine:
 
         # Remove zero or negative close prices
         df = df[df["Close"] > 1e-6]
+
+        # Inter-bar sanity check: detect single-bar scale jumps (e.g. GLD $377 injected into GC=F $4200 series)
+        if len(df) >= 3:
+            close_vals = df["Close"].values.astype(float)
+            prev_close = np.roll(close_vals, 1)
+            prev_close[0] = close_vals[0]
+            # Flag if a single bar drops by > 40% or jumps by > 100% relative to prior bar
+            anomalous_bar = ((close_vals < 0.60 * prev_close) | (close_vals > 2.0 * prev_close)) & (prev_close > 10.0)
+            if np.any(anomalous_bar):
+                logger.warning(f"Detected {np.sum(anomalous_bar)} scale-corrupted price bar(s). Sanitizing to prior Close...")
+                for col in ["Open", "High", "Low", "Close"]:
+                    df[col] = np.where(anomalous_bar, prev_close, df[col].values)
+
+        # Sanity check: detect and repair corrupt flash ticks where Low or High is wildly anomalous
+        # e.g., Low = 379.19 when Open = 4315.0 and Close = 4157.5
+        min_oc = np.minimum(df["Open"].values, df["Close"].values)
+        max_oc = np.maximum(df["Open"].values, df["Close"].values)
+        bad_low = (df["Low"].values < 0.60 * min_oc) & (min_oc > 10.0)
+        if np.any(bad_low):
+            logger.warning(f"Detected {np.sum(bad_low)} corrupt Low price tick(s). Sanitizing to min(Open, Close)...")
+            df["Low"] = np.where(bad_low, min_oc, df["Low"].values)
+
+        bad_high = (df["High"].values > 1.70 * max_oc) & (max_oc > 10.0)
+        if np.any(bad_high):
+            logger.warning(f"Detected {np.sum(bad_high)} corrupt High price tick(s). Sanitizing to max(Open, Close)...")
+            df["High"] = np.where(bad_high, max_oc, df["High"].values)
 
         # Forward-fill and backward-fill missing data
         df = df.ffill().bfill()
@@ -435,6 +468,20 @@ class DataEngine:
                 except Exception as e:
                     logger.debug(f"Binance quote fetch notice for {clean_id}: {e}")
 
+        # Determine reference price from cache to prevent scale-mismatched quotes (e.g. GLD $377 vs GC=F $4200)
+        ref_price = self._live_price_cache.get(clean_id)
+        if not ref_price or ref_price <= 0:
+            ref_file = self.cache_dir / f"{clean_id}_1d.csv"
+            if not ref_file.exists():
+                ref_file = MATLAB_DATA_DIR / f"{clean_id}_1d.csv"
+            if ref_file.exists():
+                try:
+                    tdf = pd.read_csv(ref_file, index_col=0).tail(2)
+                    if not tdf.empty and "Close" in tdf.columns:
+                        ref_price = float(tdf["Close"].iloc[-1])
+                except Exception:
+                    pass
+
         # 2. Yahoo Finance v8 chart API (direct fast JSON endpoint, thread-safe via requests)
         if not quote_data:
             for sym in [symbol, fallback]:
@@ -452,10 +499,17 @@ class DataEngine:
                             lp = meta.get("regularMarketPrice")
                             if lp is not None and float(lp) > 0:
                                 lp = float(lp)
+                                if ref_price and ref_price > 10.0 and (lp < 0.55 * ref_price or lp > 1.85 * ref_price):
+                                    logger.warning(f"Rejecting anomalous live quote {lp} for {clean_id} (symbol {sym}) vs reference {ref_price}")
+                                    continue
                                 prev = float(meta.get("chartPreviousClose") or meta.get("previousClose") or lp)
                                 chg = ((lp - prev) / prev * 100.0) if prev > 0 else 0.0
                                 dh = float(meta.get("regularMarketDayHigh") or meta.get("dayHigh") or lp)
                                 dl = float(meta.get("regularMarketDayLow") or meta.get("dayLow") or lp)
+                                if dl < 0.55 * lp or dl <= 0:
+                                    dl = lp
+                                if dh > 1.85 * lp or dh <= 0:
+                                    dh = lp
                                 vol = float(meta.get("regularMarketVolume") or 0.0)
                                 quote_data = (lp, chg, dh, dl, vol)
                                 break
@@ -473,12 +527,19 @@ class DataEngine:
                     lp = fi["last_price"] if "last_price" in fi else getattr(fi, "last_price", None)
                     if lp is not None and float(lp) > 0:
                         lp = float(lp)
+                        if ref_price and ref_price > 10.0 and (lp < 0.55 * ref_price or lp > 1.85 * ref_price):
+                            logger.warning(f"Rejecting anomalous live quote {lp} for {clean_id} (symbol {sym}) vs reference {ref_price}")
+                            continue
                         pc_raw = fi["previous_close"] if "previous_close" in fi else getattr(fi, "previous_close", None)
                         if pc_raw is None:
                             pc_raw = fi["regular_market_previous_close"] if "regular_market_previous_close" in fi else getattr(fi, "regular_market_previous_close", lp)
                         pc = float(pc_raw or lp)
                         dh = float(fi["day_high"] if "day_high" in fi else getattr(fi, "day_high", lp) or lp)
                         dl = float(fi["day_low"] if "day_low" in fi else getattr(fi, "day_low", lp) or lp)
+                        if dl < 0.55 * lp or dl <= 0:
+                            dl = lp
+                        if dh > 1.85 * lp or dh <= 0:
+                            dh = lp
                         vol = float(fi["last_volume"] if "last_volume" in fi else getattr(fi, "last_volume", 0.0) or 0.0)
                         chg = ((lp - pc) / pc * 100.0) if pc > 0 else 0.0
                         quote_data = (lp, chg, dh, dl, vol)
@@ -592,12 +653,32 @@ class DataEngine:
                     df = pd.read_csv(c_path, index_col=0)
                     if df.empty or "Close" not in df.columns:
                         continue
+                    recent_c = float(df["Close"].iloc[-1])
+                    if recent_c > 10.0 and (live_price < 0.55 * recent_c or live_price > 1.85 * recent_c):
+                        logger.warning(f"Rejecting anomalous live_price {live_price} for {clean_id} (last Close was {recent_c})")
+                        continue
+
                     last_idx = str(df.index[-1])[:10]
-                    hi_val = max(float(df["High"].iloc[-1]), live_price, high) if "High" in df.columns else live_price
-                    lo_val = min(float(df["Low"].iloc[-1]), live_price, low if low > 0 else live_price) if "Low" in df.columns else live_price
-                    vol_val = max(float(df["Volume"].iloc[-1]), volume) if "Volume" in df.columns else volume
+
+                    safe_high = high if (high > 0 and live_price <= high <= 1.5 * live_price) else live_price
+                    safe_low = low if (low > 0 and 0.5 * live_price <= low <= live_price) else live_price
 
                     if last_idx == today_utc:
+                        curr_bar_low = float(df["Low"].iloc[-1]) if "Low" in df.columns else live_price
+                        curr_bar_high = float(df["High"].iloc[-1]) if "High" in df.columns else live_price
+
+                        if curr_bar_low < 0.55 * live_price or curr_bar_low <= 0:
+                            lo_val = safe_low
+                        else:
+                            lo_val = min(curr_bar_low, live_price, safe_low)
+
+                        if curr_bar_high > 1.85 * live_price or curr_bar_high <= 0:
+                            hi_val = safe_high
+                        else:
+                            hi_val = max(curr_bar_high, live_price, safe_high)
+
+                        vol_val = max(float(df["Volume"].iloc[-1]), volume) if "Volume" in df.columns else volume
+
                         df.iloc[-1, df.columns.get_loc("Close")] = live_price
                         if "High" in df.columns:
                             df.iloc[-1, df.columns.get_loc("High")] = hi_val
@@ -609,10 +690,10 @@ class DataEngine:
                         new_idx = f"{today_utc} 00:00:00+00:00"
                         new_row = {
                             "Open": live_price,
-                            "High": hi_val,
-                            "Low": lo_val,
+                            "High": safe_high,
+                            "Low": safe_low,
                             "Close": live_price,
-                            "Volume": vol_val,
+                            "Volume": volume if volume > 0 else 1.0,
                         }
                         new_df = pd.DataFrame([new_row], index=[new_idx])
                         df = pd.concat([df, new_df])

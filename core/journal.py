@@ -377,6 +377,10 @@ class TradeJournal:
                 elif live_prices and asset_id == "BTC" and "BTCUSDT" in live_prices and live_prices["BTCUSDT"] > 0:
                     curr_c = float(live_prices["BTCUSDT"])
 
+                if entry_price > 10.0 and (curr_c < 0.60 * entry_price or curr_c > 1.80 * entry_price):
+                    logger.warning(f"Journal evaluation: ignoring anomalous live price {curr_c} for {asset_id} (entry was {entry_price})")
+                    curr_c = entry_price
+
                 today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
                 outcome = None
                 exit_price = None
@@ -416,34 +420,62 @@ class TradeJournal:
             outcome = None
             exit_price = None
             exit_date = None
+            today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            live_p = (live_prices.get(asset_id) if live_prices else None) or (live_prices.get("BTCUSDT") if live_prices and asset_id == "BTC" else None)
 
             for _, row in sub_df.iloc[1:].iterrows():
                 curr_h = float(row.get("High", row["Close"]))
                 curr_l = float(row.get("Low", row["Close"]))
                 row_date = str(row["_DateStr"])
+                bar_c = float(row.get("Close", entry_price))
+
+                # Outlier / bad tick guard: ignore corrupt wicks or scale mismatches
+                if entry_price > 10.0:
+                    if curr_l <= 0 or curr_l < 0.60 * entry_price:
+                        logger.warning(f"Journal evaluation: ignoring anomalous bar Low {curr_l} for {asset_id} on {row_date} (entry was {entry_price})")
+                        curr_l = min(float(row.get("Open", entry_price)), bar_c, entry_price)
+                        if curr_l < 0.60 * entry_price:
+                            curr_l = entry_price
+                    if curr_h > 1.80 * entry_price or curr_h <= 0:
+                        logger.warning(f"Journal evaluation: ignoring anomalous bar High {curr_h} for {asset_id} on {row_date} (entry was {entry_price})")
+                        curr_h = max(float(row.get("Open", entry_price)), bar_c, entry_price)
+                        if curr_h > 1.80 * entry_price:
+                            curr_h = entry_price
 
                 if direction == "LONG":
                     if tp_price > 0 and curr_h >= tp_price:
-                        outcome = "WIN"
-                        exit_price = tp_price
-                        exit_date = row_date
-                        break
+                        if row_date == today_str and live_p and live_p < 0.95 * tp_price:
+                            logger.info(f"Journal evaluation: suppressing false LONG TP on current bar for {asset_id} (live price {live_p} < TP {tp_price})")
+                        else:
+                            outcome = "WIN"
+                            exit_price = tp_price
+                            exit_date = row_date
+                            break
                     elif sl_price > 0 and curr_l <= sl_price:
-                        outcome = "LOSS"
-                        exit_price = sl_price
-                        exit_date = row_date
-                        break
+                        if row_date == today_str and live_p and live_p > 1.05 * sl_price:
+                            logger.info(f"Journal evaluation: suppressing false LONG SL on current bar for {asset_id} (live price {live_p} > SL {sl_price})")
+                        else:
+                            outcome = "LOSS"
+                            exit_price = sl_price
+                            exit_date = row_date
+                            break
                 elif direction == "SHORT":
                     if tp_price > 0 and curr_l <= tp_price:
-                        outcome = "WIN"
-                        exit_price = tp_price
-                        exit_date = row_date
-                        break
+                        if row_date == today_str and live_p and live_p > 1.05 * tp_price:
+                            logger.info(f"Journal evaluation: suppressing false SHORT TP on current bar for {asset_id} (live price {live_p} > TP {tp_price})")
+                        else:
+                            outcome = "WIN"
+                            exit_price = tp_price
+                            exit_date = row_date
+                            break
                     elif sl_price > 0 and curr_h >= sl_price:
-                        outcome = "LOSS"
-                        exit_price = sl_price
-                        exit_date = row_date
-                        break
+                        if row_date == today_str and live_p and live_p < 0.95 * sl_price:
+                            logger.info(f"Journal evaluation: suppressing false SHORT SL on current bar for {asset_id} (live price {live_p} < SL {sl_price})")
+                        else:
+                            outcome = "LOSS"
+                            exit_price = sl_price
+                            exit_date = row_date
+                            break
 
                 # If bar reached or passed scheduled exit date, close trade on expiration
                 if exit_date_target and row_date >= exit_date_target:

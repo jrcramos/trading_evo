@@ -1235,7 +1235,18 @@ class OmniKNNPipeline:
 
             raw_dir = int(np.sign(float(s.get("v_sum", 0.0))))
             active = int(s.get("direction_final", 0)) == 1
-            return predict_live(clean_id, raw_dir, active)
+            ctx = predict_live(clean_id, raw_dir, active)
+            if ctx:
+                try:  # forward test: log today's reading once per bar; outcomes resolve 21 bars later
+                    from core import forward_ledger
+
+                    forward_ledger.record(clean_id, ctx, raw_dir, active)
+                    rep = forward_ledger.report()
+                    ctx["live_track"] = {k: rep.get(k) for k in ("logged_rows", "resolved_rows", "first_logged", "first_resolved_expected",
+                                                                 "status", "all_rows", "favorable")}
+                except Exception as e:
+                    logger.warning(f"Forward ledger unavailable: {e}")
+            return ctx
         except Exception as e:
             logger.warning(f"Regime context unavailable for {clean_id}: {e}")
             return None

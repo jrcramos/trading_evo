@@ -65,6 +65,14 @@ def main(argv: List[str]) -> None:
     except Exception as e:  # a network or data hiccup here must not undo the validation work above
         log.warning(f"Regime model refresh failed, previous files kept: {e}")
 
+    from core import forward_ledger
+
+    try:
+        n = forward_ledger.resolve()
+        log.info(f"Forward ledger: {n} rows resolved; {forward_ledger.report().get('status')}")
+    except Exception as e:
+        log.warning(f"Forward ledger resolve failed: {e}")
+
 
 if __name__ == "__main__":
     main(sys.argv[1:])

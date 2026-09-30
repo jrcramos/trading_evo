@@ -2073,6 +2073,15 @@ function renderTrustStrip(acc, ctx) {
     `Model P(up in 21 days) from volatility, credit, curve, dollar and rotation as of ${ctx.panel_date}. `
     + `Favorable = top 30% of this asset's own history. ${ctx.note}`);
 
+  // Live forward test (journal/forward_ledger.csv): what happened to readings logged since the model was fitted.
+  const lt = ctx.live_track || {};
+  let liveTxt = '';
+  if (lt.resolved_rows > 0 && lt.favorable && lt.favorable.rows > 0 && lt.all_rows) {
+    liveTxt = ` Live since ${lt.first_logged}: favorable rose ${lt.favorable.up_rate_pct}% (${lt.favorable.rows} rows, ~${lt.favorable.independent_trades} independent) vs ${lt.all_rows.up_rate_pct}% for all. ${lt.status || ''}`;
+  } else if (lt.logged_rows > 0) {
+    liveTxt = ` Live forward test running: ${lt.logged_rows} readings logged since ${lt.first_logged}, first outcomes expected ${lt.first_resolved_expected}.`;
+  }
+
   const up = ctx.historical_up_rate_pct;
   const n = ctx.historical_independent_trades;
   const ci = ctx.historical_ci95 || {};
@@ -2080,13 +2089,13 @@ function renderTrustStrip(acc, ctx) {
   const scope = ctx.historical_scope ? ` [${ctx.historical_scope}]` : '';
   const tierLabel = { HIGH: 'Context + KNN long', CONTEXT_ONLY: 'Context favorable', NONE: 'No alignment' }[ctx.tier] || ctx.tier;
   if (up == null) {
-    set('meta-context-record', tierLabel, 'text-slate', '');
+    set('meta-context-record', tierLabel, 'text-slate', liveTxt.trim());
   } else {
     const better = base != null && up > base + 2;
     set('meta-context-record',
       `${tierLabel}: rose ${up}% (~${n} trades${scope}) vs ${base != null ? base + '%' : '--'} base rate`,
       ctx.tier === 'NONE' ? 'text-slate' : (better ? 'text-emerald' : 'text-amber'),
-      `95% CI ${ci.low}-${ci.high}%. Long-side only; past hit rate, not a promise.`);
+      `95% CI ${ci.low}-${ci.high}%. Long-side only; past hit rate, not a promise.${liveTxt}`);
   }
 }
 

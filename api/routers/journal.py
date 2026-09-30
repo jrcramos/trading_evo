@@ -46,6 +46,23 @@ def reconcile_journal_trades() -> Dict[str, Any]:
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.get("/forward-ledger")
+def get_forward_ledger() -> Dict[str, Any]:
+    """
+    Live out-of-sample test of the market-context filter: every reading logged once per asset and bar, resolved 21 bars
+    later (direction and two fixed take-profit / stop brackets). The verdict is withheld until enough independent trades
+    have resolved, so an early lucky streak cannot be mistaken for skill.
+    """
+    from core import forward_ledger
+
+    try:
+        resolved_now = forward_ledger.resolve()
+        return {"success": True, "resolved_now": resolved_now, **forward_ledger.report()}
+    except Exception as e:
+        logger.error(f"Forward ledger report failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/performance")
 def get_performance_dashboard(
     asset_id: Optional[str] = Query(None, description="Optional filter by asset ticker (e.g. BTC, ETH)"),

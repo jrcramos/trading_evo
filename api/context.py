@@ -10,6 +10,7 @@ from typing import Optional
 
 from core.analog_engine import AnalogEngine
 from core.pipeline import OmniKNNPipeline
+from core.pipeline import get_pipeline as _get_shared_pipeline
 
 try:
     from core.timesfm_engine import timesfm_engine
@@ -18,8 +19,10 @@ except ImportError:
 
 logger = logging.getLogger("OmniKNN-Context")
 
-# Master singleton instances
-pipeline = OmniKNNPipeline()
+# Master singleton instances.
+# Use the SAME pipeline object that background jobs (JobManager / scheduler) resolve via
+# core.pipeline.get_pipeline(); a second instance would keep stale webhook/risk settings.
+pipeline = _get_shared_pipeline()
 if pipeline.scheduler:
     pipeline.scheduler.start()
 

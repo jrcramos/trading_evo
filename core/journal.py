@@ -11,11 +11,12 @@ import json
 import logging
 import re
 import sqlite3
+import threading
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, Generator, List, Optional
+from typing import Any, Callable, Dict, Generator, List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,20 @@ def _safe_int(val: Any) -> Optional[int]:
 
 class TradeJournal:
     """Manages appending and retrieving historical trade cards using SQLite."""
+
+    # Closure hooks are process-wide so EVERY reconcile path (scheduler monitor, manual trigger,
+    # GET /api/journal, GET /api/performance, POST /api/journal/reconcile) sends the same alert.
+    _closure_hooks: List[Callable[[Dict[str, Any]], bool]] = []
+    # Give up retrying an undelivered closure alert after this many days.
+    ALERT_RETRY_DAYS = 3
+
+    @classmethod
+    def register_closure_hook(cls, hook: Callable[[Dict[str, Any]], bool]) -> None:
+        """Registers a callable(trade)->bool invoked once per closed trade (True = delivered)."""
+        name = getattr(hook, "__qualname__", None)
+        # Newest registration wins per hook name, so a re-created pipeline can never cause double alerts.
+        cls._closure_hooks[:] = [h for h in cls._closure_hooks if getattr(h, "__qualname__", None) != name]
+        cls._closure_hooks.append(hook)
 
     def __init__(
         self,
@@ -123,6 +138,14 @@ class TradeJournal:
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_signals_direction ON signals(direction);")
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_signals_outcome ON signals(outcome);")
                 conn.commit()
+
+                # Migration: track whether the closure alert was delivered (0 = pending, 1 = sent, 2 = in flight).
+                cols = {row[1] for row in conn.execute("PRAGMA table_info(signals);").fetchall()}
+                if "alert_sent" not in cols:
+                    conn.execute("ALTER TABLE signals ADD COLUMN alert_sent INTEGER DEFAULT 0;")
+                    # Trades already closed before this migration must not trigger a burst of old alerts.
+                    conn.execute("UPDATE signals SET alert_sent = 1 WHERE outcome IN ('WIN', 'LOSS');")
+                    conn.commit()
 
                 # Check if table is empty and legacy JSON exists to auto-migrate
                 cursor = conn.execute("SELECT COUNT(*) FROM signals;")
@@ -303,6 +326,167 @@ class TradeJournal:
             logger.error(f"Failed to load journal records: {e}")
             return []
 
+    def performance_breakdown(self, min_trades: int = 5, alert_win_rate: float = 45.0) -> Dict[str, Any]:
+        """
+        Live results grouped by asset and by (asset, regime), from closed trades only.
+        A group with at least `min_trades` closed trades and a win rate below `alert_win_rate`
+        is flagged, so an asset/regime that underperforms its backtest is caught early
+        instead of judged on a few days of noise.
+        """
+        groups: Dict[str, Dict[str, Any]] = {}
+        for r in self.get_records(limit=None):
+            if r.get("outcome") not in ("WIN", "LOSS"):
+                continue
+            asset = str(r.get("asset_id") or "?").upper()
+            regime = r.get("regime")
+            for key in (asset, f"{asset}/R{regime}" if regime is not None else None):
+                if not key:
+                    continue
+                g = groups.setdefault(key, {"key": key, "trades": 0, "wins": 0, "pnl_pct": 0.0, "dollar_pnl": 0.0})
+                g["trades"] += 1
+                g["wins"] += 1 if r.get("outcome") == "WIN" else 0
+                g["pnl_pct"] += float(r.get("pnl_pct") or 0)
+                g["dollar_pnl"] += float(r.get("dollar_pnl") or 0)
+        rows = []
+        for g in groups.values():
+            g["win_rate"] = round(g["wins"] / g["trades"] * 100, 1)
+            g["pnl_pct"] = round(g["pnl_pct"], 2)
+            g["dollar_pnl"] = round(g["dollar_pnl"], 2)
+            g["sample_ok"] = g["trades"] >= min_trades
+            g["underperforming"] = g["sample_ok"] and g["win_rate"] < alert_win_rate
+            rows.append(g)
+        rows.sort(key=lambda x: x["key"])
+        return {
+            "groups": rows,
+            "flagged": [g["key"] for g in rows if g["underperforming"]],
+            "min_trades": min_trades,
+        }
+
+    def find_open_position(self, asset_id: str, direction: str, reconcile: bool = True) -> Optional[Dict[str, Any]]:
+        """
+        Returns the newest still-open journal trade for this asset in the same direction, else None.
+        Used to stop the pipeline from re-signalling (and re-posting) a trade that is already running.
+        """
+        clean_asset = str(asset_id or "").strip().upper()
+        clean_dir = str(direction or "").strip().upper()
+        if not clean_asset or clean_dir not in ("LONG", "SHORT"):
+            return None
+        if reconcile:
+            try:
+                self.reconcile_and_persist_trades()
+            except Exception as e:
+                logger.warning(f"Open-position check: reconcile skipped ({e})")
+
+        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        for r in self.get_records(limit=None):
+            if str(r.get("asset_id") or "").strip().upper() != clean_asset:
+                continue
+            if str(r.get("direction") or "").strip().upper() != clean_dir:
+                continue
+            if r.get("outcome") in ("WIN", "LOSS"):
+                continue
+            if str(r.get("status") or "").upper().startswith("CLOSED"):
+                continue
+            exit_d = str(r.get("exit_date") or "").strip()[:10]
+            if exit_d and exit_d[0].isdigit() and exit_d < today_str:
+                continue  # holding horizon already elapsed; reconcile closes it
+            return r
+        return None
+
+    # ------------------------------------------------------------------
+    # Closure alert delivery (single source of truth for every reconcile path)
+    # ------------------------------------------------------------------
+    def _claim_alert(self, trade_id: Any) -> bool:
+        """Atomically claims a pending alert so concurrent reconcilers cannot double-send."""
+        try:
+            with self._get_connection() as conn:
+                cur = conn.execute(
+                    "UPDATE signals SET alert_sent = 2 WHERE id = ? AND COALESCE(alert_sent, 0) = 0;",
+                    (trade_id,),
+                )
+                conn.commit()
+                return cur.rowcount == 1
+        except Exception as e:
+            logger.warning(f"Could not claim closure alert for {trade_id}: {e}")
+            return False
+
+    def _finish_alert(self, trade_id: Any, delivered: bool) -> None:
+        try:
+            with self._get_connection() as conn:
+                conn.execute("UPDATE signals SET alert_sent = ? WHERE id = ?;", (1 if delivered else 0, trade_id))
+                conn.commit()
+        except Exception as e:
+            logger.warning(f"Could not update closure alert state for {trade_id}: {e}")
+
+    def _pending_alert_records(self) -> List[Dict[str, Any]]:
+        """Closed trades whose alert was never delivered (failed send / UI-closed), within the retry window."""
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=self.ALERT_RETRY_DAYS)).strftime("%Y-%m-%d")
+        pending: List[Dict[str, Any]] = []
+        try:
+            with self._get_connection() as conn:
+                rows = conn.execute(
+                    "SELECT * FROM signals WHERE outcome IN ('WIN', 'LOSS') "
+                    "AND COALESCE(alert_sent, 0) = 0 AND COALESCE(exit_date, '') >= ?;",
+                    (cutoff,),
+                ).fetchall()
+            for row in rows:
+                rec = dict(row)
+                extra = rec.pop("extra_json", None)
+                if extra:
+                    try:
+                        for k, v in json.loads(extra).items():
+                            rec.setdefault(k, v)
+                    except Exception:
+                        pass
+                pending.append(rec)
+        except Exception as e:
+            logger.warning(f"Could not load pending closure alerts: {e}")
+        return pending
+
+    def _dispatch_closure_alerts(self, trades: List[Dict[str, Any]]) -> None:
+        """Sends closure alerts off-thread (so a GET request never blocks on Discord) with retry bookkeeping."""
+        hooks = list(TradeJournal._closure_hooks)
+        if not hooks or not trades:
+            return
+
+        def _worker() -> None:
+            for t in trades:
+                tid = t.get("id")
+                if not tid or not self._claim_alert(tid):
+                    continue
+                delivered = False
+                try:
+                    delivered = all(bool(h(t)) for h in hooks)
+                except Exception as e:
+                    logger.warning(f"Closure alert hook failed for {tid}: {e}")
+                self._finish_alert(tid, delivered)
+
+        threading.Thread(target=_worker, name="OmniKNN-ClosureAlerts", daemon=True).start()
+
+    # Fallbacks for legacy rows that carry no recorded position size: mirror the live sizing rule
+    # (loss at the stop-loss == risk_pct of capital) instead of an arbitrary flat notional.
+    DEFAULT_CAPITAL = 1000.0
+    DEFAULT_RISK_PCT = 2.0
+
+    @classmethod
+    def _position_notional(cls, signal: Dict[str, Any]) -> float:
+        """
+        USD notional the trade was actually sized at, so dollar P&L reflects leverage and capital
+        rather than a fixed $10k. Prefers the size recorded with the signal (margin x leverage);
+        otherwise derives it from entry/stop so the stop-out loses DEFAULT_RISK_PCT of capital.
+        """
+        ks = signal.get("kelly_sizing")
+        if isinstance(ks, dict):
+            margin = _safe_float(ks.get("recommended_position_usd"))
+            lev = _safe_float(ks.get("effective_leverage"))
+            if margin and lev and margin > 0 and lev > 0:
+                return margin * lev
+        entry = _safe_float(signal.get("entry_price")) or 0.0
+        stop = _safe_float(signal.get("stop_loss")) or 0.0
+        if entry > 0 and stop > 0 and abs(entry - stop) > 1e-9:
+            return cls.DEFAULT_CAPITAL * (cls.DEFAULT_RISK_PCT / 100.0) / (abs(entry - stop) / entry)
+        return cls.DEFAULT_CAPITAL
+
     def _evaluate_live_signal(self, signal: Dict[str, Any], live_prices: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
         """
         Evaluates an active or logged signal against actual historical price bars
@@ -412,7 +596,7 @@ class TradeJournal:
                     signal["outcome"] = "ACTIVE"
                     signal["exit_price"] = round(curr_c, 4)
                     signal["pnl_pct"] = round(unrealized_pct, 2)
-                    signal["dollar_pnl"] = round(10000.0 * (unrealized_pct / 100.0), 2)
+                    signal["dollar_pnl"] = round(self._position_notional(signal) * (unrealized_pct / 100.0), 2)
                     signal["status"] = f"ACTIVE ({'+' if unrealized_pct >= 0 else ''}{unrealized_pct:.2f}%)"
                     signal["exit_date"] = exit_date_target
                     return signal
@@ -537,7 +721,7 @@ class TradeJournal:
                         signal["outcome"] = "ACTIVE"
                         signal["exit_price"] = round(curr_c, 4)
                         signal["pnl_pct"] = round(unrealized_pct, 2)
-                        signal["dollar_pnl"] = round(10000.0 * (unrealized_pct / 100.0), 2)
+                        signal["dollar_pnl"] = round(self._position_notional(signal) * (unrealized_pct / 100.0), 2)
                         signal["status"] = f"ACTIVE ({'+' if unrealized_pct >= 0 else ''}{unrealized_pct:.2f}%)"
                         signal["exit_date"] = exit_date_target
                         return signal
@@ -548,7 +732,7 @@ class TradeJournal:
             else:
                 pnl_pct = ((entry_price - exit_price) / entry_price) * 100
 
-            dollar_pnl = round(10000.0 * (pnl_pct / 100.0), 2)
+            dollar_pnl = round(self._position_notional(signal) * (pnl_pct / 100.0), 2)
             signal["outcome"] = outcome
             signal["exit_price"] = round(exit_price, 4)
             signal["exit_date"] = exit_date
@@ -629,6 +813,17 @@ class TradeJournal:
                 logger.info(f"Reconciled and persisted {reconciled} completed trade(s) to {self.db_path.name}.")
             except Exception as e:
                 logger.error(f"Failed to persist reconciled trades: {e}")
+
+        # Alert for the trades closed just now PLUS any earlier closure whose alert never went out.
+        # Runs on every reconcile path, so a closure is announced no matter who detected it first.
+        try:
+            newly_closed_ids = {t.get("id") for t in closed_trades}
+            to_alert = list(closed_trades) + [
+                p for p in self._pending_alert_records() if p.get("id") not in newly_closed_ids
+            ]
+            self._dispatch_closure_alerts(to_alert)
+        except Exception as e:
+            logger.warning(f"Closure alert dispatch skipped: {e}")
 
         return {"reconciled_count": reconciled, "active_count": still_active, "closed_trades": closed_trades}
 

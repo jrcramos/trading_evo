@@ -436,6 +436,19 @@
                 </div>
               </div>
 
+              <!-- Portfolio Allocation Widget -->
+              <div class="widget-box">
+                <div class="widget-header">
+                  <h4>🧮 Portfolio Capital Allocation</h4>
+                  <span class="tooltip-icon" title="Joint, correlation-aware sizing of all active signals using walk-forward (honest) win probabilities. Unproven edges get probe sizes only.">ℹ️</span>
+                </div>
+                <div class="widget-body" id="alloc-widget-body">
+                  <p class="k-sub" id="alloc-summary">Loading allocation...</p>
+                  <div id="alloc-rows"></div>
+                  <p class="k-sub" id="alloc-notes"></p>
+                </div>
+              </div>
+
               <!-- Fakeout Radar Widget -->
               <div class="widget-box">
                 <div class="widget-header">
@@ -1395,22 +1408,23 @@
               <h3>Discord Webhook &amp; Member Alerts</h3>
             </div>
             <form id="form-settings-discord" class="settings-form">
-              <div class="form-group">
-                <label for="cfg-webhook-url">Primary Discord Webhook URL (General Feed):</label>
-                <input type="url" id="cfg-webhook-url" class="text-input" placeholder="https://discord.com/api/webhooks/...">
-                <small class="form-help">Primary channel for all trade cards, analog forecasts, and routine updates.</small>
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-active-signals-webhook-url">Actionable Trades Webhook (Optional VIP Feed):</label>
-                <input type="url" id="cfg-active-signals-webhook-url" class="text-input" placeholder="https://discord.com/api/webhooks/...">
-                <small class="form-help">Dedicated channel strictly for active LONG and SHORT entries (skips routine abstentions).</small>
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-closed-signals-webhook-url">Closed Trades Webhook (#closed Channel):</label>
-                <input type="url" id="cfg-closed-signals-webhook-url" class="text-input" placeholder="https://discord.com/api/webhooks/...">
-                <small class="form-help">Dedicated channel strictly for Take-Profit, Stop-Loss, and 21-day holding horizon trade settlements.</small>
+              <style>
+                .dc-channel { border: 1px solid rgba(148,163,184,.25); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+                .dc-channel.dc-off { opacity: .55; }
+                .dc-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+                .dc-row .text-input { flex: 1 1 200px; min-width: 0; }
+                .dc-purposes { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 8px; font-size: .85rem; }
+                .dc-purposes label, .dc-toggle { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+                .dc-empty { font-size: .85rem; opacity: .7; margin-bottom: 12px; }
+              </style>
+              <p class="form-help" style="margin-top:0">
+                Add one entry per Discord channel, choose what it receives, and switch it on or off.
+                A LONG/SHORT that passes the risk gates is posted to every enabled channel set to
+                <b>All trade cards</b> or <b>Active entries only</b>; settlements go to channels set to <b>Closed trades</b>.
+              </p>
+              <div id="discord-channels-list"></div>
+              <div class="btn-row" style="margin-bottom:16px">
+                <button type="button" id="btn-add-discord-channel" class="btn btn-outline">+ Add channel</button>
               </div>
 
               <div class="form-group">
@@ -1425,9 +1439,6 @@
 
               <div class="btn-row">
                 <button type="submit" class="btn btn-primary">Save Discord Settings</button>
-                <button type="button" id="btn-test-webhook" class="btn btn-secondary" onclick="testDiscordWebhook()">⚡ Test Primary</button>
-                <button type="button" id="btn-test-active-webhook" class="btn btn-outline" onclick="testDiscordWebhook(document.getElementById('cfg-active-signals-webhook-url').value, 'Actionable signals webhook')" title="Test Active Signals VIP Webhook">⚡ Test Actionable</button>
-                <button type="button" id="btn-test-closed-webhook" class="btn btn-outline" onclick="testDiscordWebhook(document.getElementById('cfg-closed-signals-webhook-url').value, '#closed webhook')" title="Test Closed Trades #closed Webhook">⚡ Test #closed</button>
               </div>
               <div id="webhook-test-result" class="test-feedback"></div>
             </form>

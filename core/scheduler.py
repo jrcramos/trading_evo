@@ -202,13 +202,8 @@ class DailyAutoRunScheduler:
                     f"🎯 Automated Trade Monitor reconciled {rec_count} completed trade(s). "
                     f"Active positions remaining: {active_count}."
                 )
-                closed_trades = res.get("closed_trades", [])
-                if closed_trades and self.pipeline and self.pipeline.notifier:
-                    for trade in closed_trades:
-                        try:
-                            self.pipeline.notifier.send_trade_closure_alert(trade)
-                        except Exception as e_alert:
-                            logger.warning(f"Failed to dispatch trade closure alert: {e_alert}")
+                # Closure alerts are sent by TradeJournal itself (once per trade, with retry),
+                # so every reconcile path announces closures - not only this monitor.
             else:
                 logger.debug(f"Trade Monitor cycle finished. Active positions: {active_count}.")
         except Exception as e:
@@ -232,13 +227,7 @@ class DailyAutoRunScheduler:
         active_count = res.get("active_count", 0)
         self._last_trade_monitor_status = f"MANUAL_TRIGGER (Reconciled: {rec_count}, Active: {active_count})"
 
-        closed_trades = res.get("closed_trades", [])
-        if closed_trades and self.pipeline and self.pipeline.notifier:
-            for trade in closed_trades:
-                try:
-                    self.pipeline.notifier.send_trade_closure_alert(trade)
-                except Exception as e_alert:
-                    logger.warning(f"Failed to dispatch trade closure alert: {e_alert}")
+        closed_trades = res.get("closed_trades", [])  # alerts are dispatched inside TradeJournal
 
         return {
             "success": True,

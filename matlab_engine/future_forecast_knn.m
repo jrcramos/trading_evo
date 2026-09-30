@@ -136,13 +136,8 @@ if has_ensemble
     vote_weights_ens = zeros(num_models, 1);
     feat_weights_ens = cell(num_models, 1);
     
-    if isempty(gcp('nocreate'))
-        try
-            parpool('Threads');
-        catch
-        end
-    end
-    
+    open_pool6();
+
     parfor mi = 1:num_models
         feats = ensemble_models(mi).opt_feat_indices;
         seq_len_m = ensemble_models(mi).seq_len;
@@ -757,6 +752,8 @@ try
 catch ME_ind
     fprintf('[Studio Export] Notice: %s\n', ME_ind.message);
 end
+
+close_pool();   % leave no parallel pool open after this asset
 
 % =========================================================================
 % Local Helper Functions

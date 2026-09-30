@@ -53,18 +53,7 @@ for mi = 1:num_models
     if isfield(m_info, 'base_acc')
         acc_val = m_info.base_acc;
     end
-    if acc_val == 0
-        reg_val = 0;
-        if isfield(m_info, 'regime')
-            reg_val = m_info.regime;
-        end
-        switch reg_val
-            case 1, acc_val = 82.16;
-            case 2, acc_val = 84.42;
-            case 3, acc_val = 88.09;
-            otherwise, acc_val = 83.17;
-        end
-    end
+    % No fabricated fallback: an unmeasured model accuracy stays 0 (unknown).
     ensemble_models(mi).dir_acc = acc_val;
 end
 
@@ -129,9 +118,12 @@ for t = 1 : N - forecast_len + 1
     Y_traj(t, :) = ret_all(t : t+forecast_len-1)';
 end
 
-test_frac = 0.20; % Strictly match 20% out-of-sample backtest partition
-test_start = round(num_samples * (1 - test_frac));
-test_idx = test_start : num_samples;
+% Thresholds are tuned on an EARLIER window (35%..80% of history, embargoed by forecast_len bars from
+% the final 20%), so the final 20% that backtest_knn reports as held-out is never used for selection.
+% (Variable names test_idx/num_test are kept for the downstream code; they now mean "tuning window".)
+test_frac = 0.20;
+heldout_start = round(num_samples * (1 - test_frac));
+test_idx = round(num_samples * 0.35) : (heldout_start - forecast_len - 1);
 num_test = length(test_idx);
 
 fprintf('Generating base predictions over the %d test set samples...\n', num_test);
@@ -299,20 +291,14 @@ for ct = [1, 2, 3]
                 
                 if n_active >= 25 && coverage >= 18.0
                     active_acc = sum(actual_dirs(active_valid) == pred_dirs_base(active_valid)) / n_active * 100;
-                    if active_acc >= 80.0
-                        score = 20000 + active_acc * 10.0 + min(coverage, 50.0);
-                    elseif active_acc >= 75.0
-                        score = 10000 + active_acc * 8.0 + min(coverage, 50.0);
-                    elseif active_acc >= 70.0
-                        score = 5000 + active_acc * 5.0 + min(coverage, 50.0);
-                    elseif active_acc >= 65.0
-                        score = 2000 + active_acc * 3.0 + min(coverage, 50.0);
-                    elseif active_acc >= 60.0
-                        score = 500 + active_acc * 2.0 + min(coverage, 50.0);
-                    else
-                        score = active_acc;
-                    end
-                    
+                    % Robust score: Wilson lower bound over independent trades (bars share ~all of
+                    % their 21-day outcome), so lucky small-count thresholds cannot win.
+                    n_eff = max(1, n_active / forecast_len);
+                    z_w = 1.96;
+                    p_w = active_acc / 100;
+                    lb_w = (p_w + z_w^2 / (2 * n_eff) - z_w * sqrt(p_w * (1 - p_w) / n_eff + z_w^2 / (4 * n_eff^2))) / (1 + z_w^2 / n_eff);
+                    score = lb_w * 100 + 0.05 * min(coverage, 50.0);
+
                     if score > best_score
                         best_score = score;
                         best_acc = active_acc;
@@ -379,8 +365,8 @@ fprintf('  GRID SEARCH OPTIMIZATION RESULTS FOR %s\n', asset_name);
 fprintf('========================================================================\n');
 fprintf('  Champion Confidence Type: %s (Type %d)\n', conf_type_names{best_conf_type}, best_conf_type);
 fprintf('  Optimal Thresholds: T1 = %.3f | T2 = %.3f | T3 = %.3f\n', best_T(1), best_T(2), best_T(3));
-fprintf('  Smacked Out-of-Sample Active Accuracy:  %6.2f%%\n', best_acc);
-fprintf('  Smacked Out-of-Sample Trade Coverage:   %6.2f%%\n', best_coverage);
+fprintf('  Tuning-window Active Accuracy (optimistic, chosen here): %6.2f%%\n', best_acc);
+fprintf('  Tuning-window Trade Coverage:                            %6.2f%%\n', best_coverage);
 fprintf('========================================================================\n');
 
 % Update regime_ensemble_results in knn_model.mat

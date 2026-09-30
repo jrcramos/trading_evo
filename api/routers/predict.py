@@ -192,7 +192,7 @@ def predict_hybrid(
 def get_timesfm_forecast(
     asset_id: str,
     horizon: int = Query(21, ge=5, le=60, description="Forecast horizon in days"),
-    lookback: int = Query(128, ge=30, le=512, description="Context history bars"),
+    lookback: int = Query(512, ge=30, le=512, description="Context history bars (512 backtested best)"),
 ) -> Dict[str, Any]:
     """Direct Google TimesFM 3.0 Foundation Price Forecast."""
     clean_id = asset_id.strip().upper()

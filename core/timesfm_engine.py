@@ -96,10 +96,12 @@ class TimesFMEngine:
         self,
         prices: Union[np.ndarray, List[float], pd.Series],
         horizon: int = 21,
-        lookback: int = 128,
+        lookback: int = 512,
     ) -> Optional[Dict[str, Any]]:
         """
         Direct in-process 21-day price forecasting with quantile bounds.
+        lookback=512: in the walk-forward backtest (core/timesfm_backtest.py) 128 bars of context gave
+        44-53% directional accuracy (coin flip), 512 bars gave 48-64% on the same dates.
         """
         forecaster = self._get_forecaster()
         if forecaster is None:

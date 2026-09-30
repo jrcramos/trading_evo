@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import subprocess
+import sys
 import threading
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -26,9 +27,15 @@ except Exception:
 import numpy as np
 import pandas as pd
 
-from core.data_engine import DataEngine, get_asset_by_id, load_assets_registry
+from core.data_engine import DataEngine, data_is_current, get_asset_by_id, load_assets_registry
 from core.journal import TradeJournal
-from core.notifier import SignalNotifier
+from core.notifier import SignalNotifier, legacy_channels, normalize_channels
+from core.asset_lab import load_policy, policy_veto
+from core.validation import write_sizing_inputs
+
+# One MATLAB batch job at a time: every job spins up a parfor pool sized to the CPU, and two at once
+# (e.g. a scheduled run plus a manual backtest) exhaust RAM/CPU and can hang the whole machine.
+_MATLAB_RUN_LOCK = threading.Lock()
 
 logger = logging.getLogger("OmniKNN-Pipeline")
 
@@ -37,6 +44,13 @@ MATLAB_DIR = Path(__file__).resolve().parent.parent / "matlab_engine"
 MATLAB_DATA_DIR = MATLAB_DIR / "data"
 CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 MATLAB_DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _to_int_or_none(val: Any) -> Optional[int]:
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return None
 
 
 class OmniKNNPipeline:
@@ -56,13 +70,24 @@ class OmniKNNPipeline:
             avatar_url=self.settings.get("discord_avatar_url"),
             active_signals_webhook_url=self.settings.get("discord_active_signals_webhook_url"),
             closed_signals_webhook_url=self.settings.get("discord_closed_signals_webhook_url"),
+            channels=self.settings.get("discord_channels"),
         )
+        # Every trade closure (whichever code path detects it) is announced through this hook.
+        TradeJournal.register_closure_hook(self._send_closure_alert)
         try:
             from core.scheduler import get_scheduler
             self.scheduler = get_scheduler(pipeline=self)
         except Exception as e:
             logger.warning(f"Could not initialize DailyAutoRunScheduler: {e}")
             self.scheduler = None
+
+    def _send_closure_alert(self, trade: Dict[str, Any]) -> bool:
+        """Closure-alert hook. Returns True when delivered (or when no webhook is configured)."""
+        res = self.notifier.send_trade_closure_alert(trade)
+        if res.get("success"):
+            return True
+        # Nothing configured is not a delivery failure worth retrying for days.
+        return str(res.get("error", "")).startswith("No Discord webhook URL")
 
     def _load_settings(self) -> Dict[str, Any]:
         p = CONFIG_DIR / "app_settings.json"
@@ -98,10 +123,23 @@ class OmniKNNPipeline:
             "auto_run_time": "18:00",
             "trade_monitor_enabled": True,
             "trade_monitor_interval_minutes": 30,
+            "min_risk_reward": 1.2,
+            "risk_per_trade_pct": 2.0,
         }
         for k, v in defaults.items():
             if k not in data:
                 data[k] = v
+
+        # Discord channels: {id, name, webhook_url, purposes[], enabled}. Older installs only had the
+        # three fixed URLs, so migrate them once into the channel list.
+        if "discord_channels" in data:
+            data["discord_channels"] = normalize_channels(data["discord_channels"])
+        else:
+            data["discord_channels"] = legacy_channels(
+                data.get("discord_webhook_url"),
+                data.get("discord_active_signals_webhook_url"),
+                data.get("discord_closed_signals_webhook_url"),
+            )
         return data
 
     def get_api_key(self) -> str:
@@ -125,6 +163,10 @@ class OmniKNNPipeline:
 
     def save_settings(self, new_settings: Dict[str, Any]) -> None:
         """Saves settings to config/app_settings.json and synchronizes with MATLAB data/app_settings.txt."""
+        new_settings = dict(new_settings)
+        if "discord_channels" in new_settings:
+            # strict: a malformed webhook URL raises ValueError (the API turns it into HTTP 400)
+            new_settings["discord_channels"] = normalize_channels(new_settings["discord_channels"], strict=True)
         self.settings.update(new_settings)
         p = CONFIG_DIR / "app_settings.json"
         with open(p, "w", encoding="utf-8") as f:
@@ -136,6 +178,7 @@ class OmniKNNPipeline:
         self.notifier.avatar_url = self.settings.get("discord_avatar_url")
         self.notifier.active_signals_webhook_url = self.settings.get("discord_active_signals_webhook_url")
         self.notifier.closed_signals_webhook_url = self.settings.get("discord_closed_signals_webhook_url")
+        self.notifier.channels = self.settings.get("discord_channels")
 
         # Synchronize settings directly to MATLAB's app_settings.txt
         txt_path = MATLAB_DATA_DIR / "app_settings.txt"
@@ -145,12 +188,13 @@ class OmniKNNPipeline:
                 f.write(f"leverage={int(self.settings.get('default_leverage', 3))}\n")
                 f.write("daily_funding=0.0300\n")
                 f.write("scenario=1\n")
-                f.write(f"discord_webhook_url={self.settings.get('discord_webhook_url', '')}\n")
+                # Webhook URLs are intentionally NOT written here: this file is git-tracked and MATLAB no
+                # longer posts to Discord (the Python hub is the only sender).
                 f.write(f"discord_bot_name={self.settings.get('discord_bot_name', 'OmniKNN Trading Hub')}\n")
                 f.write(f"discord_avatar_url={self.settings.get('discord_avatar_url', '')}\n")
                 f.write("discord_rich_embed=true\n")
-                f.write(f"discord_active_signals_webhook_url={self.settings.get('discord_active_signals_webhook_url', '')}\n")
-                f.write(f"discord_closed_signals_webhook_url={self.settings.get('discord_closed_signals_webhook_url', '')}\n")
+                f.write(f"min_risk_reward={float(self.settings.get('min_risk_reward', 1.2)):.2f}\n")
+                f.write(f"risk_per_trade_pct={float(self.settings.get('risk_per_trade_pct', 2.0)):.2f}\n")
                 f.write(f"auto_run_time={self.settings.get('auto_run_time', '18:00')}\n")
                 f.write(f"auto_run_enabled={'true' if self.settings.get('auto_run_enabled') else 'false'}\n")
         except Exception as e:
@@ -163,7 +207,26 @@ class OmniKNNPipeline:
         clean_id = asset_id.strip().upper()
         try:
             bt = self.load_matlab_backtest(clean_id)
+            honest: Dict[str, Any] = {}
+            try:
+                hv = json.loads((MATLAB_DATA_DIR / f"{clean_id}_honest_validation.json").read_text(encoding="utf-8"))
+                wf = hv.get("walk_forward") or {}
+                acc = wf.get("accuracy") or {}
+                honest = {
+                    "walk_forward_accuracy_pct": acc.get("accuracy_pct"),
+                    "walk_forward_ci95": acc.get("ci95"),
+                    "walk_forward_independent_trades": acc.get("independent_trades"),
+                    "walk_forward_baseline_pct": wf.get("baseline_same_mix_pct"),
+                    "always_long_pct": wf.get("always_long_pct"),
+                    "sizing_p_win": (hv.get("sizing_inputs") or {}).get("p_win"),
+                    "sizing_p_win_long": (hv.get("sizing_inputs") or {}).get("p_win_long"),
+                    "sizing_p_win_short": (hv.get("sizing_inputs") or {}).get("p_win_short"),
+                    "edge_proven": (hv.get("sizing_inputs") or {}).get("edge_proven", False),
+                }
+            except Exception:
+                pass
             return {
+                **honest,
                 "available": True,
                 "directional_accuracy_pct": float(bt.get("directional_accuracy_pct", 0.0)),
                 "win_rate_pct": float(bt.get("win_rate_pct", 0.0)),
@@ -315,7 +378,17 @@ class OmniKNNPipeline:
         card_text = s.get("card_text", "")
         accuracy_info = self.get_asset_accuracy(asset_id)
         if accuracy_info.get("available") and "Historical Accuracy:" not in card_text:
-            acc_line = f"  Historical Accuracy: {accuracy_info['directional_accuracy_pct']}% (Walk-Forward Causal Test | PF: {accuracy_info['profit_factor']} | {accuracy_info['active_trades']} Trades)\n"
+            wf_acc = accuracy_info.get("walk_forward_accuracy_pct")
+            if wf_acc is not None:
+                ci = accuracy_info.get("walk_forward_ci95") or {}
+                acc_line = (
+                    f"  Historical Accuracy: {wf_acc}% out-of-sample (95% CI {ci.get('low')}-{ci.get('high')}%, "
+                    f"{accuracy_info.get('walk_forward_independent_trades')} independent trades; "
+                    f"a direction-blind caller would get {accuracy_info.get('walk_forward_baseline_pct')}%"
+                    f"{'' if accuracy_info.get('edge_proven') else ', edge not statistically proven'})\n"
+                )
+            else:
+                acc_line = f"  Historical Accuracy: {accuracy_info['directional_accuracy_pct']}% (in-sample backtest, optimistic | PF: {accuracy_info['profit_factor']} | {accuracy_info['active_trades']} Trades)\n"
             if "Model Agreement:" in card_text:
                 parts = card_text.split("Model Agreement:")
                 first_line = parts[1].split("\n")[0]
@@ -374,6 +447,39 @@ class OmniKNNPipeline:
             rr_ratio = round(abs(tp_val - entry_pr) / abs(entry_pr - sl_val), 2)
         elif direction_str == "SHORT" and abs(sl_val - entry_pr) > 1e-4:
             rr_ratio = round(abs(entry_pr - tp_val) / abs(sl_val - entry_pr), 2)
+
+        # --- Risk gates (enforced here too, so cached / older MATLAB JSON can never publish a bad trade) ---
+        lev_hazard = bool(s.get("leverage_hazard", False))
+        max_safe_lev = _to_int_or_none(s.get("max_safe_leverage"))
+        try:
+            min_rr = float(self.settings.get("min_risk_reward", 1.2))
+        except (TypeError, ValueError):
+            min_rr = 1.2
+        risk_gate_note = ""
+        if direction_str in ("LONG", "SHORT"):
+            if lev_hazard:
+                risk_gate_note = (
+                    f"RISK GATE: Stop-Loss lies beyond the liquidation price at {lev}x leverage"
+                    + (f" (max safe leverage {max_safe_lev}x)." if max_safe_lev else ".")
+                )
+            elif rr_ratio < min_rr:
+                risk_gate_note = f"RISK GATE: Risk:Reward 1:{rr_ratio:.2f} is below the minimum 1:{min_rr:.2f}."
+        gate_badge = "ABSTAIN (Risk Gate)"
+        asset_policy = load_policy(asset_id)
+        if not risk_gate_note:
+            # Per-asset policy from core/asset_lab.py: switches off directions that lose in walk-forward and,
+            # where confirmed on unseen data, requires TimesFM agreement.
+            tfm_dir = (s.get("timesfm_forecast") or {}).get("predicted_direction")
+            policy_note = policy_veto(asset_policy, direction_str, tfm_dir)
+            if policy_note:
+                risk_gate_note, gate_badge = policy_note, "ABSTAIN (Asset Policy)"
+        raw_direction_before_gate = None
+        if risk_gate_note:
+            raw_direction_before_gate = direction_str
+            direction_str = "ABSTAIN"
+            sl_val = 0.0
+            if "ACTIONABLE ADVICE:" not in card_text or "ABSTAIN" not in card_text.upper():
+                card_text = card_text.rstrip() + f"\n  ACTIONABLE ADVICE: ABSTAIN — {risk_gate_note}\n"
 
         conf_val = round(float(s.get("confidence", 0.5)) * 100, 1)
 
@@ -453,7 +559,23 @@ class OmniKNNPipeline:
             },
             "historical_accuracy": accuracy_info,
             "discord_dispatched": False,
+            "leverage_hazard": lev_hazard,
+            "max_safe_leverage": max_safe_lev,
+            "min_risk_reward": min_rr,
         }
+        if risk_gate_note:
+            signal["risk_gate"] = risk_gate_note
+            signal["raw_matlab_direction"] = raw_direction_before_gate
+            signal["status_badge"] = gate_badge
+            signal["governance_note"] = risk_gate_note
+        if asset_policy:
+            signal["asset_policy"] = {k: asset_policy.get(k) for k in (
+                "chosen_policy", "confirmed", "enabled_long", "enabled_short", "require_timesfm_agreement",
+                "breakeven_pct", "generated")}
+
+        meta = self._meta_prediction(asset_id.strip().upper(), s)
+        if meta:
+            signal["meta_model"] = meta
 
         # Primary analogs resolution
         cached_analogs = s.get("primary_analogs")
@@ -585,6 +707,58 @@ class OmniKNNPipeline:
         return signal
 
     def run_matlab_pipeline(
+        self,
+        asset_id: str,
+        scenario: int = 1,
+        test_fraction: float = 0.20,
+        job_id: Optional[str] = None,
+        step_callback: Optional[Callable[[str, float, Optional[str]], None]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Runs one MATLAB batch job at a time (see _MATLAB_RUN_LOCK)."""
+        if not _MATLAB_RUN_LOCK.acquire(blocking=False):
+            logger.info(f"Another MATLAB job is running; {asset_id.upper()} is waiting for it to finish...")
+            if step_callback:
+                step_callback("Step 2/5: Queued", 0.30, "Waiting for the running MATLAB job to finish...")
+            _MATLAB_RUN_LOCK.acquire()
+        try:
+            sig = self._run_matlab_pipeline_locked(asset_id, scenario, test_fraction, job_id, step_callback)
+            if scenario > 1:
+                # Still inside the lock: TimesFM (GPU + ~1.5 GB RAM) must not overlap the next MATLAB job.
+                self._run_research_refresh(asset_id.strip().upper(), step_callback)
+                sig = self.load_matlab_signal(asset_id.strip().upper()) or sig  # re-read with fresh numbers
+            return sig
+        finally:
+            _MATLAB_RUN_LOCK.release()
+
+    def _run_research_refresh(
+        self, clean_id: str, step_callback: Optional[Callable[[str, float, Optional[str]], None]] = None
+    ) -> None:
+        """
+        After Scenario 2/3 re-exported the KNN predictions: re-score them (walk-forward validation),
+        extend the TimesFM backtest to any new dates and refit the pooled meta-model. Runs as a separate
+        process so the TimesFM weights are released afterwards. Never fails the job: on error the
+        previous research files stay in place.
+        """
+        if step_callback:
+            step_callback("Step 3/5: Research Refresh", 0.78, f"Re-scoring {clean_id}, TimesFM backtest, meta-model...")
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-m", "core.research_refresh", clean_id],
+                cwd=str(Path(__file__).resolve().parent.parent),
+                capture_output=True,
+                text=True,
+                timeout=1800,
+            )
+            if proc.returncode != 0:
+                logger.warning(f"Research refresh for {clean_id} failed:\n{(proc.stderr or proc.stdout)[-2000:]}")
+            else:
+                logger.info(f"Research refresh for {clean_id} completed.")
+        except subprocess.TimeoutExpired:
+            logger.warning(f"Research refresh for {clean_id} timed out after 1800s; previous research files kept.")
+        except Exception as e:
+            logger.warning(f"Research refresh for {clean_id} could not start: {e}")
+
+    def _run_matlab_pipeline_locked(
         self,
         asset_id: str,
         scenario: int = 1,
@@ -761,6 +935,10 @@ class OmniKNNPipeline:
 
         # Step 1: Ensure latest sanitized OHLCV data & macro indicators are synced to MATLAB data directory
         df, asset_info = self.data_engine.get_asset_data(clean_id, force_refresh=force_refresh or (scenario > 1))
+        current, why = data_is_current(df, clean_id)
+        if not current:
+            # Never forecast or trade on a stale / gapped history (MSTR once ran on 2018 prices unnoticed).
+            raise RuntimeError(f"Price data for {clean_id} is not current ({why}). Refresh the data before trading it.")
         try:
             self.data_engine.sync_macro_indicators(force_refresh=force_refresh or (scenario > 1))
         except Exception as e:
@@ -790,6 +968,9 @@ class OmniKNNPipeline:
                     cached_sig["discord_dispatched"] = res.get("success", False)
                 return cached_sig
 
+        # Refresh the walk-forward sizing inputs from the latest per-bar export before MATLAB sizes the trade
+        self._refresh_validation(clean_id)
+
         # Step 2: Execute Native MATLAB Engine with chosen scenario
         eff_scenario = scenario
         if force_rebuild_model:
@@ -818,15 +999,47 @@ class OmniKNNPipeline:
                 "volume": [round(float(x), 2) for x in tail_df["Volume"]],
             }
 
-        # Step 4: Log to SQLite Trade Journal
-        self.journal.log_signal(mat_sig)
+        # Step 4: Log to SQLite Trade Journal (an already-running trade is NOT logged / re-posted as a new one)
+        already_open = self._flag_if_already_open(mat_sig)
+        if not already_open:
+            self.journal.log_signal(mat_sig)
 
         # Step 5: Optional Discord Broadcast
-        if dispatch_discord and self.settings.get("discord_webhook_url"):
-            res = self.notifier.send_discord_signal(mat_sig)
-            mat_sig["discord_dispatched"] = res.get("success", False)
+        if dispatch_discord and self.notifier.has_signal_targets():
+            if already_open:
+                logger.info(
+                    f"Skipping Discord post for {clean_id} {mat_sig.get('direction')}: "
+                    f"position already open (trade {mat_sig.get('existing_trade_id')})."
+                )
+            else:
+                res = self.notifier.send_discord_signal(mat_sig)
+                mat_sig["discord_dispatched"] = res.get("success", False)
 
         return mat_sig
+
+    def _flag_if_already_open(self, sig: Dict[str, Any]) -> bool:
+        """
+        True when the journal already holds a still-open trade for the same asset and direction.
+        Marks the signal (already_open / existing_trade_id) so the UI can show it as a HOLD.
+        """
+        direction = str(sig.get("direction", "")).upper()
+        if direction not in ("LONG", "SHORT"):
+            return False
+        try:
+            existing = self.journal.find_open_position(sig.get("asset_id"), direction)
+        except Exception as e:
+            logger.warning(f"Open-position check failed (treating as not open): {e}")
+            return False
+        if not existing:
+            return False
+        sig["already_open"] = True
+        sig["existing_trade_id"] = existing.get("id")
+        sig["existing_trade_date"] = existing.get("date")
+        sig["governance_note"] = (
+            f"{direction} already open since {existing.get('date')} "
+            f"(entry {existing.get('entry_price')}); not re-signalled."
+        )
+        return True
 
     def ensure_asset_optimized(self, asset_id: str, min_accuracy: float = 70.0) -> Dict[str, Any]:
         """
@@ -956,6 +1169,7 @@ class OmniKNNPipeline:
             m_dir_str = str(MATLAB_DIR).replace("\\", "/")
             batch_cmd = f"cd('{m_dir_str}'); asset_name = '{clean_id}'; test_fraction = {test_fraction}; backtest_knn; exit;"
             proc = None
+            _MATLAB_RUN_LOCK.acquire()  # each MATLAB job opens an 8-worker parfor pool: never run two at once
             try:
                 logger.info(f"Running dedicated backtest_knn for {clean_id} (test_fraction={test_fraction})...")
                 proc = subprocess.Popen(
@@ -983,8 +1197,38 @@ class OmniKNNPipeline:
                     except Exception:
                         pass
                 raise
+            finally:
+                _MATLAB_RUN_LOCK.release()
 
+        self._refresh_validation(clean_id)
         return self.load_matlab_backtest(clean_id)
+
+    def _meta_prediction(self, clean_id: str, s: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Pooled meta-model view of today's MATLAB signal (None until `python -m core.meta_model` has run)."""
+        try:
+            from core.meta_model import predict_live
+
+            entry = float(s.get("entry_price") or 0.0)
+            path = s.get("predicted_mean") or []
+            pred = float(np.log(float(path[-1]) / entry)) if entry > 0 and path and float(path[-1]) > 0 else None
+            knn = {
+                "raw_dir": float(np.sign(float(s.get("v_sum", 0.0)))),
+                "confidence": float(s.get("confidence", 0.0)),
+                "regime": int(s.get("current_regime", 1)),
+                "coherence": float(s.get("analog_coherence", 0.0)),
+                "pred_cum_return": pred,
+            }
+            return predict_live(clean_id, knn, s.get("timesfm_forecast"))
+        except Exception as e:
+            logger.warning(f"Meta-model prediction unavailable for {clean_id}: {e}")
+            return None
+
+    def _refresh_validation(self, clean_id: str) -> None:
+        """Recompute the honest (walk-forward) validation file that trade_signal.m sizes from."""
+        try:
+            write_sizing_inputs(clean_id, MATLAB_DATA_DIR)
+        except Exception as e:  # never block a run; sizing falls back to the shrunk backtest accuracy
+            logger.warning(f"Honest validation refresh failed for {clean_id}: {e}")
 
 
 _pipeline_instance: Optional[OmniKNNPipeline] = None

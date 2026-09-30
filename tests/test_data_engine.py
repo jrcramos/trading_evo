@@ -73,3 +73,39 @@ if __name__ == "__main__":
     test_timeframe_history()
     test_sanitization_zero_volume()
     print("ALL DATA ENGINE TESTS PASSED!")
+
+
+def test_data_is_current_catches_stale_and_gapped_history():
+    from datetime import datetime, timezone
+
+    import pandas as pd
+
+    from core.data_engine import data_is_current
+
+    now = datetime(2026, 9, 29, tzinfo=timezone.utc)
+    daily = pd.date_range("2020-01-01", "2026-09-28", freq="B", tz="UTC")
+    ok = pd.DataFrame({"Close": 1.0}, index=daily)
+    assert data_is_current(ok, "NVDA", now=now)[0] is True
+    # History that stopped years ago plus one filler bar for "today" (the MSTR failure mode)
+    gapped = pd.concat([pd.DataFrame({"Close": 1.0}, index=pd.date_range("2015-01-01", "2018-10-18", freq="B", tz="UTC")),
+                        pd.DataFrame({"Close": 1.0}, index=[pd.Timestamp("2026-09-29", tz="UTC")])])
+    good, why = data_is_current(gapped, "MSTR", now=now)
+    assert good is False and "gap" in why
+    stale = pd.DataFrame({"Close": 1.0}, index=pd.date_range("2020-01-01", "2026-09-10", freq="B", tz="UTC"))
+    assert data_is_current(stale, "NVDA", now=now)[0] is False
+
+
+def test_sanitizer_keeps_real_crash_but_fixes_one_bar_glitch():
+    import numpy as np
+    import pandas as pd
+
+    from core.data_engine import DataEngine
+
+    idx = pd.date_range("2024-01-01", periods=6, freq="B", tz="UTC")
+    crash = [100, 100, 38, 37, 36, 35]        # real -62% move that persists
+    glitch = [100, 100, 10, 101, 102, 103]    # one bad bar that snaps back
+    de = DataEngine.__new__(DataEngine)
+    for closes, expect_third in ((crash, 38), (glitch, 100)):
+        df = pd.DataFrame({"Open": closes, "High": closes, "Low": closes, "Close": closes, "Volume": 1e6}, index=idx)
+        out = de._sanitize_dataframe(df.astype(float))
+        assert np.isclose(out["Close"].iloc[2], expect_third)

@@ -2,31 +2,31 @@
   TRADE SIGNAL CARD — 2026-09-29
 ========================================================================
   Raw Model Consensus: ABSTAIN ⊘
-  Confidence:          70.0% (VoteMagnitude = 0.700, Threshold = 0.980)
-  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 34.9% (EXPANDING)
-  Model Agreement:     13/21 active models agree (61.9%)
+  Confidence:          72.0% (Agreement = 0.720, Threshold = 0.830)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 35.0% (EXPANDING)
+  Model Agreement:     15/21 active models agree (71.4%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
   Advice Reason:       Low model consensus / confidence below trading threshold.
 
-  Entry Price:     $228.86  (current close)
+  Entry Price:     $227.21  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): -5.37% asset (-21.47% leveraged) over 21 days
-    • OmniKNN Consensus:         -5.96%
-    • Neural Network Forecast:   -3.99% (DOWN)
-  Forecast Range:  $201 (P5) -> $242 (P95)
+  Expected Move (Blended 70/30): +1.01% asset (+4.05% leveraged) over 21 days
+    • OmniKNN Consensus:         +0.97%
+    • Neural Network Forecast:   +1.10% (UP)
+  Forecast Range:  $207 (P5) -> $262 (P95)
 
 ========================================================================
   NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: -3.99% (DOWN)
-  Forward Realized Volatility:    34.9% annualized (Trend: EXPANDING)
-  Consensus Agreement:            AGREE_BEARISH
-  70/30 Blended Return:           -5.37%
+  Neural Network 21-Day Forecast: +1.10% (UP)
+  Forward Realized Volatility:    35.0% annualized (Trend: EXPANDING)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +1.01%
   Conviction Multiplier:          1.15x
 ========================================================================
 

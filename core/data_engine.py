@@ -58,6 +58,56 @@ def validate_asset_id(asset_id: str) -> str:
     return clean
 
 
+def is_24x7_asset(asset_id: str) -> bool:
+    """True for assets that trade every calendar day (crypto). Everything else has weekend closures."""
+    clean = (asset_id or "").strip().upper()
+    try:
+        info = get_asset_by_id(clean) or {}
+    except Exception:
+        info = {}
+    return "crypto" in str(info.get("category", "")).lower() or clean in ("BTC", "ETH", "SOL", "BTCUSDT")
+
+
+def data_is_current(df: pd.DataFrame, asset_id: str, now: Optional[datetime] = None) -> Tuple[bool, str]:
+    """
+    Whether a daily OHLCV frame is recent and continuous enough to trade on.
+    Judged from the BARS, never from the file's modification time (every cache read rewrites the file,
+    which once kept a history that stopped in 2018 looking "fresh" forever).
+      * last bar no older than 3 days (24/7 assets) or 5 days (exchange-traded, covers weekends/holidays)
+      * no gap longer than 20 calendar days within the last 3 years
+    """
+    if df is None or df.empty:
+        return False, "no data"
+    idx = pd.to_datetime(df.index, utc=True, errors="coerce")
+    idx = idx[~idx.isna()].sort_values()
+    if len(idx) < 2:
+        return False, "too few bars"
+    now = now or datetime.now(timezone.utc)
+    max_age = 3 if is_24x7_asset(asset_id) else 5
+    age = (now - idx[-1].to_pydatetime()).days
+    if age > max_age:
+        return False, f"last bar {idx[-1].date()} is {age} days old (limit {max_age})"
+    # Every gap that ENDS inside the last 3 years (including the jump INTO the window from older data).
+    gaps = pd.Series(idx[1:] - idx[:-1], index=idx[1:])
+    gaps = gaps[gaps.index >= idx[-1] - pd.Timedelta(days=3 * 365)]
+    if not gaps.empty and gaps.max() > pd.Timedelta(days=20):
+        return False, f"{gaps.max().days}-day gap in price history ending {gaps.idxmax().date()}"
+    return True, "ok"
+
+
+def drop_non_trading_days(df: pd.DataFrame, asset_id: str) -> pd.DataFrame:
+    """
+    Removes Saturday/Sunday rows for non-24/7 assets. Real exchange data never has them,
+    so any such row is a synthetic bar created from a live quote and must not reach the model.
+    """
+    if df is None or df.empty or is_24x7_asset(asset_id):
+        return df
+    try:
+        return df[pd.DatetimeIndex(df.index).dayofweek < 5]
+    except Exception:
+        return df
+
+
 def load_assets_registry() -> List[Dict[str, Any]]:
     """Loads configured assets from config/assets.json."""
     path = CONFIG_DIR / "assets.json"
@@ -133,8 +183,11 @@ class DataEngine:
             if allow_stale or (datetime.now(timezone.utc) - mod_time < timedelta(hours=8)):
                 try:
                     df_raw = pd.read_csv(target_cache, index_col=0, parse_dates=True)
-                    if not df_raw.empty and len(df_raw) > 50:
-                        df_clean = self._sanitize_dataframe(df_raw)
+                    cache_ok, why = data_is_current(df_raw, resolved_id)
+                    if not cache_ok and not allow_stale:
+                        logger.warning(f"Cached data for {resolved_id} is not current ({why}); re-downloading.")
+                    elif not df_raw.empty and len(df_raw) > 50:
+                        df_clean = drop_non_trading_days(self._sanitize_dataframe(df_raw), resolved_id)
                         if not df_clean.equals(df_raw):
                             try:
                                 df_clean.to_csv(cache_file, index_label="Date")
@@ -157,11 +210,19 @@ class DataEngine:
             # Fallback to cache if exists, even if stale
             for c_path in [cache_file, matlab_file]:
                 if c_path.exists():
-                    logger.warning(f"Fetch failed; using existing cached data from {c_path.name} for {resolved_id}.")
-                    return self._sanitize_dataframe(pd.read_csv(c_path, index_col=0, parse_dates=True))
+                    cached = drop_non_trading_days(
+                        self._sanitize_dataframe(pd.read_csv(c_path, index_col=0, parse_dates=True)), resolved_id
+                    )
+                    ok, why = data_is_current(cached, resolved_id)
+                    logger.log(
+                        logging.WARNING if ok else logging.ERROR,
+                        f"Fetch failed; using cached {c_path.name} for {resolved_id}"
+                        + ("" if ok else f" although it is NOT current ({why}). Signals for it are unreliable."),
+                    )
+                    return cached
             raise ValueError(f"Could not retrieve sufficient OHLCV data for {symbol} (at least 50 bars required).")
 
-        df = self._sanitize_dataframe(df)
+        df = drop_non_trading_days(self._sanitize_dataframe(df), resolved_id)
 
         # Save to both data_cache and matlab_engine/data for native MATLAB consumption
         try:
@@ -245,8 +306,15 @@ class DataEngine:
             close_vals = df["Close"].values.astype(float)
             prev_close = np.roll(close_vals, 1)
             prev_close[0] = close_vals[0]
-            # Flag if a single bar drops by > 40% or jumps by > 100% relative to prior bar
-            anomalous_bar = ((close_vals < 0.60 * prev_close) | (close_vals > 2.0 * prev_close)) & (prev_close > 10.0)
+            next_close = np.roll(close_vals, -1)
+            next_close[-1] = close_vals[-1]
+            # Flag a single bar that drops > 40% or jumps > 100% vs the prior bar AND snaps back next bar
+            # (a scale glitch). A move that persists is a real crash/rally (e.g. MSTR -62% on 2000-03-20)
+            # and must be kept.
+            jump = (close_vals < 0.60 * prev_close) | (close_vals > 2.0 * prev_close)
+            reverts = np.abs(next_close / np.maximum(prev_close, 1e-12) - 1.0) < 0.20
+            reverts[-1] = False
+            anomalous_bar = jump & reverts & (prev_close > 10.0)
             if np.any(anomalous_bar):
                 logger.warning(f"Detected {np.sum(anomalous_bar)} scale-corrupted price bar(s). Sanitizing to prior Close...")
                 for col in ["Open", "High", "Low", "Close"]:
@@ -642,7 +710,11 @@ class DataEngine:
         if clean_id == "BTC":
             target_files.append(MATLAB_DATA_DIR / "BTCUSDT_1d.csv")
 
-        today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        now_dt = datetime.now(timezone.utc)
+        today_utc = now_dt.strftime("%Y-%m-%d")
+        trades_24x7 = is_24x7_asset(clean_id)
+        if not trades_24x7 and now_dt.weekday() >= 5:
+            return  # Exchange closed: never write a synthetic weekend bar from a live quote.
 
         for c_path in target_files:
             if not c_path.exists():
@@ -686,6 +758,10 @@ class DataEngine:
                             df.iloc[-1, df.columns.get_loc("Low")] = lo_val
                         if "Volume" in df.columns and volume > 0:
                             df.iloc[-1, df.columns.get_loc("Volume")] = vol_val
+                    elif last_idx < today_utc and not trades_24x7:
+                        # Non-24/7 asset with no real bar for today yet (pre-market / session not open):
+                        # do NOT fabricate an Open=Close=live bar. The next real fetch supplies the true bar.
+                        continue
                     elif last_idx < today_utc:
                         new_idx = f"{today_utc} 00:00:00+00:00"
                         new_row = {
@@ -700,8 +776,9 @@ class DataEngine:
 
                     # Write to temp file first, then atomically replace
                     tmp_path = c_path.with_suffix(".tmp")
-                    df.index.name = "Date"
-                    df.to_csv(tmp_path, index_label="Date")
+                    # Keep the file's own time-column name (MATLAB's BTCUSDT_1d.csv uses 'OpenTime').
+                    label = df.index.name or "Date"
+                    df.to_csv(tmp_path, index_label=label)
                     tmp_path.replace(c_path)
                 except Exception as e:
                     logger.debug(f"Failed to update CSV with latest price for {clean_id} at {c_path}: {e}")

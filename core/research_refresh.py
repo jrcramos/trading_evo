@@ -1,0 +1,59 @@
+"""
+Refresh every Python-side research artefact after MATLAB backtests / rebuilds have been re-run.
+
+    python -m core.research_refresh              # all assets
+    python -m core.research_refresh MSTR         # one asset (meta-model is always refit on all)
+
+Steps (no MATLAB, no parpool; TimesFM uses the GPU and only forecasts dates it has not seen):
+  1. <ASSET>_honest_validation.json   walk-forward accuracy, baselines, per-direction win probabilities
+  2. <ASSET>_timesfm_oos.csv          TimesFM forecasts on the KNN export's dates (incremental)
+  3. <ASSET>_policy.json + playbook   per-asset policy lab (which directions to trade), all assets
+  4. meta_model.json + report         pooled meta-model walk-forward and live fit
+"""
+
+from __future__ import annotations
+
+import logging
+import sys
+from typing import List
+
+from core.timesfm_backtest import ASSETS
+
+
+def main(argv: List[str]) -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    log = logging.getLogger("OmniKNN-Refresh")
+    assets = [a.upper() for a in argv] or ASSETS
+
+    from core.validation import write_sizing_inputs
+
+    for aid in assets:
+        res = write_sizing_inputs(aid)
+        if not res:
+            log.warning(f"{aid}: no KNN export yet (run its MATLAB backtest first)")
+            continue
+        s = res["sizing_inputs"]
+        wf = res.get("walk_forward") or {}
+        acc = (wf.get("accuracy") or {}).get("accuracy_pct")
+        log.info(f"{aid}: walk-forward {acc}% vs direction-blind {wf.get('baseline_same_mix_pct')}% | "
+                 f"p_win long {s['p_win_long']} short {s['p_win_short']} | edge proven: {s['edge_proven']}")
+
+    from core import timesfm_backtest
+
+    timesfm_backtest.main(assets)
+
+    from core import asset_lab
+
+    # All assets every time: cheap, and it rewrites the playbook's auto-generated section as a whole.
+    asset_lab.run_all()
+
+    from core import meta_model
+
+    try:
+        meta_model.main([])
+    except SystemExit as e:  # too little data is a normal outcome, not a failed refresh
+        log.warning(f"Meta-model not refit: {e}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

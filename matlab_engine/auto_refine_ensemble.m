@@ -51,7 +51,12 @@ end
 N = size(X_raw, 1);
 num_features = size(X_raw, 2);
 forecast_len = 21;
-test_frac = 0.14242;
+% Feature selection may only look at the first 45% of history (same split as rebuild_ensemble.m):
+% IC screening on the first 30%, forecast_len-bar embargo, greedy selection scored on 30%..45%.
+% core/validation.py scores the walk-forward from the 50% mark, so that part stays untouched.
+% (Previously IC was screened on the ENTIRE history and selection scored on the final 14%.)
+screen_end_frac = 0.30;
+select_end_frac = 0.45;
 
 % Precompute forward returns
 Y_21 = zeros(N - forecast_len + 1, 1);
@@ -60,13 +65,13 @@ for t = 1 : N - forecast_len + 1
 end
 
 num_samples_max = N - 35 - forecast_len + 1;
-val_start = round(num_samples_max * (1 - test_frac));
-val_idx = val_start : num_samples_max;
+screen_end = round(num_samples_max * screen_end_frac);
+val_idx = (screen_end + forecast_len + 1) : round(num_samples_max * select_end_frac);
 
-% Step 1: Screen all features across the universe by Directional Information Coefficient (IC)
+% Step 1: Screen all features by Directional Information Coefficient (IC), early history only
 fprintf('Step 1: Screening %d features for Directional Information Coefficient (IC)...\n', num_features);
 ic_scores = zeros(num_features, 1);
-valid_len = min(length(Y_21), N);
+valid_len = min([length(Y_21), N, screen_end]);
 sign_Y = sign(Y_21(1:valid_len));
 for f = 1:num_features
     col = real(X_raw(1:valid_len, f));

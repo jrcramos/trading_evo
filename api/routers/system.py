@@ -4,13 +4,15 @@ Provides health checks, system metadata, scheduler telemetry, and settings manag
 """
 
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from api.context import pipeline
 from api.schemas import SettingsUpdateRequest, WebhookTestRequest
-from core.data_engine import load_assets_registry
+from core.allocation import build_allocation
+from core.data_engine import get_asset_by_id, load_assets_registry
+from core.validation import validate_asset
 
 router = APIRouter(prefix="/api", tags=["System & Orchestration"])
 
@@ -32,6 +34,44 @@ def get_status() -> Dict[str, Any]:
         "models_cached": len(mat_models),
         "scheduler": sched_status,
     }
+
+
+@router.get("/validation/{asset_id}")
+def get_asset_validation(asset_id: str) -> Dict[str, Any]:
+    """Honest out-of-sample validation: non-overlapping accuracy, fixed blocks, walk-forward re-tune."""
+    if not get_asset_by_id(asset_id):
+        raise HTTPException(status_code=404, detail=f"Asset '{asset_id.upper()}' is not registered.")
+    return validate_asset(get_asset_by_id(asset_id)["id"])
+
+
+@router.get("/allocation")
+def get_capital_allocation(
+    capital: Optional[float] = Query(None, gt=0, description="Override capital (defaults to saved setting)"),
+    kelly_fraction: float = Query(0.5, gt=0, le=1.0, description="Fraction of full Kelly (0.25 = quarter)"),
+    heat_budget_pct: Optional[float] = Query(None, gt=0, le=50, description="Max % of capital lost if every stop hits"),
+) -> Dict[str, Any]:
+    """Joint, correlation-aware sizing of every active signal (see core/allocation.py)."""
+    s = pipeline.settings
+    cap = float(capital if capital is not None else s.get("capital", 1000.0))
+    lev = float(s.get("default_leverage", 3))
+    signals: Dict[str, Dict[str, Any]] = {}
+    validations: Dict[str, Dict[str, Any]] = {}
+    for asset in load_assets_registry():
+        aid = asset["id"].upper()
+        sig = pipeline.load_matlab_signal(aid)
+        if sig:
+            signals[aid] = sig
+            validations[aid] = validate_asset(aid)
+    return build_allocation(
+        signals,
+        validations,
+        capital=cap,
+        leverage=lev,
+        max_risk_pct=float(s.get("risk_per_trade_pct", 2.0)),
+        daily_funding_pct=float(s.get("daily_funding", 0.03)),
+        heat_budget_pct=heat_budget_pct,
+        kelly_fraction=kelly_fraction,
+    )
 
 
 @router.get("/scheduler/status")
@@ -67,7 +107,10 @@ def get_settings(request: Request) -> Dict[str, Any]:
 def update_settings(req: SettingsUpdateRequest) -> Dict[str, Any]:
     """Updates application settings and synchronizes with MATLAB environment."""
     updates = req.model_dump(exclude_unset=True)
-    pipeline.save_settings(updates)
+    try:
+        pipeline.save_settings(updates)
+    except ValueError as e:  # e.g. malformed Discord webhook URL
+        raise HTTPException(status_code=400, detail=str(e))
     return {"success": True, "settings": pipeline.settings}
 
 

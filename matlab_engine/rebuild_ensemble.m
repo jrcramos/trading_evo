@@ -65,7 +65,6 @@ fprintf('=======================================================================
 N = size(X_raw, 1);
 num_features = size(X_raw, 2);
 forecast_len = 21;
-test_frac = 0.20; % Strict 20% out-of-sample partition
 
 % Step 1: Precompute Forward 21-Day Returns
 Y_21 = zeros(N - forecast_len + 1, 1);
@@ -73,10 +72,18 @@ for t = 1 : N - forecast_len + 1
     Y_21(t) = sum(ret_all(t : t+forecast_len-1));
 end
 
+% Feature selection may only look at the first 45% of history. core/validation.py scores the walk-forward
+% from the 50% mark onward, so anything chosen here using later data would leak into that "honest"
+% number (previously IC screening used the first 80% and greedy selection scored on the final 20%).
+%   IC screening   : first 30%
+%   embargo        : forecast_len bars (labels look 21 bars ahead)
+%   greedy select  : 30% .. 45%
+select_end_frac = 0.45;
+screen_end_frac = 0.30;
 num_samples_max = N - 35 - forecast_len + 1;
-train_end = round(num_samples_max * (1 - test_frac));
+train_end = round(num_samples_max * screen_end_frac);
 train_idx = 1 : train_end;
-val_idx   = (train_end + 1) : num_samples_max;
+val_idx   = (train_end + forecast_len + 1) : round(num_samples_max * select_end_frac);
 
 % Check for Genuine Volume Action (Forex pairs do not possess real orderbook exchange volume)
 has_real_volume = false;

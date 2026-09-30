@@ -1,33 +1,33 @@
 ========================================================================
   TRADE SIGNAL CARD — 2026-09-29
 ========================================================================
-  Raw Model Consensus: SHORT ▼
-  Confidence:          77.2% (VoteMagnitude = 0.772, Threshold = 0.740)
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 96.8% (STABLE)
-  Model Agreement:     18/21 active models agree (85.7%)
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          0.7% (VoteMagnitude = 0.007, Threshold = 1.010)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 97.7% (STABLE)
+  Model Agreement:     7/21 active models agree (33.3%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       WARNING: Violates Risk Management (Risk:Reward = 1:0.19 < 1:0.5). Downside tail risk is highly disproportionate to the target reward. Skip SHORT trade.
+  Advice Reason:       Low model consensus / confidence below trading threshold.
 
-  Entry Price:     $157.14  (current close)
+  Entry Price:     $154.67  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): -5.27% asset (-21.10% leveraged) over 21 days
-    • OmniKNN Consensus:         -4.87%
-    • Neural Network Forecast:   -6.22% (DOWN)
-  Forecast Range:  $108 (P5) -> $231 (P95)
+  Expected Move (Blended 70/30): +0.25% asset (+1.01% leveraged) over 21 days
+    • OmniKNN Consensus:         +0.83%
+    • Neural Network Forecast:   -1.09% (DOWN)
+  Forecast Range:  $81 (P5) -> $273 (P95)
 
 ========================================================================
   NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: -6.22% (DOWN)
-  Forward Realized Volatility:    96.8% annualized (Trend: STABLE)
-  Consensus Agreement:            AGREE_BEARISH
-  70/30 Blended Return:           -5.27%
-  Conviction Multiplier:          1.15x
+  Neural Network 21-Day Forecast: -1.09% (DOWN)
+  Forward Realized Volatility:    97.7% annualized (Trend: STABLE)
+  Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
+  70/30 Blended Return:           +0.25%
+  Conviction Multiplier:          0.70x
 ========================================================================
 
   STATUS:          NO TRADE — Model abstains (low confidence)

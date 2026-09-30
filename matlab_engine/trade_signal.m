@@ -204,6 +204,8 @@ end
 capital = 10000;
 leverage = 5;
 daily_funding = 0.03;
+min_rr_gate = 1.2;   % Minimum risk:reward to publish a trade (synced from app settings)
+max_risk_pct = 2.0;  % Max % of capital lost if the stop-loss is hit (sizes the position, never the stop)
 
 % Load settings from app_settings.txt if it exists
 settings_file = fullfile('data', 'app_settings.txt');
@@ -225,6 +227,12 @@ if exist(settings_file, 'file')
                             leverage = str2double(val);
                         case 'daily_funding'
                             daily_funding = str2double(val);
+                        case 'min_risk_reward'
+                            v_rr = str2double(val);
+                            if ~isnan(v_rr) && v_rr >= 0, min_rr_gate = v_rr; end
+                        case 'risk_per_trade_pct'
+                            v_mr = str2double(val);
+                            if ~isnan(v_mr) && v_mr > 0, max_risk_pct = v_mr; end
                     end
                 end
             end
@@ -568,6 +576,24 @@ else % direction == 0 (Raw model says ABSTAIN / NEUTRAL)
     end
 end
 
+% Risk gates (enforced at signal time, not just advisory text):
+%   1) stop-loss must be hit BEFORE liquidation at the configured leverage
+%   2) risk:reward must meet the configured minimum (min_risk_reward)
+risk_gate_hit = false;
+if direction ~= 0 && ~contains(upper(actionable_recommendation), 'ABSTAIN') && ~contains(upper(actionable_recommendation), 'SKIP')
+    if liq_hazard
+        risk_gate_hit = true;
+        actionable_recommendation = 'ABSTAIN / SKIP';
+        actionable_icon = '⊘';
+        actionable_reason = sprintf('RISK GATE: Stop-Loss (%.1f%% away) would be hit AFTER liquidation at %dx leverage. Max safe leverage is %dx.', abs(sl_pct), leverage, max_safe_lev);
+    elseif isfinite(rr_ratio) && rr_ratio < min_rr_gate
+        risk_gate_hit = true;
+        actionable_recommendation = 'ABSTAIN / SKIP';
+        actionable_icon = '⊘';
+        actionable_reason = sprintf('RISK GATE: Risk:Reward 1:%.2f is below the minimum 1:%.2f.', rr_ratio, min_rr_gate);
+    end
+end
+
 % Universal Guard: Any ABSTAIN, SKIP, or NO_TRADE advice strictly zeroes out active direction
 if contains(upper(actionable_recommendation), 'ABSTAIN') || contains(upper(actionable_recommendation), 'SKIP') || contains(upper(actionable_recommendation), 'NO TRADE') || contains(upper(actionable_recommendation), 'NO_TRADE')
     direction = 0;
@@ -575,7 +601,9 @@ end
 
 % Trade quality assessment (Leverage-Aware status overrides)
 if direction == 0
-    if has_tfm && filter_contrarian_short
+    if risk_gate_hit
+        status = ['NO TRADE — ', actionable_reason];
+    elseif has_tfm && filter_contrarian_short
         status = sprintf('NO TRADE — Contrarian Short Trap Guarded (OmniKNN %+.1f%% vs Neural Network %+.2f%%)', mean_pct, tfm_return_pct);
     else
         status = 'NO TRADE — Model abstains (low confidence)';
@@ -602,9 +630,68 @@ end
 % =========================================================================
 % Kelly Criterion Sizing & Funding Rate Calculations
 % =========================================================================
-% Win probability p mapped to model confidence
-% Win probability p mapped to model confidence
-p_win = max(0.50, min(0.99, confidence));
+% Win probability: the ensemble "confidence" is a vote share, NOT a probability (it saturates at
+% 100%), so it must not be fed to Kelly. Use the asset's backtest directional accuracy instead,
+% shrunk halfway toward 50% and hard-capped, because backtest accuracy is optimistic.
+% Preferred source: core/validation.py walk-forward result, written to <ASSET>_honest_validation.json,
+% with SEPARATE win probabilities for longs and shorts (each shrunk toward how often the market moved
+% that way anyway). Fallback: shrunk backtest accuracy.
+p_win = 0.55;
+p_win_source = 'default';
+edge_proven = false;
+p_side = struct('long', struct('p', NaN, 'proven', false), 'short', struct('p', NaN, 'proven', false));
+try
+    hv_file = fullfile('data', [asset_name '_honest_validation.json']);
+    if exist(hv_file, 'file')
+        hv = jsondecode(fileread(hv_file));
+        if isfield(hv, 'sizing_inputs') && isfield(hv.sizing_inputs, 'p_win')
+            si = hv.sizing_inputs;
+            p_win = si.p_win;
+            p_win_source = si.source;
+            edge_proven = logical(si.edge_proven);
+            for side_c = {'long', 'short'}
+                sd = side_c{1};
+                if isfield(si, sd) && isfield(si.(sd), 'p_win')
+                    p_side.(sd).p = si.(sd).p_win;
+                    p_side.(sd).proven = logical(si.(sd).edge_proven);
+                end
+            end
+        end
+    end
+    if strcmp(p_win_source, 'default')
+        bt_file_k = fullfile('data', [asset_name '_backtest.json']);
+        if exist(bt_file_k, 'file')
+            bt_k = jsondecode(fileread(bt_file_k));
+            if isfield(bt_k, 'directional_accuracy_pct') && isnumeric(bt_k.directional_accuracy_pct)
+                p_win = 0.5 + 0.5 * (bt_k.directional_accuracy_pct / 100 - 0.5);
+                p_win_source = 'backtest_shrunk';
+            end
+        end
+    end
+catch
+end
+% Pick the side that matches the trade actually being taken (after overrides and gates).
+side_name = '';
+if direction == 1
+    side_name = 'long';
+elseif direction == -1
+    side_name = 'short';
+end
+if ~isempty(side_name) && ~isnan(p_side.(side_name).p)
+    p_win = p_side.(side_name).p;
+    edge_proven = p_side.(side_name).proven;
+    p_win_source = [p_win_source ' ' side_name];
+end
+% Below 50% is allowed on purpose: a short against an up-drifting asset may genuinely lose more often
+% than it wins, and Kelly then correctly sizes it to zero.
+p_win = max(0.30, min(0.65, p_win));
+% Without a proven out-of-sample edge the position is only a probe (same rule as core/allocation.py).
+unproven_risk_scale = 0.35;
+if edge_proven
+    main_risk_scale = 1.0;
+else
+    main_risk_scale = unproven_risk_scale;
+end
 b_payoff = rr_ratio;
 if isinf(b_payoff) || isnan(b_payoff) || b_payoff <= 0
     kelly_f = 0;
@@ -618,10 +705,25 @@ kelly_full = kelly_f;
 kelly_half = 0.5 * kelly_f;
 kelly_quarter = 0.25 * kelly_f;
 
+% Per-trade risk cap: margin * leverage * stop-distance <= max_risk_pct of capital.
+% The stop stays wide (volatility-appropriate for the 21-day horizon); only the position shrinks.
+stop_dist_frac = abs(unleveraged_sl) / 100;
+if direction ~= 0 && stop_dist_frac > 0 && leverage > 0
+    margin_cap = min(capital, capital * (max_risk_pct / 100) * main_risk_scale / (leverage * stop_dist_frac));
+else
+    margin_cap = 0;
+end
+
 % USD Margins
-margin_full = capital * kelly_full;
-margin_half = capital * kelly_half;
-margin_quarter = capital * kelly_quarter;
+margin_full = min(capital * kelly_full, margin_cap);
+margin_half = min(capital * kelly_half, margin_cap);
+margin_quarter = min(capital * kelly_quarter, margin_cap);
+% Effective kelly fractions after the cap (downstream cards/JSON read these)
+if capital > 0
+    kelly_full = margin_full / capital;
+    kelly_half = margin_half / capital;
+    kelly_quarter = margin_quarter / capital;
+end
 
 % USD Notional Sizing
 notional_full = margin_full * leverage;
@@ -731,19 +833,16 @@ if strcmp(actionable_recommendation, 'ABSTAIN / SKIP')
         dip_net_leveraged_tp = dip_net_unleveraged_tp * leverage;
         dip_net_leveraged_sl = dip_net_unleveraged_sl * leverage;
         
-        % Kelly Position Sizing for Limit-Entry
-        dip_p_win = max(0.50, min(0.99, confidence));
-        if isinf(dip_rr) || isnan(dip_rr) || dip_rr <= 0
-            dip_kelly_f = 0;
-        else
-            dip_kelly_f = dip_p_win - (1 - dip_p_win) / dip_rr;
-            dip_kelly_f = max(0, dip_kelly_f);
-        end
-        
-        dip_margin_full = capital * dip_kelly_f;
-        dip_margin_half = 0.5 * dip_margin_full;
-        dip_margin_quarter = 0.25 * dip_margin_full;
-        
+        % Kelly Position Sizing for Limit-Entry: same calibrated win probability and per-trade risk
+        % cap as the main trade (never the raw vote share). The limit fill is uncertain, so the risk
+        % budget is halved on top of the edge-proven scaling.
+        if dip_direction == 1, dip_side = 'long'; else, dip_side = 'short'; end
+        dip_p_win = p_side.(dip_side).p;
+        if isnan(dip_p_win), dip_p_win = p_win; end
+        dip_p_win = max(0.30, min(0.65, dip_p_win));
+        [dip_kelly_f, dip_margin_full, dip_margin_half, dip_margin_quarter] = size_setup( ...
+            dip_p_win, dip_rr, abs(dip_sl_pct) / 100, capital, leverage, max_risk_pct, 0.5 * main_risk_scale);
+
         dip_notional_full = dip_margin_full * leverage;
         dip_notional_half = dip_margin_half * leverage;
         dip_notional_quarter = dip_margin_quarter * leverage;
@@ -820,19 +919,12 @@ if direction == 0
     scalp_net_leveraged_tp = scalp_net_unleveraged_tp * leverage;
     scalp_net_leveraged_sl = scalp_net_unleveraged_sl * leverage;
     
-    % Kelly Position Sizing for Micro-Scalp (Baseline win rate = 55%)
-    scalp_p_win = 0.55;
-    if isinf(scalp_rr) || isnan(scalp_rr) || scalp_rr <= 0
-        scalp_kelly_f = 0;
-    else
-        scalp_kelly_f = scalp_p_win - (1 - scalp_p_win) / scalp_rr;
-        scalp_kelly_f = max(0, scalp_kelly_f);
-    end
-    
-    scalp_margin_full = capital * scalp_kelly_f;
-    scalp_margin_half = 0.5 * scalp_margin_full;
-    scalp_margin_quarter = 0.25 * scalp_margin_full;
-    
+    % Kelly Position Sizing for Micro-Scalp. This setup has no backtest behind it, so it gets no
+    % edge (p_win = 50%) and a quarter of the normal risk budget: a probe, not a conviction trade.
+    scalp_p_win = 0.50;
+    [scalp_kelly_f, scalp_margin_full, scalp_margin_half, scalp_margin_quarter] = size_setup( ...
+        scalp_p_win, scalp_rr, abs(scalp_sl_pct) / 100, capital, leverage, max_risk_pct, 0.25);
+
     scalp_notional_full = scalp_margin_full * leverage;
     scalp_notional_half = scalp_margin_half * leverage;
     scalp_notional_quarter = scalp_margin_quarter * leverage;
@@ -886,19 +978,12 @@ if fakeout_active
     fo_net_leveraged_tp = fo_net_unleveraged_tp * leverage;
     fo_net_leveraged_sl = fo_net_unleveraged_sl * leverage;
     
-    % Kelly Position Sizing for Liquidity Sweep (Baseline win rate = 55%)
-    fo_p_win = 0.55;
-    if isinf(fo_rr) || isnan(fo_rr) || fo_rr <= 0
-        fo_kelly_f = 0;
-    else
-        fo_kelly_f = fo_p_win - (1 - fo_p_win) / fo_rr;
-        fo_kelly_f = max(0, fo_kelly_f);
-    end
-    
-    fo_margin_full = capital * fo_kelly_f;
-    fo_margin_half = 0.5 * fo_margin_full;
-    fo_margin_quarter = 0.25 * fo_margin_full;
-    
+    % Kelly Position Sizing for Liquidity Sweep. Unvalidated rule-based setup: no edge assumed
+    % (p_win = 50%) and a quarter of the normal risk budget, same as the micro-scalp.
+    fo_p_win = 0.50;
+    [fo_kelly_f, fo_margin_full, fo_margin_half, fo_margin_quarter] = size_setup( ...
+        fo_p_win, fo_rr, abs(fo_sl_pct) / 100, capital, leverage, max_risk_pct, 0.25);
+
     fo_notional_full = fo_margin_full * leverage;
     fo_notional_half = fo_margin_half * leverage;
     fo_notional_quarter = fo_margin_quarter * leverage;
@@ -949,7 +1034,8 @@ if direction ~= 0
     card_buf{end+1} = sprintf('  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)', net_leveraged_sl);
     
     card_buf{end+1} = '';
-    card_buf{end+1} = sprintf('  KELLY CRITERION POSITION SIZING (Capital = %s):', format_usd(capital));
+    card_buf{end+1} = sprintf('  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = %.1f%% [%s]%s):', ...
+        format_usd(capital), p_win * 100, strrep(p_win_source, '_', ' '), ternary(edge_proven, '', ', edge unproven: probe size'));
     if kelly_f > 0
         card_buf{end+1} = sprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f %s', ...
             format_usd(margin_quarter), format_usd(notional_quarter), btc_size_quarter, asset_name);
@@ -1116,7 +1202,7 @@ if direction == 0
         fprintf('  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', scalp_net_leveraged_sl);
         
         % Kelly Sizing recommendations
-        fprintf('\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = 55.0%%):\n', format_usd(capital));
+        fprintf('\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = %.1f%%, unvalidated probe size):\n', format_usd(capital), scalp_p_win * 100);
         if scalp_kelly_f > 0
             fprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f %s\n', ...
                 format_usd(scalp_margin_quarter), format_usd(scalp_notional_quarter), scalp_btc_size_quarter, asset_name);
@@ -1234,7 +1320,7 @@ if fakeout_active
     fprintf('  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', fo_net_leveraged_sl);
     
     % Kelly Sizing recommendations
-    fprintf('\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = 55.0%%):\n', format_usd(capital));
+    fprintf('\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = %.1f%%, unvalidated probe size):\n', format_usd(capital), fo_p_win * 100);
     if fo_kelly_f > 0
         fprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
             format_usd(fo_margin_quarter), format_usd(fo_notional_quarter), fo_btc_size_quarter);
@@ -1406,7 +1492,7 @@ if direction == 0
     fprintf(fid, '  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', scalp_net_leveraged_sl);
     
     % Kelly Sizing recommendations to journal
-    fprintf(fid, '\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = 55.0%%):\n', format_usd(capital));
+    fprintf(fid, '\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = %.1f%%, unvalidated probe size):\n', format_usd(capital), scalp_p_win * 100);
     if scalp_kelly_f > 0
         fprintf(fid, '  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
             format_usd(scalp_margin_quarter), format_usd(scalp_notional_quarter), scalp_btc_size_quarter);
@@ -1519,7 +1605,7 @@ if fakeout_active
     fprintf(fid, '  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)\n', fo_net_leveraged_sl);
     
     % Kelly Sizing recommendations to journal
-    fprintf(fid, '\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = 55.0%%):\n', format_usd(capital));
+    fprintf(fid, '\n  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = %.1f%%, unvalidated probe size):\n', format_usd(capital), fo_p_win * 100);
     if fo_kelly_f > 0
         fprintf(fid, '  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f BTC\n', ...
             format_usd(fo_margin_quarter), format_usd(fo_notional_quarter), fo_btc_size_quarter);
@@ -1546,6 +1632,8 @@ signal.capital = capital;
 signal.leverage = leverage;
 signal.max_safe_leverage = max_safe_lev;
 signal.leverage_hazard = liq_hazard;
+signal.risk_gate_hit = risk_gate_hit;
+signal.min_risk_reward = min_rr_gate;
 signal.recommended_leverage = min(5, max_safe_lev);
 signal.daily_funding = daily_funding;
 signal.mmr = mmr;
@@ -1553,6 +1641,9 @@ signal.liq_price = liq_price;
 signal.liq_dist_pct = liq_dist_pct;
 signal.sl_cushion_pct = sl_cushion_pct;
 signal.kelly_f = kelly_f;
+signal.p_win = p_win;
+signal.p_win_source = p_win_source;
+signal.edge_proven = edge_proven;
 signal.kelly_full = kelly_full;
 signal.kelly_half = kelly_half;
 signal.kelly_quarter = kelly_quarter;
@@ -1674,11 +1765,23 @@ catch ME_json
     fprintf('[JSON Export] Notice: %s\n', ME_json.message);
 end
 
-% Post signal card and forecast image to Discord
+% Post signal card and forecast image to Discord.
+% OPT-IN ONLY: the Python hub is the single Discord sender (it applies the
+% governance/risk gates and journals the signal). To post from a manual MATLAB
+% session, run:  matlab_post_discord = true;  before calling trade_signal.
+matlab_may_post = false;
 try
-    send_discord_signal(asset_name);
-catch ME_disc
-    fprintf('[Discord] Notice: %s\n', ME_disc.message);
+    matlab_may_post = logical(evalin('base', 'matlab_post_discord'));
+catch
+end
+if matlab_may_post
+    try
+        send_discord_signal(asset_name);
+    catch ME_disc
+        fprintf('[Discord] Notice: %s\n', ME_disc.message);
+    end
+else
+    fprintf('[Discord] MATLAB posting disabled (Python hub dispatches signals).\n');
 end
 
 % =========================================================================
@@ -1686,6 +1789,26 @@ end
 % =========================================================================
 function out = ternary(cond, a, b)
     if cond, out = a; else, out = b; end
+end
+
+function [kelly_f, margin_full, margin_half, margin_quarter] = size_setup(p_win, rr, stop_frac, capital, leverage, max_risk_pct, risk_scale)
+% Shared Kelly sizing for the dip / scalp / fakeout setups (the main trade uses the same rules inline).
+%   kelly_f  : full-Kelly fraction of capital for payoff ratio rr and win probability p_win
+%   margin_* : USD margin at 100/50/25% Kelly, each capped so that hitting the stop loses at most
+%              max_risk_pct * risk_scale of capital (stop_frac is the unleveraged stop distance).
+    if isinf(rr) || isnan(rr) || rr <= 0
+        kelly_f = 0;
+    else
+        kelly_f = max(0, p_win - (1 - p_win) / rr);
+    end
+    if kelly_f > 0 && stop_frac > 0 && leverage > 0
+        margin_cap = min(capital, capital * (max_risk_pct / 100) * risk_scale / (leverage * stop_frac));
+    else
+        margin_cap = 0;
+    end
+    margin_full = min(capital * kelly_f, margin_cap);
+    margin_half = min(capital * 0.5 * kelly_f, margin_cap);
+    margin_quarter = min(capital * 0.25 * kelly_f, margin_cap);
 end
 
 function str = format_usd(val)

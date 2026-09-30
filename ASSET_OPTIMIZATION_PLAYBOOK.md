@@ -4,6 +4,105 @@
 
 ---
 
+## ⚠️ Correction (2026-09-29): every accuracy figure below this section is in-sample and superseded
+
+The 69–88% "out-of-sample" figures in the rest of this document are **not** out-of-sample. The abstention thresholds were
+grid-searched (`phase10_grid_search_thresholds.m`, `calibrate_asset_thresholds.m`, before the fix) on the *same final 20% block*
+the backtest then reported, and consecutive daily bars share ~95% of their 21-day outcome, so one market move was counted ~21 times.
+
+**What changed in the code:** both tuners now pick thresholds on an earlier window (35%–80% of history, with a 21-bar embargo
+before the final 20%), scored by the Wilson lower bound on *independent* trades (signals / 21). A regime whose best
+tuning-window accuracy is below 52% abstains. The final 20% is never used for selection. The fabricated per-model accuracy
+fallbacks (82.16 / 84.42 / 88.09 / 83.17) were removed. All nine assets were recalibrated this way on 2026-09-29.
+
+**Honest numbers after recalibration**, from `core/validation.py` (one bar per 21-day horizon; thresholds re-tuned on data *before*
+each cutoff with a 21-bar embargo and scored only on the later block; expanding window, 4 folds starting at 50% of history):
+
+| Asset | Old playbook claim | Full-history active (naive) | Walk-forward accuracy (95% CI) | Independent trades | p_win used for sizing | Verdict |
+|---|---|---|---|---|---|---|
+| ETH | 73.15% | 65.0% | 65.0% (47.9–78.5) | 34 | 0.569 | Best candidate, unproven |
+| BRK_B | 69.39% | 64.5% | 61.9% (46.1–75.9) | 37 | 0.557 | Weak, unproven |
+| SP500 | 72.94% | 59.3% | 61.8% (46.3–76.8) | 35 | 0.555 | Weak, unproven |
+| NVDA | 84.44% | 64.5% | 61.3% (47.0–75.8) | 40 | 0.557 | Weak, unproven |
+| GOLD | 73.17% | 63.6% | 60.7% (45.7–74.3) | 41 | 0.554 | Weak, unproven |
+| GOOGL | 87.50% | 63.1% | 60.6% (43.7–75.3) | 33 | 0.548 | Weak, unproven |
+| BTC | 74.78% | 51.5% | 53.7% (41.1–64.8) | 64 | 0.523 | Barely above a coin flip |
+| MSTR | 81.58% | 55.9% | 50.5% (35.2–67.5) | 33 | 0.502 | Invalid: built on 2010–2018 prices (see data bug below); rebuild |
+| JPY_USD | 78.72% | 46.9% | 47.3% (30.7–66.0) | 27 | 0.500 | No edge |
+
+**No asset has a statistically proven edge** (every 95% lower bound is at or below 50%), because each has only ~27–64 independent
+21-day trades.
+
+**Compare against the trivial baseline, not 50%.** Over the same walk-forward period, "always long" was right this often:
+
+| Asset | Model (walk-forward) | Always long | Share of model calls that were LONG | Beats the baseline? |
+|---|---|---|---|---|
+| ETH | 65.0% | 47.5% | 46% | Yes, the only clear case |
+| BRK_B | 61.9% | 60.7% | 91% | Barely (it is mostly always-long) |
+| GOOGL | 60.6% | 60.4% | 89% | No difference |
+| BTC | 53.7% | 54.0% | 57% | No |
+| GOLD | 60.7% | 63.6% | 65% | No, worse |
+| NVDA | 61.3% | 66.2% | 96% | No, worse |
+| SP500 | 61.8% | 68.1% | 55% | No, worse |
+| MSTR | 50.5% | 54.2% | 54% | Invalid (2010–2018 data) |
+| JPY_USD | 47.3% | 61.0% | 48% | No, much worse |
+
+Most of the apparent 60%+ accuracy on equities and gold is market drift, not skill. Only ETH shows accuracy above its own base rate.
+
+Caveats:
+* The "held-out 20%" accuracy that `calibrate_asset_thresholds.m` prints (e.g. GOOGL 89.7%, ETH 76.8%) is untouched by tuning but
+  flattering: that final stretch was an easy, trending period. Use the walk-forward column.
+* Features and ensemble members were still selected on the full history upstream (`rebuild_ensemble.m`), so even the walk-forward
+  numbers are an upper bound.
+* Profit factors, Sharpe ratios, CAGRs and equity curves in the rest of this document came from the tuned block and should be
+  disregarded.
+
+Position sizing uses the walk-forward win probability (`<ASSET>_honest_validation.json`, refreshed by the pipeline before each
+signal), **separately for longs and shorts** and shrunk toward how often the asset moved that way anyway, and only allows
+probe-sized positions while the edge is unproven; portfolio allocation is in `core/allocation.py`.
+
+**TimesFM 3.0, backtested for the first time** (`core/timesfm_backtest.py`, same walk-forward dates as the KNN, only past closes):
+* With 128 bars of context (the old live setting) its 21-day direction was a coin flip or worse on every asset (44–53%).
+  With 512 bars it was 44–64%, and it never beat "always long" in any calendar year. The live bridge now uses 512.
+* Taking a KNN signal only when TimesFM agrees (512 bars) helped on ETH, GOOGL, SP500, BRK_B and NVDA and hurt on GOLD, JPY_USD
+  and BTC, on only ~17–34 trades each: suggestive, not proven.
+* No sign of pretraining leakage (older years are not better than recent ones).
+
+**Pooled meta-model** (`core/meta_model.py`, one logistic regression over all assets, quarterly walk-forward refits): 60.3% vs 59.7%
+for always long and 60.7% for the raw KNN vote (2023-10..2026-09, 8 assets). It does not beat the baseline, so it is reported
+on each signal but never used for sizing until a future walk-forward shows `beats_always_long: true`.
+
+**Data bug found and fixed:** `MSTR_1d.csv` had stopped on 2018-10-18 (plus one fake "today" bar), and the cache was never
+refreshed because freshness was judged by file time, which every read bumped. Every MSTR number above came from 2010–2018 data.
+The data engine now checks the bars themselves (`data_is_current`) and the pipeline refuses to trade stale data. MSTR must be
+rebuilt (Scenario 3) before its signals mean anything.
+
+---
+
+<!-- ASSET-LAB:START (auto-generated by core/asset_lab.py; edits here are overwritten) -->
+
+## 🧪 Per-asset policy lab (auto-updated)
+
+Last run: 2026-09-30 03:11 UTC. Generated by `core/asset_lab.py` after every Scenario 2/3 run from the web app. Cells show *win rate (skill = points above a direction-blind caller with the same long/short mix in the same period, n = independent 21-day trades)*. Break-even win rate at the minimum reward:risk is **45.5%**. The policy is chosen on the first half of the walk-forward period and confirmed on the second half it never saw.
+
+| Asset | Chosen policy | Confirmed on unseen half? | Live: longs / shorts / needs TimesFM | Chosen policy, unseen half | Longs (full) | Shorts (full) |
+|---|---|---|---|---|---|---|
+| BTC | long_only | yes | on / OFF / no | 52.4% (skill +4.3, n=12) | 57.1% (skill +4.2, n=25) | 50.5% (skill +3.4, n=22) |
+| ETH | short_only+tfm | no | OFF / on / no | 29.9% (skill -19.2, n=4) | 45.4% (skill +0.1, n=26) | 52.9% (skill -1.8, n=16) |
+| GOLD | none | no | on / OFF / no | – | 60.6% (skill -2.8, n=33) | 21.8% (skill -14.8, n=16) |
+| GOOGL | long_only+tfm | no | on / on / no | 62.2% (skill -1.0, n=12) | 55.4% (skill -5.4, n=26) | 53.6% (skill +14.4, n=6) |
+| JPY_USD | long_only | no | on / OFF / no | 53.3% (skill -2.7, n=25) | 58.2% (skill -3.0, n=36) | 26.4% (skill -12.4, n=14) |
+| MSTR | both+tfm | no | OFF / OFF / no | 24.2% (skill -25.7, n=9) | 37.2% (skill -11.4, n=18) | 37.7% (skill -13.7, n=13) |
+| NVDA | none | no | on / OFF / no | – | 60.8% (skill -5.0, n=22) | 38.2% (skill +4.0, n=12) |
+| SP500 | long_only+tfm | yes | on / OFF / yes | 71.6% (skill +2.7, n=11) | 65.9% (skill -1.1, n=26) | 24.7% (skill -8.3, n=11) |
+| BRK_B | long_only+tfm | yes | on / OFF / yes | 65.9% (skill +9.3, n=10) | 62.3% (skill +1.2, n=27) | 36.2% (skill -2.7, n=16) |
+
+How to read it: a direction marked OFF won less than the 45.5% break-even over the whole walk-forward, so the pipeline turns those signals into ABSTAIN (a direction can still show positive skill, i.e. beat random guessing, while losing money). Unconfirmed policies are not enforced beyond that veto. With only ~5–25 independent trades per half, a 'yes' is encouraging, not proof.
+
+<!-- ASSET-LAB:END -->
+
+---
+
 ## 📑 Executive Summary
 
 Prior to this optimization engine, the OmniKNN™ system achieved institutional-level directional accuracy on **Bitcoin (~79.75%)**, but yielded coin-flip results (**49.0% – 53.2%**) on non-BTC assets (Equities, Forex, Indices). 

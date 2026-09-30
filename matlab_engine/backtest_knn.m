@@ -156,13 +156,8 @@ if has_ensemble
     temporal_lambdas_ens = zeros(num_models, 1);
     use_adaptive_k_ens = false(num_models, 1);
     
-    if isempty(gcp('nocreate'))
-        try
-            parpool('Threads');
-        catch
-        end
-    end
-    
+    open_pool6();
+
     parfor mi = 1:num_models
         feats = ensemble_models(mi).opt_feat_indices;
         seq_len_m = ensemble_models(mi).seq_len;
@@ -232,16 +227,14 @@ fprintf('Running K-Nearest Neighbors Analog Forecasting...\n');
 Y_pred_traj = zeros(num_samples, forecast_len);
 Y_pred_vote_dirs = zeros(num_samples, 1); % Store majority vote directions (with abstention = 0)
 Y_pred_raw_vote_dirs = zeros(num_samples, 1); % Store raw vote directions (no abstention)
+Conf_arr = zeros(num_samples, 1);   % Per-bar ensemble confidence (exported for honest validation)
+Regime_arr = zeros(num_samples, 1); % Per-bar volatility regime
+Coh_arr = ones(num_samples, 1);     % Per-bar intra-neighbour analog coherence (meta-model feature)
 
 % Precompute causal volatility vector
 vol_21 = movstd(ret_all, [20 0]);
 
-if isempty(gcp('nocreate'))
-    try
-        parpool('Threads');
-    catch
-    end
-end
+open_pool6();
 
 parfor i = 1:num_samples
     t = i + seq_len - 1;
@@ -445,6 +438,10 @@ parfor i = 1:num_samples
                 end
             end
             
+            Conf_arr(i) = confidence;
+            Regime_arr(i) = current_regime;
+            Coh_arr(i) = analog_coherence;
+
             % Selective Trading Decision
             if confidence < abstention_threshold || analog_coherence < coherence_threshold
                 Y_pred_vote_dirs(i) = 0; % Abstain
@@ -577,6 +574,23 @@ else
 end
 coverage_test = sum(active_mask_test) / length(test_idx) * 100;
 price_mae_test = mean(abs(actual_cum_return(test_idx) - pred_cum_return(test_idx))) * 100;
+
+% Export the per-bar causal predictions so core/validation.py can score them without overlap
+% double-counting (consecutive bars share 20 of 21 forward days) and over fixed calendar blocks.
+try
+    n_bar = num_samples;
+    t_end = (1:n_bar)' + seq_len - 1;
+    t_end = min(t_end, length(curr_opentimes));
+    oos_tbl = table(string(datestr(curr_opentimes(t_end), 'yyyy-mm-dd')), Y_pred_raw_vote_dirs, Y_pred_vote_dirs, ...
+        Conf_arr, Regime_arr, actual_cum_return, pred_cum_return, Coh_arr, ...
+        'VariableNames', {'date', 'raw_dir', 'active_dir', 'confidence', 'regime', 'actual_cum_return', ...
+                          'pred_cum_return', 'coherence'});
+    oos_tbl = oos_tbl(eval_idx, :);
+    writetable(oos_tbl, fullfile('data', [asset_name '_oos_predictions.csv']));
+    fprintf('Per-bar OOS predictions exported (%d rows).\n', height(oos_tbl));
+catch ME_oos
+    fprintf('[OOS export] Notice: %s\n', ME_oos.message);
+end
 
 % Run Comprehensive Financial Trade Simulation on Active Ensemble Signals
 tm_active_full = simulate_model_trades(pred_dir_active_vote, actual_cum_return(eval_idx), forecast_len, [2, 3, 4, 5, 6, 7]);
@@ -792,6 +806,8 @@ try
 catch ME_bt_json
     fprintf('[Backtest JSON Export] Notice: %s\n', ME_bt_json.message);
 end
+
+close_pool();   % leave no parallel pool open after this asset
 
 function out = ternary(cond, a, b)
     if cond, out = a; else, out = b; end

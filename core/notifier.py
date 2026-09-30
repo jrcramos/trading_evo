@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import requests
 
@@ -20,6 +21,52 @@ logger = logging.getLogger(__name__)
 COLOR_LONG = 0x00E676    # Vibrant Emerald Green
 COLOR_SHORT = 0xFF1744   # Razor Crimson Red
 COLOR_ABSTAIN = 0x90A4AE # Neutral Slate Blue
+
+# --- Discord channel routing -------------------------------------------------
+PURPOSE_ALL_SIGNALS = "all_signals"        # every trade card, including ABSTAIN / no-trade updates
+PURPOSE_ACTIVE_SIGNALS = "active_signals"  # only actionable LONG / SHORT entries
+PURPOSE_CLOSED_TRADES = "closed_trades"    # take-profit / stop-loss / horizon settlements
+VALID_PURPOSES = (PURPOSE_ALL_SIGNALS, PURPOSE_ACTIVE_SIGNALS, PURPOSE_CLOSED_TRADES)
+
+
+def normalize_channels(raw: Any, strict: bool = False) -> List[Dict[str, Any]]:
+    """
+    Cleans a list of channel dicts: {id, name, webhook_url, purposes[], enabled}.
+    strict=True raises ValueError on a malformed webhook URL (used when the user saves settings);
+    strict=False silently blanks it (used when loading a hand-edited settings file).
+    """
+    out: List[Dict[str, Any]] = []
+    if not isinstance(raw, list):
+        return out
+    for i, ch in enumerate(raw):
+        if not isinstance(ch, dict):
+            continue
+        url = str(ch.get("webhook_url") or "").strip()
+        if url and not url.startswith("https://"):
+            if strict:
+                raise ValueError(f"Channel '{ch.get('name') or i + 1}': webhook URL must start with https://")
+            url = ""
+        purposes = [p for p in (ch.get("purposes") or []) if p in VALID_PURPOSES]
+        out.append({
+            "id": str(ch.get("id") or uuid.uuid4().hex[:8]),
+            "name": (str(ch.get("name") or "").strip() or f"Channel {i + 1}")[:40],
+            "webhook_url": url,
+            "purposes": list(dict.fromkeys(purposes)),
+            "enabled": bool(ch.get("enabled", True)),
+        })
+    return out
+
+
+def legacy_channels(webhook_url: Optional[str], active_url: Optional[str], closed_url: Optional[str]) -> List[Dict[str, Any]]:
+    """Builds the channel list equivalent to the old three-URL settings (used for migration)."""
+    spec = [
+        ("General Feed", webhook_url, [PURPOSE_ALL_SIGNALS]),
+        ("Actionable Trades", active_url, [PURPOSE_ACTIVE_SIGNALS]),
+        ("Closed Trades", closed_url, [PURPOSE_CLOSED_TRADES]),
+    ]
+    return normalize_channels([
+        {"name": n, "webhook_url": u, "purposes": p, "enabled": True} for n, u, p in spec if u
+    ])
 
 
 class SignalNotifier:
@@ -32,12 +79,56 @@ class SignalNotifier:
         avatar_url: Optional[str] = None,
         active_signals_webhook_url: Optional[str] = None,
         closed_signals_webhook_url: Optional[str] = None,
+        channels: Optional[List[Dict[str, Any]]] = None,
     ):
         self.webhook_url = webhook_url
         self.bot_name = bot_name
         self.avatar_url = avatar_url or "https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color/btc.png"
         self.active_signals_webhook_url = active_signals_webhook_url
         self.closed_signals_webhook_url = closed_signals_webhook_url
+        # None = derive from the three legacy URL attributes; a list (even empty) is authoritative.
+        self._channels: Optional[List[Dict[str, Any]]] = normalize_channels(channels) if channels is not None else None
+
+    @property
+    def channels(self) -> List[Dict[str, Any]]:
+        if self._channels is not None:
+            return self._channels
+        return legacy_channels(self.webhook_url, self.active_signals_webhook_url, self.closed_signals_webhook_url)
+
+    @channels.setter
+    def channels(self, value: Optional[List[Dict[str, Any]]]) -> None:
+        self._channels = normalize_channels(value) if value is not None else None
+
+    def _targets(self, purposes: List[str]) -> List[Dict[str, Any]]:
+        """Enabled channels (with a URL) that carry ANY of the given purposes, de-duplicated by URL."""
+        seen, out = set(), []
+        for ch in self.channels:
+            url = ch.get("webhook_url")
+            if not ch.get("enabled", True) or not url or url in seen:
+                continue
+            if any(p in ch.get("purposes", []) for p in purposes):
+                seen.add(url)
+                out.append(ch)
+        return out
+
+    def has_signal_targets(self) -> bool:
+        """True if at least one enabled channel receives trade signals."""
+        return bool(self._targets([PURPOSE_ALL_SIGNALS, PURPOSE_ACTIVE_SIGNALS]))
+
+    def _post_embed(self, url: str, payload: Dict[str, Any], files: Dict[str, Any], label: str) -> Dict[str, Any]:
+        """Posts one embed (optionally with the chart image) to one webhook."""
+        try:
+            if files:
+                resp = requests.post(url, data={"payload_json": json.dumps(payload)}, files=files, timeout=20)
+            else:
+                resp = requests.post(url, json=payload, headers={"Content-Type": "application/json"}, timeout=10)
+            if resp.status_code in (200, 204):
+                return {"channel": label, "success": True, "status_code": resp.status_code}
+            logger.error(f"Discord rejected payload for '{label}' (HTTP {resp.status_code}): {resp.text}")
+            return {"channel": label, "success": False, "status_code": resp.status_code, "error": resp.text}
+        except Exception as e:
+            logger.error(f"Failed to post to Discord channel '{label}': {e}")
+            return {"channel": label, "success": False, "error": str(e)}
 
     def send_discord_signal(
         self,
@@ -48,9 +139,7 @@ class SignalNotifier:
         Sends an institutional-grade Discord Rich Embed trade signal card
         with embedded native MATLAB forecast chart image and comprehensive metrics.
         """
-        url = webhook_url_override or self.webhook_url
-        if not url:
-            return {"success": False, "error": "No Discord webhook URL configured."}
+        # Channel routing (by purpose) is resolved once the card is built, below.
 
         raw_dir = str(signal_data.get("direction", "ABSTAIN")).upper()
         asset_id = str(signal_data.get("asset_id", "ASSET")).upper().strip()
@@ -270,81 +359,40 @@ class SignalNotifier:
             "embeds": [embed],
         }
 
-        try:
-            if files:
-                resp = requests.post(
-                    url,
-                    data={"payload_json": json.dumps(payload)},
-                    files=files,
-                    timeout=20,
-                )
-            else:
-                resp = requests.post(
-                    url,
-                    json=payload,
-                    headers={"Content-Type": "application/json"},
-                    timeout=10,
-                )
+        # Route by channel purpose: "all_signals" channels get every card; "active_signals"
+        # channels get only genuine LONG/SHORT entries (never ABSTAIN / no-trade updates).
+        is_abstain = (
+            "ABSTAIN" in raw_dir
+            or raw_dir in ("0", "NO_TRADE", "NONE", "NEUTRAL", "")
+            or "NO_TRADE" in str(signal_data.get("status", "")).upper()
+            or "ABSTAIN" in str(signal_data.get("actionable_recommendation", "")).upper()
+            or "ABSTAIN" in str(signal_data.get("status_badge", "")).upper()
+            or "SKIP" in str(signal_data.get("actionable_recommendation", "")).upper()
+        )
+        is_active_trade = raw_dir in ("LONG", "SHORT") and not is_abstain
 
-            if resp.status_code in [200, 204]:
-                result = {"success": True, "status_code": resp.status_code, "crosspost_sent": False}
-                # Strictly crosspost ONLY genuine active trades (LONG or SHORT) to the active signals channel
-                active_url = self.active_signals_webhook_url
-                is_abstain = (
-                    "ABSTAIN" in raw_dir
-                    or raw_dir in ("0", "NO_TRADE", "NONE", "NEUTRAL", "")
-                    or "NO_TRADE" in str(signal_data.get("status", "")).upper()
-                    or "ABSTAIN" in str(signal_data.get("actionable_recommendation", "")).upper()
-                    or "ABSTAIN" in str(signal_data.get("status_badge", "")).upper()
-                    or "SKIP" in str(signal_data.get("actionable_recommendation", "")).upper()
-                )
-                if active_url and not is_abstain and raw_dir in ("LONG", "SHORT"):
-                    try:
-                        if files:
-                            # Re-open image bytes for the second post
-                            active_files = {}
-                            if image_path and image_path.exists():
-                                with open(image_path, "rb") as f:
-                                    active_files = {
-                                        "files[0]": (f"{asset_id}_forecast.png", f.read(), "image/png")
-                                    }
-                            if active_files:
-                                cp_resp = requests.post(
-                                    active_url,
-                                    data={"payload_json": json.dumps(payload)},
-                                    files=active_files,
-                                    timeout=20,
-                                )
-                            else:
-                                cp_resp = requests.post(
-                                    active_url,
-                                    json=payload,
-                                    headers={"Content-Type": "application/json"},
-                                    timeout=10,
-                                )
-                        else:
-                            cp_resp = requests.post(
-                                active_url,
-                                json=payload,
-                                headers={"Content-Type": "application/json"},
-                                timeout=10,
-                            )
-                        if cp_resp.status_code in [200, 204]:
-                            result["crosspost_sent"] = True
-                            logger.info(f"Active signal crossposted to active-signals channel for {asset_id}")
-                        else:
-                            result["crosspost_error"] = f"HTTP {cp_resp.status_code}: {cp_resp.text}"
-                            logger.warning(f"Active signal crosspost rejected for {asset_id}: HTTP {cp_resp.status_code}")
-                    except Exception as e_active:
-                        result["crosspost_error"] = str(e_active)
-                        logger.warning(f"Failed to crosspost active signal for {asset_id}: {e_active}")
-                return result
-            else:
-                logger.error(f"Discord rejected payload (HTTP {resp.status_code}): {resp.text}")
-                return {"success": False, "status_code": resp.status_code, "error": resp.text}
-        except Exception as e:
-            logger.error(f"Failed to post to Discord webhook: {e}")
-            return {"success": False, "error": str(e)}
+        if webhook_url_override:
+            targets = [{"name": "override", "webhook_url": webhook_url_override, "purposes": []}]
+        else:
+            wanted = [PURPOSE_ALL_SIGNALS] + ([PURPOSE_ACTIVE_SIGNALS] if is_active_trade else [])
+            targets = self._targets(wanted)
+        if not targets:
+            return {"success": False, "error": "No Discord webhook URL configured: no enabled channel is set up to receive trade signals."}
+
+        results = [self._post_embed(ch["webhook_url"], payload, files, ch.get("name", "channel")) for ch in targets]
+        delivered = [r for r in results if r["success"]]
+        result: Dict[str, Any] = {
+            "success": bool(delivered),
+            "channels": results,
+            "crosspost_sent": any(
+                PURPOSE_ACTIVE_SIGNALS in ch.get("purposes", []) and r["success"] for ch, r in zip(targets, results)
+            ),
+        }
+        if delivered:
+            result["status_code"] = delivered[0].get("status_code")
+        else:
+            result["error"] = "; ".join(f"{r['channel']}: {r.get('error', 'failed')}" for r in results)
+        return result
 
     def test_connection(self, webhook_url: str) -> Dict[str, Any]:
         """Tests webhook validity by sending a ping message."""
@@ -376,9 +424,12 @@ class SignalNotifier:
         Sends an institutional-grade Discord alert when an active position concludes
         by hitting Take-Profit, Stop-Loss, or the 21-day holding horizon.
         """
-        url = webhook_url_override or self.closed_signals_webhook_url or self.active_signals_webhook_url or self.webhook_url
-        if not url:
-            return {"success": False, "error": "No Discord webhook URL configured for closed signals."}
+        if webhook_url_override:
+            urls = [webhook_url_override]
+        else:
+            urls = [ch["webhook_url"] for ch in self._targets([PURPOSE_CLOSED_TRADES])]
+        if not urls:
+            return {"success": False, "error": "No Discord webhook URL configured for closed signals (no enabled 'Closed trades' channel)."}
 
         asset_id = str(trade_data.get("asset_id", "ASSET")).upper().strip()
         asset_name = trade_data.get("asset_name", asset_id)
@@ -437,15 +488,19 @@ class SignalNotifier:
             "embeds": [embed],
         }
 
-        try:
-            resp = requests.post(url, json=payload, headers={"Content-Type": "application/json"}, timeout=12)
-            if resp.status_code in [200, 204]:
-                logger.info(f"Dispatched trade closure alert to Discord for {asset_id} ({outcome})")
-                return {"success": True}
-            else:
-                logger.warning(f"Discord rejected trade closure alert: HTTP {resp.status_code}: {resp.text}")
-                return {"success": False, "status_code": resp.status_code, "error": resp.text}
-        except Exception as e:
-            logger.error(f"Failed to post trade closure alert to Discord: {e}")
-            return {"success": False, "error": str(e)}
-
+        delivered, errors = 0, []
+        for url in urls:
+            try:
+                resp = requests.post(url, json=payload, headers={"Content-Type": "application/json"}, timeout=12)
+                if resp.status_code in [200, 204]:
+                    delivered += 1
+                else:
+                    logger.warning(f"Discord rejected trade closure alert: HTTP {resp.status_code}: {resp.text}")
+                    errors.append(f"HTTP {resp.status_code}: {resp.text}")
+            except Exception as e:
+                logger.error(f"Failed to post trade closure alert to Discord: {e}")
+                errors.append(str(e))
+        if delivered:
+            logger.info(f"Dispatched trade closure alert to {delivered} Discord channel(s) for {asset_id} ({outcome})")
+            return {"success": True, "delivered": delivered}
+        return {"success": False, "error": "; ".join(errors)}

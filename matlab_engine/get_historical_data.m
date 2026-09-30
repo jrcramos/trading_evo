@@ -197,6 +197,10 @@ function combined = fetch_and_update_binance(symbol, interval, start_ms, output_
         try
             opts = detectImportOptions(output_file);
             existing_data = readtable(output_file, opts);
+            % The Python hub may have rewritten the file with the time column named 'Date'.
+            if ~ismember('OpenTime', existing_data.Properties.VariableNames) && ismember('Date', existing_data.Properties.VariableNames)
+                existing_data = renamevars(existing_data, 'Date', 'OpenTime');
+            end
             if height(existing_data) > 0
                 last_time = datetime(existing_data.OpenTime(end));
                 last_time_ms = int64(posixtime(last_time) * 1000);

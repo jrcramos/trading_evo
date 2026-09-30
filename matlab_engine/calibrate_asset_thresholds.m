@@ -3,8 +3,10 @@ function calibrate_asset_thresholds(asset_name, min_acc_target)
 % calibrate_asset_thresholds.m
 % Precision Threshold Calibration for OmniKNN Assets
 %
-% Sweeps selective abstention thresholds and per-regime confidence metrics:
-% Maximizes Directional Accuracy (Target >= 75%) with safe trade coverage.
+% Sweeps selective abstention thresholds and per-regime confidence metrics on a TUNING WINDOW
+% (35%..80% of history, embargoed from the end), choosing by Wilson lower bound on independent
+% trades. The final 20% is never used for selection and is reported separately as held-out.
+% min_acc_target is accepted for backward compatibility but no longer drives selection.
 % Directly updates data/{asset}_knn_model.mat and re-runs backtest_knn.m.
 % =========================================================================
 
@@ -19,7 +21,7 @@ asset_name = upper(char(asset_name));
 set(0, 'DefaultFigureVisible', 'off');
 
 fprintf('========================================================================\n');
-fprintf('  CALIBRATING SELECTIVE THRESHOLDS FOR %s (Target: >=%.1f%% Acc)\n', asset_name, min_acc_target);
+fprintf('  CALIBRATING SELECTIVE THRESHOLDS FOR %s (tuning window only; final 20%% held out)\n', asset_name);
 fprintf('========================================================================\n');
 
 model_file = fullfile('data', [asset_name '_knn_model.mat']);
@@ -57,10 +59,25 @@ if isfield(ensemble_models(1), 'seq_len') && ~isempty(ensemble_models(1).seq_len
 end
 
 num_samples = N - seq_len - forecast_len + 1;
+% Honest split: thresholds are tuned ONLY on an earlier window; the final 20% (the block backtest_knn
+% reports as held-out) is never used to choose anything. A forecast_len-bar embargo separates them
+% because each label looks 21 bars ahead.
 test_frac = 0.20;
 test_start = round(num_samples * (1 - test_frac));
-test_idx = test_start : num_samples;
-num_test = length(test_idx);
+tune_start = round(num_samples * 0.35);
+tune_end = test_start - forecast_len - 1;
+calc_idx = [tune_start : tune_end, test_start : num_samples];
+num_test = length(calc_idx);
+is_tune = calc_idx <= tune_end;
+is_tune = is_tune(:);
+is_heldout = ~is_tune;
+
+% Use a shared-memory THREAD pool, created BEFORE the first parfor. If the first parfor runs with no
+% pool, MATLAB auto-starts a process pool (one full copy of ensemble_models per worker, which holds a
+% large history_X per model) and can exhaust RAM on long histories such as BTC.
+% Exactly 6 workers; closed again at the end (and on any error) via pool_guard.
+open_pool6();
+pool_guard = onCleanup(@close_pool); %#ok<NASGU>
 
 % Precompute causal rank norms for all models
 history_X_rank_norm = cell(num_models, 1);
@@ -97,15 +114,10 @@ actual_returns = zeros(num_test, 1);
 vote_weights_all = [ensemble_models.vote_weight]';
 model_regimes = [ensemble_models.regime]';
 
-if isempty(gcp('nocreate'))
-    try
-        parpool('Threads');
-    catch
-    end
-end
+open_pool6();
 
 parfor ti = 1:num_test
-    i = test_idx(ti);
+    i = calc_idx(ti);
     t = i + seq_len - 1;
     valid_history_end = t - forecast_len;
     actual_returns(ti) = sum(ret_all(t : t+forecast_len-1));
@@ -182,7 +194,7 @@ conf_type_names = {'VoteMagnitude', 'ConsensusAgreement', 'Combined'};
 coherence_candidates = [0.0, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75];
 
 for reg = 1:3
-    r_idx = find(regimes_test == reg & valid_all);
+    r_idx = find(regimes_test == reg & valid_all & is_tune);   % tuning window only
     n_r = length(r_idx);
     if isempty(r_idx)
         best_reg_T(reg) = 1.01;
@@ -198,8 +210,8 @@ for reg = 1:3
     best_r_trades = 0;
     best_r_cov = 0;
     
-    % Adaptive min trade count: scale with regime sample size
-    min_trades_regime = max(8, round(n_r * 0.06));
+    % Minimum signals: at least one horizon's worth and 15% of the regime's tuning bars
+    min_trades_regime = max(forecast_len, round(n_r * 0.15));
     is_correct = (actual_dirs(r_idx) == pred_dirs(r_idx));
     
     for ct = 1:3
@@ -222,18 +234,13 @@ for reg = 1:3
                 if n_act >= min_trades_regime
                     acc = sum(is_correct(act_sub)) / n_act * 100;
                     cov_sub = n_act / n_r * 100;
-                    
-                    % Target-driven scoring with regime abstention
-                    if acc >= min_acc_target
-                        score = 50000 + (acc - min_acc_target) * 100.0 + min(cov_sub, 50.0);
-                    elseif acc >= 72.0
-                        score = 30000 + (acc - 72.0) * 80.0 + min(cov_sub, 50.0);
-                    elseif acc >= 68.0
-                        score = 15000 + (acc - 68.0) * 40.0 + min(cov_sub, 40.0);
-                    else
-                        % Negative score below 68% so regime prefers abstention over noise
-                        score = -1000 + acc;
-                    end
+
+                    % Robust score: Wilson lower bound on the EFFECTIVE number of independent trades
+                    % (consecutive bars share ~all of their outcome, so n_eff = n / forecast_len).
+                    % A lucky high-accuracy/low-count threshold scores poorly; a stable one scores well.
+                    n_eff = max(1, n_act / forecast_len);
+                    lb = wilson_lower(acc / 100 * n_eff, n_eff) * 100;
+                    score = lb + 0.05 * min(cov_sub, 50.0);
                     
                     if score > best_r_score
                         best_r_score = score;
@@ -249,11 +256,12 @@ for reg = 1:3
         end
     end
     
-    if best_r_score < 0 || best_r_acc < 68.0
+    % Abstain only when even the best tuning-window threshold is no better than a coin flip.
+    if best_r_score == -inf || best_r_acc < 52.0
         best_reg_T(reg) = 1.01;
         best_reg_coh(reg) = 1.00;
         best_reg_ct(reg) = 1;
-        fprintf('  Regime %d (N=%d): Max achievable accuracy was %.2f%% (<68%%). MARKED TO ABSTAIN.\n', ...
+        fprintf('  Regime %d (N=%d): best tuning-window accuracy %.2f%% shows no edge. MARKED TO ABSTAIN.\n', ...
             reg, n_r, best_r_acc);
     else
         best_reg_T(reg) = best_r_T;
@@ -271,11 +279,15 @@ for reg = 1:3
     act_all(r_mask) = (confidences_all(r_mask, best_reg_ct(reg)) >= best_reg_T(reg)) & ...
                       (coherence_all(r_mask) >= best_reg_coh(reg));
 end
-calib_acc = sum(actual_dirs(act_all) == pred_dirs(act_all)) / max(1, sum(act_all)) * 100;
-calib_cov = sum(act_all) / num_test * 100;
-
-fprintf('  Combined Active Directional Accuracy: %6.2f%% (Coverage: %5.1f%%, Trades: %d)\n', ...
-    calib_acc, calib_cov, sum(act_all));
+fprintf('  Tuning window (thresholds chosen here, so optimistic):\n');
+tw = act_all & is_tune;
+fprintf('    Active accuracy %6.2f%% | coverage %5.1f%% | signals %d\n', ...
+    sum(actual_dirs(tw) == pred_dirs(tw)) / max(1, sum(tw)) * 100, sum(tw) / max(1, sum(is_tune)) * 100, sum(tw));
+ho = act_all & is_heldout;
+calib_acc = sum(actual_dirs(ho) == pred_dirs(ho)) / max(1, sum(ho)) * 100;
+calib_cov = sum(ho) / max(1, sum(is_heldout)) * 100;
+fprintf('  Untouched held-out block (final 20%%, never used for tuning): accuracy %6.2f%% | coverage %5.1f%% | signals %d\n', ...
+    calib_acc, calib_cov, sum(ho));
 
 % Save to model file
 regime_ensemble_results.abstention_thresholds = best_reg_T(:);
@@ -305,4 +317,18 @@ fprintf('  CALIBRATION COMPLETED FOR %s: Acc=%.2f%% | PF=%.2f\n', ...
     asset_name, dir_acc_test_active_vote, tm_active_test.profit_factor);
 fprintf('========================================================================\n\n');
 
+end
+
+function lb = wilson_lower(wins, n)
+% Lower bound of the 95% Wilson interval for a binomial proportion (returned as a fraction).
+    if n <= 0
+        lb = 0;
+        return;
+    end
+    z = 1.96;
+    p = min(max(wins / n, 0), 1);
+    denom = 1 + z^2 / n;
+    centre = p + z^2 / (2 * n);
+    half = z * sqrt(p * (1 - p) / n + z^2 / (4 * n^2));
+    lb = (centre - half) / denom;
 end

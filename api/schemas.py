@@ -3,7 +3,7 @@ OmniKNN API - Pydantic Request & Response Schemas
 Provides validated models for asset management, configuration updates, and webhooks.
 """
 
-from typing import Optional
+from typing import List, Optional
 from pydantic import BaseModel
 
 
@@ -17,10 +17,23 @@ class AssetCreateRequest(BaseModel):
     tick_decimals: int = 2
 
 
+class DiscordChannel(BaseModel):
+    """One Discord webhook and what it is used for.
+    purposes: any of "all_signals" (every card incl. abstain), "active_signals" (LONG/SHORT entries only),
+    "closed_trades" (TP / SL / horizon settlements)."""
+    id: Optional[str] = None
+    name: str = ""
+    webhook_url: str = ""
+    purposes: List[str] = []
+    enabled: bool = True
+
+
 class SettingsUpdateRequest(BaseModel):
     capital: Optional[float] = None
     default_leverage: Optional[float] = None
     risk_per_trade_pct: Optional[float] = None
+    min_risk_reward: Optional[float] = None
+    discord_channels: Optional[List[DiscordChannel]] = None
     discord_webhook_url: Optional[str] = None
     discord_active_signals_webhook_url: Optional[str] = None
     discord_closed_signals_webhook_url: Optional[str] = None

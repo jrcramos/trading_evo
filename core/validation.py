@@ -1,0 +1,398 @@
+"""
+Honest out-of-sample validation of the KNN backtest's per-bar predictions.
+
+Why this exists: every bar's label is a 21-day forward return, so neighbouring bars share ~95% of
+their outcome. Scoring every bar (as the raw backtest does) counts one market move ~21 times and
+makes accuracy look far more certain than it is. Here predictions are scored:
+  * non-overlapping  - one bar per horizon, averaged over every possible phase offset;
+  * per fixed block  - fixed calendar windows (default 28 days, every 91 days) so the result shows
+                       whether the edge is stable through time or comes from a few lucky stretches;
+  * with intervals   - Wilson 95% confidence interval on the effective (independent) sample size;
+  * calibrated       - hit rate per confidence bucket, the only honest source of a win probability.
+
+Input is `<ASSET>_oos_predictions.csv` written by matlab_engine/backtest_knn.m.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence
+
+import numpy as np
+import pandas as pd
+
+MATLAB_DATA_DIR = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"
+HORIZON = 21
+MIN_WF_TRADES = 10
+
+
+def oos_path(asset_id: str, data_dir: Optional[Path] = None) -> Path:
+    return Path(data_dir or MATLAB_DATA_DIR) / f"{asset_id.strip().upper()}_oos_predictions.csv"
+
+
+def wilson_interval(wins: int, n: int, z: float = 1.96) -> Dict[str, float]:
+    """Wilson score interval for a binomial proportion, in percent."""
+    if n <= 0:
+        return {"low": 0.0, "high": 0.0}
+    p = wins / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return {"low": round((centre - half) * 100, 1), "high": round((centre + half) * 100, 1)}
+
+
+def load_predictions(asset_id: str, data_dir: Optional[Path] = None) -> Optional[pd.DataFrame]:
+    path = oos_path(asset_id, data_dir)
+    if not path.exists():
+        return None
+    df = pd.read_csv(path)
+    df["date"] = pd.to_datetime(df["date"], errors="coerce")
+    df = df.dropna(subset=["date"]).sort_values("date").reset_index(drop=True)
+    df["actual_dir"] = df["actual_cum_return"].apply(lambda x: 1 if x > 0 else (-1 if x < 0 else 0))
+    return df[df["actual_dir"] != 0].reset_index(drop=True)
+
+
+def _score(df: pd.DataFrame, dir_col: str) -> Dict[str, int]:
+    sel = df[df[dir_col] != 0]
+    return {"n": int(len(sel)), "wins": int((sel[dir_col] == sel["actual_dir"]).sum())}
+
+
+def non_overlapping_accuracy(df: pd.DataFrame, dir_col: str = "active_dir", horizon: int = HORIZON) -> Dict[str, Any]:
+    """
+    Accuracy using one bar per `horizon`, for every phase offset. Reports the mean over offsets
+    and a Wilson interval built on the effective number of independent trades.
+    """
+    per_offset: List[float] = []
+    n_ind: List[int] = []
+    for off in range(horizon):
+        sc = _score(df.iloc[off::horizon], dir_col)
+        if sc["n"] > 0:
+            per_offset.append(sc["wins"] / sc["n"] * 100)
+            n_ind.append(sc["n"])
+    if not per_offset:
+        return {"available": False}
+    acc = sum(per_offset) / len(per_offset)
+    n_eff = round(sum(n_ind) / len(n_ind))
+    return {
+        "available": True,
+        "accuracy_pct": round(acc, 1),
+        "independent_trades": n_eff,
+        "ci95": wilson_interval(round(acc / 100 * n_eff), n_eff),
+        "offset_min_pct": round(min(per_offset), 1),
+        "offset_max_pct": round(max(per_offset), 1),
+    }
+
+
+def fixed_block_accuracy(
+    df: pd.DataFrame, dir_col: str = "active_dir", block_days: int = 28, stride_days: int = 91
+) -> Dict[str, Any]:
+    """Accuracy in fixed calendar windows: [anchor, anchor+block_days) every stride_days."""
+    if df.empty:
+        return {"available": False}
+    start = df["date"].min().normalize()
+    end = df["date"].max()
+    blocks: List[Dict[str, Any]] = []
+    anchor = start
+    while anchor <= end:
+        win = df[(df["date"] >= anchor) & (df["date"] < anchor + pd.Timedelta(days=block_days))]
+        sc = _score(win, dir_col)
+        if sc["n"] > 0:
+            blocks.append(
+                {
+                    "start": anchor.strftime("%Y-%m-%d"),
+                    "signals": sc["n"],
+                    "accuracy_pct": round(sc["wins"] / sc["n"] * 100, 1),
+                }
+            )
+        anchor += pd.Timedelta(days=stride_days)
+    if not blocks:
+        return {"available": False}
+    good = sum(1 for b in blocks if b["accuracy_pct"] > 50.0)
+    return {
+        "available": True,
+        "block_days": block_days,
+        "stride_days": stride_days,
+        "blocks": len(blocks),
+        "blocks_above_50_pct": round(good / len(blocks) * 100, 1),
+        "worst_block_pct": min(b["accuracy_pct"] for b in blocks),
+        "detail": blocks,
+    }
+
+
+def confidence_calibration(df: pd.DataFrame, dir_col: str = "active_dir", buckets: int = 4) -> List[Dict[str, Any]]:
+    """Hit rate per confidence quantile among active signals (overlap-thinned to one bar per horizon)."""
+    sel = df[df[dir_col] != 0].iloc[::HORIZON]
+    if len(sel) < buckets * 5:
+        return []
+    sel = sel.assign(bucket=pd.qcut(sel["confidence"].rank(method="first"), buckets, labels=False))
+    out = []
+    for b, grp in sel.groupby("bucket"):
+        wins = int((grp[dir_col] == grp["actual_dir"]).sum())
+        out.append(
+            {
+                "conf_low": round(float(grp["confidence"].min()), 3),
+                "conf_high": round(float(grp["confidence"].max()), 3),
+                "n": int(len(grp)),
+                "hit_rate_pct": round(wins / len(grp) * 100, 1),
+            }
+        )
+    return out
+
+
+def _tune_thresholds(
+    train: pd.DataFrame, grid: Sequence[float], min_signals: int, min_coverage: float
+) -> Optional[List[float]]:
+    """
+    Pick one confidence threshold per volatility regime using ONLY `train` (one bar per horizon so the
+    search does not chase the same market move ~21 times). Each regime is tuned independently on the
+    Wilson lower bound of its hit rate, which penalises small-sample lucky thresholds.
+    Returns [t_regime1, t_regime2, t_regime3] or None when the train slice is too thin.
+    """
+    thin = train.iloc[::HORIZON]
+    if len(thin) < 3 * min_signals:
+        return None
+    out: List[float] = []
+    for reg in (1, 2, 3):
+        sub = thin[thin["regime"] == reg]
+        best_t, best_lb = None, -1.0
+        for t in grid:
+            act = sub[sub["confidence"] >= t]
+            n = len(act)
+            if n < min_signals or n < min_coverage * max(len(sub), 1):
+                continue
+            wins = int((act["raw_dir"] == act["actual_dir"]).sum())
+            lb = wilson_interval(wins, n)["low"]
+            if lb > best_lb:
+                best_lb, best_t = lb, t
+        # A regime with no threshold that clears the bar stays inactive rather than falling back to
+        # a guess: the honest answer is "no measurable edge here".
+        out.append(best_t if best_t is not None else float("inf"))
+    return out
+
+
+def up_rate(df: pd.DataFrame, horizon: int = HORIZON) -> Optional[float]:
+    """Share of non-overlapping horizon windows that ended up (averaged over phase offsets), 0..1."""
+    rates = [float((df.iloc[off::horizon]["actual_dir"] == 1).mean()) for off in range(horizon) if len(df.iloc[off::horizon])]
+    return float(np.mean(rates)) if rates else None
+
+
+def _same_mix_baseline(pooled: pd.DataFrame) -> Optional[float]:
+    """Accuracy a direction-blind caller would get with the model's long/short mix, in percent."""
+    act = pooled[pooled["wf_dir"] != 0]
+    up = up_rate(pooled)
+    if act.empty or up is None:
+        return None
+    long_share = float((act["wf_dir"] == 1).mean())
+    return round((long_share * up + (1 - long_share) * (1 - up)) * 100, 1)
+
+
+def walk_forward_validation(
+    df: pd.DataFrame,
+    train_frac: float = 0.5,
+    n_folds: int = 4,
+    min_signals: int = 12,
+    min_coverage: float = 0.10,
+    grid: Optional[Sequence[float]] = None,
+    return_frame: bool = False,
+) -> Dict[str, Any]:
+    """
+    Expanding-window walk-forward: thresholds are tuned on everything before a cutoff (minus a
+    HORIZON-bar embargo, because labels look 21 days ahead) and applied unchanged to the next block.
+    Only the later blocks are scored, so the result is a genuine out-of-sample accuracy for the
+    threshold-selection step. Ensemble features/hyperparameters were still fitted on the full history
+    upstream, so this removes threshold overfit but not that residual bias (flagged in the output).
+    """
+    grid = list(grid) if grid is not None else [round(x, 2) for x in np.arange(0.20, 0.96, 0.05)]
+    n = len(df)
+    first_cut = int(n * train_frac)
+    if n < 200 or first_cut < 100:
+        return {"available": False, "reason": "not enough bars for walk-forward"}
+    fold_size = max((n - first_cut) // n_folds, HORIZON * 2)
+    folds: List[Dict[str, Any]] = []
+    oos_parts: List[pd.DataFrame] = []
+    cut = first_cut
+    while cut + HORIZON < n:
+        test = df.iloc[cut : min(cut + fold_size, n)]
+        train = df.iloc[: max(cut - HORIZON, 0)]
+        th = _tune_thresholds(train, grid, min_signals, min_coverage)
+        if th is None:
+            th = [float("inf")] * 3   # too little history to tune: no evidence, so abstain in this block
+        if not test.empty:
+            thr = test["regime"].map({1: th[0], 2: th[1], 3: th[2]}).astype(float)
+            scored = test.assign(wf_dir=np.where(test["confidence"] >= thr, test["raw_dir"], 0))
+            sc = non_overlapping_accuracy(scored, "wf_dir")
+            folds.append(
+                {
+                    "start": test["date"].iloc[0].strftime("%Y-%m-%d"),
+                    "end": test["date"].iloc[-1].strftime("%Y-%m-%d"),
+                    "thresholds": [None if math.isinf(x) else x for x in th],
+                    "signals": _score(scored, "wf_dir")["n"],
+                    "accuracy_pct": sc.get("accuracy_pct") if sc.get("available") else None,
+                }
+            )
+            oos_parts.append(scored)
+        cut += fold_size
+    if not oos_parts:
+        return {"available": False, "reason": "no fold produced tradable thresholds"}
+    pooled = pd.concat(oos_parts)
+    pooled = pooled.assign(
+        wf_long=np.where(pooled["wf_dir"] == 1, 1, 0),
+        wf_short=np.where(pooled["wf_dir"] == -1, -1, 0),
+        all_long=1,
+    )
+    pooled_acc = non_overlapping_accuracy(pooled, "wf_dir")
+    pooled_raw = non_overlapping_accuracy(pooled, "raw_dir")
+    long_calls = non_overlapping_accuracy(pooled, "wf_long")
+    short_calls = non_overlapping_accuracy(pooled, "wf_short")
+    always_long = non_overlapping_accuracy(pooled, "all_long")
+    frame_cols = ["date", "raw_dir", "wf_dir", "confidence", "regime", "actual_dir", "actual_cum_return"]
+    extra = {"frame": pooled[frame_cols].reset_index(drop=True)} if return_frame else {}
+    if not pooled_acc.get("available") or pooled_acc["independent_trades"] < MIN_WF_TRADES:
+        return {
+            "available": False,
+            "reason": f"walk-forward left fewer than {MIN_WF_TRADES} independent signals: no measurable edge",
+            "folds": folds,
+            **extra,
+        }
+    return {
+        **extra,
+        "available": True,
+        "train_frac": train_frac,
+        "folds": folds,
+        "oos_bars": int(len(pooled)),
+        "oos_signals": _score(pooled, "wf_dir")["n"],
+        "coverage_pct": round(_score(pooled, "wf_dir")["n"] / max(len(pooled), 1) * 100, 1),
+        "accuracy": pooled_acc,
+        "raw_vote_baseline": pooled_raw,
+        "long_calls": long_calls,
+        "short_calls": short_calls,
+        # Trivial baselines over the SAME period: always long, and a random caller with the model's
+        # long/short mix. Accuracy only means skill if it beats these, not if it beats 50%.
+        "always_long_pct": always_long.get("accuracy_pct"),
+        "baseline_same_mix_pct": _same_mix_baseline(pooled),
+        "note": (
+            "Thresholds re-tuned on data before each cutoff (21-bar embargo) and scored only on the "
+            "later block. Feature/ensemble selection upstream saw the full history, so this still "
+            "slightly overstates live performance."
+        ),
+    }
+
+
+SHRINK_TRADES = 40.0       # pseudo-trades of prior weight when shrinking a hit rate toward its base rate
+P_WIN_BOUNDS = (0.30, 0.65)
+
+
+def _directional(block: Optional[Dict[str, Any]], prior: float) -> Dict[str, Any]:
+    """
+    Win probability for one direction: the walk-forward hit rate of that direction's calls, shrunk
+    toward that direction's BASE RATE (how often the market simply moved that way) by n / (n + 40).
+    With no calls the answer is the base rate itself. `edge_proven` requires the lower 95% bound of the
+    hit rate to beat the base rate, i.e. the model adds something over "always long" / "always short".
+    """
+    if not block or not block.get("available"):
+        p = prior
+        return {"p_win": round(min(max(p, P_WIN_BOUNDS[0]), P_WIN_BOUNDS[1]), 4), "base_rate_pct": round(prior * 100, 1),
+                "independent_trades": 0, "edge_proven": False}
+    n = max(int(block["independent_trades"]), 0)
+    p = prior + (block["accuracy_pct"] / 100.0 - prior) * n / (n + SHRINK_TRADES)
+    return {
+        "p_win": round(min(max(p, P_WIN_BOUNDS[0]), P_WIN_BOUNDS[1]), 4),
+        "base_rate_pct": round(prior * 100, 1),
+        "point_estimate_pct": block["accuracy_pct"],
+        "lower_95_pct": block["ci95"]["low"],
+        "independent_trades": n,
+        "edge_proven": bool(block["ci95"]["low"] > prior * 100),
+    }
+
+
+def honest_win_probability(result: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Win probabilities a sizing routine may use, SEPARATELY for longs and shorts (a short on an asset
+    that drifts up wins far less often than a long). Source is the walk-forward result; each side is
+    shrunk toward its own base rate, not toward 50%. Unproven edges only ever get a "probe" position.
+
+    Returned keys: p_win_long / p_win_short (use these), long / short (detail), and p_win / edge_proven
+    for the whole signal set (kept for older readers).
+    """
+    up = result.get("base_rate_up_pct")
+    prior_up = (up / 100.0) if up is not None else 0.5
+    wf = result.get("walk_forward")
+    if wf is None or not wf.get("available"):
+        # No walk-forward evidence (or it found nothing tradable): the honest answer is the base rate.
+        src = "walk_forward_no_edge" if wf is not None else "none"
+        lng, sht = _directional(None, prior_up), _directional(None, 1 - prior_up)
+        return {"source": src, "p_win_long": lng["p_win"], "p_win_short": sht["p_win"], "long": lng, "short": sht,
+                "p_win": 0.50, "edge_proven": False, "base_rate_up_pct": round(prior_up * 100, 1)}
+    lng = _directional(wf.get("long_calls"), prior_up)
+    sht = _directional(wf.get("short_calls"), 1 - prior_up)
+    block = wf["accuracy"]
+    mix = wf.get("baseline_same_mix_pct") or 50.0
+    n = max(int(block["independent_trades"]), 0)
+    p_all = mix / 100 + (block["accuracy_pct"] / 100.0 - mix / 100) * n / (n + SHRINK_TRADES)
+    return {
+        "source": "walk_forward",
+        "p_win_long": lng["p_win"],
+        "p_win_short": sht["p_win"],
+        "long": lng,
+        "short": sht,
+        "p_win": round(min(max(p_all, P_WIN_BOUNDS[0]), P_WIN_BOUNDS[1]), 4),
+        "point_estimate_pct": block["accuracy_pct"],
+        "lower_95_pct": block["ci95"]["low"],
+        "independent_trades": n,
+        "baseline_same_mix_pct": mix,
+        "base_rate_up_pct": round(prior_up * 100, 1),
+        # Proven only if even the pessimistic bound beats a direction-blind caller with the same mix.
+        "edge_proven": bool(block["ci95"]["low"] > mix),
+    }
+
+
+def direction_inputs(sizing_inputs: Dict[str, Any], direction: str) -> Dict[str, Any]:
+    """{'p_win', 'edge_proven'} for a LONG or SHORT, falling back to the combined figures in old files."""
+    key = "long" if str(direction).upper() == "LONG" else "short"
+    side = sizing_inputs.get(key)
+    if isinstance(side, dict) and "p_win" in side:
+        return {"p_win": float(side["p_win"]), "edge_proven": bool(side.get("edge_proven")),
+                "source": f"{sizing_inputs.get('source', 'none')}:{key}"}
+    return {"p_win": float(sizing_inputs.get("p_win", 0.5)), "edge_proven": bool(sizing_inputs.get("edge_proven")),
+            "source": sizing_inputs.get("source", "none")}
+
+
+def validate_asset(asset_id: str, data_dir: Optional[Path] = None) -> Dict[str, Any]:
+    df = load_predictions(asset_id, data_dir)
+    if df is None or df.empty:
+        return {"available": False, "asset_id": asset_id.upper(), "reason": "no per-bar OOS export; re-run backtest"}
+    raw = non_overlapping_accuracy(df, "raw_dir")
+    active = non_overlapping_accuracy(df, "active_dir")
+    naive = _score(df, "active_dir")
+    result: Dict[str, Any] = {
+        "available": True,
+        "asset_id": asset_id.upper(),
+        "bars": int(len(df)),
+        # Prior for win probabilities: how often the asset simply rose over 21 days in its history.
+        "base_rate_up_pct": round(up_rate(df) * 100, 1) if up_rate(df) is not None else None,
+        "naive_active_accuracy_pct": round(naive["wins"] / naive["n"] * 100, 1) if naive["n"] else 0.0,
+        "raw_vote": raw,
+        "active_vote": active,
+        "fixed_blocks": fixed_block_accuracy(df, "active_dir"),
+        "calibration": confidence_calibration(df, "active_dir"),
+        "walk_forward": walk_forward_validation(df),
+        "note": (
+            "naive_active_accuracy counts every overlapping bar and uses thresholds tuned on the same "
+            "history: treat it as an upper bound. walk_forward is the honest figure (thresholds tuned "
+            "before each cutoff, scored only afterwards)."
+        ),
+    }
+    result["sizing_inputs"] = honest_win_probability(result)
+    return result
+
+
+def write_sizing_inputs(asset_id: str, data_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """Persist the honest win probability next to the OOS export so trade_signal.m can read it."""
+    res = validate_asset(asset_id, data_dir)
+    if not res.get("available"):
+        return None
+    out = Path(data_dir or MATLAB_DATA_DIR) / f"{asset_id.strip().upper()}_honest_validation.json"
+    out.write_text(json.dumps(res, indent=2, default=str), encoding="utf-8")
+    return res

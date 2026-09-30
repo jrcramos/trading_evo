@@ -76,6 +76,8 @@ function run_pipeline(asset_name, scenario)
     if scenario >= 2
         ensure_parpool();
     end
+    % Whatever happens (success or error), never leave a pool open for the next asset.
+    pool_guard = onCleanup(@close_pool); %#ok<NASGU>
 
 tic_id = tic;
 
@@ -211,11 +213,8 @@ end
 % =========================================================================
 function ensure_parpool()
     try
-        p = gcp('nocreate');
-        if isempty(p)
-            fprintf('\n--- Initializing High-Performance Parallel Thread Pool (Multi-Core parfor) ---\n');
-            parpool('Threads');
-        end
+        fprintf('\n--- Initializing Parallel Thread Pool (6 workers, shared memory) ---\n');
+        open_pool6();
     catch ME
         fprintf('Parallel pool notice: %s (falling back to serial execution)\n', ME.message);
     end

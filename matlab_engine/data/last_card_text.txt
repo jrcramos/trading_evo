@@ -1,35 +1,35 @@
 ========================================================================
   TRADE SIGNAL CARD — 2026-09-29
 ========================================================================
-  Raw Model Consensus: ABSTAIN ⊘
-  Confidence:          68.4% (VoteMagnitude = 0.684, Threshold = 0.980)
+  Raw Model Consensus: LONG ▲
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.500)
   Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 15.1% (STABLE)
-  Model Agreement:     17/21 active models agree (81.0%)
+  Model Agreement:     21/21 active models agree (100.0%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       Low model consensus / confidence below trading threshold.
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.74 is below the minimum 1:1.20.
 
-  Entry Price:     $503.09  (current close)
+  Entry Price:     $502.35  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): +1.08% asset (+4.31% leveraged) over 21 days
-    • OmniKNN Consensus:         +1.33%
-    • Neural Network Forecast:   +0.50% (UP)
-  Forecast Range:  $491 (P5) -> $539 (P95)
+  Expected Move (Blended 70/30): +2.45% asset (+9.81% leveraged) over 21 days
+    • OmniKNN Consensus:         +3.72%
+    • Neural Network Forecast:   -0.50% (DOWN)
+  Forecast Range:  $499 (P5) -> $543 (P95)
 
 ========================================================================
   NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: +0.50% (UP)
+  Neural Network 21-Day Forecast: -0.50% (DOWN)
   Forward Realized Volatility:    15.1% annualized (Trend: STABLE)
-  Consensus Agreement:            AGREE_BULLISH
-  70/30 Blended Return:           +1.08%
-  Conviction Multiplier:          1.15x
+  Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
+  70/30 Blended Return:           +2.45%
+  Conviction Multiplier:          0.70x
 ========================================================================
 
-  STATUS:          NO TRADE — Model abstains (low confidence)
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.74 is below the minimum 1:1.20.
   HORIZON:         Exit by 2026-10-20 if neither TP nor SL is hit
 ========================================================================

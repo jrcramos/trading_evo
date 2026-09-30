@@ -892,17 +892,9 @@ function initEventListeners() {
     formDiscord.addEventListener('submit', saveDiscordSettings);
   }
 
-  const btnTestHook = document.getElementById('btn-test-webhook');
-  if (btnTestHook) {
-    btnTestHook.addEventListener('click', () => testDiscordWebhook());
-  }
-
-  const btnTestActiveHook = document.getElementById('btn-test-active-webhook');
-  if (btnTestActiveHook) {
-    btnTestActiveHook.addEventListener('click', () => {
-      const activeUrl = document.getElementById('cfg-active-signals-webhook-url')?.value.trim();
-      testDiscordWebhook(activeUrl, 'Actionable signals webhook');
-    });
+  const btnAddChannel = document.getElementById('btn-add-discord-channel');
+  if (btnAddChannel) {
+    btnAddChannel.addEventListener('click', addDiscordChannel);
   }
 
   // API Security & Key Management Handlers
@@ -1714,6 +1706,54 @@ function renderAssetsGrid() {
 
 // --- Forecast & Trade Card Engine ---
 
+let _allocInFlight = false;
+async function renderAllocationWidget() {
+  const summaryEl = document.getElementById('alloc-summary');
+  const rowsEl = document.getElementById('alloc-rows');
+  const notesEl = document.getElementById('alloc-notes');
+  if (!summaryEl || !rowsEl || _allocInFlight) return;
+  _allocInFlight = true;
+  try {
+    const res = await fetch('/api/allocation');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const a = await res.json();
+    const s = a.summary || {};
+    const usd = (v) => `$${Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+    rowsEl.replaceChildren();
+    if (!a.allocations || a.allocations.length === 0) {
+      summaryEl.textContent = `No active trades to size. Keep ${usd(a.capital)} in cash.`;
+    } else {
+      summaryEl.textContent =
+        `Margin ${usd(s.total_margin_usd)} of ${usd(a.capital)} (${usd(s.cash_reserve_usd)} cash) | ` +
+        `worst case if all stops hit: -${usd(s.portfolio_heat_usd)} (${s.portfolio_heat_pct}%) | ` +
+        `expected 21d: ${usd(s.expected_return_usd_21d)}`;
+      a.allocations.forEach((r) => {
+        const row = document.createElement('div');
+        row.className = 'k-metric';
+        const lbl = document.createElement('span');
+        lbl.className = 'k-lbl';
+        lbl.textContent = `${r.asset_id} ${r.direction}${r.edge_proven ? '' : ' (probe, edge unproven)'}`;
+        const val = document.createElement('span');
+        val.className = 'k-val text-emerald';
+        val.textContent = `${usd(r.margin_usd)} margin`;
+        const sub = document.createElement('span');
+        sub.className = 'k-sub';
+        sub.textContent = `notional ${usd(r.notional_usd)} | risk ${usd(r.risk_usd)} (${r.risk_pct}%) | p_win ${(r.p_win_used * 100).toFixed(1)}%`;
+        row.append(lbl, val, sub);
+        rowsEl.appendChild(row);
+      });
+    }
+    if (notesEl) {
+      const bind = (s.binding_constraints || []).join('; ');
+      notesEl.textContent = (bind ? `Limits hit: ${bind}. ` : '') + (a.assumptions || '');
+    }
+  } catch (e) {
+    summaryEl.textContent = `Allocation unavailable: ${e.message}`;
+  } finally {
+    _allocInFlight = false;
+  }
+}
+
 function renderForecastSignal(signal) {
   if (!signal) return;
   const assetId = signal.asset_id || HubState.selectedAsset;
@@ -1850,6 +1890,8 @@ function renderForecastSignal(signal) {
   if (elKRiskPct) elKRiskPct.textContent = `${kelly.account_risk_pct || 0}% account risk`;
   const elKLev = document.getElementById('k-leverage');
   if (elKLev) elKLev.textContent = `${kelly.effective_leverage || 1}x`;
+
+  renderAllocationWidget();
 
   // 6. Update Fakeout Radar
   const fakeout = signal.fakeout_analysis || {};
@@ -2036,7 +2078,10 @@ async function loadForecast(assetId, forceRefresh = false, scenario = null) {
   }
 
   try {
-    const url = `/api/pipeline/run/${assetId}?force_refresh=${forceRefresh || chosenScenario > 1}&scenario=${chosenScenario}`;
+    // An explicit run posts its card to the enabled Discord channels (MATLAB no longer posts itself);
+    // merely opening an asset's cached forecast does not.
+    const isRun = forceRefresh || chosenScenario > 1;
+    const url = `/api/pipeline/run/${assetId}?force_refresh=${isRun}&scenario=${chosenScenario}&dispatch_discord=${isRun}`;
     const res = await fetch(url, { method: 'POST' });
     const data = await res.json();
 
@@ -2652,7 +2697,7 @@ async function startBackgroundJob(scenario, targetAsset = 'ALL') {
   showToast(`🚀 Launching Scenario ${scenario} (${scenarioTitles[scenario] || 'Job'}) across ${targetDesc}...`);
 
   try {
-    const url = `/api/jobs/start?scenario=${scenario}&asset_id=${encodeURIComponent(targetAsset)}&force_refresh=true`;
+    const url = `/api/jobs/start?scenario=${scenario}&asset_id=${encodeURIComponent(targetAsset)}&force_refresh=true&dispatch_discord=true`;
     const res = await fetch(url, { method: 'POST' });
     const data = await res.json();
 
@@ -3763,9 +3808,6 @@ async function loadSettings() {
     const cfgCap = document.getElementById('cfg-capital');
     const cfgLev = document.getElementById('cfg-leverage');
     const cfgRisk = document.getElementById('cfg-risk-pct');
-    const cfgHook = document.getElementById('cfg-webhook-url');
-    const cfgActiveHook = document.getElementById('cfg-active-signals-webhook-url');
-    const cfgClosedHook = document.getElementById('cfg-closed-signals-webhook-url');
     const cfgBot = document.getElementById('cfg-bot-name');
     const cfgAvatar = document.getElementById('cfg-avatar-url');
     const cfgAutoEnabled = document.getElementById('cfg-auto-run-enabled');
@@ -3776,9 +3818,7 @@ async function loadSettings() {
     if (cfgCap && HubState.settings.capital) cfgCap.value = HubState.settings.capital;
     if (cfgLev && HubState.settings.default_leverage) cfgLev.value = HubState.settings.default_leverage;
     if (cfgRisk && HubState.settings.risk_per_trade_pct) cfgRisk.value = HubState.settings.risk_per_trade_pct;
-    if (cfgHook && HubState.settings.discord_webhook_url) cfgHook.value = HubState.settings.discord_webhook_url;
-    if (cfgActiveHook && HubState.settings.discord_active_signals_webhook_url) cfgActiveHook.value = HubState.settings.discord_active_signals_webhook_url;
-    if (cfgClosedHook && HubState.settings.discord_closed_signals_webhook_url) cfgClosedHook.value = HubState.settings.discord_closed_signals_webhook_url;
+    renderDiscordChannels(HubState.settings.discord_channels || []);
     if (cfgBot && HubState.settings.discord_bot_name) cfgBot.value = HubState.settings.discord_bot_name;
     if (cfgAvatar && HubState.settings.discord_avatar_url) cfgAvatar.value = HubState.settings.discord_avatar_url;
     if (cfgAutoEnabled) cfgAutoEnabled.checked = Boolean(HubState.settings.auto_run_enabled);
@@ -3829,11 +3869,116 @@ async function savePortfolioSettings(e) {
   }
 }
 
+const DISCORD_PURPOSES = [
+  { key: 'all_signals', label: 'All trade cards (incl. no-trade updates)' },
+  { key: 'active_signals', label: 'Active LONG/SHORT entries only' },
+  { key: 'closed_trades', label: 'Closed trades (TP / SL / expiry)' },
+];
+
+function renderDiscordChannels(channels) {
+  const list = document.getElementById('discord-channels-list');
+  if (!list) return;
+  list.textContent = '';
+  if (!channels.length) {
+    const empty = document.createElement('div');
+    empty.className = 'dc-empty';
+    empty.textContent = 'No Discord channels yet - nothing will be posted. Click "+ Add channel".';
+    list.appendChild(empty);
+    return;
+  }
+  channels.forEach((ch) => list.appendChild(buildDiscordChannelRow(ch)));
+}
+
+function buildDiscordChannelRow(ch) {
+  const box = document.createElement('div');
+  box.className = 'dc-channel';
+  box.dataset.channelId = ch.id || '';
+
+  const top = document.createElement('div');
+  top.className = 'dc-row';
+
+  const toggle = document.createElement('label');
+  toggle.className = 'dc-toggle';
+  const cbOn = document.createElement('input');
+  cbOn.type = 'checkbox';
+  cbOn.className = 'dc-enabled';
+  cbOn.checked = ch.enabled !== false;
+  cbOn.addEventListener('change', () => box.classList.toggle('dc-off', !cbOn.checked));
+  toggle.appendChild(cbOn);
+  toggle.appendChild(document.createTextNode(' On'));
+  top.appendChild(toggle);
+
+  const name = document.createElement('input');
+  name.type = 'text';
+  name.className = 'text-input dc-name';
+  name.placeholder = 'Channel name (e.g. #vip-signals)';
+  name.maxLength = 40;
+  name.value = ch.name || '';
+  top.appendChild(name);
+
+  const test = document.createElement('button');
+  test.type = 'button';
+  test.className = 'btn btn-outline';
+  test.textContent = '⚡ Test';
+  test.addEventListener('click', () => testDiscordWebhook(url.value.trim(), name.value.trim() || 'this channel'));
+  top.appendChild(test);
+
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'btn btn-outline';
+  del.textContent = 'Remove';
+  del.addEventListener('click', () => box.remove());
+  top.appendChild(del);
+  box.appendChild(top);
+
+  const url = document.createElement('input');
+  url.type = 'url';
+  url.className = 'text-input dc-url';
+  url.style.width = '100%';
+  url.placeholder = 'https://discord.com/api/webhooks/...';
+  url.value = ch.webhook_url || '';
+  box.appendChild(url);
+
+  const purposes = document.createElement('div');
+  purposes.className = 'dc-purposes';
+  DISCORD_PURPOSES.forEach((p) => {
+    const lab = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.className = 'dc-purpose';
+    cb.value = p.key;
+    cb.checked = (ch.purposes || []).includes(p.key);
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(' ' + p.label));
+    purposes.appendChild(lab);
+  });
+  box.appendChild(purposes);
+
+  box.classList.toggle('dc-off', !cbOn.checked);
+  return box;
+}
+
+function collectDiscordChannels() {
+  return Array.from(document.querySelectorAll('#discord-channels-list .dc-channel')).map((box) => ({
+    id: box.dataset.channelId || null,
+    name: box.querySelector('.dc-name').value.trim(),
+    webhook_url: box.querySelector('.dc-url').value.trim(),
+    enabled: box.querySelector('.dc-enabled').checked,
+    purposes: Array.from(box.querySelectorAll('.dc-purpose:checked')).map((c) => c.value),
+  }));
+}
+
+function addDiscordChannel() {
+  const list = document.getElementById('discord-channels-list');
+  if (!list) return;
+  const empty = list.querySelector('.dc-empty');
+  if (empty) empty.remove();
+  list.appendChild(buildDiscordChannelRow({ name: '', webhook_url: '', purposes: ['active_signals'], enabled: true }));
+}
+
 async function saveDiscordSettings(e) {
   e.preventDefault();
-  const url = document.getElementById('cfg-webhook-url').value.trim();
-  const activeUrl = document.getElementById('cfg-active-signals-webhook-url')?.value.trim() || '';
-  const closedUrl = document.getElementById('cfg-closed-signals-webhook-url')?.value.trim() || '';
+  const channels = collectDiscordChannels();
   const botName = document.getElementById('cfg-bot-name').value.trim();
   const avatarUrl = document.getElementById('cfg-avatar-url').value.trim();
 
@@ -3842,9 +3987,7 @@ async function saveDiscordSettings(e) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        discord_webhook_url: url,
-        discord_active_signals_webhook_url: activeUrl,
-        discord_closed_signals_webhook_url: closedUrl,
+        discord_channels: channels,
         discord_bot_name: botName,
         discord_avatar_url: avatarUrl,
       }),
@@ -3852,7 +3995,11 @@ async function saveDiscordSettings(e) {
     const data = await res.json();
     if (data.success) {
       HubState.settings = data.settings;
-      showToast('Discord multi-webhook settings updated (General, Actionable & #closed)!');
+      renderDiscordChannels(HubState.settings.discord_channels || []);
+      const on = channels.filter((c) => c.enabled && c.webhook_url).length;
+      showToast(`Discord settings saved (${on} channel${on === 1 ? '' : 's'} active)`);
+    } else {
+      showToast(data.detail || 'Failed to save Discord settings', 'error');
     }
   } catch (err) {
     showToast('Failed to save Discord settings', 'error');
@@ -3860,7 +4007,7 @@ async function saveDiscordSettings(e) {
 }
 
 async function testDiscordWebhook(urlOverride, targetName = 'Primary webhook') {
-  const url = urlOverride || document.getElementById('cfg-webhook-url')?.value.trim();
+  const url = urlOverride;
   const resultDiv = document.getElementById('webhook-test-result');
   if (!url) {
     showToast(`Please enter a URL for ${targetName} first`, 'error');

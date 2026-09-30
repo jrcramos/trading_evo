@@ -161,8 +161,7 @@ K_values      = [6];                 % Nearest neighbors
 distances     = {'spearman'}; % Spearman is clearly the best metric for this problem
 weight_modes  = {'inverse', 'exponential'}; % Both weighting methods tested
 
-% Held-out test set: last 10%
-test_frac     = 0.14242;
+% Selection window for the hyperparameter grid: 30%..45% of history (see test_idx below).
 
 % =========================================================================
 % Build Combination Grid
@@ -249,8 +248,10 @@ for c = 1:total_combos
         Y_traj(i, :) = ret_all(t : t+forecast_len-1)';
     end
     
-    test_start  = round(num_samples * (1 - test_frac));
-    test_idx    = test_start : num_samples;
+    % Hyperparameters are chosen on the 30%..45% window only (same split as rebuild_ensemble.m), so the
+    % walk-forward scored from 50% onward by core/validation.py never influenced the choice.
+    test_start  = round(num_samples * 0.30);
+    test_idx    = test_start : round(num_samples * 0.45);
     
     Y_pred_traj = zeros(num_samples, forecast_len);
     
@@ -516,18 +517,7 @@ if exist(asset_res_file, 'file')
             if isfield(m_info, 'base_acc')
                 acc_val = m_info.base_acc;
             end
-            if acc_val == 0
-                reg_val = 0;
-                if isfield(m_info, 'regime')
-                    reg_val = m_info.regime;
-                end
-                switch reg_val
-                    case 1, acc_val = 82.16;
-                    case 2, acc_val = 84.42;
-                    case 3, acc_val = 88.09;
-                    otherwise, acc_val = 83.17;
-                end
-            end
+            % No fabricated fallback: an unmeasured model accuracy stays 0 (unknown).
             ensemble_models(mi).dir_acc = acc_val;
             ensemble_models(mi).seq_len = seq_len_m;
             ensemble_models(mi).forecast_len = forecast_len;

@@ -70,7 +70,9 @@ function success = send_discord_signal(asset_name, webhook_url)
     end
 
     if isempty(webhook_url)
-        webhook_url = 'https://discord.com/api/webhooks/1545482976702238787/b3lOdHEkXuCmdeVArwlbDxu1N9t14QkxpiUzs0tdqD4canyBoGMoYneYJ1F_8vY3arAN';
+        % No hard-coded fallback: never post to a channel the user did not configure.
+        fprintf('[Discord] No webhook URL configured; skipping post.\n');
+        return;
     end
 
     % Load active signals webhook URL for crossposting non-ABSTAIN signals
@@ -96,10 +98,7 @@ function success = send_discord_signal(asset_name, webhook_url)
         catch
         end
     end
-    % Fallback: hardcoded active signals webhook
-    if isempty(active_signals_url)
-        active_signals_url = 'https://discord.com/api/webhooks/1552365508387536897/EblGfJ8SxrNbw7uLNT0RHFn4nn6PNGu320iGZ9nwycJfICo2b1sl3ixG3ZeAljWd8KPV';
-    end
+    % No hard-coded fallback: an empty active-signals URL means no crosspost.
 
     % 1. Try sending Rich Embed first
     if use_rich_embed && exist(signal_file, 'file')

@@ -335,5 +335,10 @@
     "baseline_same_mix_pct": 56.4,
     "base_rate_up_pct": 61.9,
     "edge_proven": false
+  },
+  "edge_status": {
+    "level": "no_edge",
+    "label": "No edge",
+    "reason": "walk-forward 56.2% does not beat a direction-blind caller (56.4%) and always long (60.4%) over 33 independent trades"
   }
 }

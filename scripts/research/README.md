@@ -16,6 +16,9 @@ compared with "always long" (and, where relevant, a direction-blind caller).
 | 5 | `gbm2.py` | Pooled gradient boosting on price indicators vs market context (AUC 0.50 vs 0.54). Needs `core/market_context.py`'s cache: `python -m core.market_context`. |
 | 6 | `extra_panel.py`, then `extra_test.py` | Asset-specific data (funding, real yields, rate differentials, relative strength), paired A/B against the shipped `core/regime_model.py` with block-bootstrap CIs. (No reliable gain.) |
 
+| 7 | `improve_test.py` | Three ideas paired against the shipped model: vol-scaled time-series momentum, asset-class-specific reactions, logistic+GBM average. (All neutral or worse.) |
+| 8 | `outcomes.py` | Does the market-context filter improve Sharpe / drawdown vs buy-and-hold? (Sharpe no better; drawdown falls only in proportion to lower exposure.) |
+
 Notes
 * `export_features.m` only reads `matlab_engine/data/<ASSET>_1d.csv`; it never opens a parpool.
 * `GARCH_Proxy_Vol` is the only non-causal feature in `make_inputs.m` (fitted on the full series); the scripts exclude it.

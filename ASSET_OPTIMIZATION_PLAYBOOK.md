@@ -122,6 +122,19 @@ rows, with a 21-day block bootstrap on the AUC difference:
 None of it adds reliable out-of-sample information, so nothing was wired into the app. Note that BTC/ETH already score the best
 AUC of any group (0.57) under the shipped market-context model.
 
+**Model refinements and trading outcomes, tried and NOT adopted (2026-09-30).** Paired against the shipped regime model on
+identical rows (2013-2026), block-bootstrap CIs:
+
+| Idea | AUC vs shipped (0.539) | Verdict |
+|---|---|---|
+| Add vol-scaled time-series momentum, trend, drawdown per asset | 0.536 (-0.003, CI excludes zero) | Slightly worse |
+| Asset-class-specific reactions to context (crypto / gold / FX vs equities) | 0.528 (-0.010) | Worse |
+| Average logistic with a shallow gradient-boosting model | 0.541 (+0.002, CI spans zero; -0.003 in 2020-26) | No reliable gain |
+
+Outcome test (staggered 21-day holds, walk-forward thresholds, no costs): "favorable only" had a *lower* Sharpe than
+buy-and-hold (0.63 vs 0.74) because it sits out ~65% of the time; "skip the worst 30%" matched it (0.73). Max drawdown fell
+(-37% and -46% vs -52%) only roughly in proportion to lower exposure. The filter is not a timing edge in P&L terms either.
+
 **Trade card now shows:** an Edge Status verdict (no edge / unproven / supported, judged against a direction-blind caller,
 always-long and 50%), walk-forward accuracy with trade count next to the number it must beat, and the market-context
 verdict with its own historical hit rate. By this rule all nine assets currently read "no edge" as standalone KNN signals.

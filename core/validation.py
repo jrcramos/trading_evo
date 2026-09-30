@@ -359,6 +359,36 @@ def direction_inputs(sizing_inputs: Dict[str, Any], direction: str) -> Dict[str,
             "source": sizing_inputs.get("source", "none")}
 
 
+def edge_status(result: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    One plain-language verdict on whether the KNN signal for this asset has shown skill in walk-forward:
+      no_edge   - walk-forward found nothing tradable, or its accuracy does not beat the trivial callers over
+                  the same period: a direction-blind caller with the same long/short mix, always long, 50%;
+      unproven  - it beats them, but the 95% lower bound does not;
+      supported - even the lower bound beats them (rare with only 30-60 independent trades per asset).
+    """
+    wf = result.get("walk_forward")
+    if not wf or not wf.get("available"):
+        return {"level": "no_edge", "label": "No measurable edge",
+                "reason": "walk-forward left too few signals to measure any edge"}
+    block = wf["accuracy"]
+    acc = float(block["accuracy_pct"])
+    mix = float(wf.get("baseline_same_mix_pct") or 50.0)
+    hold = float(wf.get("always_long_pct") or 50.0)
+    bar = max(mix, hold, 50.0)
+    n = block.get("independent_trades")
+    against = f"a direction-blind caller ({mix}%) and always long ({hold}%)"
+    if acc <= bar:
+        return {"level": "no_edge", "label": "No edge",
+                "reason": f"walk-forward {acc}% does not beat {against} over {n} independent trades"}
+    if float(block["ci95"]["low"]) <= bar:
+        return {"level": "unproven", "label": "Unproven",
+                "reason": f"walk-forward {acc}% beats {against}, but the 95% lower bound "
+                          f"({block['ci95']['low']}%) does not clear {bar}% ({n} independent trades)"}
+    return {"level": "supported", "label": "Edge supported",
+            "reason": f"walk-forward {acc}% with 95% lower bound {block['ci95']['low']}% above {against} ({n} independent trades)"}
+
+
 def validate_asset(asset_id: str, data_dir: Optional[Path] = None) -> Dict[str, Any]:
     df = load_predictions(asset_id, data_dir)
     if df is None or df.empty:
@@ -385,6 +415,7 @@ def validate_asset(asset_id: str, data_dir: Optional[Path] = None) -> Dict[str, 
         ),
     }
     result["sizing_inputs"] = honest_win_probability(result)
+    result["edge_status"] = edge_status(result)
     return result
 
 

@@ -69,3 +69,9 @@ matlab_engine/data/*_timesfm_forecast.json
 backups/
 *.zip
 
+
+# Regenerated market-context cache (core/market_context.py rebuilds it; changes daily)
+data_cache/market_context_1d.csv
+
+# Scratch output of scripts/research/*
+scripts/research/_work/

@@ -9,6 +9,8 @@ Steps (no MATLAB, no parpool; TimesFM uses the GPU and only forecasts dates it h
   2. <ASSET>_timesfm_oos.csv          TimesFM forecasts on the KNN export's dates (incremental)
   3. <ASSET>_policy.json + playbook   per-asset policy lab (which directions to trade), all assets
   4. meta_model.json + report         pooled meta-model walk-forward and live fit
+  5. regime_model.json + report       market-context regime model (needs network for the context panel; falls
+                                      back to the cached panel)
 """
 
 from __future__ import annotations
@@ -53,6 +55,15 @@ def main(argv: List[str]) -> None:
         meta_model.main([])
     except SystemExit as e:  # too little data is a normal outcome, not a failed refresh
         log.warning(f"Meta-model not refit: {e}")
+
+    from core import regime_model
+
+    try:
+        regime_model.main([])
+    except SystemExit as e:
+        log.warning(f"Regime model not refit: {e}")
+    except Exception as e:  # a network or data hiccup here must not undo the validation work above
+        log.warning(f"Regime model refresh failed, previous files kept: {e}")
 
 
 if __name__ == "__main__":

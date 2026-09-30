@@ -1820,11 +1820,19 @@ function renderForecastSignal(signal) {
   if (acc && acc.available && acc.directional_accuracy_pct > 0) {
     if (metaAcc) {
       metaAcc.textContent = `${acc.directional_accuracy_pct.toFixed(1)}%`;
-      metaAcc.className = `exec-val ${acc.directional_accuracy_pct >= 60 ? 'text-emerald' : (acc.directional_accuracy_pct >= 50 ? 'text-amber' : 'text-rose')}`;
-      metaAcc.title = `Out-of-sample directional accuracy on ${acc.active_trades} trades (PF: ${acc.profit_factor})`;
+      const level = acc.edge_status && acc.edge_status.level;
+      // Green only when the walk-forward check also supports an edge; a bare backtest number is not enough.
+      metaAcc.className = `exec-val ${level === 'supported' ? 'text-emerald' : (level === 'no_edge' ? 'text-rose' : 'text-amber')}`;
+      metaAcc.title = `Backtest on ${acc.active_trades} trades over the last 20% of history (PF: ${acc.profit_factor}); `
+        + 'thresholds were tuned on earlier data, but the sample is small and one lucky stretch can dominate. '
+        + 'See Walk-Forward Accuracy for the honest figure.';
     }
     if (fcAccPill) {
-      fcAccPill.textContent = `🎯 Causal Accuracy: ${acc.directional_accuracy_pct.toFixed(1)}% (PF: ${acc.profit_factor})`;
+      const wfTxt = (acc.walk_forward_accuracy_pct != null)
+        ? ` · Walk-forward ${Number(acc.walk_forward_accuracy_pct).toFixed(1)}% (${acc.walk_forward_independent_trades ?? '?'} trades)`
+        : '';
+      fcAccPill.textContent = `🎯 Backtest ${acc.directional_accuracy_pct.toFixed(1)}% (${acc.active_trades} trades)${wfTxt}`;
+      fcAccPill.title = 'Backtest = last 20% of history, thresholds tuned earlier. Walk-forward = thresholds re-tuned before each test block; the honest figure. Compare with a direction-blind caller before trusting either.';
     }
   } else {
     if (metaAcc) {
@@ -1832,9 +1840,10 @@ function renderForecastSignal(signal) {
       metaAcc.className = 'exec-val text-slate';
     }
     if (fcAccPill) {
-      fcAccPill.textContent = '🎯 Causal Accuracy: 21D Adaptive';
+      fcAccPill.textContent = '🎯 Backtest Accuracy: not available yet';
     }
   }
+  renderTrustStrip(acc, signal.regime_context);
 
   const metaStatus = document.getElementById('meta-sig-status');
   if (metaStatus) {
@@ -2018,6 +2027,67 @@ function updateAnalogTableOverlayStates() {
       }
     }
   });
+}
+
+/**
+ * Honest track record + market context strip on the trade card.
+ * `acc` is the signal's historical_accuracy (edge_status, walk-forward numbers), `ctx` its regime_context.
+ * Everything shown is walk-forward and always next to the number it has to beat.
+ */
+function renderTrustStrip(acc, ctx) {
+  const set = (id, text, cls, title) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = `exec-val exec-wrap ${cls}`;
+    el.title = title || '';
+  };
+  const levelCls = { no_edge: 'text-rose', unproven: 'text-amber', supported: 'text-emerald' };
+
+  const edge = acc && acc.edge_status;
+  if (edge) {
+    set('meta-edge-status', edge.label, levelCls[edge.level] || 'text-slate', edge.reason);
+  } else {
+    set('meta-edge-status', '--', 'text-slate', 'Run Scenario 2 or 3 to build the walk-forward validation.');
+  }
+
+  if (acc && acc.walk_forward_accuracy_pct != null) {
+    const ci = acc.walk_forward_ci95 || {};
+    const blind = acc.walk_forward_baseline_pct;
+    set('meta-wf-accuracy',
+      `${Number(acc.walk_forward_accuracy_pct).toFixed(1)}% on ${acc.walk_forward_independent_trades} trades (blind guess: ${blind != null ? blind + '%' : '--'})`,
+      edge ? (levelCls[edge.level] || 'text-slate') : 'text-slate',
+      `95% CI ${ci.low}-${ci.high}%. Always long would have scored ${acc.always_long_pct ?? '--'}% over the same period.`);
+  } else {
+    set('meta-wf-accuracy', '--', 'text-slate', 'No walk-forward result yet.');
+  }
+
+  if (!ctx) {
+    set('meta-context', 'Not built yet', 'text-slate', 'The market-context model is fitted after each Scenario 2/3 run.');
+    set('meta-context-record', '--', 'text-slate', '');
+    return;
+  }
+  const pUp = (ctx.p_up_context * 100).toFixed(0);
+  const fav = ctx.context === 'FAVORABLE';
+  set('meta-context', `${fav ? 'Favorable' : 'Neutral'} · P(up) ${pUp}%`, fav ? 'text-emerald' : 'text-slate',
+    `Model P(up in 21 days) from volatility, credit, curve, dollar and rotation as of ${ctx.panel_date}. `
+    + `Favorable = top 30% of this asset's own history. ${ctx.note}`);
+
+  const up = ctx.historical_up_rate_pct;
+  const n = ctx.historical_independent_trades;
+  const ci = ctx.historical_ci95 || {};
+  const base = ctx.base_rate_pct;
+  const scope = ctx.historical_scope ? ` [${ctx.historical_scope}]` : '';
+  const tierLabel = { HIGH: 'Context + KNN long', CONTEXT_ONLY: 'Context favorable', NONE: 'No alignment' }[ctx.tier] || ctx.tier;
+  if (up == null) {
+    set('meta-context-record', tierLabel, 'text-slate', '');
+  } else {
+    const better = base != null && up > base + 2;
+    set('meta-context-record',
+      `${tierLabel}: rose ${up}% (~${n} trades${scope}) vs ${base != null ? base + '%' : '--'} base rate`,
+      ctx.tier === 'NONE' ? 'text-slate' : (better ? 'text-emerald' : 'text-amber'),
+      `95% CI ${ci.low}-${ci.high}%. Long-side only; past hit rate, not a promise.`);
+  }
 }
 
 function updateActiveOverlaysLegend(signal) {

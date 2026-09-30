@@ -31,7 +31,7 @@ from core.data_engine import DataEngine, data_is_current, get_asset_by_id, load_
 from core.journal import TradeJournal
 from core.notifier import SignalNotifier, legacy_channels, normalize_channels
 from core.asset_lab import load_policy, policy_veto
-from core.validation import write_sizing_inputs
+from core.validation import edge_status, write_sizing_inputs
 
 # One MATLAB batch job at a time: every job spins up a parfor pool sized to the CPU, and two at once
 # (e.g. a scheduled run plus a manual backtest) exhaust RAM/CPU and can hang the whole machine.
@@ -222,6 +222,7 @@ class OmniKNNPipeline:
                     "sizing_p_win_long": (hv.get("sizing_inputs") or {}).get("p_win_long"),
                     "sizing_p_win_short": (hv.get("sizing_inputs") or {}).get("p_win_short"),
                     "edge_proven": (hv.get("sizing_inputs") or {}).get("edge_proven", False),
+                    "edge_status": hv.get("edge_status") or edge_status(hv),
                 }
             except Exception:
                 pass
@@ -576,6 +577,10 @@ class OmniKNNPipeline:
         meta = self._meta_prediction(asset_id.strip().upper(), s)
         if meta:
             signal["meta_model"] = meta
+
+        regime = self._regime_prediction(asset_id.strip().upper(), s)
+        if regime:
+            signal["regime_context"] = regime
 
         # Primary analogs resolution
         cached_analogs = s.get("primary_analogs")
@@ -1221,6 +1226,18 @@ class OmniKNNPipeline:
             return predict_live(clean_id, knn, s.get("timesfm_forecast"))
         except Exception as e:
             logger.warning(f"Meta-model prediction unavailable for {clean_id}: {e}")
+            return None
+
+    def _regime_prediction(self, clean_id: str, s: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Market-context view (core/regime_model.py); None until `python -m core.regime_model` has run."""
+        try:
+            from core.regime_model import predict_live
+
+            raw_dir = int(np.sign(float(s.get("v_sum", 0.0))))
+            active = int(s.get("direction_final", 0)) == 1
+            return predict_live(clean_id, raw_dir, active)
+        except Exception as e:
+            logger.warning(f"Regime context unavailable for {clean_id}: {e}")
             return None
 
     def _refresh_validation(self, clean_id: str) -> None:

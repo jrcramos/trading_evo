@@ -20,8 +20,7 @@ from core.journal import TradeJournal
 def test_journal_logging_and_retrieval():
     with tempfile.TemporaryDirectory() as tmpdir:
         db_path = Path(tmpdir) / "test_journal.db"
-        journal = TradeJournal(db_path=db_path)
-        journal.txt_path = Path(tmpdir) / "test_journal.txt"
+        journal = TradeJournal(db_path=db_path, txt_path=Path(tmpdir) / "test_journal.txt")
 
         assert journal.get_records() == []
 
@@ -59,8 +58,7 @@ def test_journal_logging_and_retrieval():
 def test_journal_multi_records_no_truncation():
     with tempfile.TemporaryDirectory() as tmpdir:
         db_path = Path(tmpdir) / "test_journal.db"
-        journal = TradeJournal(db_path=db_path)
-        journal.txt_path = Path(tmpdir) / "test_journal.txt"
+        journal = TradeJournal(db_path=db_path, txt_path=Path(tmpdir) / "test_journal.txt")
 
         for i in range(120):
             journal.log_signal({
@@ -84,7 +82,7 @@ def test_journal_corrupt_file_recovery():
         json_path = Path(tmpdir) / "corrupt_journal.json"
         json_path.write_text("INVALID JSON DATA {{{", encoding="utf-8")
 
-        journal = TradeJournal(journal_path=json_path)
+        journal = TradeJournal(journal_path=json_path, txt_path=Path(tmpdir) / "corrupt_journal.txt")
         records = journal.get_records()
         assert records == [], "Should handle corrupt legacy JSON gracefully without crash"
 
@@ -92,7 +90,7 @@ def test_journal_corrupt_file_recovery():
         db_path = Path(tmpdir) / "corrupt_journal.db"
         db_path.write_text("NOT A REAL SQLITE DATABASE HEADER", encoding="utf-8")
 
-        journal2 = TradeJournal(db_path=db_path)
+        journal2 = TradeJournal(db_path=db_path, txt_path=Path(tmpdir) / "corrupt_journal2.txt")
         records2 = journal2.get_records()
         assert records2 == [], "Should handle corrupt DB file gracefully without crash"
 
@@ -127,7 +125,7 @@ def test_journal_legacy_json_migration():
         json_path.write_text(json.dumps(legacy_data), encoding="utf-8")
 
         db_path = Path(tmpdir) / "migrated.db"
-        journal = TradeJournal(db_path=db_path, legacy_json_path=json_path)
+        journal = TradeJournal(db_path=db_path, legacy_json_path=json_path, txt_path=Path(tmpdir) / "migrated.txt")
 
         records = journal.get_records(limit=None)
         assert len(records) == 2
@@ -143,7 +141,8 @@ def test_journal_legacy_json_migration():
 def test_journal_reconciliation():
     with tempfile.TemporaryDirectory() as tmpdir:
         db_path = Path(tmpdir) / "test_reconcile.db"
-        journal = TradeJournal(db_path=db_path)
+        # Always pass txt_path: log_signal appends to it, and the default is the REAL journal/trade_journal.txt.
+        journal = TradeJournal(db_path=db_path, txt_path=Path(tmpdir) / "test_reconcile.txt")
 
         # Log an ABSTAIN signal (should not need evaluation)
         journal.log_signal({
@@ -166,7 +165,7 @@ def test_journal_concurrent_writes():
 
     with tempfile.TemporaryDirectory() as tmpdir:
         db_path = Path(tmpdir) / "test_concurrent.db"
-        journal = TradeJournal(db_path=db_path)
+        journal = TradeJournal(db_path=db_path, txt_path=Path(tmpdir) / "test_concurrent.txt")
 
         errors = []
 
@@ -194,8 +193,8 @@ def test_journal_concurrent_writes():
         assert len(records) == 100, f"Expected 100 records from 5 workers x 20 writes, got {len(records)}"
 
 
-def test_journal_evaluate_tp_sl_and_expiry_logic():
-    journal = TradeJournal()
+def test_journal_evaluate_tp_sl_and_expiry_logic(tmp_path):
+    journal = TradeJournal(db_path=tmp_path / "eval.db", txt_path=tmp_path / "eval.txt")
 
     # 1. Short trade with SL above entry and TP below entry (should stay ACTIVE if price between TP and SL)
     active_short = {

@@ -5692,3 +5692,38 @@ html[data-theme="studio-white"] .modal-close:hover {
 .tpsl-label-pct.tpsl-away { color: var(--color-crimson, #FF1744); }
 .tpsl-sub { display: block; font-size: 0.68rem; color: var(--text-muted); margin-top: 2px; font-family: var(--font-mono); }
 .pos-size-sub { display: block; font-size: 0.68rem; color: var(--text-muted); margin-top: 2px; }
+
+/* =========================================================================
+   Phone layout: grids and forms must be allowed to shrink (their default
+   min-content width pushed the page to ~1300px), and wide toolbars wrap.
+   ========================================================================= */
+@media (max-width: 768px) {
+  .app-container { padding: 10px; }
+  .tab-pane, .panel-box, .settings-grid > *, .perf-breakdown-grid > * { min-width: 0; }
+  .settings-grid,
+  .perf-breakdown-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .panel-header,
+  .section-toolbar,
+  .journal-controls-bar,
+  .journal-filter-selects,
+  .perf-controls-row { flex-wrap: wrap; }
+  .journal-filter-selects .control-group { flex-wrap: wrap; }
+  .text-input, .select-sm, .select-input, .form-select { max-width: 100%; }
+  .panel-box { padding: 12px; }
+  .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .perf-benchmark-bar { flex-wrap: wrap; }
+  .toolbar-filters, .forecast-actions, .guide-quicknav, .studio-asset-control, .studio-horizon-pills,
+  .toolbar-actions, .toolbar-title { flex-wrap: wrap; max-width: 100%; }
+  .guide-quicknav-btn { flex: 1 1 auto; }
+  .data-table { display: block; overflow-x: auto; max-width: 100%; }
+  .live-ticker-ribbon, .ticker-marquee-wrapper { max-width: 100%; overflow: hidden; }
+  html, body { overflow-x: hidden; }
+  .forecast-workspace, .guide-grid-2, .guide-grid-3 { grid-template-columns: minmax(0, 1fr) !important; }
+  .forecast-workspace > *, .guide-grid-2 > *, .guide-grid-3 > *, .studio-container > *, .guide-card { min-width: 0; max-width: 100%; }
+  .active-indicators-chips, .studio-active-bar, .studio-active-bar-left { flex-wrap: wrap; max-width: 100%; }
+  .panel-title-wrap { flex-wrap: wrap; max-width: 100%; }
+  .signal-timestamp-pill, .active-indicator-tag { white-space: normal; max-width: 100%; }
+  .guide-table { display: block; overflow-x: auto; max-width: 100%; }
+  .studio-main-panel, .studio-chart-card { min-width: 0; max-width: 100%; }
+  [class*="pills-group"], [class*="widgets-row"], [class*="readout"], [class*="endpoint-pill"], .api-endpoint-row { flex-wrap: wrap; max-width: 100%; white-space: normal; }
+}

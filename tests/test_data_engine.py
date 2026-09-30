@@ -109,3 +109,24 @@ def test_sanitizer_keeps_real_crash_but_fixes_one_bar_glitch():
         df = pd.DataFrame({"Open": closes, "High": closes, "Low": closes, "Close": closes, "Volume": 1e6}, index=idx)
         out = de._sanitize_dataframe(df.astype(float))
         assert np.isclose(out["Close"].iloc[2], expect_third)
+
+
+def test_summer_time_fx_monday_bar_is_kept_and_dated_correctly():
+    import pandas as pd
+    from core.data_engine import drop_non_trading_days
+
+    # Yahoo stamps London-midnight FX bars 23:00 UTC of the previous day in summer: Monday's bar arrives as Sunday 23:00.
+    idx = pd.to_datetime(["2026-09-24 23:00:00+00:00", "2026-09-27 23:00:00+00:00", "2026-09-28 23:00:00+00:00",
+                          "2026-01-14 00:00:00+00:00", "2026-01-17 00:00:00+00:00"], utc=True)
+    out = drop_non_trading_days(pd.DataFrame({"Close": [1, 2, 3, 4, 5]}, index=idx), "JPY_USD")
+    assert [d.strftime("%Y-%m-%d") for d in out.index] == ["2026-01-14", "2026-09-25", "2026-09-28", "2026-09-29"]
+    assert list(out["Close"]) == [4, 1, 2, 3]          # the Monday bar (2) survives; the Saturday-stamped winter row is dropped
+
+
+def test_equity_stamps_are_left_untouched():
+    import pandas as pd
+    from core.data_engine import drop_non_trading_days
+
+    idx = pd.to_datetime(["2026-09-25 04:00:00+00:00", "2026-09-26 04:00:00+00:00"], utc=True)
+    out = drop_non_trading_days(pd.DataFrame({"Close": [1, 2]}, index=idx), "GOOGL")
+    assert list(out.index) == [idx[0]]                  # Saturday dropped, Friday's stamp unchanged

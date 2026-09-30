@@ -277,14 +277,14 @@ Thresholds are re-tuned on data *before* each cutoff (21-bar embargo, expanding 
 | **ETH** | 49.1% (35.5-64.5) | 42 | 47.4% | 49.5% | No edge |
 | **GOLD** | 46.2% (30.0-66.5) | 25 | 63.7% | 54.5% | No edge |
 | **GOOGL** | 56.2% (40.8-72.8) | 33 | 60.4% | 56.4% | No edge |
-| **JPY_USD** | 49.6% (30.0-66.5) | 25 | 61.1% | 54.7% | No edge |
+| **JPY_USD** | 45.3% (26.7-62.9) | 25 | 59.3% | 52.9% | No edge |
 | **MSTR** | 40.1% (25.5-59.3) | 29 | 48.4% | 49.6% | No edge |
 | **NVDA** | 52.2% (36.7-68.5) | 34 | 66.1% | 54.7% | No edge |
 | **SP500** | 54.3% (38.4-69.0) | 37 | 68.1% | 56.9% | No edge |
 
 As of this snapshot **no asset beats its trivial baselines**: every walk-forward accuracy is at or below the best of "always long" and the direction-blind caller, and every 95% interval includes chance. MSTR was rebuilt on current data on 2026-09-30 and abstains everywhere (no volatility regime cleared the tuning bar).
 
-Short calls are weaker still: pooled over the nine assets they hit 39% against a 42% base rate of the market simply falling, and none has a proven edge. That is why shorts are probe-sized by default (see *Honest Reporting & Risk Limits* above).
+Short calls are weaker still: pooled over the nine assets they hit 40% against a 42% base rate of the market simply falling, and none has a proven edge. That is why shorts are probe-sized by default (see *Honest Reporting & Risk Limits* above).
 
 ### ⚙️ The 5 Pillars of Institutional Asset Optimization
 1. **Directional Spearman Information Coefficient (IC)**: Features are ranked strictly by rank correlation with the sign of 21-day forward returns (`corr(col, sign(Y_21), 'type', 'Spearman')`). 26 non-directional volatility, dispersion, and tail metrics (`NATR`, `Ulcer`, `Choppiness`, `Kurtosis`, `T2Min`, `Autocorr`, `FFT_Ratio`) are disqualified.
@@ -313,7 +313,7 @@ When any new asset is registered via the Web UI (**"+ Add Asset"**) or `POST /ap
 | **GOOGL** | Alphabet Inc. | Equity | `GOOGL` | - | 2.0x | 56.2% | 60.4% |
 | **BRK_B** | Berkshire Hathaway | Equity | `BRK-B` | - | 2.0x | 53.4% | 60.7% |
 | **MSTR** | Strategy Inc. (Strategy₿) | Equity | `MSTR` | - | 2.0x | 40.1% | 48.4% |
-| **JPY_USD** | Japanese Yen / USD | Forex | `JPY=X` | `USDJPY=X` | 5.0x | 49.6% | 61.1% |
+| **JPY_USD** | Japanese Yen / USD | Forex | `JPY=X` | `USDJPY=X` | 5.0x | 45.3% | 59.3% |
 | **+ CUSTOM** | Any New Ticker | Any | Click **"+ Add Asset"** | Auto-Calibrated | User Selected | Auto-Calibrated | - |
 
 ---

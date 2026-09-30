@@ -95,13 +95,40 @@ def data_is_current(df: pd.DataFrame, asset_id: str, now: Optional[datetime] = N
     return True, "ok"
 
 
+def label_bars_by_trading_day(df: pd.DataFrame, asset_id: str) -> pd.DataFrame:
+    """
+    Re-label bars stamped late in the UTC day with the trading day they belong to. Yahoo stamps daily FX bars at London
+    midnight, which is 23:00 UTC of the PREVIOUS day during summer time, so a Monday bar arrives labelled Sunday 23:00 and
+    the weekend filter below used to throw it away: JPY_USD lost every Monday from April to October (about 12% of its
+    bars), and the rest of its bars were dated one day early. Stamps at 12:00 UTC or later move to the next day; stamps
+    earlier in the day (equities, indices, winter-time FX) are left exactly as they are.
+    """
+    if df is None or df.empty or is_24x7_asset(asset_id):
+        return df
+    try:
+        idx = pd.to_datetime(df.index, utc=True, errors="coerce")
+        late = np.asarray(idx.hour >= 12)
+        if not late.any():
+            return df
+        shifted = pd.DatetimeIndex(np.where(late, (idx + pd.Timedelta(hours=1)).normalize(), idx))
+        out = df.copy()
+        out.index = shifted
+        out.index.name = df.index.name
+        return out[~out.index.duplicated(keep="last")].sort_index()
+    except Exception:
+        return df
+
+
 def drop_non_trading_days(df: pd.DataFrame, asset_id: str) -> pd.DataFrame:
     """
     Removes Saturday/Sunday rows for non-24/7 assets. Real exchange data never has them,
     so any such row is a synthetic bar created from a live quote and must not reach the model.
+    Bars are first labelled with their trading day (see label_bars_by_trading_day), otherwise a real
+    Monday bar stamped Sunday 23:00 UTC would be mistaken for a weekend row.
     """
     if df is None or df.empty or is_24x7_asset(asset_id):
         return df
+    df = label_bars_by_trading_day(df, asset_id)
     try:
         return df[pd.DatetimeIndex(df.index).dayofweek < 5]
     except Exception:

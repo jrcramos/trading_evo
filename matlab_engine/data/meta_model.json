@@ -6,63 +6,63 @@
     "base_up"
   ],
   "mean": [
-    0.20574005230478654,
-    0.047464526802287986,
-    0.05650434653985529
+    0.20523885865731364,
+    0.04868307687603361,
+    0.055537215186957076
   ],
   "std": [
-    0.7047397338099376,
-    0.11889837325018567,
-    0.030839552549125855
+    0.7038758677689216,
+    0.1186975060520897,
+    0.03162298734547549
   ],
   "coef": [
-    -0.08246573134152779,
-    -0.1167457010762052,
-    0.18165576791965465
+    -0.08945506969261069,
+    -0.12025861449137693,
+    0.18349176086413213
   ],
-  "intercept": 0.3644460515352594,
+  "intercept": 0.35843866454875206,
   "decision_margin": 0.03,
   "tfm_context": 512,
   "trained_through": "2026-09-09",
-  "rows": 3913,
+  "rows": 3940,
   "walk_forward": {
     "meta_model": {
-      "accuracy_pct": 57.8,
-      "independent_trades": 401,
+      "accuracy_pct": 59.2,
+      "independent_trades": 404,
       "ci95": {
-        "low": 53.0,
-        "high": 62.6
+        "low": 54.3,
+        "high": 63.8
       }
     },
     "knn_raw_vote": {
-      "accuracy_pct": 52.6,
-      "independent_trades": 437,
+      "accuracy_pct": 51.2,
+      "independent_trades": 450,
       "ci95": {
-        "low": 47.9,
-        "high": 57.3
+        "low": 46.5,
+        "high": 55.7
       }
     },
     "timesfm_alone": {
-      "accuracy_pct": 54.1,
-      "independent_trades": 437,
+      "accuracy_pct": 54.0,
+      "independent_trades": 450,
       "ci95": {
-        "low": 49.3,
+        "low": 49.4,
         "high": 58.6
       }
     },
     "trend_following": {
-      "accuracy_pct": 56.4,
-      "independent_trades": 437,
+      "accuracy_pct": 56.5,
+      "independent_trades": 450,
       "ci95": {
-        "low": 51.6,
-        "high": 60.9
+        "low": 51.8,
+        "high": 61.0
       }
     },
     "always_long": {
-      "accuracy_pct": 59.0,
-      "independent_trades": 437,
+      "accuracy_pct": 59.2,
+      "independent_trades": 450,
       "ci95": {
-        "low": 54.4,
+        "low": 54.5,
         "high": 63.6
       }
     }

@@ -127,16 +127,24 @@ def optimize_allocation(
     kelly_fraction: float = 0.5,
     margin_utilisation: float = 0.85,
     unproven_risk_scale: float = 0.35,
+    existing: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     candidates: dicts with asset_id, entry_price, gain, loss, mu, sigma, sgn, p_win, edge_proven.
+    existing:   exposure that is ALREADY open (numpy arrays over the m open positions): sgn, sigma, loss, w (notional
+                / capital) and corr (n x m correlation with the candidates). It is not re-sized; it uses up part of the
+                heat and margin budgets and adds correlated variance, so new positions can only take what is left.
     Returns weights (notional / capital) and diagnostics.
     """
     n = len(candidates)
     if n == 0 or capital <= 0 or leverage <= 0:
         return {"weights": [], "binding": [], "converged": True}
-    heat = (heat_budget_pct if heat_budget_pct is not None else 3.0 * max_risk_pct) / 100.0
+    heat_total = (heat_budget_pct if heat_budget_pct is not None else 3.0 * max_risk_pct) / 100.0
     per_trade = max_risk_pct / 100.0
+    open_heat = float(np.dot(existing["loss"], existing["w"])) if existing else 0.0
+    open_notional = float(np.sum(existing["w"])) if existing else 0.0
+    heat = max(heat_total - open_heat, 0.0)
+    margin_room = max(leverage * margin_utilisation - open_notional, 0.0)
 
     mu = np.array([c["mu"] for c in candidates])
     sig = np.array([c["sigma"] for c in candidates])
@@ -149,15 +157,21 @@ def optimize_allocation(
     caps = np.array(
         [per_trade * (1.0 if c.get("edge_proven") else unproven_risk_scale) / c["loss"] for c in candidates]
     )
-    caps = np.minimum(caps, leverage * margin_utilisation)  # never more than the whole margin budget
+    caps = np.minimum(caps, margin_room)  # never more than the margin budget left after the open positions
 
     kappa = max(kelly_fraction, 1e-6)
 
+    # Covariance of each candidate with the (fixed) open book: sign-adjusted correlation x the two payoff sigmas.
+    cross = np.zeros(n)
+    if existing:
+        cross = (np.asarray(existing["corr"]) * np.outer(sgn, np.asarray(existing["sgn"]))
+                 * np.outer(sig, np.asarray(existing["sigma"]))) @ np.asarray(existing["w"])
+
     def neg_growth(w: np.ndarray) -> float:
-        return float(-(mu @ w) + (w @ sigma_mat @ w) / (2 * kappa))
+        return float(-(mu @ w) + (w @ sigma_mat @ w + 2.0 * (cross @ w)) / (2 * kappa))
 
     def grad(w: np.ndarray) -> np.ndarray:
-        return -mu + (sigma_mat @ w) / kappa
+        return -mu + (sigma_mat @ w + cross) / kappa
 
     w0 = np.zeros(n)
     try:
@@ -165,7 +179,7 @@ def optimize_allocation(
 
         cons = [
             {"type": "ineq", "fun": lambda w: heat - float(loss @ w), "jac": lambda w: -loss},
-            {"type": "ineq", "fun": lambda w: leverage * margin_utilisation - float(w.sum()), "jac": lambda w: -np.ones(n)},
+            {"type": "ineq", "fun": lambda w: margin_room - float(w.sum()), "jac": lambda w: -np.ones(n)},
         ]
         res = minimize(neg_growth, w0, jac=grad, bounds=[(0.0, float(b)) for b in caps], constraints=cons, method="SLSQP",
                        options={"maxiter": 200, "ftol": 1e-12})
@@ -180,7 +194,7 @@ def optimize_allocation(
     for _ in range(3):
         h = float(loss @ w)
         m = float(w.sum())
-        scale = min(1.0, heat / h if h > 0 else 1.0, leverage * margin_utilisation / m if m > 0 else 1.0)
+        scale = min(1.0, heat / h if h > 0 else 1.0, margin_room / m if m > 0 else 1.0)
         if scale < 1.0 - 1e-9:
             w = w * scale
     w = np.where(w * capital < 1.0, 0.0, w)  # drop dust (< $1 notional)
@@ -190,11 +204,45 @@ def optimize_allocation(
         if caps[i] > 0 and w[i] >= caps[i] * 0.999:
             binding.append(f"{c['asset_id']}: per-trade risk cap")
     if float(loss @ w) >= heat * 0.999:
-        binding.append("portfolio heat budget")
-    if float(w.sum()) >= leverage * margin_utilisation * 0.999:
+        binding.append("portfolio heat budget" + (" (part already used by open positions)" if open_heat > 0 else ""))
+    if float(w.sum()) >= margin_room * 0.999:
         binding.append("margin limit")
     return {"weights": w.tolist(), "binding": binding, "converged": converged, "sigma": sigma_mat,
-            "mu": mu, "loss": loss, "heat": heat}
+            "mu": mu, "loss": loss, "heat": heat, "open_heat": open_heat, "open_notional": open_notional}
+
+
+def _open_book(open_positions: List[Dict[str, Any]], capital: float) -> List[Dict[str, Any]]:
+    """Open journal trades as fixed exposure: one entry per (asset, direction) with notional / capital and stop distance."""
+    from core.journal import TradeJournal
+
+    grouped: Dict[tuple, Dict[str, Any]] = {}
+    for r in open_positions:
+        d = str(r.get("direction") or "").upper()
+        if d not in ("LONG", "SHORT") or capital <= 0:
+            continue
+        try:
+            entry, sl = float(r["entry_price"]), float(r["stop_loss"])
+            tp = float(r.get("take_profit") or 0.0)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if entry <= 0 or sl <= 0:
+            continue
+        loss = abs(entry - sl) / entry
+        gain = abs(tp - entry) / entry if tp > 0 else loss
+        w = float(TradeJournal._position_notional(r)) / capital
+        key = (str(r.get("asset_id") or "").upper(), d)
+        g = grouped.setdefault(key, {"asset_id": key[0], "sgn": 1.0 if d == "LONG" else -1.0, "w": 0.0, "lw": 0.0,
+                                     "gain": gain, "loss": loss})
+        g["w"] += w
+        g["lw"] += loss * w
+    out = []
+    for g in grouped.values():
+        if g["w"] <= 0:
+            continue
+        loss = g["lw"] / g["w"]
+        out.append({"asset_id": g["asset_id"], "sgn": g["sgn"], "w": g["w"], "loss": loss,
+                    "sigma": 0.5 * (g["gain"] + loss)})  # binary payoff at p = 0.5: sqrt(p(1-p)) = 0.5
+    return out
 
 
 def build_allocation(
@@ -208,10 +256,14 @@ def build_allocation(
     kelly_fraction: float = 0.5,
     data_dir: Optional[Path] = None,
     corr_fn: Callable[..., np.ndarray] = correlation_matrix,
+    open_positions: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
-    signals:     {asset_id: signal dict from OmniKNNPipeline.load_matlab_signal}
-    validations: {asset_id: core.validation.validate_asset(...) result}
+    signals:        {asset_id: signal dict from OmniKNNPipeline.load_matlab_signal}
+    validations:    {asset_id: core.validation.validate_asset(...) result}
+    open_positions: journal records of trades that are already open. They are not re-sized, but the risk they already
+                    carry (stop-out loss, margin, correlation with the new candidates) is deducted from the budgets, so
+                    running the allocation again the next day cannot hand out a fresh heat budget on top of them.
     """
     funding_pct = daily_funding_pct * HORIZON_DAYS
     cands: List[Dict[str, Any]] = []
@@ -223,6 +275,9 @@ def build_allocation(
             continue
         if sig.get("already_open"):
             skipped.append({"asset_id": aid, "reason": "position already open; not re-sized"})
+            continue
+        if sig.get("position_blocked"):
+            skipped.append({"asset_id": aid, "reason": sig.get("governance_note") or "blocked by the position limits"})
             continue
         sizing = (validations.get(aid) or {}).get("sizing_inputs") or {"p_win": 0.50, "edge_proven": False, "source": "none"}
         inputs = direction_inputs(sizing, direction)
@@ -243,8 +298,21 @@ def build_allocation(
                       "direction": direction, **m})
 
     ids = [c["asset_id"] for c in cands]
-    corr = corr_fn(ids, data_dir=data_dir) if len(ids) > 1 else np.eye(max(len(ids), 1))
-    sol = optimize_allocation(cands, corr, capital, leverage, max_risk_pct, heat_budget_pct, kelly_fraction)
+    book = _open_book(open_positions or [], capital)
+    all_ids = list(dict.fromkeys(ids + [b["asset_id"] for b in book]))
+    corr_all = corr_fn(all_ids, data_dir=data_dir) if len(all_ids) > 1 else np.eye(max(len(all_ids), 1))
+    pos = {a: i for i, a in enumerate(all_ids)}
+    corr = corr_all[np.ix_([pos[a] for a in ids], [pos[a] for a in ids])] if ids else np.eye(1)
+    existing = None
+    if book and ids:
+        existing = {
+            "sgn": np.array([b["sgn"] for b in book]), "sigma": np.array([b["sigma"] for b in book]),
+            "loss": np.array([b["loss"] for b in book]), "w": np.array([b["w"] for b in book]),
+            "corr": corr_all[np.ix_([pos[a] for a in ids], [pos[b["asset_id"]] for b in book])],
+        }
+    sol = optimize_allocation(cands, corr, capital, leverage, max_risk_pct, heat_budget_pct, kelly_fraction,
+                              existing=existing)
+    open_heat_pct = sum(b["loss"] * b["w"] for b in book) * 100.0
 
     allocations: List[Dict[str, Any]] = []
     w = sol["weights"]
@@ -299,6 +367,10 @@ def build_allocation(
             "expected_return_pct_21d": round(exp_ret / capital * 100, 2) if capital else 0.0,
             "return_stdev_usd_21d": round(port_sd, 2),
             "independent_sizing_heat_usd": round(naive_heat, 2),
+            "open_positions": len(book),
+            "open_heat_usd": round(open_heat_pct / 100.0 * capital, 2),
+            "open_heat_pct": round(open_heat_pct, 2),
+            "open_margin_usd": round(sum(b["w"] for b in book) * capital / leverage, 2),
             "binding_constraints": sol.get("binding", []),
             "optimizer_converged": sol.get("converged", True),
         },

@@ -8,6 +8,7 @@ trade journaling, and Discord notifications.
 from __future__ import annotations
 
 import json
+import re
 import logging
 import os
 import subprocess
@@ -37,6 +38,8 @@ from core.validation import edge_status, write_sizing_inputs
 # (e.g. a scheduled run plus a manual backtest) exhaust RAM/CPU and can hang the whole machine.
 _MATLAB_RUN_LOCK = threading.Lock()
 
+from core.horizon import forecast_dates, horizon_exit_date, trades_every_day
+from core.risk_limits import DEFAULT_MAX_PER_CLUSTER, check_new_position
 logger = logging.getLogger("OmniKNN-Pipeline")
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
@@ -125,6 +128,13 @@ class OmniKNNPipeline:
             "trade_monitor_interval_minutes": 30,
             "min_risk_reward": 1.2,
             "risk_per_trade_pct": 2.0,
+            # Stacking limits (core/risk_limits.py): correlated assets count as one bet.
+            "max_open_per_cluster": 2,
+            # Shorts have shown no measured edge (0 of 9 assets, pooled 39% vs a 42% base rate): "probe" sizes every
+            # SHORT whose walk-forward edge is unproven at `short_probe_scale` of its normal size, "off" abstains, and
+            # "normal" leaves the sizing untouched.
+            "shorts_mode": "probe",
+            "short_probe_scale": 0.5,
         }
         for k, v in defaults.items():
             if k not in data:
@@ -421,7 +431,8 @@ class OmniKNNPipeline:
             start_dt = datetime.strptime(start_d_str, "%Y-%m-%d")
         except Exception:
             start_dt = datetime.now(timezone.utc)
-        fc_dates = [(start_dt + timedelta(days=i + 1)).strftime("%Y-%m-%d") for i in range(21)]
+        # 21 BARS ahead (core/horizon.py): weekends are skipped for equities, indices, gold and FX.
+        fc_dates = forecast_dates(asset_id, start_dt) or [(start_dt + timedelta(days=i + 1)).strftime("%Y-%m-%d") for i in range(21)]
 
         entry_pr = float(s.get("entry_price", 0.0))
         p5 = [float(x) for x in s.get("predicted_p5", [])]
@@ -504,6 +515,12 @@ class OmniKNNPipeline:
         tp_pct_val = round(abs(tp_val - entry_pr) / max(1e-4, entry_pr) * 100, 1) if entry_pr > 0 else 0.0
         sl_pct_val = round(abs(entry_pr - sl_val) / max(1e-4, entry_pr) * 100, 1) if entry_pr > 0 else 0.0
         exit_d_val = s.get("exit_date") or (fc_dates[-1] if fc_dates else "+21 Days")
+        if not trades_every_day(asset_id):
+            bar_exit = horizon_exit_date(asset_id, start_d_str)
+            if bar_exit and bar_exit != exit_d_val:
+                # MATLAB printed 21 calendar days; the validated horizon is 21 bars. Keep the card and the record in step.
+                card_text = re.sub(r"(Exit by\s+)\d{4}-\d{2}-\d{2}", lambda m: m.group(1) + bar_exit, card_text)
+                exit_d_val = bar_exit
 
         signal = {
             "asset_id": asset_id.upper(),
@@ -709,7 +726,68 @@ class OmniKNNPipeline:
                 except Exception as e:
                     logger.warning(f"TimesFM signal validation notice: {e}")
 
+        self._apply_short_policy(signal, asset_id)
+        self._annotate_position_limits(signal)
         return signal
+
+    def _short_edge_proven(self, asset_id: str) -> bool:
+        """True only when this asset's SHORT calls beat their own base rate with 95% confidence in walk-forward."""
+        try:
+            from core.validation import direction_inputs, validate_asset
+
+            res = validate_asset(asset_id.strip().upper())
+            return bool(direction_inputs((res or {}).get("sizing_inputs") or {}, "SHORT").get("edge_proven"))
+        except Exception as e:
+            logger.info(f"Short edge check unavailable for {asset_id} ({e}); treating as unproven")
+            return False
+
+    def _apply_short_policy(self, signal: Dict[str, Any], asset_id: str) -> None:
+        """
+        Shorts are held to a stricter standard than longs until they earn it: no asset's short calls have a proven edge
+        over "always short", and pooled they hit less often than the market simply fell. `shorts_mode`:
+          probe   - size a SHORT whose edge is unproven at `short_probe_scale` (default 50%) of its normal size;
+          off     - turn every SHORT into an ABSTAIN;
+          normal  - no change.
+        Idempotent: it only ever rewrites the freshly built signal, never the stored MATLAB JSON.
+        """
+        if str(signal.get("direction", "")).upper() != "SHORT":
+            return
+        mode = str(self.settings.get("shorts_mode", "probe")).strip().lower()
+        if mode == "normal" or mode not in ("probe", "off"):
+            return
+        if mode == "probe" and self._short_edge_proven(asset_id):
+            return
+        if mode == "off":
+            signal["raw_matlab_direction"] = "SHORT"
+            signal["direction"] = "ABSTAIN"
+            signal["status"] = "NO_TRADE"
+            signal["status_badge"] = "ABSTAIN (Shorts Off)"
+            signal["governance_note"] = "Shorts are switched off (Settings > shorts policy): no asset has a proven short-side edge."
+            if "ACTIONABLE ADVICE:" in signal.get("card_text", ""):
+                signal["card_text"] = signal["card_text"].replace("ACTIONABLE ADVICE: SHORT", "ACTIONABLE ADVICE: ABSTAIN (Shorts Off)")
+            return
+        try:
+            scale = min(max(float(self.settings.get("short_probe_scale", 0.5)), 0.05), 1.0)
+        except (TypeError, ValueError):
+            scale = 0.5
+        ks = signal.get("kelly_sizing")
+        if not isinstance(ks, dict) or scale >= 1.0 or ks.get("short_probe_scale"):
+            return
+        for key in ("recommended_position_usd", "recommended_position_pct", "max_dollar_risk", "account_risk_pct",
+                    "quarter_size", "half_size", "full_size"):
+            if isinstance(ks.get(key), (int, float)):
+                ks[key] = round(ks[key] * scale, 4 if key.endswith("_size") else 2)
+        ks["short_probe_scale"] = scale
+        prior = str(ks.get("governance_adjustment") or "").strip()
+        ks["governance_adjustment"] = (
+            f"{prior} SHORT probe: size cut to {scale:.0%} because this asset's short calls have no proven edge "
+            f"over the market's own drift."
+        ).strip()
+        signal["short_probe"] = True
+        if "SHORT PROBE" not in signal.get("card_text", ""):
+            signal["card_text"] = signal.get("card_text", "").rstrip() + (
+                f"\n  SHORT PROBE: position size cut to {scale:.0%} of the amounts above (no proven short-side edge).\n"
+            )
 
     def run_matlab_pipeline(
         self,
@@ -1004,7 +1082,7 @@ class OmniKNNPipeline:
                 "volume": [round(float(x), 2) for x in tail_df["Volume"]],
             }
 
-        # Step 4: Log to SQLite Trade Journal (an already-running trade is NOT logged / re-posted as a new one)
+        # Step 4: Log to SQLite Trade Journal (a signal blocked by the position limits is NOT logged / re-posted as a new trade)
         already_open = self._flag_if_already_open(mat_sig)
         if not already_open:
             self.journal.log_signal(mat_sig)
@@ -1014,7 +1092,7 @@ class OmniKNNPipeline:
             if already_open:
                 logger.info(
                     f"Skipping Discord post for {clean_id} {mat_sig.get('direction')}: "
-                    f"position already open (trade {mat_sig.get('existing_trade_id')})."
+                    f"{mat_sig.get('position_block_code')} ({mat_sig.get('governance_note')})."
                 )
             else:
                 res = self.notifier.send_discord_signal(mat_sig)
@@ -1024,27 +1102,70 @@ class OmniKNNPipeline:
 
     def _flag_if_already_open(self, sig: Dict[str, Any]) -> bool:
         """
-        True when the journal already holds a still-open trade for the same asset and direction.
-        Marks the signal (already_open / existing_trade_id) so the UI can show it as a HOLD.
+        True when this signal must NOT become a new trade (it is then not logged and not posted): the asset already has
+        an open position (same direction = HOLD, opposite = conflict), or the asset's correlated cluster is already at
+        its limit in that direction. Marks the signal so the UI can show why (position_blocked / position_block_code).
         """
         direction = str(sig.get("direction", "")).upper()
         if direction not in ("LONG", "SHORT"):
             return False
         try:
-            existing = self.journal.find_open_position(sig.get("asset_id"), direction)
+            cap = int(self.settings.get("max_open_per_cluster", DEFAULT_MAX_PER_CLUSTER))
+            verdict = check_new_position(self.journal.open_positions(), sig.get("asset_id"), direction, cap)
         except Exception as e:
             logger.warning(f"Open-position check failed (treating as not open): {e}")
             return False
-        if not existing:
+        if verdict["allowed"]:
             return False
-        sig["already_open"] = True
+        self._mark_position_blocked(sig, verdict)
+        return True
+
+    @staticmethod
+    def _mark_position_blocked(sig: Dict[str, Any], verdict: Dict[str, Any]) -> None:
+        """Flag a signal the position limits refuse, and say so ON THE CARD (the web front does not render the flags)."""
+        existing = verdict.get("existing") or {}
+        sig["position_blocked"] = True
+        sig["position_block_code"] = verdict["code"]
+        if verdict["code"] == "already_open":
+            sig["already_open"] = True
         sig["existing_trade_id"] = existing.get("id")
         sig["existing_trade_date"] = existing.get("date")
-        sig["governance_note"] = (
-            f"{direction} already open since {existing.get('date')} "
-            f"(entry {existing.get('entry_price')}); not re-signalled."
-        )
-        return True
+        sig["governance_note"] = verdict["reason"]
+        sig["status_badge"] = "HOLD (position already open)" if verdict["code"] == "already_open" else "NOT OPENED (position limit)"
+        card = sig.get("card_text", "")
+        if "POSITION LIMIT:" not in card and card:
+            line = f"  POSITION LIMIT:      {verdict['reason']} Not opened, not posted."
+            lines = card.split("\n")
+            at = next((i for i, l in enumerate(lines) if "ACTIONABLE ADVICE:" in l), None)
+            if at is None:
+                lines.append(line)
+            else:
+                lines.insert(at + 1, line)
+            sig["card_text"] = "\n".join(lines)
+
+    def _annotate_position_limits(self, signal: Dict[str, Any]) -> None:
+        """
+        Same check as the run-time gate, applied whenever a stored signal is loaded (reload, assets matrix), so a signal
+        the limits would refuse never reads as a normal actionable card. Read-only: no reconcile, nothing is logged. The
+        trade that this very signal opened is not a conflict with itself.
+        """
+        direction = str(signal.get("direction", "")).upper()
+        if direction not in ("LONG", "SHORT"):
+            return
+        try:
+            cap = int(self.settings.get("max_open_per_cluster", DEFAULT_MAX_PER_CLUSTER))
+            verdict = check_new_position(self.journal.open_positions(reconcile=False), signal.get("asset_id"), direction, cap)
+        except Exception as e:
+            logger.info(f"Position-limit annotation skipped ({e})")
+            return
+        if verdict["allowed"]:
+            return
+        existing = verdict.get("existing") or {}
+        if verdict["code"] == "already_open" and str(existing.get("date") or "")[:10] == str(signal.get("date") or "")[:10]:
+            signal["existing_trade_id"] = existing.get("id")
+            signal["position_open_from_this_signal"] = True
+            return
+        self._mark_position_blocked(signal, verdict)
 
     def ensure_asset_optimized(self, asset_id: str, min_accuracy: float = 70.0) -> Dict[str, Any]:
         """

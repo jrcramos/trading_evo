@@ -100,7 +100,8 @@ Pre-configured for **BTC, MSTR, S&P 500 (^GSPC), Gold (GC=F), JPY/USD (JPY=X), E
    - 1-click **"Copy Trade Card"** and **"Dispatch to Discord"**.
 
 6. **Causal Walk-Forward Backtester**:
-   - Zero look-ahead bias out-of-sample backtesting verifying active win rates (~78-85% on held-out data) and capital preservation via selective abstention.
+   - Walk-forward validation: abstention thresholds are re-tuned only on data before each cutoff (with a 21-bar embargo), then scored on non-overlapping 21-day trades and compared with "always long" and a direction-blind caller.
+   - Honest result at the latest recalibration: **no asset has a statistically proven edge, and none beats its trivial baselines** (see the table below). The earlier "~78-85% on held-out data" figures were tuned on the block they were reported on; they are withdrawn (see [`ASSET_OPTIMIZATION_PLAYBOOK.md`](ASSET_OPTIMIZATION_PLAYBOOK.md)).
 
 7. **Automated Trade Lifecycle & 30-Minute Monitoring Daemon**:
    - **Continuous Zero-Cost Background Tracking**: A lightweight background daemon checks active trades every 30 minutes (configurable from 5 to 360 mins).
@@ -110,6 +111,16 @@ Pre-configured for **BTC, MSTR, S&P 500 (^GSPC), Gold (GC=F), JPY/USD (JPY=X), E
      - ⏳ **21-Day Holding Horizon**: Liquidated at the 21st bar's close upon time expiration.
    - **Discord Closure Alerts**: Automatically broadcasts rich embed closure cards to your Discord channel when positions conclude.
    - **On-Demand & Real-Time Sync**: Instant SQLite auto-reconciliation whenever the Journal or Performance Studio is viewed, plus real-time mark-to-market WebSocket ticks.
+
+## 🧭 Honest Reporting & Risk Limits
+
+* **Real trades only.** The Trade Journal and the Performance Studio count only real forward trades. The synthetic replay cards in `matlab_engine/data/*_trade_cards.json` (see `core/historical_trades.py`) pick each card's direction from the realised return, so their "win rate" only reproduces whatever accuracy was fed in; they are excluded from every statistic and, if requested with `include_simulated`, tagged `simulated`.
+* **Live Scoreboard** (Performance tab, `GET /api/live-scoreboard`): closed real trades next to what the same markets did on their own (always long, a direction-blind caller with the same long/short mix, a coin flip), with a 95% interval on the number of *independent* trades. No verdict is given below 30 independent closed trades. It also shows open exposure by correlated group and the progress of the forward test of the market-context filter.
+* **One bet, one position** (`core/risk_limits.py`): each asset holds one open trade at a time (an opposite signal is refused while it runs), and at most `max_open_per_cluster` (default 2) positions may be open in the same direction inside a correlated group (BTC/ETH/MSTR, the US equities, ...). Blocked signals are not logged or posted.
+* **Open risk counts** (`core/allocation.py`): the joint allocation deducts the stop-out risk, margin and correlation of positions that are already open, so re-running it cannot hand out a fresh heat budget.
+* **Shorts are probe-sized** until an asset's short calls beat their own base rate with 95% confidence (Settings: probe / off / normal, default probe at 50% of normal size).
+* **Horizon in bars** (`core/horizon.py`): the model is validated on 21 daily bars, so equities, indices, gold and FX run to the 21st *trading* day (not the 21st calendar day) and "Day n/21" counts bars.
+* **TP/SL gauge**: shows progress from the entry toward the target (negative = moving toward the stop) and the result in R (multiples of the stop distance); floating P&L uses the same notional (margin x leverage) as realized P&L.
 
 ---
 
@@ -162,14 +173,12 @@ OmniKNN Trading Hub integrates **Google Research's TimesFM 3.0** (Time-series Fo
    - Instant inference in **~250ms–470ms per asset** using cached local Hugging Face weights (`google/timesfm-3.0-pytorch`) and consuming ~1.3 GB VRAM.
    - Zero external HTTP dependencies or cloud latencies.
 
-2. **The 70/30 Hybridization Formula (Empirically Proven Alpha)**:
+2. **The 70/30 Hybridization Formula (not validated)**:
    - OmniKNN combines the backward-looking empirical analog matching of the 63-model ensemble (70% weight) with the forward-looking macro transformer attention of TimesFM 3.0 (30% weight):
      $$\text{Blended Return} = (0.70 \times R_{\text{omni}}) + (0.30 \times R_{\text{timesfm}})$$
-   - **Backtest Validation (2024–2026 Walk-Forward)**:
-     - **Pure OmniKNN Strategy**: -17.8% Return | 53.5% Max Drawdown (caught in counter-trend shorts during macro bull runs).
-     - **70/30 Hybrid Strategy**: **+92.3% Return | 37.6% Max Drawdown** (Long/Short) | **+119.1% Return, Sharpe 1.58** (Long/Cash).
+   - **Backtest status**: the "+92.3% / Sharpe 1.58" figures that used to be quoted here came from the in-sample-tuned KNN and are withdrawn. The first TimesFM backtest on the same walk-forward dates found its 21-day direction a coin flip with 128 bars of context (44-53%) and 44-64% with 512 bars (the live setting), never beating "always long" in any calendar year. Requiring TimesFM to agree with a KNN signal helped on some assets and hurt on others, on only 17-34 trades each: suggestive, not proven.
 
-3. **Active Contrarian Short Filtering (The Gamechanger)**:
+3. **Active Contrarian Short Filtering**:
    - During powerful macro expansions, backward-looking KNN analogs often spot historical dips and trigger dangerous counter-trend `SHORT` signals.
    - TimesFM evaluates higher-timeframe momentum and flags `CONTRARIAN_SHORT_CONFLICT`.
    - The pipeline automatically and safely overrides the signal from `SHORT` to `ABSTAIN`, preventing catastrophic short squeezes while preserving account collateral.
@@ -257,26 +266,32 @@ The platform features an automated, causal 4-pillar quantitative feature screene
 
 > 📖 **Full Engineering Specification**: For detailed mathematical derivations, root-cause analyses, and re-optimization procedures, see [**`ASSET_OPTIMIZATION_PLAYBOOK.md`**](file:///e:/GitHub/knn_trading_bots/ASSET_OPTIMIZATION_PLAYBOOK.md).
 
-### 📊 Verified Out-of-Sample Performance Benchmarks
+### 📊 Honest Walk-Forward Results (refreshed from `matlab_engine/data/*_honest_validation.json`)
 
-All metrics below are verified on **strict, causal, held-out out-of-sample test partitions** (final 20% of historical bars, zero look-ahead bias, evaluated natively in **MATLAB R2025b** via `backtest_knn.m`):
+Thresholds are re-tuned on data *before* each cutoff (21-bar embargo, expanding window) and scored only on the later block, one bar per 21-day horizon. **Compare with the last three columns, not with 50%**: over the same period "always long" and a direction-blind caller with the same long/short mix were right this often. The pipeline rewrites these files after every Scenario 2/3 run, so re-check them rather than trusting this snapshot (2026-09-30); the method and history live in [`ASSET_OPTIMIZATION_PLAYBOOK.md`](ASSET_OPTIMIZATION_PLAYBOOK.md).
 
-| Asset ID | Asset Name | Class | Directional Acc | Profit Factor | Sharpe | Sortino | 1x Net Return | Active Coverage |
-|---|---|---|---|---|---|---|---|---|
-| **BTC** | Bitcoin | Crypto | **74.78%** (79.8% core) | **4.78** | **2.35** | **2.72** | Benchmark Champion | 77.1% (448 trades) |
-| **ETH** | Ethereum | Crypto | **70.73%** | **3.76** | **1.96** | **2.48** | Institutional Win Rate | 58.9% (246 trades) |
-| **GOLD** | Gold Futures | Commodity | **69.18%** | **2.73** | **1.71** | **2.19** | Institutional Win Rate | 69.9% (292 trades) |
-| **SP500** | S&P 500 Index | Index | **68.20%** | **2.27** | **1.28** | **1.62** | Institutional Win Rate | 57.2% (239 trades) |
-| **NVDA** | NVIDIA Corp. | Mega-Cap Equity | **61.54%** | **2.64** | **1.60** | **2.05** | **+550,057.2%** | 62.2% (260 trades) |
-| **MSTR** | Strategy Inc. (Strategy₿) | Equity / Proxy | **59.88%** | **1.92** | **1.07** | **1.21** | **+19,249.5%** | 40.0% (167 trades) |
-| **JPY_USD**| JPY / USD | Forex | **59.01%** | **0.96** | -0.07 | -0.06 | Capital Preservation | 38.5% (161 trades) |
+| Asset | Walk-forward accuracy (95% CI) | Independent trades | Always long | Direction-blind caller | Verdict |
+|---|---|---|---|---|---|
+| **BRK_B** | 53.4% (38.9-67.5) | 43 | 60.7% | 52.9% | No edge |
+| **BTC** | 53.8% (39.2-66.7) | 47 | 54.0% | 50.2% | No edge |
+| **ETH** | 49.1% (35.5-64.5) | 42 | 47.4% | 49.5% | No edge |
+| **GOLD** | 46.2% (30.0-66.5) | 25 | 63.7% | 54.5% | No edge |
+| **GOOGL** | 56.2% (40.8-72.8) | 33 | 60.4% | 56.4% | No edge |
+| **JPY_USD** | 49.6% (30.0-66.5) | 25 | 61.1% | 54.7% | No edge |
+| **MSTR** | 40.1% (25.5-59.3) | 29 | 48.4% | 49.6% | No edge |
+| **NVDA** | 52.2% (36.7-68.5) | 34 | 66.1% | 54.7% | No edge |
+| **SP500** | 54.3% (38.4-69.0) | 37 | 68.1% | 56.9% | No edge |
+
+As of this snapshot **no asset beats its trivial baselines**: every walk-forward accuracy is at or below the best of "always long" and the direction-blind caller, and every 95% interval includes chance. MSTR was rebuilt on current data on 2026-09-30 and abstains everywhere (no volatility regime cleared the tuning bar).
+
+Short calls are weaker still: pooled over the nine assets they hit 39% against a 42% base rate of the market simply falling, and none has a proven edge. That is why shorts are probe-sized by default (see *Honest Reporting & Risk Limits* above).
 
 ### ⚙️ The 5 Pillars of Institutional Asset Optimization
 1. **Directional Spearman Information Coefficient (IC)**: Features are ranked strictly by rank correlation with the sign of 21-day forward returns (`corr(col, sign(Y_21), 'type', 'Spearman')`). 26 non-directional volatility, dispersion, and tail metrics (`NATR`, `Ulcer`, `Choppiness`, `Kurtosis`, `T2Min`, `Autocorr`, `FFT_Ratio`) are disqualified.
 2. **Dynamic Volume Gatekeeper**: Centralized orderbook volume is validated; Forex pairs and cash indices with synthetic tick volume automatically bypass volume features (`CMF`, `OBV`, `PVT`), eliminating false signals.
 3. **Asset-Tailored Regime Foundation Seeding**: Bitcoin preserves its proven 10-feature foundation (`[22, 24, 39, 52, 56, 67, 70, 74, 78, 87]`). All other assets and newly added tickers dynamically seed each regime from their own highest-ranking orthogonal directional candidates.
 4. **Multi-Confidence 3D Threshold Calibration**: Sweeps three confidence paradigms—**Type 1 (VoteMagnitude)**, **Type 2 (ConsensusAgreement)**, and **Type 3 (Combined)**—across each volatility regime to maximize precision while safeguarding trade coverage.
-5. **Asset-Selective Macro Pool & Performance Gatekeeper**: Synchronizes 10+ years of 10-Year Yields (`^TNX`, `^FVX`), Dollar Index (`DXY`), TIPS Inflation (`TIP`), and Oil (`CL=F`). Macro indicators are promoted into the ensemble for assets where they provide verified predictive edge (surging **NVDA** Profit Factor from 1.62 to **2.64** and Sharpe from 0.77 to **1.60**), while the gatekeeper strictly disallows them on assets where pure technical price action dominates (**GOLD**, **SP500**, **BTC**).
+5. **Asset-Selective Macro Pool & Performance Gatekeeper**: Synchronizes 10+ years of 10-Year Yields (`^TNX`, `^FVX`), Dollar Index (`DXY`), TIPS Inflation (`TIP`), and Oil (`CL=F`). Macro indicators are promoted into the ensemble for assets where they lift the score on the tuning block (the NVDA profit-factor and Sharpe figures once quoted here were in-sample and are withdrawn; the walk-forward test found no reliable gain from extra asset-specific data), while the gatekeeper strictly disallows them on assets where pure technical price action dominates (**GOLD**, **SP500**, **BTC**).
 
 ### 🆕 Automatic Calibration for New Assets
 When any new asset is registered via the Web UI (**"+ Add Asset"**) or `POST /api/assets/add`:
@@ -288,16 +303,18 @@ When any new asset is registered via the Web UI (**"+ Add Asset"**) or `POST /ap
 
 ## 🎯 Supported Asset Universes
 
-| Asset ID | Name | Category | Primary Symbol | Fallback | Default Leverage | Verified Win Rate | Profit Factor |
+| Asset ID | Name | Category | Primary Symbol | Fallback | Default Leverage | Walk-forward accuracy | Always long |
 |---|---|---|---|---|---|---|---|
-| **BTC** | Bitcoin | Crypto | `BTC-USD` | Binance `BTCUSDT` | 3.0x | **79.75%** | **6.52** |
-| **ETH** | Ethereum | Crypto | `ETH-USD` | Binance `ETHUSDT` | 3.0x | **70.73%** | **3.76** |
-| **GOLD** | Gold Futures | Commodity | `GC=F` | `GLD` | 2.0x | **69.18%** | **2.73** |
-| **SP500** | S&P 500 Index | Index | `^GSPC` | `SPY` | 1.0x | **68.20%** | **2.27** |
-| **NVDA** | NVIDIA Corp. | Equity | `NVDA` | — | 2.0x | **61.54%** | **2.64** |
-| **MSTR** | Strategy Inc. (Strategy₿) | Equity | `MSTR` | — | 2.0x | **59.88%** | **1.92** |
-| **JPY_USD** | Japanese Yen / USD | Forex | `JPY=X` | `USDJPY=X` | 5.0x | **59.01%** | **0.96** |
-| **+ CUSTOM** | Any New Ticker | Any | Click **"+ Add Asset"** | Auto-Calibrated | User Selected | Auto-Calibrated | Auto-Calibrated |
+| **BTC** | Bitcoin | Crypto | `BTC-USD` | Binance `BTCUSDT` | 3.0x | 53.8% | 54.0% |
+| **ETH** | Ethereum | Crypto | `ETH-USD` | Binance `ETHUSDT` | 3.0x | 49.1% | 47.4% |
+| **GOLD** | Gold Futures | Commodity | `GC=F` | `GLD` | 2.0x | 46.2% | 63.7% |
+| **SP500** | S&P 500 Index | Index | `^GSPC` | `SPY` | 1.0x | 54.3% | 68.1% |
+| **NVDA** | NVIDIA Corp. | Equity | `NVDA` | - | 2.0x | 52.2% | 66.1% |
+| **GOOGL** | Alphabet Inc. | Equity | `GOOGL` | - | 2.0x | 56.2% | 60.4% |
+| **BRK_B** | Berkshire Hathaway | Equity | `BRK-B` | - | 2.0x | 53.4% | 60.7% |
+| **MSTR** | Strategy Inc. (Strategy₿) | Equity | `MSTR` | - | 2.0x | 40.1% | 48.4% |
+| **JPY_USD** | Japanese Yen / USD | Forex | `JPY=X` | `USDJPY=X` | 5.0x | 49.6% | 61.1% |
+| **+ CUSTOM** | Any New Ticker | Any | Click **"+ Add Asset"** | Auto-Calibrated | User Selected | Auto-Calibrated | - |
 
 ---
 

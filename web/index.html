@@ -16,7 +16,7 @@
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=33">
+  <link rel="stylesheet" href="/static/css/style.css?v=34">
   <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
   <script>
     (function preApplyTheme() {
@@ -272,9 +272,9 @@
             <span class="stat-sub">Capital preserved during chop</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">AVG MODEL ACCURACY</span>
-            <span class="stat-value text-emerald" id="stat-avg-accuracy">--%</span>
-            <span class="stat-sub">Walk-forward out-of-sample</span>
+            <span class="stat-label">AVG WALK-FORWARD ACCURACY</span>
+            <span class="stat-value text-amber" id="stat-avg-accuracy">--%</span>
+            <span class="stat-sub" id="stat-avg-accuracy-sub">Out-of-sample; compare with always-long</span>
           </div>
           <div class="stat-card">
             <span class="stat-label">KNN MODEL POOL</span>
@@ -987,6 +987,7 @@
 
 
         <!-- Backtest Metrics Row -->
+        <div class="truth-banner" id="bt-honesty-note" style="display: none;"></div>
         <div class="stats-row" id="bt-metrics-row">
           <div class="stat-card">
             <span class="stat-label">ACTIVE WIN RATE</span>
@@ -1058,6 +1059,8 @@
           </div>
         </div>
 
+        <div class="truth-banner" id="journal-truth-banner">Loading trade journal...</div>
+
         <!-- Journal KPI Summary Cards -->
         <div class="journal-stats-grid" id="journal-stats-grid">
           <div class="stat-card">
@@ -1066,14 +1069,14 @@
             <span class="stat-sub" id="journal-stat-ratio">-- Long / -- Short</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label" id="journal-stat-label-winrate">Causal Win Rate</span>
+            <span class="stat-label" id="journal-stat-label-winrate">Win Rate (real trades)</span>
             <div class="stat-value text-emerald" id="journal-stat-winrate">--%</div>
             <span class="stat-sub" id="journal-stat-winloss">-- Wins / -- Losses</span>
           </div>
           <div class="stat-card">
             <span class="stat-label" id="journal-stat-label-pnl">Total Realized P&amp;L</span>
             <div class="stat-value text-emerald" id="journal-stat-pnl">$--</div>
-            <span class="stat-sub" id="journal-stat-pnl-sub">Based on $10k Notional</span>
+            <span class="stat-sub" id="journal-stat-pnl-sub">At each trade's recorded size</span>
           </div>
           <div class="stat-card">
             <span class="stat-label" id="journal-stat-label-avg-pnl">Avg Return / Trade</span>
@@ -1111,6 +1114,7 @@
 
         <div class="panel-box">
           <div class="table-responsive">
+            <div class="journal-count-note" id="journal-count-note"></div>
             <table class="data-table" id="journal-table">
               <thead>
                 <tr>
@@ -1118,7 +1122,7 @@
                   <th>Exit Date</th>
                   <th>Asset</th>
                   <th>Direction</th>
-                  <th>Confidence</th>
+                  <th title="Share of the ensemble models that voted the same way. It is NOT a probability that the trade wins.">Model Agreement</th>
                   <th>Entry Price</th>
                   <th id="journal-th-exit-price">Exit / Mark Price</th>
                   <th>PnL (%)</th>
@@ -1148,6 +1152,37 @@
           </div>
         </div>
 
+        <!-- Honest live scoreboard: real forward trades vs the same-window market -->
+        <div class="panel-box scoreboard-panel" id="perf-scoreboard" style="margin-bottom: 24px;">
+          <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <div>
+              <h3 style="margin: 0;">Live Scoreboard &mdash; real forward trades only</h3>
+              <p class="section-desc" style="margin: 4px 0 0 0;">What the live trades actually did next to what the same markets did on their own. Simulated replay cards are excluded from every number on this page.</p>
+            </div>
+            <span class="badge badge-neutral" id="sb-verdict-badge">Loading...</span>
+          </div>
+          <div class="scoreboard-grid">
+            <div class="sb-cell"><span class="sb-label">Closed real trades</span><strong id="sb-closed">--</strong><small id="sb-closed-sub">-- independent</small></div>
+            <div class="sb-cell"><span class="sb-label">Win rate (95% CI)</span><strong id="sb-winrate">--</strong><small id="sb-winrate-sub">&nbsp;</small></div>
+            <div class="sb-cell"><span class="sb-label">Always long, same windows</span><strong id="sb-always-long">--</strong><small>share of windows the market rose</small></div>
+            <div class="sb-cell"><span class="sb-label">Blind caller, same long/short mix</span><strong id="sb-blind">--</strong><small id="sb-bar-sub">the bar is the best of this, always-long and 50%</small></div>
+            <div class="sb-cell"><span class="sb-label">Mean return per trade</span><strong id="sb-mean">--</strong><small id="sb-mean-sub">&nbsp;</small></div>
+            <div class="sb-cell"><span class="sb-label">Open exposure</span><strong id="sb-open">--</strong><small id="sb-open-sub">&nbsp;</small></div>
+          </div>
+          <p class="sb-verdict-text" id="sb-verdict-text"></p>
+          <p class="sb-ledger" id="sb-ledger"></p>
+          <details class="sb-trades">
+            <summary>Closed trades vs the market over the same window</summary>
+            <div class="table-responsive">
+              <table class="data-table" id="sb-trades-table">
+                <thead><tr><th>Asset</th><th>Direction</th><th>Entry</th><th>Exit</th><th>Trade return</th><th>Market over window</th><th>Trade minus always-long</th></tr></thead>
+                <tbody id="sb-trades-tbody"><tr><td colspan="7" class="text-center">No closed real trades yet.</td></tr></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+
+        <div class="truth-banner" id="perf-kpi-note">Loading...</div>
         <!-- 8-Card Institutional KPI Summary Matrix -->
         <div class="perf-stats-grid" id="perf-stats-grid">
           <div class="stat-card">
@@ -1171,7 +1206,7 @@
             <span class="stat-sub">Gross Win / Gross Loss</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">Causal Win Rate</span>
+            <span class="stat-label">Win Rate (closed real trades)</span>
             <div class="stat-value text-emerald" id="perf-stat-winrate">--%</div>
             <span class="stat-sub" id="perf-stat-winloss">-- W / -- L</span>
           </div>
@@ -1213,7 +1248,7 @@
                   <th>Unrealized P&amp;L ($)</th>
                   <th style="min-width: 220px;">TP / SL Progress Gauge</th>
                   <th>Horizon</th>
-                  <th>Position Size</th>
+                  <th title="Notional = margin x leverage, the same basis realized P&amp;L uses">Position (notional)</th>
                   <th>Regime</th>
                 </tr>
               </thead>
@@ -1388,6 +1423,27 @@
                 <label for="cfg-risk-pct">Max Account Risk per Trade (%):</label>
                 <input type="number" id="cfg-risk-pct" class="text-input" min="0.5" max="10" step="0.5" value="2.0">
                 <small class="form-help">Maximum fractional equity risked on adverse tail stops.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-max-open-cluster">Max Open Trades per Correlated Group:</label>
+                <input type="number" id="cfg-max-open-cluster" class="text-input" min="1" max="10" step="1" value="2" style="max-width: 160px;">
+                <small class="form-help">BTC/ETH/MSTR, the US equities, etc. move together. A further signal in the same direction inside a full group is not opened. Each asset also holds one open trade at a time.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-shorts-mode">Short-Side Policy:</label>
+                <select id="cfg-shorts-mode" class="select-sm" style="max-width: 260px;">
+                  <option value="probe">Probe size until proven (default)</option>
+                  <option value="off">Shorts off (abstain)</option>
+                  <option value="normal">Normal size</option>
+                </select>
+                <small class="form-help">No asset's short calls have beaten the market's own drift in walk-forward testing. Probe size cuts an unproven short to the fraction below of its normal size.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-short-probe-scale">Probe Size (% of normal):</label>
+                <input type="number" id="cfg-short-probe-scale" class="text-input" min="5" max="100" step="5" value="50" style="max-width: 160px;">
               </div>
 
               <div class="form-group" style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-subtle);">
@@ -2480,6 +2536,6 @@ for analog in data.get('analogs', [])[:3]:
   <!-- Scripts -->
   <script src="/static/js/charts.js?v=49"></script>
   <script src="/static/js/drawings.js?v=49"></script>
-  <script src="/static/js/app.js?v=49"></script>
+  <script src="/static/js/app.js?v=51"></script>
 </body>
 </html>

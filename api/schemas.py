@@ -3,8 +3,8 @@ OmniKNN API - Pydantic Request & Response Schemas
 Provides validated models for asset management, configuration updates, and webhooks.
 """
 
-from typing import List, Optional
-from pydantic import BaseModel
+from typing import List, Literal, Optional
+from pydantic import BaseModel, Field
 
 
 class AssetCreateRequest(BaseModel):
@@ -33,6 +33,9 @@ class SettingsUpdateRequest(BaseModel):
     default_leverage: Optional[float] = None
     risk_per_trade_pct: Optional[float] = None
     min_risk_reward: Optional[float] = None
+    max_open_per_cluster: Optional[int] = Field(None, ge=1, le=10)
+    shorts_mode: Optional[Literal["probe", "off", "normal"]] = None
+    short_probe_scale: Optional[float] = Field(None, ge=0.05, le=1.0)
     discord_channels: Optional[List[DiscordChannel]] = None
     discord_webhook_url: Optional[str] = None
     discord_active_signals_webhook_url: Optional[str] = None

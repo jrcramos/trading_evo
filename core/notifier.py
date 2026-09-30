@@ -454,11 +454,11 @@ class SignalNotifier:
             title = f"🛑 STOP-LOSS TRIGGERED — {direction} {asset_id}"
             desc = f"**{asset_name}** ({asset_id}) touched its adverse tail **Stop-Loss** and was safely closed."
         else:
-            title = f"⏳ 21-DAY HORIZON REACHED — {direction} {asset_id}"
-            desc = f"**{asset_name}** ({asset_id}) reached the maximum 21-day holding period and was closed at the market price."
+            title = f"⏳ 21-BAR HORIZON REACHED — {direction} {asset_id}"
+            desc = f"**{asset_name}** ({asset_id}) reached the maximum holding period (21 daily bars) and was closed at the market price."
 
         pnl_prefix = "+" if pnl_pct >= 0 else ""
-        dollar_prefix = "+" if dollar_pnl >= 0 else ""
+        dollar_sign = "+" if dollar_pnl >= 0 else "-"
 
         fields = [
             {"name": "Direction", "value": f"**{direction}**", "inline": True},
@@ -467,7 +467,7 @@ class SignalNotifier:
             {"name": "Entry Price", "value": f"${entry_price:,.2f}" if entry_price >= 1 else f"${entry_price:,.4f}", "inline": True},
             {"name": "Exit Price", "value": f"${exit_price:,.2f}" if exit_price >= 1 else f"${exit_price:,.4f}", "inline": True},
             {"name": "Realized Return", "value": f"**{pnl_prefix}{pnl_pct:.2f}%**", "inline": True},
-            {"name": "Net Dollar P&L", "value": f"**{dollar_prefix}${dollar_pnl:,.2f}**\n*(on $10k notional)*", "inline": True},
+            {"name": "Net Dollar P&L", "value": f"**{dollar_sign}${abs(dollar_pnl):,.2f}**\n*(at the recorded position size)*", "inline": True},
         ]
 
         embed = {
@@ -476,7 +476,7 @@ class SignalNotifier:
             "color": color,
             "fields": fields,
             "footer": {
-                "text": "OmniKNN™ Automated Trade Lifecycle Monitor • 30-min Recurring Daemon",
+                "text": "OmniKNN™ Automated Trade Lifecycle Monitor",
                 "icon_url": self.avatar_url,
             },
             "timestamp": datetime.now(timezone.utc).isoformat(),

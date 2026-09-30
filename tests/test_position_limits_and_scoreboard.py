@@ -1,0 +1,385 @@
+"""
+Real-trades-only journal, the honest live scoreboard, position-stacking limits, open-risk-aware allocation, the
+short-side probe policy and the TP/SL gauge maths.
+
+Every TradeJournal here gets its own temporary db AND txt path (see tests/conftest.py).
+"""
+
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from core import allocation, journal as journal_mod, risk_limits
+from core.journal import TradeJournal
+from core.live_scoreboard import MIN_INDEPENDENT, build_scoreboard, independent_windows
+from core.pipeline import OmniKNNPipeline
+from core.portfolio_analytics import evaluate_active_positions, get_full_performance_dashboard_data
+
+
+@pytest.fixture()
+def journal(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal_mod, "DATA_DIR", tmp_path)  # no price CSVs: trades keep their recorded state
+    return TradeJournal(db_path=tmp_path / "j.db", txt_path=tmp_path / "j.txt")
+
+
+def _trade(asset="ETH", direction="LONG", date="2026-09-20", entry=100.0, tp=110.0, sl=95.0, **extra):
+    return {"asset_id": asset, "date": date, "direction": direction, "entry_price": entry, "take_profit": tp,
+            "stop_loss": sl, "status": "ACTIVE_TRADE", "exit_date": "2099-12-31", **extra}
+
+
+# ---- journal: real trades only, nothing hidden, nothing mislabelled --------------------------------------------------
+
+def test_an_open_trade_is_not_hidden_by_a_later_abstain_on_the_same_day(journal):
+    journal.log_signal(_trade("GOLD", "SHORT", "2026-09-29", entry=4173.8, tp=3842.0, sl=4328.0))
+    journal.log_signal({"asset_id": "GOLD", "date": "2026-09-29", "direction": "ABSTAIN", "status": "NO_TRADE"})
+    journal.log_signal({"asset_id": "GOLD", "date": "2026-09-29", "direction": "ABSTAIN", "status": "NO_TRADE"})
+    out = journal.get_enriched_records(limit=None, live_prices={}, filter_type="active")
+    assert [r["asset_id"] for r in out["records"]] == ["GOLD"]
+    assert out["summary"]["active_count"] == 1
+    # the two identical abstain readings still collapse into one
+    assert journal.get_enriched_records(limit=None, live_prices={}, filter_type="abstain")["count"] == 1
+
+
+def test_floating_gains_are_not_counted_as_realized_wins(journal, tmp_path):
+    rows = ["Date,Open,High,Low,Close,Volume", "2026-09-20,100,101,99,100,1", "2026-09-21,100,101,99,100,1"]
+    (tmp_path / "ETH_1d.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    journal.log_signal(_trade("ETH", "LONG", entry=100.0))
+    journal.log_signal(_trade("BTC", "LONG", entry=100.0, outcome="WIN", pnl_pct=5.0, dollar_pnl=50.0,
+                              status="CLOSED_WIN (+5.00%)", exit_date="2026-09-25", exit_price=105.0))
+    out = journal.get_enriched_records(limit=None, live_prices={"ETH": 105.0}, filter_type="all")
+    s = out["summary"]
+    assert (s["total_trades"], s["wins"], s["losses"]) == (1, 1, 0)   # only the closed BTC trade
+    assert s["active_count"] == 1 and s["floating_dollar_pnl"] != 0
+    assert s["basis"] == "realized"
+    act = journal.get_enriched_records(limit=None, live_prices={"ETH": 105.0}, filter_type="active")["summary"]
+    assert act["basis"] == "active_mtm" and act["total_trades"] == 1
+
+
+def test_synthetic_replay_cards_are_excluded_unless_requested(journal, tmp_path):
+    cards = [{"id": "ETH_2020-01-01_TEST", "asset_id": "ETH", "date": "2020-01-01", "direction": "LONG",
+              "outcome": "WIN", "pnl_pct": 5.0, "dollar_pnl": 500.0, "status": "WIN (+5.00%)", "era": "TEST ERA (OOS)"}]
+    (tmp_path / "ETH_trade_cards.json").write_text(json.dumps(cards), encoding="utf-8")
+    journal.log_signal(_trade("ETH", "LONG"))
+
+    default = journal.get_enriched_records(limit=None, live_prices={}, asset_id="ETH")
+    assert default["summary"]["simulated_excluded"] == 1
+    assert all(not r.get("simulated") for r in default["records"])
+    assert default["summary"]["realized_count"] == 0
+
+    with_sim = journal.get_enriched_records(limit=None, live_prices={}, asset_id="ETH", include_simulated=True)
+    sim = [r for r in with_sim["records"] if r.get("simulated")]
+    assert len(sim) == 1 and sim[0]["era"].startswith("SIMULATED REPLAY")
+
+    # even if a caller passes them in, the performance dashboard never counts them
+    dash = get_full_performance_dashboard_data(with_sim["records"], {}, initial_capital=1000.0)
+    assert dash["kpis"]["total_closed_trades"] == 0
+    assert dash["scoreboard"]["closed"]["n"] == 0
+
+
+def test_cards_are_never_generated_on_demand(journal, tmp_path):
+    journal.get_enriched_records(limit=None, live_prices={}, asset_id="BTC")
+    assert not (tmp_path / "BTC_trade_cards.json").exists()
+
+
+def test_abstain_reasons_are_readable(journal):
+    for i, txt in enumerate(["  ACTIONABLE ADVICE:   ABSTAIN / SKIP\n  Advice Reason:       Low model consensus / confidence below trading threshold.\n",
+                             "  ACTIONABLE ADVICE:   ABSTAIN\n  Advice Reason:       RISK GATE: Risk:Reward 1:0.74 is below the minimum 1:1.20.\n"]):
+        journal.log_signal({"asset_id": f"A{i}", "date": "2026-09-29", "direction": "ABSTAIN", "status": "NO_TRADE", "card_text": txt})
+    reasons = {x["reason"] for x in journal.get_enriched_records(limit=None, live_prices={}, filter_type="abstain")["summary"]["abstain_reasons"]}
+    assert reasons == {"Model confidence below the abstention threshold", "Risk gate: reward/risk below the minimum"}
+
+
+# ---- position limits ------------------------------------------------------------------------------------------------
+
+def test_one_open_position_per_asset_and_cluster_cap():
+    opens = [{"asset_id": "ETH", "direction": "SHORT", "date": "2026-09-20", "entry_price": 1},
+             {"asset_id": "BTC", "direction": "SHORT", "date": "2026-09-22", "entry_price": 1}]
+    same = risk_limits.check_new_position(opens, "ETH", "SHORT")
+    assert (same["allowed"], same["code"]) == (False, "already_open")
+    opp = risk_limits.check_new_position(opens, "ETH", "LONG")
+    assert (opp["allowed"], opp["code"]) == (False, "opposite_open")
+    capped = risk_limits.check_new_position(opens, "MSTR", "SHORT")          # crypto cluster already holds 2 shorts
+    assert (capped["allowed"], capped["code"]) == (False, "cluster_cap") and capped["cluster_open"] == 2
+    assert risk_limits.check_new_position(opens, "MSTR", "LONG")["allowed"]  # other direction: a different bet
+    assert risk_limits.check_new_position(opens, "GOLD", "SHORT")["allowed"]  # another cluster
+    assert risk_limits.check_new_position(opens, "MSTR", "SHORT", max_per_cluster=3)["allowed"]
+
+
+def test_pipeline_gate_marks_and_refuses_blocked_signals():
+    fake_journal = SimpleNamespace(open_positions=lambda **kw: [{"asset_id": "GOOGL", "direction": "LONG", "date": "2026-09-25",
+                                                                 "entry_price": 345.5, "id": "g1"}])
+    pl = SimpleNamespace(journal=fake_journal, settings={"max_open_per_cluster": 2},
+                         _mark_position_blocked=OmniKNNPipeline._mark_position_blocked)
+    sig = {"asset_id": "GOOGL", "direction": "LONG"}
+    assert OmniKNNPipeline._flag_if_already_open(pl, sig) is True
+    assert sig["position_blocked"] and sig["already_open"] and sig["position_block_code"] == "already_open"
+    assert sig["existing_trade_id"] == "g1"
+    fresh = {"asset_id": "GOLD", "direction": "SHORT"}
+    assert OmniKNNPipeline._flag_if_already_open(pl, fresh) is False and "position_blocked" not in fresh
+
+
+def test_a_refused_signal_says_so_on_the_card_and_its_own_trade_is_not_a_conflict():
+    opens = [{"asset_id": "GOOGL", "direction": "LONG", "date": "2026-09-25", "entry_price": 345.5, "id": "g1"}]
+    pl = SimpleNamespace(journal=SimpleNamespace(open_positions=lambda **kw: opens), settings={},
+                         _mark_position_blocked=OmniKNNPipeline._mark_position_blocked)
+    card = "TOP\n  ACTIONABLE ADVICE:   LONG\nREST"
+
+    later = {"asset_id": "GOOGL", "direction": "LONG", "date": "2026-09-29", "card_text": card}
+    OmniKNNPipeline._annotate_position_limits(pl, later)
+    lines = later["card_text"].split("\n")
+    assert later["position_blocked"] and later["status_badge"].startswith("HOLD")
+    assert "POSITION LIMIT:" in lines[2] and lines[3] == "REST"                    # right under the advice line
+    OmniKNNPipeline._annotate_position_limits(pl, later)                            # idempotent
+    assert later["card_text"].count("POSITION LIMIT:") == 1
+
+    own = {"asset_id": "GOOGL", "direction": "LONG", "date": "2026-09-25", "card_text": card}   # the signal that opened g1
+    OmniKNNPipeline._annotate_position_limits(pl, own)
+    assert own.get("position_open_from_this_signal") and not own.get("position_blocked")
+    assert "POSITION LIMIT" not in own["card_text"]
+
+    abstain = {"asset_id": "GOOGL", "direction": "ABSTAIN", "card_text": card}
+    OmniKNNPipeline._annotate_position_limits(pl, abstain)
+    assert "position_blocked" not in abstain
+
+
+def test_find_open_position_without_direction_finds_either_side(journal):
+    journal.log_signal(_trade("ETH", "SHORT"))
+    assert journal.find_open_position("ETH", reconcile=False)["direction"] == "SHORT"
+    assert journal.find_open_position("ETH", "LONG", reconcile=False) is None
+    assert len(journal.open_positions(reconcile=False)) == 1
+
+
+# ---- allocation counts risk that is already open ---------------------------------------------------------------------
+
+def _corr(ids, data_dir=None):
+    n = len(ids)
+    return np.full((n, n), 0.6) + np.eye(n) * 0.4
+
+
+def _alloc_signal(aid="X"):
+    return {"asset_id": aid, "direction": "LONG", "entry_price": 100.0, "take_profit": 112.0, "stop_loss": 96.0}
+
+
+def _validation():
+    side = {"p_win": 0.62, "edge_proven": True, "independent_trades": 60}
+    return {"sizing_inputs": {"p_win": 0.62, "edge_proven": True, "long": side, "short": side, "source": "test"}}
+
+
+def _open_trade(aid="Y", notional=4000.0):
+    return {"asset_id": aid, "direction": "LONG", "entry_price": 100.0, "take_profit": 112.0, "stop_loss": 96.0,
+            "kelly_sizing": {"recommended_position_usd": notional / 4, "effective_leverage": 4}}
+
+
+def test_open_positions_use_up_the_heat_budget():
+    kw = dict(capital=1000.0, leverage=4, max_risk_pct=2.0, heat_budget_pct=6.0, kelly_fraction=1.0, corr_fn=_corr)
+    fresh = allocation.build_allocation({"X": _alloc_signal()}, {"X": _validation()}, **kw)
+    with_open = allocation.build_allocation({"X": _alloc_signal()}, {"X": _validation()}, open_positions=[_open_trade()], **kw)
+    heat_fresh = fresh["summary"]["portfolio_heat_usd"]
+    assert heat_fresh > 0
+    assert with_open["summary"]["open_positions"] == 1 and with_open["summary"]["open_heat_usd"] == pytest.approx(160.0)
+    assert with_open["summary"]["portfolio_heat_usd"] < heat_fresh   # part of the 6% budget is already spent
+    # a book that already exhausts the budget leaves nothing for a new correlated position
+    full = allocation.build_allocation({"X": _alloc_signal()}, {"X": _validation()},
+                                       open_positions=[_open_trade("Y", 20_000.0)], **kw)
+    assert full["allocations"] == [] and full["summary"]["open_heat_usd"] > 60.0
+
+
+# ---- short-side probe policy ---------------------------------------------------------------------------------------
+
+def _short_signal():
+    return {"direction": "SHORT", "card_text": "  ACTIONABLE ADVICE:   SHORT\n",
+            "kelly_sizing": {"recommended_position_usd": 200.0, "recommended_position_pct": 20.0, "max_dollar_risk": 20.0,
+                             "account_risk_pct": 2.0, "quarter_size": 1.0, "half_size": 2.0, "full_size": 4.0,
+                             "effective_leverage": 3}}
+
+
+def _pl(mode="probe", proven=False, scale=0.5):
+    return SimpleNamespace(settings={"shorts_mode": mode, "short_probe_scale": scale}, _short_edge_proven=lambda a: proven)
+
+
+def test_unproven_shorts_are_probe_sized_once():
+    sig = _short_signal()
+    OmniKNNPipeline._apply_short_policy(_pl(), sig, "ETH")
+    assert sig["kelly_sizing"]["recommended_position_usd"] == 100.0 and sig["kelly_sizing"]["max_dollar_risk"] == 10.0
+    assert sig["short_probe"] is True and "SHORT PROBE" in sig["card_text"]
+    OmniKNNPipeline._apply_short_policy(_pl(), sig, "ETH")               # idempotent: never halves twice
+    assert sig["kelly_sizing"]["recommended_position_usd"] == 100.0
+
+
+def test_short_policy_modes():
+    proven = _short_signal()
+    OmniKNNPipeline._apply_short_policy(_pl(proven=True), proven, "ETH")
+    assert proven["kelly_sizing"]["recommended_position_usd"] == 200.0    # earned its full size
+
+    normal = _short_signal()
+    OmniKNNPipeline._apply_short_policy(_pl("normal"), normal, "ETH")
+    assert normal["kelly_sizing"]["recommended_position_usd"] == 200.0
+
+    off = _short_signal()
+    OmniKNNPipeline._apply_short_policy(_pl("off"), off, "ETH")
+    assert off["direction"] == "ABSTAIN" and off["status"] == "NO_TRADE" and off["raw_matlab_direction"] == "SHORT"
+
+    long_sig = {"direction": "LONG", "kelly_sizing": {"recommended_position_usd": 200.0}}
+    OmniKNNPipeline._apply_short_policy(_pl("off"), long_sig, "ETH")
+    assert long_sig["direction"] == "LONG" and long_sig["kelly_sizing"]["recommended_position_usd"] == 200.0
+
+
+# ---- gauge maths and position size ---------------------------------------------------------------------------------
+
+def test_gauge_reports_progress_from_entry_not_position_on_the_band():
+    rec = {"id": "e1", "asset_id": "ETH", "direction": "SHORT", "outcome": "ACTIVE", "entry_price": 2574.12,
+           "take_profit": 2254.47, "stop_loss": 3034.43, "date": "2026-09-20", "status": "ACTIVE_TRADE",
+           "kelly_sizing": {"recommended_position_usd": 100.0, "effective_leverage": 4}}
+    p = evaluate_active_positions([rec], {"ETH": 2707.12})[0]
+    assert p["unrealized_pct"] == pytest.approx(-5.17, abs=0.01)
+    assert p["gauge_pct"] == pytest.approx(42.0, abs=0.1)              # position on the SL->TP band (the old label)
+    assert p["progress_to_tp_pct"] == pytest.approx(-41.6, abs=0.2)    # a losing trade is moving AWAY from the target
+    assert p["r_multiple"] == pytest.approx(-0.29, abs=0.01)           # 5.17% loss / 17.9% stop distance
+    assert p["entry_gauge_pct"] > p["gauge_pct"]                        # short: price above entry sits closer to the stop
+    assert p["position_size_usd"] == 400.0 and p["margin_usd"] == 100.0
+    assert p["unrealized_dollar"] == pytest.approx(-20.68, abs=0.01)    # notional, the basis realized P&L uses
+
+
+# ---- live scoreboard -----------------------------------------------------------------------------------------------
+
+def _closed(asset, direction, entry_date, exit_date, outcome, pnl, entry=100.0, exit_price=105.0):
+    return {"id": f"{asset}{entry_date}", "asset_id": asset, "direction": direction, "date": entry_date,
+            "exit_date": exit_date, "outcome": outcome, "pnl_pct": pnl, "dollar_pnl": pnl * 10,
+            "entry_price": entry, "exit_price": exit_price}
+
+
+def test_scoreboard_withholds_a_verdict_and_ignores_simulated_cards():
+    recs = [_closed("ZZZ", "LONG", "2026-01-01", "2026-01-22", "WIN", 5.0),
+            _closed("ZZZ", "LONG", "2026-01-05", "2026-01-26", "WIN", 4.0),          # overlaps the first: same window
+            {**_closed("YYY", "LONG", "2026-01-01", "2026-01-22", "WIN", 5.0), "simulated": True}]
+    sb = build_scoreboard(recs, simulated_excluded=5)
+    assert sb["closed"]["n"] == 2 and sb["closed"]["independent"] == 1
+    assert sb["verdict"]["level"] == "too_early" and sb["verdict"]["needed_independent"] == MIN_INDEPENDENT
+    assert sb["simulated_excluded"] == 5
+
+
+def test_independent_windows_merge_overlaps_per_asset():
+    t = lambda a, s, e: {"asset_id": a, "date": s, "exit_date": e}
+    assert independent_windows([t("A", "2026-01-01", "2026-01-22"), t("A", "2026-01-10", "2026-01-31"),
+                                t("A", "2026-03-01", "2026-03-22"), t("B", "2026-01-01", "2026-01-22")]) == 3
+
+
+def test_scoreboard_baselines_use_the_same_windows():
+    # ZZZ has no price file, so the market move falls back to exit/entry: +5% in every window.
+    recs = [_closed("ZZZ", "LONG", f"2026-0{m}-01", f"2026-0{m}-22", "WIN", 5.0) for m in range(1, 6)]
+    recs += [_closed("ZZZ", "SHORT", "2026-07-01", "2026-07-22", "LOSS", -5.0)]
+    sb = build_scoreboard(recs)
+    assert sb["closed"]["n"] == 6 and sb["closed"]["wins"] == 5
+    assert sb["baselines"]["always_long_win_pct"] == 100.0        # the market rose in every window
+    assert sb["baselines"]["blind_same_mix_win_pct"] == pytest.approx(83.3, abs=0.1)
+    assert sb["by_direction"]["short"]["market_moved_that_way_pct"] == 0.0
+    assert sb["baselines"]["bar_pct"] == 100.0                    # a 5/6 win rate does not beat "always long" here
+
+
+# ---- horizon in bars ------------------------------------------------------------------------------------------------
+
+def _write_bars(path, dates, close=100.0, overrides=None):
+    rows = ["Date,Open,High,Low,Close,Volume"]
+    for d in dates:
+        low, high = (overrides or {}).get(d, (close - 1, close + 1))
+        rows.append(f"{d},{close},{high},{low},{close},1")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+
+def test_horizon_is_21_bars_not_21_calendar_days():
+    from core import horizon
+
+    assert horizon.horizon_exit_date("BTC", "2026-09-22") == "2026-10-13"       # crypto trades every day
+    assert horizon.horizon_exit_date("GOOGL", "2026-09-25") == "2026-10-26"     # Friday + 21 trading days
+    assert horizon.horizon_exit_date("GOOGL", "2026-09-27") == "2026-10-26"     # a Sunday signal is Friday's bar
+    assert horizon.forecast_dates("GOLD", "2026-09-25", 3) == ["2026-09-28", "2026-09-29", "2026-09-30"]
+    assert horizon.forecast_dates("BTC", "2026-09-25", 2) == ["2026-09-26", "2026-09-27"]
+    assert horizon.bars_elapsed("GOOGL", "2026-09-25", "2026-09-30") == 3
+    assert horizon.bars_elapsed("BTC", "2026-09-25", "2026-09-30") == 5
+    assert horizon.bars_elapsed("GOOGL", "2026-01-01", "2026-09-30") == 21      # capped at the horizon
+
+
+def test_equity_trade_is_held_to_the_21st_bar(journal, tmp_path):
+    import numpy as np
+
+    def bdays(a, b):
+        return [str(d) for d in np.arange(np.datetime64(a), np.datetime64(b) + 1) if np.is_busday(d)]
+
+    rec = _trade("GOOGL", "LONG", "2026-09-25", entry=100.0, tp=130.0, sl=80.0, exit_date="2026-10-16")  # calendar +21
+    journal.log_signal(rec)
+    _write_bars(tmp_path / "GOOGL_1d.csv", bdays("2026-09-25", "2026-10-20"))
+    out = journal.get_enriched_records(limit=None, live_prices={"GOOGL": 100.0}, filter_type="all")
+    assert [r["outcome"] for r in out["records"]] == ["ACTIVE"]                # the old rule closed it at 10-16
+    assert out["records"][0]["exit_date"] == "2026-10-26"
+
+    _write_bars(tmp_path / "GOOGL_1d.csv", bdays("2026-09-25", "2026-10-28"))
+    closed = journal.get_enriched_records(limit=None, live_prices={"GOOGL": 100.0}, filter_type="closed")["records"]
+    assert len(closed) == 1 and closed[0]["exit_date"] == "2026-10-26"
+
+
+def test_signal_dated_on_a_weekend_checks_the_first_trading_day(journal, tmp_path):
+    journal.log_signal(_trade("GOOGL", "LONG", "2026-09-27", entry=100.0, tp=130.0, sl=95.0))
+    _write_bars(tmp_path / "GOOGL_1d.csv", ["2026-09-25", "2026-09-28", "2026-09-29"],
+                overrides={"2026-09-28": (90.0, 101.0)})                       # Monday's low breaches the stop
+    out = journal.get_enriched_records(limit=None, live_prices={"GOOGL": 100.0}, filter_type="closed")["records"]
+    assert len(out) == 1 and out[0]["outcome"] == "LOSS" and out[0]["exit_date"] == "2026-09-28"
+
+
+# ---- holidays and crypto price gaps ----------------------------------------------------------------------------------
+
+def test_horizon_skips_exchange_holidays():
+    from core import horizon
+
+    # 2026-09-07 (Labor Day) and 2026-11-26 (Thanksgiving) are not bars; 21 trading days after Fri 2026-11-20 is
+    # 12-21 without the two holidays in between (Thanksgiving) -> one day later than a plain weekday count.
+    assert horizon.horizon_exit_date("GOOGL", "2026-08-31") == "2026-09-30"      # Labor Day inside the window (09-29 without it)
+    assert horizon.horizon_exit_date("GOOGL", "2026-11-20") == "2026-12-22"      # Thanksgiving + Christmas eve window
+    assert horizon.horizon_exit_date("BTC", "2026-08-31") == "2026-09-21"        # crypto trades through holidays
+    dates = horizon.forecast_dates("SP500", "2026-09-04", 2)
+    assert dates == ["2026-09-08", "2026-09-09"]                                 # 09-07 is skipped
+    assert horizon.bars_elapsed("SP500", "2026-09-04", "2026-09-09") == 2        # Fri 09-04 and Tue 09-08; Mon 09-07 is a holiday
+
+
+def test_a_missing_crypto_bar_is_filled_from_the_exchange_file(journal, tmp_path):
+    # Yahoo-style file is missing 2026-09-29 (as BTC_1d.csv and ETH_1d.csv really were); the exchange file has it,
+    # and its stop-level low is the bar that should close this short.
+    yahoo = ["Date,Open,High,Low,Close,Volume"] + [f"2026-09-{d:02d} 00:00:00+00:00,100,101,99,100,1" for d in (26, 27, 28, 30)]
+    (tmp_path / "BTC_1d.csv").write_text("\n".join(yahoo) + "\n", encoding="utf-8")
+    exch = ["OpenTime,Open,High,Low,Close,Volume"] + [
+        f"{d:02d}-Sep-2026,100,{high},99,100,1" for d, high in ((26, 101), (27, 101), (28, 101), (29, 120), (30, 101))]
+    (tmp_path / "BTCUSDT_1d.csv").write_text("\n".join(exch) + "\n", encoding="utf-8")
+    journal.log_signal(_trade("BTC", "SHORT", "2026-09-26", entry=100.0, tp=80.0, sl=110.0, exit_date="2026-10-17"))
+    out = journal.get_enriched_records(limit=None, live_prices={"BTC": 100.0}, filter_type="closed")["records"]
+    assert len(out) == 1 and out[0]["outcome"] == "LOSS" and out[0]["exit_date"] == "2026-09-29"   # the missing bar's high hit the stop
+
+    df = TradeJournal._load_prices("BTC")
+    assert list(df["_DateStr"]) == ["2026-09-26", "2026-09-27", "2026-09-28", "2026-09-29", "2026-09-30"]
+
+
+def test_exchange_file_alone_is_readable_when_the_primary_is_missing(journal, tmp_path):
+    exch = ["OpenTime,Open,High,Low,Close,Volume", "29-Sep-2026,100,101,99,100,1", "30-Sep-2026,100,101,99,100,1"]
+    (tmp_path / "BTCUSDT_1d.csv").write_text("\n".join(exch) + "\n", encoding="utf-8")
+    assert list(TradeJournal._load_prices("BTC")["_DateStr"]) == ["2026-09-29", "2026-09-30"]
+
+
+def test_legacy_rows_without_a_recorded_size_are_put_on_the_standard_dollar_basis(journal):
+    # Logged before sizing was recorded: dollars were on a flat $10k notional (-$1,957.66 for a -19.58% stop-out).
+    journal.log_signal({"asset_id": "MSTR", "date": "2026-09-17", "direction": "SHORT", "entry_price": 132.25,
+                        "take_profit": 99.33, "stop_loss": 158.14, "outcome": "LOSS", "pnl_pct": -19.58,
+                        "dollar_pnl": -1957.66, "status": "CLOSED_LOSS (-19.58%)", "exit_date": "2026-09-21",
+                        "exit_price": 158.14})
+    journal.log_signal(_trade("ETH", "LONG", "2026-09-10", outcome="WIN", pnl_pct=5.0, dollar_pnl=30.0,
+                              status="CLOSED_WIN (+5.00%)", exit_date="2026-09-15", exit_price=105.0,
+                              kelly_sizing={"recommended_position_usd": 100.0, "effective_leverage": 3}))
+    recs = {r["asset_id"]: r for r in journal.get_enriched_records(limit=None, live_prices={}, filter_type="closed")["records"]}
+    assert recs["MSTR"]["dollar_pnl"] == pytest.approx(-20.0, abs=0.05)       # a stop-out costs 2% of $1,000
+    assert recs["MSTR"]["dollar_basis"].startswith("standard size")
+    assert recs["ETH"]["dollar_pnl"] == 30.0 and recs["ETH"]["dollar_basis"] == "recorded position size"
+    with journal._get_connection() as c:                                       # display only: the stored row is untouched
+        assert c.execute("select dollar_pnl from signals where asset_id='MSTR'").fetchone()[0] == -1957.66

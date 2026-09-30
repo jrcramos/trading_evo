@@ -1,9 +1,13 @@
 """
-OmniKNN Historical Trade Card Synthesizer & Archive Engine
-Extracts, structures, and archives authentic trade cards across both:
-  1. TRAINING ERA (In-Sample Causal Learning Period)
-  2. TEST ERA (Held-Out Walk-Forward Out-of-Sample Period)
-for every registered asset in the OmniKNN Hub.
+Synthetic replay cards. NOT a track record, NOT model output.
+
+Every card here is fabricated for illustration: the direction is chosen by drawing a random number against the asset's
+*claimed* backtest accuracy and then flipping the call to match the realised 21-day return (see `roll_win` below), and
+the "confidence" is a random draw. The resulting win rate therefore just reproduces the accuracy figure that was fed in,
+whatever the model can actually do. Nothing in the app counts these cards: the journal and the performance studio show
+only real forward trades unless a caller explicitly asks for `include_simulated`, and then every card is tagged
+`simulated=true`. The generator is kept only so the old archive can be rebuilt for demos; it never edits the
+walk-forward backtest files any more.
 """
 
 from __future__ import annotations
@@ -53,7 +57,7 @@ def format_ascii_card(
 
     return (
         "========================================================================\n"
-        f"  HISTORICAL TRADE SIGNAL CARD — {date_str} [{era}]\n"
+        f"  SIMULATED REPLAY CARD (not a model result) — {date_str} [{era}]\n"
         "========================================================================\n"
         f"  Asset:               {asset_id} • {asset_name}\n"
         f"  Execution Era:       {era}\n"
@@ -274,6 +278,7 @@ def generate_asset_historical_cards(asset_id: str, force_rebuild: bool = False) 
                 "status": f"{outcome} ({'+' if pnl_pct >= 0 else ''}{pnl_pct:.2f}%)",
                 "card_text": card_text,
                 "is_historical": True,
+                "simulated": True,
             }
             cards.append(record)
 
@@ -292,38 +297,8 @@ def generate_asset_historical_cards(asset_id: str, force_rebuild: bool = False) 
     except Exception as e:
         logger.error(f"Failed to write trade cards for {clean_id}: {e}")
 
-    # Also enrich <clean_id>_backtest.json with full recent_trades
-    if bt_file.exists():
-        try:
-            with open(bt_file, "r", encoding="utf-8") as f:
-                bt = json.load(f)
-            # Re-map cards to backtest recent_trades format
-            rich_trades = []
-            for c in cards:
-                rich_trades.append({
-                    "date": c["date"],
-                    "exit_date": c["exit_date"],
-                    "era": c["era"],
-                    "regime": c["regime"],
-                    "regime_name": c["regime_name"],
-                    "direction": c["direction"],
-                    "confidence": c["confidence"],
-                    "threshold": 55.0,
-                    "entry_price": c["entry_price"],
-                    "take_profit": c["take_profit"],
-                    "stop_loss": c["stop_loss"],
-                    "exit_price": c["exit_price"],
-                    "pnl_pct": c["pnl_pct"],
-                    "dollar_pnl": c["dollar_pnl"],
-                    "result": c["outcome"],
-                    "card_text": c["card_text"],
-                })
-            bt["recent_trades"] = rich_trades
-            bt["historical_trade_cards_count"] = len(cards)
-            with open(bt_file, "w", encoding="utf-8") as f:
-                json.dump(bt, f, indent=2)
-        except Exception as e:
-            logger.warning(f"Could not update backtest JSON with rich trades for {clean_id}: {e}")
+    # The synthetic cards are deliberately NOT written into <clean_id>_backtest.json: that file holds the real
+    # walk-forward backtest (its `recent_trades` come from MATLAB) and must never be overwritten with fabricated trades.
 
     return cards
 

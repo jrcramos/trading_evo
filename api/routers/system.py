@@ -3,6 +3,7 @@ OmniKNN API - System, Scheduler & Settings Router
 Provides health checks, system metadata, scheduler telemetry, and settings management.
 """
 
+import logging
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -11,8 +12,11 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from api.context import pipeline
 from api.schemas import SettingsUpdateRequest, WebhookTestRequest
 from core.allocation import build_allocation
+from core.risk_limits import DEFAULT_MAX_PER_CLUSTER, check_new_position
 from core.data_engine import get_asset_by_id, load_assets_registry
 from core.validation import validate_asset
+
+logger = logging.getLogger("OmniKNN-SystemRouter")
 
 router = APIRouter(prefix="/api", tags=["System & Orchestration"])
 
@@ -62,13 +66,30 @@ def get_capital_allocation(
         if sig:
             signals[aid] = sig
             validations[aid] = validate_asset(aid)
+    # Trades already open: they carry risk the allocator must not hand out again, and a signal that the position limits
+    # would refuse (asset already open, correlated group full) must not be sized as if it could be opened.
+    try:
+        open_now = pipeline.journal.open_positions(reconcile=False)
+        cap_cluster = int(s.get("max_open_per_cluster", DEFAULT_MAX_PER_CLUSTER))
+        for aid, sig in signals.items():
+            if str(sig.get("direction", "")).upper() in ("LONG", "SHORT"):
+                verdict = check_new_position(open_now, aid, sig["direction"], cap_cluster)
+                if not verdict["allowed"]:
+                    sig["position_blocked"] = True
+                    sig["governance_note"] = verdict["reason"]
+                    if verdict["code"] == "already_open":
+                        sig["already_open"] = True
+    except Exception as e:
+        logger.warning(f"Allocation: open-position context unavailable ({e})")
+        open_now = []
     return build_allocation(
         signals,
         validations,
+        open_positions=open_now,
         capital=cap,
         leverage=lev,
         max_risk_pct=float(s.get("risk_per_trade_pct", 2.0)),
-        daily_funding_pct=float(s.get("daily_funding", 0.03)),
+        daily_funding_pct=float(s.get("daily_funding", s.get("daily_funding_rate", 0.03))),
         heat_budget_pct=heat_budget_pct,
         kelly_fraction=kelly_fraction,
     )

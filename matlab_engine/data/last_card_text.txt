@@ -1,35 +1,35 @@
 ========================================================================
   TRADE SIGNAL CARD — 2026-09-29
 ========================================================================
-  Raw Model Consensus: LONG ▲
-  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.500)
-  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 15.1% (STABLE)
-  Model Agreement:     21/21 active models agree (100.0%)
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          42.3% (VoteMagnitude = 0.423, Threshold = 1.010)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 97.7% (STABLE)
+  Model Agreement:     19/21 active models agree (90.5%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       RISK GATE: Risk:Reward 1:0.74 is below the minimum 1:1.20.
+  Advice Reason:       Low model consensus / confidence below trading threshold.
 
-  Entry Price:     $502.35  (current close)
+  Entry Price:     $154.67  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): +2.45% asset (+9.81% leveraged) over 21 days
-    • OmniKNN Consensus:         +3.72%
-    • Neural Network Forecast:   -0.50% (DOWN)
-  Forecast Range:  $499 (P5) -> $543 (P95)
+  Expected Move (Blended 70/30): -2.11% asset (-8.45% leveraged) over 21 days
+    • OmniKNN Consensus:         -2.55%
+    • Neural Network Forecast:   -1.09% (DOWN)
+  Forecast Range:  $81 (P5) -> $273 (P95)
 
 ========================================================================
   NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: -0.50% (DOWN)
-  Forward Realized Volatility:    15.1% annualized (Trend: STABLE)
-  Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
-  70/30 Blended Return:           +2.45%
-  Conviction Multiplier:          0.70x
+  Neural Network 21-Day Forecast: -1.09% (DOWN)
+  Forward Realized Volatility:    97.7% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -2.11%
+  Conviction Multiplier:          1.15x
 ========================================================================
 
-  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.74 is below the minimum 1:1.20.
+  STATUS:          NO TRADE — Model abstains (low confidence)
   HORIZON:         Exit by 2026-10-20 if neither TP nor SL is hit
 ========================================================================

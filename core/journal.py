@@ -18,6 +18,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, Generator, List, Optional
 
+from core.horizon import horizon_exit_date, trades_every_day
+
 logger = logging.getLogger(__name__)
 
 JOURNAL_DIR = Path(__file__).resolve().parent.parent / "journal"
@@ -25,6 +27,7 @@ JOURNAL_DIR.mkdir(parents=True, exist_ok=True)
 JOURNAL_DB = JOURNAL_DIR / "trade_journal.db"
 JOURNAL_FILE = JOURNAL_DIR / "trade_journal.json"
 JOURNAL_TXT = JOURNAL_DIR / "trade_journal.txt"
+DATA_DIR = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"  # price CSVs (tests point this elsewhere)
 
 
 def _safe_float(val: Any) -> Optional[float]:
@@ -362,15 +365,8 @@ class TradeJournal:
             "min_trades": min_trades,
         }
 
-    def find_open_position(self, asset_id: str, direction: str, reconcile: bool = True) -> Optional[Dict[str, Any]]:
-        """
-        Returns the newest still-open journal trade for this asset in the same direction, else None.
-        Used to stop the pipeline from re-signalling (and re-posting) a trade that is already running.
-        """
-        clean_asset = str(asset_id or "").strip().upper()
-        clean_dir = str(direction or "").strip().upper()
-        if not clean_asset or clean_dir not in ("LONG", "SHORT"):
-            return None
+    def open_positions(self, reconcile: bool = True) -> List[Dict[str, Any]]:
+        """All still-open LONG/SHORT journal trades (raw rows, newest first) after settling any that have closed."""
         if reconcile:
             try:
                 self.reconcile_and_persist_trades()
@@ -378,18 +374,36 @@ class TradeJournal:
                 logger.warning(f"Open-position check: reconcile skipped ({e})")
 
         today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        out: List[Dict[str, Any]] = []
         for r in self.get_records(limit=None):
-            if str(r.get("asset_id") or "").strip().upper() != clean_asset:
-                continue
-            if str(r.get("direction") or "").strip().upper() != clean_dir:
+            if not self._is_trade(r):
                 continue
             if r.get("outcome") in ("WIN", "LOSS"):
                 continue
             if str(r.get("status") or "").upper().startswith("CLOSED"):
                 continue
-            exit_d = str(r.get("exit_date") or "").strip()[:10]
+            exit_d = self._scheduled_exit(r)
             if exit_d and exit_d[0].isdigit() and exit_d < today_str:
                 continue  # holding horizon already elapsed; reconcile closes it
+            out.append(r)
+        return out
+
+    def find_open_position(
+        self, asset_id: str, direction: Optional[str] = None, reconcile: bool = True
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Newest still-open journal trade for this asset (in `direction` if given, else in either direction), else None.
+        Used to stop the pipeline from re-signalling (and re-posting) a trade that is already running.
+        """
+        clean_asset = str(asset_id or "").strip().upper()
+        clean_dir = str(direction or "").strip().upper() or None
+        if not clean_asset or (clean_dir is not None and clean_dir not in ("LONG", "SHORT")):
+            return None
+        for r in self.open_positions(reconcile=reconcile):
+            if str(r.get("asset_id") or "").strip().upper() != clean_asset:
+                continue
+            if clean_dir and str(r.get("direction") or "").strip().upper() != clean_dir:
+                continue
             return r
         return None
 
@@ -463,6 +477,89 @@ class TradeJournal:
 
         threading.Thread(target=_worker, name="OmniKNN-ClosureAlerts", daemon=True).start()
 
+    @staticmethod
+    def _load_prices(asset_id: str):
+        """
+        Daily OHLC for trade evaluation with an ISO `_DateStr` column, sorted, or None when there is no price file.
+        The Yahoo-sourced crypto files lose whole bars now and then (BTC_1d.csv and ETH_1d.csv had no 2026-09-29 row), and a
+        missing bar means a TP/SL touch that day is never seen and the bar count is one short. For 24/7 assets the gaps
+        are filled from the exchange file the model itself reads (<ASSET>USDT_1d.csv). Dates are parsed with the same
+        routine as the model's loader, so the exchange file's '29-Sep-2026' style works too.
+        """
+        import pandas as pd
+        from core.timesfm_backtest import parse_dates
+
+        aid = str(asset_id or "").strip().upper()
+        main = DATA_DIR / f"{aid}_1d.csv"
+        alt = DATA_DIR / f"{aid}USDT_1d.csv"
+        if not main.exists():
+            main, alt = (alt, main) if alt.exists() else (main, alt)
+        if not main.exists():
+            return None
+
+        def _read(path):
+            frame = pd.read_csv(path)
+            col = next((c for c in ("Date", "OpenTime") if c in frame.columns), None)
+            if col is None or "Close" not in frame.columns:
+                return None
+            iso = parse_dates(frame[col]).dt.strftime("%Y-%m-%d")
+            frame = frame.assign(_DateStr=iso).dropna(subset=["_DateStr"])
+            return frame.drop_duplicates("_DateStr", keep="last")
+
+        df = _read(main)
+        if df is None:
+            return None
+        if trades_every_day(aid) and alt.exists() and alt != main:
+            try:
+                other = _read(alt)
+                if other is not None:
+                    cutoff = (pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=400)).strftime("%Y-%m-%d")
+                    fill = other[(~other["_DateStr"].isin(df["_DateStr"])) & (other["_DateStr"] >= cutoff)]
+                    if len(fill):
+                        keep = [c for c in ("Open", "High", "Low", "Close", "_DateStr") if c in fill.columns]
+                        df = pd.concat([df, fill[keep]], ignore_index=True)
+            except Exception as e:
+                logger.info(f"Journal price gap-fill skipped for {aid}: {e}")
+        return df.sort_values("_DateStr").reset_index(drop=True)
+
+    @staticmethod
+    def _has_recorded_size(rec: Dict[str, Any]) -> bool:
+        ks = rec.get("kelly_sizing")
+        return isinstance(ks, dict) and (_safe_float(ks.get("recommended_position_usd")) or 0) > 0 \
+            and (_safe_float(ks.get("effective_leverage")) or 0) > 0
+
+    @classmethod
+    def _normalise_dollars(cls, rec: Dict[str, Any]) -> None:
+        """
+        Put every trade's dollar P&L on ONE basis. Trades logged after position sizing was recorded use that size
+        (margin x leverage). The first rows of the journal were logged without one and carry dollars on a flat $10,000
+        notional, which is ten times the account: the MSTR stop-out alone showed -$1,958 on a $1,000 account. For those
+        the dollars are recomputed at the standard size (a stop-out costs DEFAULT_RISK_PCT of DEFAULT_CAPITAL), the same
+        rule used for open trades. Display only: the stored row is not changed.
+        """
+        if not cls._is_trade(rec) or rec.get("pnl_pct") is None:
+            return
+        if cls._has_recorded_size(rec):
+            rec["dollar_basis"] = "recorded position size"
+            return
+        rec["dollar_pnl"] = round(cls._position_notional(rec) * float(rec["pnl_pct"]) / 100.0, 2)
+        rec["dollar_basis"] = (f"standard size: a stop-out costs {cls.DEFAULT_RISK_PCT:g}% of "
+                               f"${cls.DEFAULT_CAPITAL:,.0f} (no size was recorded)")
+
+    @staticmethod
+    def _scheduled_exit(rec: Dict[str, Any]) -> str:
+        """
+        Last day of the holding period. Equities, indices, gold and FX run to the 21st BAR (core/horizon.py), not the
+        21st calendar day; crypto trades every day, so its recorded exit date already is 21 bars.
+        """
+        aid = str(rec.get("asset_id") or "").strip().upper()
+        start = str(rec.get("date") or "")[:10]
+        if aid and start and not trades_every_day(aid):
+            bar_exit = horizon_exit_date(aid, start)
+            if bar_exit:
+                return bar_exit
+        return str(rec.get("exit_date") or "").strip()[:10]
+
     # Fallbacks for legacy rows that carry no recorded position size: mirror the live sizing rule
     # (loss at the stop-loss == risk_pct of capital) instead of an arbitrary flat notional.
     DEFAULT_CAPITAL = 1000.0
@@ -493,7 +590,6 @@ class TradeJournal:
         and real-time live prices if exit date has passed or price touched TP/SL.
         """
         import pandas as pd
-        DATA_DIR = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"
 
         direction = signal.get("direction", "ABSTAIN")
         if direction == "ABSTAIN":
@@ -529,26 +625,30 @@ class TradeJournal:
             except Exception:
                 pass
 
+        # The holding period is 21 BARS (the horizon the model is validated on), so non-crypto assets run past the 21st
+        # calendar day; see core/horizon.py. The exit date printed on older cards was 21 calendar days.
+        if asset_id and signal_date and not trades_every_day(asset_id):
+            bar_exit = horizon_exit_date(asset_id, signal_date)
+            if bar_exit:
+                exit_date_target = bar_exit
+
         if not asset_id or entry_price <= 0 or not signal_date:
             return signal
 
         # Look for price history
-        csv_file = DATA_DIR / f"{asset_id}_1d.csv"
-        if not csv_file.exists() and asset_id == "BTC":
-            csv_file = DATA_DIR / "BTCUSDT_1d.csv"
-        if not csv_file.exists():
-            return signal
-
         try:
-            df = pd.read_csv(csv_file)
-            date_col = "Date" if "Date" in df.columns else ("OpenTime" if "OpenTime" in df.columns else None)
-            if not date_col or "Close" not in df.columns:
+            df = self._load_prices(asset_id)
+            if df is None:
                 return signal
 
-            df["_DateStr"] = df[date_col].astype(str).str[:10]
             match_idx = df.index[df["_DateStr"] == signal_date].tolist()
             if not match_idx:
-                match_idx = df.index[df["_DateStr"] >= signal_date].tolist()
+                # A signal dated on a non-trading day (a weekend) carries the last completed bar's price, so the
+                # trade starts from THAT bar and the first real bar after it is checked against TP/SL. (Starting at
+                # the next bar skipped it.) A signal newer than the data starts from the latest bar and is marked
+                # to the live price.
+                before = df.index[df["_DateStr"] < signal_date].tolist()
+                match_idx = before[-1:] or df.index[df["_DateStr"] >= signal_date].tolist()
             if not match_idx:
                 return signal
 
@@ -827,6 +927,71 @@ class TradeJournal:
 
         return {"reconciled_count": reconciled, "active_count": still_active, "closed_trades": closed_trades}
 
+    @staticmethod
+    def _is_trade(rec: Dict[str, Any]) -> bool:
+        return str(rec.get("direction") or "").strip().upper() in ("LONG", "SHORT")
+
+    @classmethod
+    def _is_realized(cls, rec: Dict[str, Any]) -> bool:
+        """A trade that has actually closed (WIN/LOSS). Floating mark-to-market results are NOT realized."""
+        return cls._is_trade(rec) and str(rec.get("outcome") or "").strip().upper() in ("WIN", "LOSS")
+
+    @classmethod
+    def _is_active(cls, rec: Dict[str, Any]) -> bool:
+        if not cls._is_trade(rec) or cls._is_realized(rec):
+            return False
+        status = str(rec.get("status") or "").upper()
+        return str(rec.get("outcome") or "").strip().upper() == "ACTIVE" or (
+            "ACTIVE" in status and "WIN" not in status and "LOSS" not in status
+        )
+
+    @staticmethod
+    def _abstain_reason(rec: Dict[str, Any]) -> str:
+        """A readable, groupable reason for a no-trade reading (the status column only says NO_TRADE / ABSTAIN)."""
+        text = " ".join(
+            str(x) for x in (
+                rec.get("governance_note"),
+                (re.search(r"Advice Reason:\s*(.*)", rec.get("card_text") or "") or [None, None])[1],
+                rec.get("status_badge"),
+                rec.get("status"),
+                (re.search(r"ACTIONABLE ADVICE:\s*(.*)", rec.get("card_text") or "") or [None, None])[1],
+            ) if x
+        )
+        low = text.lower()
+        if "asset policy" in low:
+            return "Asset policy veto (direction switched off for this asset)"
+        if "contrarian" in low or "short blocked" in low or "protected by timesfm" in low:
+            return "Contrarian filter (Neural Network disagrees with the KNN call)"
+        if "risk management" in low or "risk:reward" in low or ("reward" in low and "minimum" in low):
+            return "Risk gate: reward/risk below the minimum"
+        if "liquidation" in low:
+            return "Risk gate: stop-loss beyond the liquidation price"
+        if "shorts off" in low:
+            return "Shorts switched off in settings"
+        if "low model consensus" in low or "confidence below" in low or "threshold" in low:
+            return "Model confidence below the abstention threshold"
+        return "Model chose not to trade (no reason recorded)"
+
+    @classmethod
+    def _summarize(cls, rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Win/loss/P&L statistics over the given trade rows (whatever their outcome column says)."""
+        n = len(rows)
+        pnl_pcts = [float(r.get("pnl_pct") or 0.0) for r in rows]
+        wins = sum(1 for r in rows if str(r.get("outcome") or "").upper() == "WIN" or
+                   (str(r.get("outcome") or "").upper() == "ACTIVE" and (r.get("pnl_pct") or 0) > 0))
+        return {
+            "total_trades": n,
+            "wins": wins,
+            "losses": n - wins,
+            "win_rate": round(wins / n * 100.0, 1) if n else 0.0,
+            "total_dollar_pnl": round(sum(float(r.get("dollar_pnl") or 0.0) for r in rows), 2),
+            "avg_pnl_pct": round(sum(pnl_pcts) / n, 2) if n else 0.0,
+            "best_pnl_pct": round(max(pnl_pcts), 2) if pnl_pcts else 0.0,
+            "worst_pnl_pct": round(min(pnl_pcts), 2) if pnl_pcts else 0.0,
+            "long_trades": sum(1 for r in rows if str(r.get("direction")).upper() == "LONG"),
+            "short_trades": sum(1 for r in rows if str(r.get("direction")).upper() == "SHORT"),
+        }
+
     def get_enriched_records(
         self,
         limit: Optional[int] = 100,
@@ -834,10 +999,15 @@ class TradeJournal:
         filter_type: Optional[str] = "all",
         direction: Optional[str] = None,
         live_prices: Optional[Dict[str, float]] = None,
+        include_simulated: bool = False,
     ) -> Dict[str, Any]:
         """
-        Retrieves all journal records enriched with authentic historical closed trade cards
-        (showing exit price, realized return %, dollar PnL, and WIN/LOSS outcome).
+        Journal records with realized / floating results evaluated against the price history.
+
+        Only REAL forward trades are returned unless `include_simulated` is set. The `<ASSET>_trade_cards.json` files
+        hold a synthetic replay (core/historical_trades.py picks each card's direction from the realized return), so
+        they are never counted as performance; when requested they are tagged `simulated` and kept out of nothing
+        else, so a caller can still see them but can never mistake them for a track record.
         """
         if live_prices is None:
             try:
@@ -853,88 +1023,87 @@ class TradeJournal:
         except Exception as e:
             logger.warning(f"Trade reconciliation skipped: {e}")
 
-        DATA_DIR = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"
         all_records: List[Dict[str, Any]] = []
         seen_ids = set()
 
-        # 1. Load live audit records from SQLite
-        live_records = self.get_records(limit=None)
-        seen_asset_dates = set()
-        for r in live_records:
-            eval_r = dict(r)
-            eval_r = self._evaluate_live_signal(eval_r, live_prices=live_prices)
+        # 1. Live audit records from SQLite (newest first). Every real trade is kept: each has its own id and is a
+        #    separate position. Only repeated NO-TRADE readings for the same asset and day collapse into one (the
+        #    newest); the old rule keyed on (asset, date) alone, so a later ABSTAIN reading silently hid an open
+        #    trade opened earlier that day, and the position vanished from the journal and from mark-to-market.
+        seen_abstain_keys = set()
+        for r in self.get_records(limit=None):
+            eval_r = self._evaluate_live_signal(dict(r), live_prices=live_prices)
             eval_r["is_historical"] = False
+            eval_r["simulated"] = False
             eval_r["era"] = eval_r.get("era") or "LIVE FORWARD"
-
-            # Deduplicate multiple runs for the exact same asset on the exact same date
-            # (keeps the newest record since get_records is ordered by rowid DESC)
-            a_key = (eval_r.get("asset_id"), str(eval_r.get("date") or eval_r.get("logged_at"))[:10])
-            if a_key[0] and a_key[1] and a_key in seen_asset_dates:
-                continue
-            seen_asset_dates.add(a_key)
+            self._normalise_dollars(eval_r)
 
             rec_id = eval_r.get("id")
-            if rec_id and rec_id not in seen_ids:
-                seen_ids.add(rec_id)
-                all_records.append(eval_r)
+            if not rec_id or rec_id in seen_ids:
+                continue
+            if not self._is_trade(eval_r):
+                a_key = (eval_r.get("asset_id"), str(eval_r.get("date") or eval_r.get("logged_at"))[:10])
+                if a_key in seen_abstain_keys:
+                    continue
+                seen_abstain_keys.add(a_key)
+            seen_ids.add(rec_id)
+            all_records.append(eval_r)
 
-        # 2. Load historical closed trade cards from matlab_engine/data/*_trade_cards.json
+        # 2. Synthetic replay cards: counted so the UI can say how many were left out, loaded only on request.
+        #    They are never generated here any more (the old code rebuilt them on demand).
         try:
-            from core.historical_trades import generate_asset_historical_cards
             from core.data_engine import load_assets_registry
-            assets = load_assets_registry()
-            target_assets = [a["id"].strip().upper() for a in assets]
+            target_assets = [a["id"].strip().upper() for a in load_assets_registry()]
         except Exception:
             target_assets = ["BTC", "ETH", "NVDA", "MSTR", "SP500", "GOLD", "JPY_USD", "GOOGL", "BRK_B"]
-
         if asset_id:
             target_assets = [asset_id.strip().upper()]
 
+        simulated_available = 0
         for aid in target_assets:
             cards_file = DATA_DIR / f"{aid}_trade_cards.json"
             if not cards_file.exists():
-                try:
-                    from core.historical_trades import generate_asset_historical_cards
-                    generate_asset_historical_cards(aid)
-                except Exception as e:
-                    logger.warning(f"Failed to generate historical cards for {aid}: {e}")
-                    continue
+                continue
+            try:
+                with open(cards_file, "r", encoding="utf-8") as f:
+                    cards = json.load(f)
+            except Exception as e:
+                logger.warning(f"Error loading trade cards for {aid}: {e}")
+                continue
+            if not isinstance(cards, list):
+                continue
+            simulated_available += len(cards)
+            if not include_simulated:
+                continue
+            for c in cards:
+                cid = c.get("id")
+                if cid and cid not in seen_ids:
+                    seen_ids.add(cid)
+                    c["is_historical"] = True
+                    c["simulated"] = True
+                    c["era"] = f"SIMULATED REPLAY - {c.get('era') or 'not a model result'}"
+                    all_records.append(c)
 
-            if cards_file.exists():
-                try:
-                    with open(cards_file, "r", encoding="utf-8") as f:
-                        cards = json.load(f)
-                    if isinstance(cards, list):
-                        for c in cards:
-                            cid = c.get("id")
-                            if cid and cid not in seen_ids:
-                                seen_ids.add(cid)
-                                c["is_historical"] = True
-                                all_records.append(c)
-                except Exception as e:
-                    logger.warning(f"Error loading trade cards for {aid}: {e}")
-
-        # 3. Apply Filtering
-        filtered: List[Dict[str, Any]] = []
+        # 3. Apply Filtering: asset / direction scope first (the counts of realized and open trades in the banner
+        #    describe that scope), then the view (closed / active / abstain / all).
+        scoped: List[Dict[str, Any]] = []
         for r in all_records:
             r_asset = (r.get("asset_id") or "").strip().upper()
             if asset_id and r_asset != asset_id.strip().upper():
                 continue
-
             r_dir = (r.get("direction") or "").strip().upper()
             if direction and r_dir != direction.strip().upper():
                 continue
+            scoped.append(r)
 
-            r_outcome = (r.get("outcome") or "").strip().upper()
-            r_status = (r.get("status") or "").strip().upper()
-
+        filtered: List[Dict[str, Any]] = []
+        for r in scoped:
+            r_dir = (r.get("direction") or "").strip().upper()
             if filter_type == "closed":
-                if r_dir not in ("LONG", "SHORT"):
-                    continue
-                if r_outcome not in ("WIN", "LOSS") and "WIN" not in r_status and "LOSS" not in r_status:
+                if not self._is_realized(r):
                     continue
             elif filter_type == "active":
-                if "ACTIVE" not in r_status and r_outcome != "ACTIVE":
+                if not self._is_active(r):
                     continue
             elif filter_type == "abstain":
                 if r_dir != "ABSTAIN":
@@ -949,34 +1118,31 @@ class TradeJournal:
 
         filtered.sort(key=parse_date_key, reverse=True)
 
-        # 5. Calculate Summary Statistics across closed trades in this selection
-        closed_trades = [r for r in filtered if r.get("outcome") in ("WIN", "LOSS") or (r.get("pnl_pct") is not None and r.get("direction") in ("LONG", "SHORT"))]
-        total_closed = len(closed_trades)
-        wins = sum(1 for r in closed_trades if r.get("outcome") == "WIN" or (r.get("pnl_pct") or 0) >= 0)
-        losses = total_closed - wins
-        win_rate = round((wins / total_closed * 100.0), 1) if total_closed > 0 else 0.0
-
-        total_dollar_pnl = sum(float(r.get("dollar_pnl") or 0) for r in closed_trades)
-        pnl_pcts = [float(r.get("pnl_pct") or 0) for r in closed_trades]
-        avg_pnl_pct = round(sum(pnl_pcts) / total_closed, 2) if total_closed > 0 else 0.0
-        best_pnl = max(pnl_pcts) if pnl_pcts else 0.0
-        worst_pnl = min(pnl_pcts) if pnl_pcts else 0.0
-
-        longs = sum(1 for r in closed_trades if r.get("direction") == "LONG")
-        shorts = sum(1 for r in closed_trades if r.get("direction") == "SHORT")
-
-        summary = {
-            "total_trades": total_closed,
-            "wins": wins,
-            "losses": losses,
-            "win_rate": win_rate,
-            "total_dollar_pnl": round(total_dollar_pnl, 2),
-            "avg_pnl_pct": avg_pnl_pct,
-            "best_pnl_pct": round(best_pnl, 2),
-            "worst_pnl_pct": round(worst_pnl, 2),
-            "long_trades": longs,
-            "short_trades": shorts,
-        }
+        # 5. Summary. Realized statistics count ONLY closed trades; a floating mark-to-market gain is not a win.
+        #    In the "active" view the same fields describe the open trades (basis says which).
+        realized = [r for r in filtered if self._is_realized(r)]
+        active = [r for r in filtered if self._is_active(r)]
+        abstained = [r for r in filtered if str(r.get("direction") or "").upper() == "ABSTAIN"]
+        basis = "active_mtm" if filter_type == "active" else "realized"
+        summary = self._summarize(active if filter_type == "active" else realized)
+        summary["basis"] = basis
+        summary["active_count"] = len(active)
+        summary["floating_dollar_pnl"] = round(sum(float(r.get("dollar_pnl") or 0.0) for r in active), 2)
+        summary["realized_count"] = len(realized)
+        summary["realized_count_all"] = sum(1 for r in scoped if not r.get("simulated") and self._is_realized(r))
+        summary["active_count_all"] = sum(1 for r in scoped if not r.get("simulated") and self._is_active(r))
+        summary["abstained_count"] = len(abstained)
+        real_rows = [r for r in all_records if not r.get("simulated")]
+        summary["logged_readings"] = len(real_rows)
+        reasons: Dict[str, int] = {}
+        for r in abstained:
+            why = self._abstain_reason(r)
+            reasons[why] = reasons.get(why, 0) + 1
+        summary["abstain_reasons"] = sorted(
+            ({"reason": k, "count": v} for k, v in reasons.items()), key=lambda x: -x["count"]
+        )[:3]
+        summary["simulated_included"] = bool(include_simulated)
+        summary["simulated_excluded"] = 0 if include_simulated else simulated_available
 
         # Apply limit to records
         paginated = filtered[:limit] if limit is not None else filtered

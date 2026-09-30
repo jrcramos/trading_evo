@@ -1375,6 +1375,7 @@ async function loadAssetsMatrix() {
     const res = await fetch('/api/assets');
     const data = await res.json();
     HubState.assets = data.assets || [];
+    populateJournalAssetFilter();
 
     // Immediately populate signalsCache with each asset's last saved signal from disk/MATLAB
     HubState.assets.forEach(a => {
@@ -1453,6 +1454,7 @@ function updateHeaderStats() {
   let abstainCount = 0;
   let sumAcc = 0;
   let countAcc = 0;
+  let provenCount = 0;
 
   HubState.assets.forEach(asset => {
     const sig = HubState.signalsCache[asset.id];
@@ -1462,10 +1464,13 @@ function updateHeaderStats() {
       abstainCount++;
     }
 
+    // Walk-forward accuracy only: the tuned-block backtest figure was measured on the data used to choose the
+    // thresholds, so averaging it under an "out-of-sample" label overstated the model.
     const acc = asset.historical_accuracy || (sig ? sig.historical_accuracy : null);
-    if (acc && acc.available && acc.directional_accuracy_pct > 0) {
-      sumAcc += acc.directional_accuracy_pct;
+    if (acc && acc.available && acc.walk_forward_accuracy_pct != null) {
+      sumAcc += Number(acc.walk_forward_accuracy_pct);
       countAcc++;
+      if (acc.edge_proven) provenCount++;
     }
   });
 
@@ -1476,6 +1481,8 @@ function updateHeaderStats() {
   if (avgAccEl) {
     avgAccEl.textContent = countAcc > 0 ? `${(sumAcc / countAcc).toFixed(1)}%` : '--%';
   }
+  const avgAccSub = document.getElementById('stat-avg-accuracy-sub');
+  if (avgAccSub) avgAccSub.textContent = countAcc > 0 ? `${provenCount} of ${countAcc} assets beat their baseline with confidence` : 'Out-of-sample; compare with always-long';
 }
 
 function renderAssetsGrid() {
@@ -1536,21 +1543,24 @@ function renderAssetsGrid() {
     // Historical Accuracy & Causal Backtest Performance
     const acc = asset.historical_accuracy || (sig ? sig.historical_accuracy : null) || {};
     let accHtml = '';
-    if (acc && acc.available && acc.directional_accuracy_pct > 0) {
-      const accColor = acc.directional_accuracy_pct >= 60 ? 'text-emerald' : (acc.directional_accuracy_pct >= 50 ? 'text-amber' : 'text-rose');
+    if (acc && acc.available && (acc.walk_forward_accuracy_pct != null || acc.directional_accuracy_pct > 0)) {
+      const wf = acc.walk_forward_accuracy_pct;
+      const base = acc.walk_forward_baseline_pct;
+      // green only when the edge is statistically proven; amber when merely above the blind-guess baseline
+      const accColor = wf == null ? 'text-slate' : (acc.edge_proven ? 'text-emerald' : (base != null && wf > base ? 'text-amber' : 'text-rose'));
+      const tuned = acc.directional_accuracy_pct > 0 ? `Tuned backtest ${acc.directional_accuracy_pct.toFixed(1)}% (optimistic)` : '';
       accHtml = `
-        <div class="asset-accuracy-strip" title="Walk-forward out-of-sample directional accuracy across ${acc.total_tested_cycles || acc.active_trades} backtest cycles">
+        <div class="asset-accuracy-strip" title="Walk-forward: thresholds are re-tuned only on data before each cutoff and scored on non-overlapping 21-day trades. The tuned backtest figure is measured on the same block that chose the thresholds, so it overstates skill.">
           <div class="acc-badge">
             <span class="acc-icon">🎯</span>
-            <span class="acc-title">Causal Accuracy:</span>
-            <strong class="acc-value ${accColor}">${acc.directional_accuracy_pct.toFixed(1)}%</strong>
+            <span class="acc-title">Walk-forward accuracy:</span>
+            <strong class="acc-value ${accColor}">${wf != null ? Number(wf).toFixed(1) + '%' : 'n/a'}</strong>
           </div>
           <div class="acc-meta">
-            <span class="acc-detail">${acc.active_trades} trades</span>
+            <span class="acc-detail">${acc.walk_forward_independent_trades != null ? acc.walk_forward_independent_trades + ' independent trades' : ''}</span>
             <span class="acc-sep">•</span>
-            <span class="acc-detail">PF: ${acc.profit_factor}</span>
-            <span class="acc-sep">•</span>
-            <span class="acc-detail">Sharpe: ${acc.sharpe}</span>
+            <span class="acc-detail">blind guess: ${base != null ? base + '%' : '--'}</span>
+            ${tuned ? `<span class="acc-sep">•</span><span class="acc-detail">${tuned}</span>` : ''}
           </div>
         </div>
       `;
@@ -3019,6 +3029,34 @@ async function loadCachedBacktest(assetId) {
   }
 }
 
+// The backtest figures below were measured on the block used to choose the abstention thresholds. Say so, and put the
+// walk-forward result (thresholds re-tuned before each cutoff) and the trivial baselines next to them.
+async function loadBacktestHonestyNote(assetId) {
+  const el = document.getElementById('bt-honesty-note');
+  if (!el || !assetId) return;
+  try {
+    const res = await fetch(`/api/validation/${encodeURIComponent(assetId)}`);
+    if (!res.ok) throw new Error(String(res.status));
+    const v = await res.json();
+    const wf = v.walk_forward && v.walk_forward.accuracy;
+    el.textContent = '';
+    const lead = document.createElement('strong');
+    lead.textContent = 'Optimistic: these figures come from the block used to choose the thresholds. ';
+    el.appendChild(lead);
+    if (wf && wf.available) {
+      const es = v.edge_status || {};
+      el.appendChild(document.createTextNode(
+        `Walk-forward for ${assetId}: ${wf.accuracy_pct}% on ${wf.independent_trades} independent trades (95% CI ${wf.ci95.low}% to ${wf.ci95.high}%) `
+        + `versus always long ${v.walk_forward.always_long_pct}% and a direction-blind caller ${v.walk_forward.baseline_same_mix_pct}%. Verdict: ${es.label || 'n/a'}.`));
+    } else {
+      el.appendChild(document.createTextNode('No walk-forward result is available for this asset yet.'));
+    }
+    el.style.display = '';
+  } catch (err) {
+    el.style.display = 'none';
+  }
+}
+
 function renderBacktestData(bt) {
   if (!bt) return;
   const elWinRate = document.getElementById('bt-win-rate');
@@ -3036,6 +3074,7 @@ function renderBacktestData(bt) {
 
   // Render Equity Chart
   renderBacktestChart(bt.equity_curve);
+  loadBacktestHonestyNote(bt.asset_id);
 
   // Render Trades Table
   const tbody = document.getElementById('bt-trades-tbody');
@@ -3049,7 +3088,7 @@ function renderBacktestData(bt) {
       const regStr = t.regime !== undefined ? `Regime ${t.regime}` : 'Active';
       const confStr = t.confidence !== undefined ? `${t.confidence}%` : '--%';
       const threshStr = t.threshold !== undefined ? `${t.threshold}%` : '--%';
-      const dollarStr = (t.dollar_pnl !== undefined && t.dollar_pnl !== null) ? ` ($${Number(t.dollar_pnl).toFixed(2)})` : '';
+      const dollarStr = (t.dollar_pnl !== undefined && t.dollar_pnl !== null) ? ` (${Number(t.dollar_pnl) < 0 ? '-' : '+'}$${Math.abs(Number(t.dollar_pnl)).toFixed(2)})` : '';
       tr.innerHTML = `
         <td>${t.date || '--'}</td>
         <td>${regStr}</td>
@@ -3171,6 +3210,22 @@ let _journalAssetFilter = 'ALL';
 let _journalDirectionFilter = 'ALL';
 let _journalInitialized = false;
 
+// Fills the asset dropdown from HubState.assets. Safe to call repeatedly: it only rebuilds when the asset list changed
+// and keeps the current selection. (The journal is first loaded before /api/assets has answered.)
+function populateJournalAssetFilter() {
+  const sel = document.getElementById('journal-asset-filter');
+  if (!sel || !HubState.assets || !HubState.assets.length) return;
+  const ids = HubState.assets.map(a => a.id);
+  const have = [...sel.options].map(o => o.value).filter(v => v !== 'ALL');
+  if (have.length === ids.length && ids.every((id, i) => id === have[i])) return;
+  const keep = sel.value;
+  sel.textContent = '';
+  sel.add(new Option('All Assets', 'ALL'));
+  ids.forEach(id => sel.add(new Option(id, id)));
+  sel.value = ids.includes(keep) ? keep : 'ALL';
+  _journalAssetFilter = sel.value;
+}
+
 function initJournalFilters() {
   if (_journalInitialized) return;
   _journalInitialized = true;
@@ -3186,16 +3241,10 @@ function initJournalFilters() {
     });
   });
 
-  // Asset filter select
+  // Asset filter select (options are filled by populateJournalAssetFilter, which runs on every load)
   const assetSel = document.getElementById('journal-asset-filter');
   if (assetSel) {
-    // Populate dynamically from HubState.assets
-    if (HubState.assets && HubState.assets.length > 0) {
-      assetSel.innerHTML = '<option value="ALL">All Assets</option>';
-      HubState.assets.forEach(a => {
-        assetSel.innerHTML += `<option value="${escapeHtml(a.id)}">${escapeHtml(a.id)}</option>`;
-      });
-    }
+    populateJournalAssetFilter();
     assetSel.addEventListener('change', () => {
       _journalAssetFilter = assetSel.value;
       loadJournal();
@@ -3214,6 +3263,7 @@ function initJournalFilters() {
 
 async function loadJournal() {
   initJournalFilters();
+  populateJournalAssetFilter();
 
   const tbody = document.getElementById('journal-tbody');
   if (!tbody) return;
@@ -3242,62 +3292,84 @@ async function loadJournal() {
     const elAvgPnl = document.getElementById('journal-stat-avg-pnl');
     const elRange = document.getElementById('journal-stat-range');
 
-    // --- Dynamically update KPI labels and column header based on filter ---
+    // --- KPI cards: every filter says exactly what its numbers are (realized results are never mixed with floating ones) ---
     const lblTotal = document.getElementById('journal-stat-label-total');
     const lblWinRate = document.getElementById('journal-stat-label-winrate');
     const lblPnl = document.getElementById('journal-stat-label-pnl');
     const lblPnlSub = document.getElementById('journal-stat-pnl-sub');
+    const lblAvg = document.getElementById('journal-stat-label-avg-pnl');
     const thExitPrice = document.getElementById('journal-th-exit-price');
+    const money = (v) => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const signed = (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
+    const MIN_JUDGE = 30;
 
-    if (_journalFilterType === 'active') {
-      if (lblTotal) lblTotal.textContent = 'Active Trades';
-      if (lblWinRate) lblWinRate.textContent = 'Active Win Rate (MtM)';
-      if (lblPnl) lblPnl.textContent = 'Unrealized Floating P&L';
-      if (lblPnlSub) lblPnlSub.textContent = 'Mark-to-Market ($10k Notional)';
-      if (thExitPrice) thExitPrice.textContent = 'Mark Price (Live)';
-    } else if (_journalFilterType === 'closed') {
-      if (lblTotal) lblTotal.textContent = 'Closed Trades';
-      if (lblWinRate) lblWinRate.textContent = 'Causal Win Rate';
-      if (lblPnl) lblPnl.textContent = 'Total Realized P&L';
-      if (lblPnlSub) lblPnlSub.textContent = 'Based on $10k Notional';
-      if (thExitPrice) thExitPrice.textContent = 'Exit Price';
-    } else if (_journalFilterType === 'abstain') {
-      if (lblTotal) lblTotal.textContent = 'Abstained Signals';
-      if (lblWinRate) lblWinRate.textContent = 'Capital Preserved';
-      if (lblPnl) lblPnl.textContent = 'Guarded Capital';
-      if (lblPnlSub) lblPnlSub.textContent = 'Drawdown Avoided';
+    if (_journalFilterType === 'abstain') {
+      const top = (summary.abstain_reasons || [])[0];
+      const abstained = summary.abstained_count ?? 0;
+      const logged = summary.logged_readings ?? 0;
+      if (lblTotal) lblTotal.textContent = 'Abstained Readings';
+      if (elTotal) elTotal.textContent = abstained;
+      if (elRatio) elRatio.textContent = 'times the model chose not to trade';
+      if (lblWinRate) lblWinRate.textContent = 'Abstain Rate';
+      if (elWinRate) { elWinRate.textContent = logged ? `${(abstained / logged * 100).toFixed(1)}%` : '--'; elWinRate.className = 'stat-value text-cyan'; }
+      if (elWinLoss) elWinLoss.textContent = `of ${logged} logged readings`;
+      if (lblPnl) lblPnl.textContent = 'Most Common Reason';
+      if (elPnl) { elPnl.textContent = top ? `${top.count}x` : '--'; elPnl.className = 'stat-value text-amber'; }
+      if (lblPnlSub) lblPnlSub.textContent = top ? top.reason : 'no reason recorded';
+      if (lblAvg) lblAvg.textContent = 'Scoring';
+      if (elAvgPnl) { elAvgPnl.textContent = 'n/a'; elAvgPnl.className = 'stat-value text-cyan'; }
+      if (elRange) elRange.textContent = 'An abstention is not scored as a win or a loss.';
       if (thExitPrice) thExitPrice.textContent = 'Reference Price';
     } else {
-      if (lblTotal) lblTotal.textContent = 'Total Records';
-      if (lblWinRate) lblWinRate.textContent = 'Win Rate / Accuracy';
-      if (lblPnl) lblPnl.textContent = 'Net Cumulative P&L';
-      if (lblPnlSub) lblPnlSub.textContent = 'Realized + Floating ($10k)';
-      if (thExitPrice) thExitPrice.textContent = 'Exit / Mark Price';
+      const active = _journalFilterType === 'active';
+      const n = summary.total_trades ?? 0;
+      if (lblTotal) lblTotal.textContent = active ? 'Open Trades' : 'Closed Real Trades';
+      if (elTotal) elTotal.textContent = n;
+      if (elRatio) elRatio.textContent = `${summary.long_trades ?? 0} Long / ${summary.short_trades ?? 0} Short`;
+      if (lblWinRate) lblWinRate.textContent = active ? 'In Profit Right Now' : 'Win Rate (real trades)';
+      if (elWinRate) {
+        const wr = summary.win_rate ?? 0;
+        elWinRate.textContent = active ? `${summary.wins ?? 0} / ${n}` : `${wr.toFixed(1)}%`;
+        // Below ~30 independent trades a win rate is mostly luck, so it is not coloured as good or bad.
+        elWinRate.className = `stat-value ${active || n < MIN_JUDGE ? 'text-cyan' : (wr >= 55 ? 'text-emerald' : (wr >= 45 ? 'text-amber' : 'text-rose'))}`;
+      }
+      if (elWinLoss) {
+        elWinLoss.textContent = active
+          ? 'floating only: none of these has closed'
+          : `${summary.wins ?? 0} Wins / ${summary.losses ?? 0} Losses${n < MIN_JUDGE ? ' (too few to judge)' : ''}`;
+      }
+      if (lblPnl) lblPnl.textContent = active ? 'Floating P&L' : 'Realized P&L';
+      if (elPnl) {
+        const pnl = summary.total_dollar_pnl ?? 0;
+        elPnl.textContent = money(pnl);
+        elPnl.className = `stat-value ${pnl >= 0 ? 'text-emerald' : 'text-rose'}`;
+      }
+      if (lblPnlSub) {
+        lblPnlSub.textContent = active
+          ? 'Mark-to-market at recorded sizes'
+          : (_journalFilterType === 'all' && (summary.active_count ?? 0) > 0
+            ? `Closed only. Floating ${money(summary.floating_dollar_pnl ?? 0)} on ${summary.active_count} open`
+            : 'At each trade\'s recorded size');
+      }
+      if (lblAvg) lblAvg.textContent = active ? 'Avg Floating Return' : 'Avg Return / Trade';
+      if (elAvgPnl) {
+        const avg = summary.avg_pnl_pct ?? 0;
+        elAvgPnl.textContent = signed(avg);
+        elAvgPnl.className = `stat-value ${avg >= 0 ? 'text-cyan' : 'text-rose'}`;
+      }
+      if (elRange) elRange.textContent = `Best: ${signed(summary.best_pnl_pct ?? 0)} | Worst: ${signed(summary.worst_pnl_pct ?? 0)}`;
+      if (thExitPrice) thExitPrice.textContent = active ? 'Mark Price (Live)' : (_journalFilterType === 'all' ? 'Exit / Mark Price' : 'Exit Price');
     }
 
-    if (elTotal) elTotal.textContent = summary.total_trades ?? '--';
-    if (elRatio) elRatio.textContent = `${summary.long_trades ?? '--'} Long / ${summary.short_trades ?? '--'} Short`;
-    if (elWinRate) {
-      const wr = summary.win_rate ?? 0;
-      elWinRate.textContent = `${wr.toFixed(1)}%`;
-      elWinRate.className = `stat-value ${wr >= 55 ? 'text-emerald' : (wr >= 45 ? 'text-amber' : 'text-rose')}`;
+    const banner = document.getElementById('journal-truth-banner');
+    if (banner) {
+      const sim = summary.simulated_excluded || 0;
+      banner.innerHTML = `<strong>Real forward trades only.</strong> ${summary.realized_count_all ?? 0} closed and ${summary.active_count_all ?? 0} open trades are counted`
+        + (sim ? `; ${sim} simulated replay cards are excluded because they are not a track record` : '')
+        + `. Judging the model needs about ${MIN_JUDGE} independent closed trades &mdash; see the Live Scoreboard in the Performance tab.`;
     }
-    if (elWinLoss) elWinLoss.textContent = `${summary.wins ?? '--'} Wins / ${summary.losses ?? '--'} Losses`;
-    if (elPnl) {
-      const pnl = summary.total_dollar_pnl ?? 0;
-      elPnl.textContent = `${pnl >= 0 ? '+' : ''}$${Math.abs(pnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      elPnl.className = `stat-value ${pnl >= 0 ? 'text-emerald' : 'text-rose'}`;
-    }
-    if (elAvgPnl) {
-      const avg = summary.avg_pnl_pct ?? 0;
-      elAvgPnl.textContent = `${avg >= 0 ? '+' : ''}${avg.toFixed(2)}%`;
-      elAvgPnl.className = `stat-value ${avg >= 0 ? 'text-cyan' : 'text-rose'}`;
-    }
-    if (elRange) {
-      const best = summary.best_pnl_pct ?? 0;
-      const worst = summary.worst_pnl_pct ?? 0;
-      elRange.textContent = `Best: ${best >= 0 ? '+' : ''}${best.toFixed(2)}% | Worst: ${worst >= 0 ? '+' : ''}${worst.toFixed(2)}%`;
-    }
+    const countNote = document.getElementById('journal-count-note');
+    if (countNote) countNote.textContent = (data.count ?? records.length) > records.length ? `Showing the newest ${records.length} of ${data.count} records.` : '';
 
     // --- Populate table rows ---
     if (records.length === 0) {
@@ -3312,7 +3384,7 @@ async function loadJournal() {
 
       // Entry / Exit dates
       const entryDate = r.date || (r.logged_at ? r.logged_at.substring(0, 10) : '--');
-      const exitDate = r.exit_date || '--';
+      const exitDate = r.exit_date ? (outcomeIsActive(r) ? `${r.exit_date} (scheduled)` : r.exit_date) : '--';
 
       // Confidence
       const confStr = (r.confidence != null) ? `${Number(r.confidence).toFixed(1)}%` : '--';
@@ -3371,6 +3443,10 @@ async function loadJournal() {
     console.error('Failed to load trade journal:', err);
     tbody.innerHTML = '<tr><td colspan="12" class="text-center text-rose">Failed to load trade journal.</td></tr>';
   }
+}
+
+function outcomeIsActive(r) {
+  return String(r.outcome || '').toUpperCase() === 'ACTIVE' || /ACTIVE/i.test(String(r.status || '')) && !/WIN|LOSS/i.test(String(r.status || ''));
 }
 
 function showCardViewerModal(record) {
@@ -3570,6 +3646,108 @@ function renderBenchmarkChips(benchmarks = {}) {
   });
 }
 
+// Where the live price sits on the SL -> TP band, how far it has travelled from entry toward the take-profit
+// (negative = toward the stop) and the result in R (multiples of the stop distance). Mirrors core/portfolio_analytics.py.
+function tpslCalc(p, price) {
+  const entry = Number(p.entry_price), tp = Number(p.take_profit), sl = Number(p.stop_loss);
+  const sgn = p.direction === 'LONG' ? 1 : -1;
+  const band = sgn * (tp - sl);
+  const unreal = entry > 0 ? sgn * (price - entry) / entry * 100 : 0;
+  const tpDist = entry > 0 ? Math.abs(tp - entry) / entry * 100 : 0;
+  const slDist = entry > 0 ? Math.abs(entry - sl) / entry * 100 : 0;
+  const clamp = (v) => Math.max(0, Math.min(100, v));
+  return {
+    unrealizedPct: unreal,
+    gauge: band > 0 ? clamp(sgn * (price - sl) / band * 100) : 50,
+    entryGauge: band > 0 ? clamp(sgn * (entry - sl) / band * 100) : 50,
+    progressToTp: tpDist > 0 ? unreal / tpDist * 100 : 0,
+    r: slDist > 0 ? unreal / slDist : 0,
+  };
+}
+
+// The bar runs from the ENTRY marker to the needle: green toward the take-profit, red toward the stop.
+function applyGauge(tr, p) {
+  const fill = tr.querySelector('.tpsl-fill');
+  const needle = tr.querySelector('.tpsl-needle');
+  const tick = tr.querySelector('.tpsl-entry-tick');
+  const label = tr.querySelector('.tpsl-label-pct');
+  const sub = tr.querySelector('.tpsl-sub');
+  const g = Number(p.gauge_pct), e = Number(p.entry_gauge_pct ?? 50);
+  if (fill) {
+    fill.style.left = `${Math.min(g, e)}%`;
+    fill.style.width = `${Math.abs(g - e)}%`;
+    fill.className = `tpsl-fill ${p.unrealized_pct >= 0 ? 'tpsl-fill-win' : 'tpsl-fill-loss'}`;
+  }
+  if (needle) needle.style.left = `${g}%`;
+  if (tick) tick.style.left = `${e}%`;
+  const prog = Number(p.progress_to_tp_pct ?? 0), r = Number(p.r_multiple ?? 0);
+  if (label) {
+    label.textContent = `${prog >= 0 ? '+' : ''}${prog.toFixed(0)}% to TP`;
+    label.classList.toggle('tpsl-away', prog < 0);
+  }
+  if (sub) sub.textContent = `${r >= 0 ? '+' : ''}${r.toFixed(2)}R  (1R = distance to stop)`;
+}
+
+function renderScoreboard(sb) {
+  if (!sb) return;
+  const $ = (id) => document.getElementById(id);
+  const closed = sb.closed || {}, base = sb.baselines || {}, dirs = sb.by_direction || {}, verdict = sb.verdict || {}, open = sb.open || {};
+  const pct = (v) => (v == null ? '--' : `${Number(v).toFixed(1)}%`);
+  const signed = (v) => (v == null ? '--' : `${v >= 0 ? '+' : ''}${Number(v).toFixed(2)}%`);
+  const money = (v) => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
+
+  const badge = $('sb-verdict-badge');
+  if (badge) {
+    badge.textContent = verdict.label || '--';
+    badge.className = `badge ${verdict.level === 'supported' ? 'badge-emerald' : (verdict.level === 'no_edge' ? 'badge-rose' : 'badge-neutral')}`;
+  }
+  set('sb-closed', closed.n ?? 0);
+  set('sb-closed-sub', `${closed.independent ?? 0} independent; ${verdict.needed_independent ?? 30} needed to judge`);
+  set('sb-winrate', closed.n ? pct(closed.win_rate_pct) : '--');
+  set('sb-winrate-sub', closed.n && closed.ci95 ? `95% CI ${closed.ci95.low}% to ${closed.ci95.high}% (${closed.wins}W / ${closed.losses}L)` : 'no closed trades yet');
+  set('sb-always-long', pct(base.always_long_win_pct));
+  set('sb-blind', pct(base.blind_same_mix_win_pct));
+  set('sb-bar-sub', base.bar_pct != null ? `bar to beat: ${base.bar_pct}% (best of this, always-long, 50%)` : 'the bar is the best of this, always-long and 50%');
+  set('sb-mean', closed.n ? signed(closed.mean_pnl_pct) : '--');
+  set('sb-mean-sub', base.always_long_mean_pct != null ? `holding the market over the same windows: ${signed(base.always_long_mean_pct)}` : ' ');
+  set('sb-open', `${open.count ?? 0} in ${open.distinct_assets ?? 0} assets`);
+  const clusters = Object.entries(open.by_cluster || {}).map(([k, v]) => `${k} x${v}`).join(', ');
+  set('sb-open-sub', `${open.count ? money(open.floating_dollar_pnl ?? 0) + ' floating. ' : ''}${clusters}`.trim() || ' ');
+
+  const l = dirs.long || {}, sh = dirs.short || {};
+  const sideTxt = (name, d) => (d.n ? `${name}: ${d.n} closed, ${pct(d.win_rate_pct)} won (the market moved that way in ${pct(d.market_moved_that_way_pct)} of those windows).` : `${name}: none closed yet.`);
+  set('sb-verdict-text', `${verdict.reason || ''} ${sideTxt('Longs', l)} ${sideTxt('Shorts', sh)} ${sb.open && sb.open.note ? sb.open.note : ''}`.trim());
+
+  const fl = sb.forward_ledger;
+  set('sb-ledger', fl
+    ? `Forward test of the market-context filter: ${fl.logged_rows ?? 0} readings logged, ${fl.resolved_rows ?? 0} resolved; ${fl.favorable_independent ?? 0} of ${fl.min_independent_favorable ?? 30} independent favorable trades needed before any verdict (${fl.status || ''}${fl.first_resolved_expected ? '; first outcomes expected ' + fl.first_resolved_expected : ''}).`
+    : '');
+
+  const tbody = $('sb-trades-tbody');
+  if (tbody) {
+    const rows = sb.trades || [];
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center">No closed real trades yet.</td></tr>';
+    } else {
+      tbody.innerHTML = '';
+      rows.slice().reverse().forEach((t) => {
+        const tr = document.createElement('tr');
+        const cls = (v) => (v == null ? '' : (v >= 0 ? 'text-emerald' : 'text-rose'));
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(t.asset_id)}</strong></td>
+          <td><span class="direction-badge ${t.direction === 'LONG' ? 'badge-long' : 'badge-short'}">${escapeHtml(t.direction)}</span></td>
+          <td>${escapeHtml(t.entry_date)}</td>
+          <td>${escapeHtml(t.exit_date)}</td>
+          <td class="${cls(t.pnl_pct)}"><strong>${signed(t.pnl_pct)}</strong></td>
+          <td class="${cls(t.market_move_pct)}">${signed(t.market_move_pct)}</td>
+          <td class="${cls(t.vs_always_long_pct)}">${signed(t.vs_always_long_pct)}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+  }
+}
+
 async function loadPerformanceDashboard(forceReload = false) {
   const tbody = document.getElementById('perf-active-tbody');
   if (!tbody) return;
@@ -3581,7 +3759,14 @@ async function loadPerformanceDashboard(forceReload = false) {
     if (!data || !data.success) return;
 
     _perfDataCache = data;
+    renderScoreboard(data.scoreboard);
     const kpis = data.kpis || {};
+    const kpiNote = document.getElementById('perf-kpi-note');
+    if (kpiNote) {
+      const sbc = (data.scoreboard && data.scoreboard.closed) || {};
+      kpiNote.innerHTML = `<strong>These statistics describe ${kpis.total_closed_trades ?? 0} closed real trade${(kpis.total_closed_trades ?? 0) === 1 ? '' : 's'} (${sbc.independent ?? 0} independent).</strong> `
+        + 'Sharpe, profit factor, drawdown and expectancy are not meaningful below about 30 independent trades; treat them as a log, not evidence.';
+    }
     const active = data.active_positions || [];
     const equity = data.equity_curve || {};
     const attribution = data.asset_attribution || [];
@@ -3685,22 +3870,25 @@ async function loadPerformanceDashboard(forceReload = false) {
           <td class="perf-cell-pct"><strong class="perf-unrealized-pct ${unPnlCls}">${p.unrealized_pct >= 0 ? '+' : ''}${p.unrealized_pct.toFixed(2)}%</strong></td>
           <td class="perf-cell-dollar"><strong class="perf-unrealized-dollar ${unDollarCls}">${p.unrealized_dollar >= 0 ? '+' : '-'}$${Math.abs(p.unrealized_dollar).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
           <td>
-            <div class="tpsl-progress-wrapper" title="SL: ${fmtP(p.stop_loss)} | Current: ${fmtP(p.current_price)} | TP: ${fmtP(p.take_profit)}">
+            <div class="tpsl-progress-wrapper" title="SL: ${fmtP(p.stop_loss)} | Entry: ${fmtP(p.entry_price)} | Current: ${fmtP(p.current_price)} | TP: ${fmtP(p.take_profit)}">
               <div class="tpsl-labels">
                 <span class="tpsl-label-sl">SL ${fmtP(p.stop_loss)}</span>
-                <span class="tpsl-label-pct">${p.gauge_pct.toFixed(0)}% to TP</span>
+                <span class="tpsl-label-pct"></span>
                 <span class="tpsl-label-tp">TP ${fmtP(p.take_profit)}</span>
               </div>
               <div class="tpsl-track">
-                <div class="tpsl-fill ${p.unrealized_pct >= 0 ? 'tpsl-fill-win' : 'tpsl-fill-loss'}" style="width: ${p.gauge_pct}%;"></div>
-                <div class="tpsl-needle" style="left: ${p.gauge_pct}%;"></div>
+                <div class="tpsl-fill"></div>
+                <div class="tpsl-entry-tick" title="Entry"></div>
+                <div class="tpsl-needle"></div>
               </div>
+              <span class="tpsl-sub"></span>
             </div>
           </td>
           <td><span class="badge badge-neutral">Day ${p.days_active}/21</span></td>
-          <td>${fmtP(p.position_size_usd)}</td>
+          <td>${fmtP(p.position_size_usd)}<span class="pos-size-sub">margin ${fmtP(p.margin_usd)} x ${Number(p.leverage || 1).toFixed(0)}</span></td>
           <td><span class="badge badge-indigo" style="font-size: 0.75rem;">${escapeHtml(p.regime_name)}</span></td>
         `;
+        applyGauge(tr, p);
         tbody.appendChild(tr);
       });
     }
@@ -3739,7 +3927,7 @@ async function loadPerformanceDashboard(forceReload = false) {
             <td>${a.trades} (${a.wins}W / ${a.losses}L)</td>
             <td><strong class="${a.win_rate >= 55 ? 'text-emerald' : 'text-amber'}">${a.win_rate.toFixed(1)}%</strong></td>
             <td class="${a.avg_return_pct >= 0 ? 'text-cyan' : 'text-rose'}">${a.avg_return_pct >= 0 ? '+' : ''}${a.avg_return_pct.toFixed(2)}%</td>
-            <td class="${pnlCls}"><strong>${a.total_dollar_pnl >= 0 ? '+' : ''}$${Math.abs(a.total_dollar_pnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
+            <td class="${pnlCls}"><strong>${a.total_dollar_pnl >= 0 ? '+' : '-'}$${Math.abs(a.total_dollar_pnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
           `;
           attrTbody.appendChild(row);
         });
@@ -3791,23 +3979,13 @@ function updatePerformanceLiveTicks(board) {
     const liveP = quoteMap[aid];
     if (liveP && liveP > 0) {
       p.current_price = liveP;
-      if (p.direction === 'LONG') {
-        p.unrealized_pct = ((liveP - p.entry_price) / p.entry_price) * 100.0;
-      } else {
-        p.unrealized_pct = ((p.entry_price - liveP) / p.entry_price) * 100.0;
-      }
+      const m = tpslCalc(p, liveP);
+      p.unrealized_pct = m.unrealizedPct;
       p.unrealized_dollar = Number((p.position_size_usd * (p.unrealized_pct / 100.0)).toFixed(2));
-
-      // Update TP/SL gauge
-      let gauge = 50.0;
-      if (p.direction === 'LONG') {
-        const totalR = p.take_profit > p.stop_loss ? (p.take_profit - p.stop_loss) : 1.0;
-        gauge = ((liveP - p.stop_loss) / totalR) * 100.0;
-      } else {
-        const totalR = p.stop_loss > p.take_profit ? (p.stop_loss - p.take_profit) : 1.0;
-        gauge = ((p.stop_loss - liveP) / totalR) * 100.0;
-      }
-      p.gauge_pct = Math.max(0.0, Math.min(100.0, gauge));
+      p.gauge_pct = m.gauge;
+      p.entry_gauge_pct = m.entryGauge;
+      p.progress_to_tp_pct = m.progressToTp;
+      p.r_multiple = m.r;
       hasUpdatedAny = true;
     }
     totalFloatingDollar += (p.unrealized_dollar || 0);
@@ -3845,20 +4023,10 @@ function updatePerformanceLiveTicks(board) {
       dollarCell.className = `perf-unrealized-dollar ${p.unrealized_dollar >= 0 ? 'text-emerald' : 'text-rose'}`;
     }
 
-    const gaugeFill = tr.querySelector('.tpsl-fill');
-    if (gaugeFill) {
-      gaugeFill.style.width = `${p.gauge_pct}%`;
-      gaugeFill.className = `tpsl-fill ${p.unrealized_pct >= 0 ? 'tpsl-fill-win' : 'tpsl-fill-loss'}`;
-    }
-
-    const gaugeNeedle = tr.querySelector('.tpsl-needle');
-    if (gaugeNeedle) gaugeNeedle.style.left = `${p.gauge_pct}%`;
-
-    const gaugePctLabel = tr.querySelector('.tpsl-label-pct');
-    if (gaugePctLabel) gaugePctLabel.textContent = `${p.gauge_pct.toFixed(0)}% to TP`;
+    applyGauge(tr, p);
 
     const wrapper = tr.querySelector('.tpsl-progress-wrapper');
-    if (wrapper) wrapper.title = `SL: ${fmtP(p.stop_loss)} | Current: ${fmtP(p.current_price)} | TP: ${fmtP(p.take_profit)}`;
+    if (wrapper) wrapper.title = `SL: ${fmtP(p.stop_loss)} | Entry: ${fmtP(p.entry_price)} | Current: ${fmtP(p.current_price)} | TP: ${fmtP(p.take_profit)}`;
   });
 
   // Update floating PnL stat card and active count % without re-rendering everything
@@ -3897,6 +4065,12 @@ async function loadSettings() {
     if (cfgCap && HubState.settings.capital) cfgCap.value = HubState.settings.capital;
     if (cfgLev && HubState.settings.default_leverage) cfgLev.value = HubState.settings.default_leverage;
     if (cfgRisk && HubState.settings.risk_per_trade_pct) cfgRisk.value = HubState.settings.risk_per_trade_pct;
+    const cfgCluster = document.getElementById('cfg-max-open-cluster');
+    const cfgShorts = document.getElementById('cfg-shorts-mode');
+    const cfgProbe = document.getElementById('cfg-short-probe-scale');
+    if (cfgCluster && HubState.settings.max_open_per_cluster) cfgCluster.value = HubState.settings.max_open_per_cluster;
+    if (cfgShorts && HubState.settings.shorts_mode) cfgShorts.value = HubState.settings.shorts_mode;
+    if (cfgProbe && HubState.settings.short_probe_scale) cfgProbe.value = Math.round(HubState.settings.short_probe_scale * 100);
     renderDiscordChannels(HubState.settings.discord_channels || []);
     if (cfgBot && HubState.settings.discord_bot_name) cfgBot.value = HubState.settings.discord_bot_name;
     if (cfgAvatar && HubState.settings.discord_avatar_url) cfgAvatar.value = HubState.settings.discord_avatar_url;
@@ -3923,6 +4097,9 @@ async function savePortfolioSettings(e) {
   const autoTime = document.getElementById('cfg-auto-run-time')?.value || '18:00';
   const tradeMonEnabled = document.getElementById('cfg-trade-monitor-enabled')?.checked ?? true;
   const tradeMonInterval = parseInt(document.getElementById('cfg-trade-monitor-interval')?.value || '30', 10);
+  const maxOpenCluster = parseInt(document.getElementById('cfg-max-open-cluster')?.value || '2', 10);
+  const shortsMode = document.getElementById('cfg-shorts-mode')?.value || 'probe';
+  const shortProbeScale = Math.min(Math.max(parseFloat(document.getElementById('cfg-short-probe-scale')?.value || '50'), 5), 100) / 100;
 
   try {
     const res = await fetch('/api/settings', {
@@ -3936,12 +4113,17 @@ async function savePortfolioSettings(e) {
         auto_run_time: autoTime,
         trade_monitor_enabled: tradeMonEnabled,
         trade_monitor_interval_minutes: tradeMonInterval,
+        max_open_per_cluster: maxOpenCluster,
+        shorts_mode: shortsMode,
+        short_probe_scale: shortProbeScale,
       }),
     });
     const data = await res.json();
     if (data.success) {
       HubState.settings = data.settings;
       showToast('System and portfolio settings saved!');
+    } else {
+      showToast(data.detail ? `Settings not saved: ${JSON.stringify(data.detail)}` : 'Settings not saved', 'error');
     }
   } catch (err) {
     showToast('Failed to save settings', 'error');

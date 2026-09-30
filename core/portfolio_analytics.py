@@ -16,6 +16,9 @@ import numpy as np
 import pandas as pd
 
 from core.data_engine import load_assets_registry
+from core.horizon import bars_elapsed
+from core.journal import TradeJournal
+from core.live_scoreboard import build_scoreboard
 
 logger = logging.getLogger(__name__)
 
@@ -171,35 +174,46 @@ def evaluate_active_positions(
         else:
             unrealized_pct = ((entry_price - current_price) / entry_price) * 100.0
 
-        # Kelly / notional sizing
+        # Position size: the notional the trade was recorded at (margin x leverage), or for rows with no recorded size
+        # the standard size (a stop-out costs 2% of capital): the SAME rule the journal uses for realized P&L, so a
+        # floating result and the result it later closes at are measured on one basis. Only a row with neither a size
+        # nor a usable stop falls back to `default_capital_per_trade`.
         kelly_info = r.get("kelly_sizing") or {}
-        pos_usd = float(kelly_info.get("recommended_position_usd", default_capital_per_trade))
-        if pos_usd <= 0:
+        margin_usd = float(kelly_info.get("recommended_position_usd") or 0.0)
+        leverage = float(kelly_info.get("effective_leverage") or 1.0)
+        has_stop = entry_price > 0 and sl_price > 0 and abs(entry_price - sl_price) > 1e-9
+        if margin_usd > 0 and leverage > 0:
+            pos_usd = float(TradeJournal._position_notional(r))
+        elif has_stop:
+            pos_usd = float(TradeJournal._position_notional(r))
+            margin_usd, leverage = pos_usd, 1.0
+        else:
             pos_usd = default_capital_per_trade
+            margin_usd, leverage = pos_usd, 1.0
 
         dollar_pnl = round(pos_usd * (unrealized_pct / 100.0), 2)
 
-        # TP / SL progress (0% = at SL, 50% = at entry, 100% = at TP)
-        gauge_pct = 50.0
-        if dir_raw == "LONG":
-            total_range = tp_price - sl_price if tp_price > sl_price else 1.0
-            gauge_pct = ((current_price - sl_price) / total_range) * 100.0
+        # Gauge: where the live price sits on the SL -> TP band (0% = at SL, 100% = at TP) and where the entry sits.
+        # That is a position on a band, NOT progress toward the target, so it is reported separately from
+        # `progress_to_tp_pct` (signed distance travelled from entry toward TP; negative = moving toward the stop).
+        sgn = 1.0 if dir_raw == "LONG" else -1.0
+        band = sgn * (tp_price - sl_price) if tp_price > 0 and sl_price > 0 else 0.0
+        if band > 1e-12:
+            gauge_pct = sgn * (current_price - sl_price) / band * 100.0
+            entry_gauge_pct = sgn * (entry_price - sl_price) / band * 100.0
         else:
-            total_range = sl_price - tp_price if sl_price > tp_price else 1.0
-            gauge_pct = ((sl_price - current_price) / total_range) * 100.0
-
+            gauge_pct, entry_gauge_pct = 50.0, 50.0
         gauge_pct = max(0.0, min(100.0, gauge_pct))
+        entry_gauge_pct = max(0.0, min(100.0, entry_gauge_pct))
 
-        # Days in trade calculation
+        tp_dist_pct = abs(tp_price - entry_price) / entry_price * 100.0 if tp_price > 0 else 0.0
+        sl_dist_pct = abs(entry_price - sl_price) / entry_price * 100.0 if sl_price > 0 else 0.0
+        progress_to_tp = (unrealized_pct / tp_dist_pct * 100.0) if tp_dist_pct > 1e-9 else 0.0
+        r_multiple = (unrealized_pct / sl_dist_pct) if sl_dist_pct > 1e-9 else 0.0
+
+        # Days in trade, counted in BARS (weekends do not count for equities, indices, gold and FX)
         entry_date_str = str(r.get("date") or r.get("logged_at") or "")[:10]
-        days_in_trade = 1
-        if entry_date_str:
-            try:
-                e_date = datetime.strptime(entry_date_str, "%Y-%m-%d").date()
-                now_date = datetime.now(timezone.utc).date()
-                days_in_trade = max(1, (now_date - e_date).days)
-            except Exception:
-                days_in_trade = 1
+        days_in_trade = bars_elapsed(asset_id, entry_date_str) if entry_date_str else 1
 
         active_positions.append({
             "id": r.get("id"),
@@ -216,7 +230,14 @@ def evaluate_active_positions(
             "stop_loss": sl_price,
             "unrealized_pct": round(unrealized_pct, 2),
             "unrealized_dollar": dollar_pnl,
-            "position_size_usd": pos_usd,
+            "position_size_usd": round(pos_usd, 2),
+            "margin_usd": round(margin_usd, 2),
+            "leverage": leverage,
+            "tp_distance_pct": round(tp_dist_pct, 2),
+            "sl_distance_pct": round(sl_dist_pct, 2),
+            "progress_to_tp_pct": round(progress_to_tp, 1),
+            "r_multiple": round(r_multiple, 2),
+            "entry_gauge_pct": round(entry_gauge_pct, 1),
             "confidence": float(r.get("confidence") or 0.0),
             "regime_name": r.get("regime_name", "ACTIVE REGIME"),
             "gauge_pct": round(gauge_pct, 1),
@@ -307,9 +328,9 @@ def build_portfolio_equity_series(
     daily_pnl = {}
     for t in valid_trades:
         dt = t["date"]
-        scale = initial_capital / 10000.0
-        eff_dollar = t["dollar_pnl"] * scale
-        daily_pnl[dt] = daily_pnl.get(dt, 0.0) + eff_dollar
+        # Dollars are real (recorded or standard-size) amounts on the account: no rescaling. The old capital/10000
+        # factor assumed every trade sat on a flat $10k notional and made this curve disagree with the KPI cards.
+        daily_pnl[dt] = daily_pnl.get(dt, 0.0) + t["dollar_pnl"]
 
     sorted_dates = sorted(daily_pnl.keys())
 
@@ -348,7 +369,7 @@ def build_portfolio_equity_series(
 
     for dt in sorted_dates:
         running_equity += daily_pnl[dt]
-        running_equity = max(100.0, running_equity)
+        running_equity = max(0.0, running_equity)
         if running_equity > peak_equity:
             peak_equity = running_equity
         dd = ((peak_equity - running_equity) / peak_equity) * 100.0
@@ -478,7 +499,7 @@ def get_asset_attribution(closed_trades: List[Dict[str, Any]]) -> List[Dict[str,
     for t in closed_trades:
         aid = str(t.get("asset_id", "OTHER")).upper().strip()
         pnl = float(t.get("pnl_pct") or 0.0)
-        dollar = float(t.get("dollar_pnl") or (10000.0 * pnl / 100.0))
+        dollar = float(t["dollar_pnl"]) if t.get("dollar_pnl") is not None else 10000.0 * pnl / 100.0
 
         if aid not in grouped:
             grouped[aid] = {
@@ -519,34 +540,58 @@ def get_asset_attribution(closed_trades: List[Dict[str, Any]]) -> List[Dict[str,
     return results
 
 
+def _max_drawdown_from_dollars(closed_trades: List[Dict[str, Any]], initial_capital: float) -> float:
+    """Worst peak-to-trough fall of the account, from the real dollar P&L of closed trades in date order (percent)."""
+    by_day: Dict[str, float] = {}
+    for t in closed_trades:
+        d = str(t.get("exit_date") or t.get("date") or "")[:10]
+        if d and t.get("dollar_pnl") is not None:
+            by_day[d] = by_day.get(d, 0.0) + float(t["dollar_pnl"])
+    equity = peak = float(initial_capital)
+    worst = 0.0
+    for d in sorted(by_day):
+        equity = max(0.0, equity + by_day[d])
+        peak = max(peak, equity)
+        if peak > 0:
+            worst = max(worst, (peak - equity) / peak * 100.0)
+    return round(worst, 2)
+
+
 def get_full_performance_dashboard_data(
     journal_records: List[Dict[str, Any]],
     live_prices: Dict[str, float],
     initial_capital: float = 10000.0,
     timeframe: str = "ALL",
     asset_id: Optional[str] = None,
+    simulated_excluded: int = 0,
+    ledger: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Assembles the complete payload for the Live PnL & Performance Tab.
     """
-    # 1. Filter by asset if requested
-    records = journal_records
+    # 1. Real trades only (synthetic replay cards are never performance), then filter by asset if requested
+    records = [r for r in journal_records if not r.get("simulated")]
     if asset_id and asset_id.upper() != "ALL":
         records = [r for r in records if str(r.get("asset_id", "")).upper() == asset_id.upper()]
 
     # 2. Separate closed trades from active positions
     closed_trades = [
         r for r in records
-        if r.get("outcome") in ("WIN", "LOSS") or (
-            r.get("pnl_pct") is not None and str(r.get("direction", "")).upper() in ("LONG", "SHORT")
-            and "ACTIVE" not in str(r.get("status", "")).upper()
+        if str(r.get("direction", "")).upper() in ("LONG", "SHORT") and (
+            r.get("outcome") in ("WIN", "LOSS") or (
+                r.get("pnl_pct") is not None and "ACTIVE" not in str(r.get("status", "")).upper()
+                and str(r.get("outcome", "")).upper() != "ACTIVE"
+            )
         )
     ]
 
     pnl_series = [float(r.get("pnl_pct") or 0.0) for r in closed_trades]
 
-    # 3. Compute Risk Metrics
+    # 3. Compute Risk Metrics. Per-trade statistics (Sharpe, profit factor, expectancy) use each trade's % return; the
+    # drawdown is the ACCOUNT's, from real dollars, so it matches the equity curve below instead of compounding every
+    # trade as if it used the whole account.
     risk_kpis = calculate_risk_metrics(pnl_series)
+    risk_kpis["max_drawdown_pct"] = _max_drawdown_from_dollars(closed_trades, initial_capital)
 
     # 4. Evaluate Active Mark-to-Market Positions
     active_positions = evaluate_active_positions(
@@ -585,13 +630,17 @@ def get_full_performance_dashboard_data(
     long_pnl = sum(float(r.get("dollar_pnl") or 0) for r in long_trades)
     short_pnl = sum(float(r.get("dollar_pnl") or 0) for r in short_trades)
 
+    scoreboard = build_scoreboard(records, open_positions=active_positions,
+                                  simulated_excluded=simulated_excluded, ledger=ledger)
+
     return {
         "success": True,
+        "scoreboard": scoreboard,
         "kpis": {
             "total_realized_dollar": round(total_realized_dollar, 2),
             "floating_dollar_pnl": round(floating_dollar, 2),
             "floating_pct": floating_pct,
-            "total_portfolio_value": round(equity_data["current_equity"] + floating_dollar, 2),
+            "total_portfolio_value": round(max(0.0, initial_capital + total_realized_dollar) + floating_dollar, 2),
             "profit_factor": risk_kpis["profit_factor"],
             "sharpe_ratio": risk_kpis["sharpe_ratio"],
             "sortino_ratio": risk_kpis["sortino_ratio"],

@@ -125,6 +125,9 @@ N = size(X_raw, 1);
 num_samples  = N - seq_len - forecast_len + 1;
 seq_indices = (1:num_samples)' + (0:seq_len-1);
 
+% ret_all(t) is the return from the bar of feature row t to the NEXT bar (see make_inputs.m), so this row is the
+% forecast_len days AFTER that bar. Note: the exported dates (curr_opentimes = opentimes(warmup_period+1:end)) are the
+% date of the next bar, i.e. a signal dated D uses information through the close of D-1.
 history_Y = zeros(num_samples, forecast_len);
 for i = 1:num_samples
     t = i + seq_len - 1;

@@ -135,6 +135,72 @@ Outcome test (staggered 21-day holds, walk-forward thresholds, no costs): "favor
 buy-and-hold (0.63 vs 0.74) because it sits out ~65% of the time; "skip the worst 30%" matched it (0.73). Max drawdown fell
 (-37% and -46% vs -52%) only roughly in proportion to lower exposure. The filter is not a timing edge in P&L terms either.
 
+**Broad KNN-analog grid, and where "very high accuracy" comes from (2026-09-30).** The claim that the analog KNN can be very
+accurate "depending on the input" was tested directly. 24 input/similarity configs (raw price shape, daily returns,
+indicator windows with 8 or 32 indicators, macro-regime vectors, price+macro; windows 14 to 128 days; **Pearson and
+Spearman**), 4 aggregators (mean, median, similarity-weighted, vote), K = 5/10/20/50, and gating by neighbour agreement or
+similarity, about 1,900 honest variants across the 9 assets. Neighbours were causal (outcome known at query time) and the
+label is the true 21-day-ahead return. Configs were ranked on 2012-2019 only and confirmed on 2020-2026.
+
+| Finding | Number |
+|---|---|
+| Honest ungated accuracy, all 24 configs | 52-55% (always-long on the same trades: 58-59%) |
+| Mean vs median vs weighted vs vote | within about 1 point; vote marginally best |
+| Larger K | helps only by drifting toward the always-long rate (K=50: 56%) |
+| Agreement >= 0.8 gate | about 56-57% on ~100 trades; still below always-long on the same trades |
+| Top 50 variants on the design period, then holdout | only 8% beat always-long; mean holdout edge -1.6 points |
+| Best holdout of anything with >= 60 trades | about 62%, not better than always-long |
+| BTC 10-feature foundation, honest neighbours | 51% |
+
+Positive control (same code, but neighbours may come from days adjacent to the query, so their 21-day outcomes overlap the
+query's): indicator-window KNN scores **77-78% ungated and 93-97% at >=80-90% agreement**. Raw price-shape inputs do not
+show this, because adjacent price windows differ more than adjacent slow-indicator windows do. So very high accuracy from
+indicator inputs is real *as a measurement* and disappears when neighbours must be from the past.
+
+Second inflator: choosing the indicators by IC on the same history that is then scored (the oracle test) lifts the
+>=90% agreement tier from about 50% to 59% on average (NVDA 75%, SP500 71%, GOLD 67%), each on only 5-15 trades.
+Tuning thresholds on the scored block (fixed on 2026-09-29) and counting overlapping days as separate trades add more.
+
+Label alignment, checked (an earlier draft of this note wrongly called it a bug): `make_inputs.m` returns
+`target_returns(r) = log(Close(b+1)/Close(b))` for the feature bar `b = valid_idx(r)`, so the label
+`sum(ret_all(t : t+20))` is exactly `log(Close(b+21)/Close(b))` (verified on ETH, max difference 0): the 21 days AFTER the
+feature bar, with no known day inside it. Two conventions to keep in mind when joining files by date:
+* The feature rows stop at bar `N-1`; the exported `date` of a row is the date of the NEXT bar (`opentimes(warmup+1:end)`
+  against `valid_idx(1) = warmup`). So a signal dated D uses information through the close of D-1 and its label runs from
+  the close of D-1 to the close of D+20. A trade entered at the close of D resolves 21 bars later; the two directions
+  disagree on 7-10% of bars but the KNN's accuracy is the same against either (BTC raw vote 54.5% vs 54.3%).
+* The live forecast queries the last completed bar's features and applies the analog outcomes to the latest price, a
+  one-day anchoring approximation, consistent with how the backtest queries.
+`core/regime_model.py` joins the KNN exports by date; its market-context features are lagged one day, so both sides use
+information through the close of D-1 and the join is well formed.
+
+**Seven further ideas, tried in order with the pass/fail rule fixed in advance (2026-09-30).** Rule for the AUC tests: pooled
+AUC improves by at least +0.004 over the shipped model on identical rows, the 95% block-bootstrap interval excludes zero,
+and the gain is positive in both halves (2013-19 and 2020-26). Ideas that measure something else state their own rule.
+
+| # | Idea | Result | Verdict |
+|---|---|---|---|
+| 1 | More free context: full-history credit spread (BAA-10Y), Fed net liquidity, claims, stress index, policy uncertainty, Nasdaq/Russell vol, CFTC positioning (38 features) | dAUC -0.009 [-0.035, +0.017]; no group passes (best: claims/stress/EPU/vol +0.006, negative in 2013-19) | Rejected |
+| 2 | Fit KNN neighbour statistics + context instead of hand-gating (2021+; KNN exports start ~2018) | KNN stats alone AUC 0.507; every stack worse than context alone (-0.003 to -0.020) | Rejected |
+| 3 | Rank the 9 assets against each other, long top-k | Hit-rate lift -1.7 to -2.6 points; top-3 excess return -0.30% [-0.86, +0.26]. Top-1 shows +1.69% excess return but its hit rate is BELOW the base rate (a few big winners, not accuracy) | Rejected |
+| 4 | Score real trades: take-profit/stop brackets sized by each asset's own volatility | The shipped favorable filter gives +0.053 R [+0.003, +0.110] on the symmetric 0.5-sigma bracket, but this only restates the ~+3 points already shipped. A model trained directly on the bracket outcome failed its primary test (dAUC +0.012 [-0.002, +0.025], negative in 2013-19) | Not adopted as an improvement |
+| 5 | Train on several horizons (10/15/21/30 days), score on 21 | dAUC +0.0048 [-0.0000, +0.0097], negative in 2013-19 | Rejected |
+| 6 | Predicted move size as a filter on favorable entries | High predicted-move tercile has a LOWER up-rate (-2.7 points); the calm tercile is +3.1 points [-0.1, +6.7] (opposite of the hypothesis, not adopted) | Rejected |
+| 7 | Live forward tracking (`core/forward_ledger.py`) | Implemented; see below | Adopted (infrastructure) |
+
+Leads recorded but NOT adopted (they failed or were not the pre-registered primary): the asymmetric bracket (take-profit
++1.0 sigma, stop -0.5 sigma) with a model trained directly on it (dAUC +0.016 [+0.004, +0.028], both halves positive;
+favorable expectancy +0.108 R vs all, CI [+0.024, +0.197]) and the calm-regime tercile. With the primary variants failing,
+picking whichever variant passed would be cherry-picking; the forward ledger is how they get confirmed or dropped.
+
+**Forward ledger.** Every signal build logs one reading per asset and bar to `journal/forward_ledger.csv` (context
+probability, threshold, favorable flag, KNN vote, tier). Rows resolve 21 bars later from the price CSVs (direction plus the
+two brackets above) inside `core.research_refresh`, or on demand at `GET /api/forward-ledger`. Pre-registered hypotheses:
+H1 favorable rows rise more often than all rows (95% lower bound above the all-rows rate); H2 the asymmetric bracket has a
+higher mean R for favorable rows. No verdict is reported until 30 independent favorable trades (rows / 21) have resolved,
+roughly eight months at the current cadence. The shipped model was fitted on data through 2026-09-09, so every ledger
+row is genuinely unseen. The first row was logged 2026-09-30 and outcomes start resolving around 2026-11-01.
+
 **Trade card now shows:** an Edge Status verdict (no edge / unproven / supported, judged against a direction-blind caller,
 always-long and 50%), walk-forward accuracy with trade count next to the number it must beat, and the market-context
 verdict with its own historical hit rate. By this rule all nine assets currently read "no edge" as standalone KNN signals.

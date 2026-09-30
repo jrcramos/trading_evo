@@ -19,7 +19,22 @@ compared with "always long" (and, where relevant, a direction-blind caller).
 | 7 | `improve_test.py` | Three ideas paired against the shipped model: vol-scaled time-series momentum, asset-class-specific reactions, logistic+GBM average. (All neutral or worse.) |
 | 8 | `outcomes.py` | Does the market-context filter improve Sharpe / drawdown vs buy-and-hold? (Sharpe no better; drawdown falls only in proportion to lower exposure.) |
 
+| 9 | `knn_grid.py`, then `grid_eval.py` | Broad KNN grid (input x Pearson/Spearman x mean/median/weighted/vote x K x gating) with design/holdout split, plus a leaky positive control. (No honest config beats always-long; the leaky control shows 77-97%.) |
+| 10 | `oracle_test.py` | How much does choosing indicators on the scored history inflate accuracy, and does the BTC 10-feature foundation reach the claimed ~80%? (Inflates the top tier by ~9 points; foundation scores 51%.) |
+
+| 11 | `exp_common.py` | Shared harness for ideas 1-6: walk-forward with any feature list, paired AUC test with block bootstrap, and the fixed acceptance rule (dAUC >= +0.004, CI excludes 0, positive in both halves). |
+| 12 | `idea1_panel.py`, `idea1_test.py` | Idea 1: full-history credit spread, Fed liquidity, claims, stress, policy uncertainty, CFTC positioning. (Rejected.) |
+| 13 | `idea2_test.py` | Idea 2: fitted stack of KNN statistics + context. (Rejected.) |
+| 14 | `idea3_test.py` | Idea 3: cross-sectional ranking of the 9 assets. (Rejected: hit-rate lift negative.) |
+| 15 | `idea4_test.py`, `idea4b_test.py` | Idea 4: volatility-sized take-profit/stop brackets; direct bracket-outcome model. (Not adopted; asymmetric bracket is a lead for the forward ledger.) |
+| 16 | `idea5_test.py` | Idea 5: multi-horizon training. (Rejected.) |
+| 17 | `idea6_test.py` | Idea 6: predicted move size as a filter. (Rejected.) |
+
 Notes
+* Alignment: `make_inputs` feature row `r` describes bar `valid_idx(r)` (the last bar `N` never gets a row). The scripts
+  here map row `r` to bar `off + r` with `off = bars - rows`, which is one bar later than the truth (`off + r - 1`). Labels
+  therefore start one bar after the feature bar: nothing leaks and the conclusions are unaffected, but do not compare
+  these scripts' dates one-for-one with the engine's exported dates.
 * `export_features.m` only reads `matlab_engine/data/<ASSET>_1d.csv`; it never opens a parpool.
 * `GARCH_Proxy_Vol` is the only non-causal feature in `make_inputs.m` (fitted on the full series); the scripts exclude it.
 * `extra_panel.py` and `market_context.py` need network access (yfinance, FRED, Binance, alternative.me, DefiLlama).

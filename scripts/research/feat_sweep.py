@@ -23,9 +23,16 @@ def load(a):
     m = sio.loadmat(FEAT.format(a))
     X = m["X_raw"].astype(np.float64)
     c = m["close_px"].ravel().astype(float)
-    df = pd.read_csv(str(ROOT / "matlab_engine" / "data" / f"{a}_1d.csv"), usecols=[0, 4]).tail(6000)
-    dates = pd.to_datetime(df.iloc[:, 0].str[:10]).values
-    assert len(dates) == len(c) and np.allclose(df.iloc[:, 1].values, c), "csv/mat mismatch"
+    df = pd.read_csv(str(ROOT / "matlab_engine" / "data" / f"{a}_1d.csv"), usecols=[0, 4])
+    cl = df.iloc[:, 1].values.astype(float)
+    for back in range(0, 40):            # the CSV may have gained bars since the features were exported
+        end = len(cl) - back
+        if end - len(c) >= 0 and np.allclose(cl[end - len(c):end - 2], c[:-2]):   # last bar is a live price: ignore it
+            seg = df.iloc[end - len(c):end]
+            break
+    else:
+        raise AssertionError("csv/mat mismatch: re-run export_features.m")
+    dates = pd.to_datetime(seg.iloc[:, 0].str[:10]).values
     names = [str(x[0]) if hasattr(x, "__len__") and not isinstance(x, str) else str(x) for x in m["feature_names"].ravel()]
     off = len(c) - X.shape[0]
     px = c[off:]

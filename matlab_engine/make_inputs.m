@@ -375,6 +375,10 @@ valid_idx = warmup_period : (N - 1);
 % =========================================================================
 % Step 6: Find BTC strech and output
 % =========================================================================
+% ALIGNMENT (verified numerically): log_returns(k) is the return from bar k-1 to bar k, so
+% target_returns(j) = log_returns(j+1) is the NEXT-day return of bar j. Feature row r therefore describes bar
+% valid_idx(r) and target_returns(r) is the return from that bar to the following one. The last bar (N) never gets a
+% feature row (valid_idx ends at N-1). Callers build the 21-day label as sum(ret_all(t : t+20)) = log(P(b+21)/P(b)).
 target_returns = log_returns(2:end);
 current_volatility_full = ewma_vol(1:end-1);
 

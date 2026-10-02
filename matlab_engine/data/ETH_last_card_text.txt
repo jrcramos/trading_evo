@@ -1,35 +1,35 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-09-30
+  TRADE SIGNAL CARD — 2026-10-01
 ========================================================================
-  Raw Model Consensus: SHORT ▼
-  Confidence:          60.9% (Agreement = 0.609, Threshold = 0.500)
-  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 44.0% (STABLE)
-  Model Agreement:     11/21 active models agree (52.4%)
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          51.8% (VoteMagnitude = 0.518, Threshold = 1.010)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 43.5% (STABLE)
+  Model Agreement:     10/21 active models agree (47.6%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       WARNING: Violates Risk Management (Risk:Reward = 1:0.12 < 1:0.5). Downside tail risk is highly disproportionate to the target reward. Skip SHORT trade.
+  Advice Reason:       Low model consensus / confidence below trading threshold.
 
-  Entry Price:     $2,674.30  (current close)
+  Entry Price:     $2,698.39  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): +3.01% asset (+12.04% leveraged) over 21 days
-    • OmniKNN Consensus:         +5.38%
+  Expected Move (Blended 70/30): +15.54% asset (+62.15% leveraged) over 21 days
+    • OmniKNN Consensus:         +23.28%
     • Neural Network Forecast:   -2.52% (DOWN)
-  Forecast Range:  $2,346 (P5) -> $4,055 (P95)
+  Forecast Range:  $2,518 (P5) -> $4,009 (P95)
 
 ========================================================================
   NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
   Neural Network 21-Day Forecast: -2.52% (DOWN)
-  Forward Realized Volatility:    44.0% annualized (Trend: STABLE)
+  Forward Realized Volatility:    43.5% annualized (Trend: STABLE)
   Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
-  70/30 Blended Return:           +3.01%
+  70/30 Blended Return:           +15.54%
   Conviction Multiplier:          0.70x
 ========================================================================
 
   STATUS:          NO TRADE — Model abstains (low confidence)
-  HORIZON:         Exit by 2026-10-21 if neither TP nor SL is hit
+  HORIZON:         Exit by 2026-10-22 if neither TP nor SL is hit
 ========================================================================

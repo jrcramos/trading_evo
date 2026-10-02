@@ -98,6 +98,7 @@ def test_closure_alert_sent_once_and_retried_after_failure(tmp_path):
     old_hooks = list(J.TradeJournal._closure_hooks)
     try:
         journal = J.TradeJournal(db_path=tmp_path / "t.db", txt_path=tmp_path / "t.txt")
+        journal.force_alerts = True
         sent, fail = [], {"n": 1}
 
         def hook(trade):
@@ -132,3 +133,17 @@ def test_open_position_detection(tmp_path):
     assert journal.find_open_position("OPENX", "LONG", reconcile=False) is not None
     assert journal.find_open_position("OPENX", "SHORT", reconcile=False) is None
     assert journal.find_open_position("OTHER", "LONG", reconcile=False) is None
+
+
+def test_non_real_journal_never_alerts(tmp_path):
+    """A scratch/test database must never fire the process-wide closure hooks (they hit the live Discord channel)."""
+    from core import journal as J
+    calls = []
+    J.TradeJournal.register_closure_hook(lambda t: calls.append(t) or True)
+    try:
+        j = J.TradeJournal(db_path=tmp_path / "x.db", txt_path=tmp_path / "x.txt")
+        j._dispatch_closure_alerts([{"id": "ETH_fake", "asset_id": "ETH"}])
+        import time; time.sleep(0.3)
+        assert calls == []
+    finally:
+        J.TradeJournal._closure_hooks[:] = [h for h in J.TradeJournal._closure_hooks if h.__qualname__ != "test_non_real_journal_never_alerts.<locals>.<lambda>"]

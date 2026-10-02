@@ -22,11 +22,6 @@ def get_journal(
     asset_id: Optional[str] = Query(None, description="Filter by asset ticker (e.g. BTC, ETH)"),
     filter_type: Optional[str] = Query("all", description="Filter type: all, closed, active, abstain"),
     direction: Optional[str] = Query(None, description="Filter by direction: LONG, SHORT, ABSTAIN"),
-    include_simulated: bool = Query(
-        False,
-        description="Also return the synthetic replay cards (tagged simulated=true). They are not a track record "
-        "and are never counted in the performance statistics.",
-    ),
 ) -> Dict[str, Any]:
     """Retrieves the real trade journal (audit records, closed trades and open positions)."""
     return pipeline.journal.get_enriched_records(
@@ -34,7 +29,6 @@ def get_journal(
         asset_id=asset_id,
         filter_type=filter_type,
         direction=direction,
-        include_simulated=include_simulated,
     )
 
 
@@ -127,7 +121,6 @@ def get_performance_dashboard(
             initial_capital=capital,
             timeframe=timeframe,
             asset_id=asset_id,
-            simulated_excluded=int((all_records_data.get("summary") or {}).get("simulated_excluded", 0)),
             ledger=_ledger_snapshot(),
         )
     except Exception as e:
@@ -144,7 +137,6 @@ def get_live_scoreboard() -> Dict[str, Any]:
         dash = get_full_performance_dashboard_data(
             journal_records=data.get("records", []),
             live_prices=live_prices,
-            simulated_excluded=int((data.get("summary") or {}).get("simulated_excluded", 0)),
             ledger=_ledger_snapshot(),
         )
         return dash["scoreboard"]

@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from core import trade_costs
 from core.data_engine import load_assets_registry
 from core.horizon import bars_elapsed
 from core.journal import TradeJournal
@@ -173,6 +174,10 @@ def evaluate_active_positions(
             unrealized_pct = ((current_price - entry_price) / entry_price) * 100.0
         else:
             unrealized_pct = ((entry_price - current_price) / entry_price) * 100.0
+        # Net of costs, the same basis the journal uses when the trade closes (core/trade_costs.py)
+        _held = trade_costs.days_between(str(r.get("date") or r.get("logged_at") or "")[:10],
+                                         datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+        unrealized_pct -= trade_costs.round_trip_pct(dir_raw, _held)
 
         # Position size: the notional the trade was recorded at (margin x leverage), or for rows with no recorded size
         # the standard size (a stop-out costs 2% of capital): the SAME rule the journal uses for realized P&L, so a
@@ -563,14 +568,13 @@ def get_full_performance_dashboard_data(
     initial_capital: float = 10000.0,
     timeframe: str = "ALL",
     asset_id: Optional[str] = None,
-    simulated_excluded: int = 0,
     ledger: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Assembles the complete payload for the Live PnL & Performance Tab.
     """
-    # 1. Real trades only (synthetic replay cards are never performance), then filter by asset if requested
-    records = [r for r in journal_records if not r.get("simulated")]
+    # 1. Real trades only, then filter by asset if requested
+    records = list(journal_records)
     if asset_id and asset_id.upper() != "ALL":
         records = [r for r in records if str(r.get("asset_id", "")).upper() == asset_id.upper()]
 
@@ -630,8 +634,7 @@ def get_full_performance_dashboard_data(
     long_pnl = sum(float(r.get("dollar_pnl") or 0) for r in long_trades)
     short_pnl = sum(float(r.get("dollar_pnl") or 0) for r in short_trades)
 
-    scoreboard = build_scoreboard(records, open_positions=active_positions,
-                                  simulated_excluded=simulated_excluded, ledger=ledger)
+    scoreboard = build_scoreboard(records, open_positions=active_positions, ledger=ledger)
 
     return {
         "success": True,

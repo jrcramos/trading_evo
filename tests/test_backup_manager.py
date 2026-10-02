@@ -77,6 +77,23 @@ def test_create_essential_backup(temp_env):
             assert len(f["sha256"]) == 64
 
 
+def test_essential_backup_keeps_the_forward_ledger(temp_env):
+    """The forward ledger is the pre-registered live test: its rows cannot be re-created, so it must be in every snapshot."""
+    mgr, root, backups = temp_env
+    (root / "journal" / "forward_ledger.csv").write_text("as_of,asset_id\n2026-10-01,BTC\n", encoding="utf-8")
+
+    for kind in ("essential", "full"):
+        res = mgr.create_backup(backup_type=kind)
+        with zipfile.ZipFile(backups / res["filename"], "r") as zf:
+            assert any(n.replace("\\", "/").endswith("journal/forward_ledger.csv") for n in zf.namelist()), kind
+
+    # and a restore brings it back
+    (root / "journal" / "forward_ledger.csv").unlink()
+    latest = mgr.list_backups()[0]["filename"]
+    mgr.restore_backup(latest, safety_snapshot=False)
+    assert "2026-10-01,BTC" in (root / "journal" / "forward_ledger.csv").read_text(encoding="utf-8")
+
+
 def test_create_models_backup(temp_env):
     mgr, root, backups = temp_env
     res = mgr.create_backup(backup_type="models", asset_id="BTC")
@@ -142,7 +159,13 @@ def test_delete_backup(temp_env):
     assert not (backups / filename).exists()
 
 
-def test_api_backup_endpoints():
+def test_api_backup_endpoints(temp_env, monkeypatch):
+    # Hermetic: the endpoints work on a throw-away project. They used to snapshot and then RESTORE the real project
+    # (byte-identical, but it rewrote the live journal and settings and raced with a running app).
+    import api.routers.backups as backups_router
+
+    mgr, _root, _backups = temp_env
+    monkeypatch.setattr(backups_router, "backup_manager", mgr)
     client = TestClient(app)
     headers = {"X-API-Key": pipeline.get_api_key()}
 

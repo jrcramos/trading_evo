@@ -1,39 +1,24 @@
 % run_pipeline.m
-% Master Execution Script for BTC KNN Analog Forecasting Engine
-% Set the scenario flag below to execute Scenario 1, Scenario 2, or Scenario 3 end-to-end.
+% Master Execution Script for the KNN Analog Forecasting Engine. There are exactly two scenarios:
 %
-% Options:
-%   1 : Scenario 1 (Daily Price Update & Forecasting + Trade Signal)
-%       - Runs get_historical_data to fetch/consolidate multi-source data (Binance, Coinbase, Bitfinex, Kraken).
-%       - Runs train_knn to update memory banks with latest consolidated volume and prices.
-%       - Runs phase10_grid_search_thresholds to re-align 3D selective thresholds.
-%       - Runs future_forecast_knn to generate the live 21-day forecast chart.
-%       - Runs trade_signal to output the actionable Trade Card and Discord alert.
+%   1 : Today's prediction (default daily run)
+%       - Takes the latest data (BTC: multi-source refresh; other assets are synced by the Python side).
+%       - Classifies the CURRENT volatility regime with the asset's stored, causal volatility cut-offs.
+%       - Runs future_forecast_knn: 21-day forecast from the trained ensemble and the current regime's own thresholds.
+%       - Runs trade_signal: the actionable Trade Card and Discord alert.
+%       - If the asset has no trained model yet, it is trained first.
 %
-%   2 : Scenario 2 (Full Ensemble Refinement & Backtesting + Trade Signal)
-%       - Runs get_historical_data to fetch/consolidate multi-source data.
-%       - Runs train_knn (which auto-refines features across candidate pool).
-%       - Runs phase10_grid_search_thresholds to optimize 3D selective thresholds.
-%       - Runs backtest_knn to causally verify out-of-sample accuracy and performance.
-%       - Runs future_forecast_knn to generate the live 21-day forecast.
-%       - Runs trade_signal to output the actionable Trade Card and Discord alert.
-%
-%   3 : Scenario 3 (Full Rebuild from Scratch & Optimization)
-%       - Runs get_historical_data to ensure latest multi-source data is complete.
-%       - Rebuilds the entire 63-model regime ensemble from scratch (21 models per regime):
-%         * Screens all 196 features (Price + Consolidated Volume) by Information Coefficient (IC).
-%         * Searches optimal architectures (seq_len in [14, 28, 32, 35], K in [3, 4, 6, 8, 10, 12]).
-%         * Greedily selects top feature subsets per regime using causal BLAS evaluation.
-%       - Runs phase10_grid_search_thresholds to optimize 3D selective thresholds.
-%       - Runs backtest_knn to verify causal out-of-sample performance.
-%       - Runs future_forecast_knn to generate the live 21-day forecast.
-%       - Runs trade_signal to output the actionable Trade Card and Discord alert.
+%   2 : Full reset
+%       - Takes the latest data, then rebuilds the entire 63-model regime ensemble from scratch (21 models per regime):
+%         * Screens all features by Information Coefficient, searches seq_len / K, selects feature subsets per regime.
+%         * Fits the regime volatility cut-offs (terciles of the causal 21-bar volatility) on the training history.
+%       - Calibrates the per-regime confidence / coherence thresholds and runs the causal walk-forward backtest.
+%       - Then runs today's prediction exactly as in Scenario 1.
 %
 % Usage:
-%   run_pipeline          % Scenario 1 (default daily run)
-%   run_pipeline(1)       % Scenario 1: Daily Price & Multi-Source Volume Update + 21-Day Forecast
-%   run_pipeline(2)       % Scenario 2: Ensemble Refinement & Backtesting + 21-Day Forecast
-%   run_pipeline(3)       % Scenario 3: Full Rebuild from Scratch (Parameter & Feature Search) + Backtest
+%   run_pipeline          % Scenario 1
+%   run_pipeline(1)       % Today's prediction
+%   run_pipeline(2)       % Full reset
 
 function run_pipeline(asset_name, scenario)
     if nargin < 1 || isempty(asset_name)
@@ -68,12 +53,12 @@ function run_pipeline(asset_name, scenario)
     set(0, 'DefaultFigureVisible', 'off');
 
     % Validate flag
-    if scenario ~= 1 && scenario ~= 2 && scenario ~= 3
-        error('Invalid scenario selection. Set the flag "scenario" to 1, 2, or 3.');
+    if scenario ~= 1 && scenario ~= 2
+        error('Invalid scenario selection. Set the flag "scenario" to 1 (today''s prediction) or 2 (full reset).');
     end
 
-    % Initialize Parallel Thread Pool for compute-heavy scenarios
-    if scenario >= 2
+    % Initialize Parallel Thread Pool for the compute-heavy full reset
+    if scenario == 2
         ensure_parpool();
     end
     % Whatever happens (success or error), never leave a pool open for the next asset.
@@ -83,7 +68,7 @@ tic_id = tic;
 
 if scenario == 1
     fprintf('========================================================================\n');
-    fprintf('  EXECUTING SCENARIO 1: Daily Multi-Source Update & 21-Day Forecasting\n');
+    fprintf('  EXECUTING SCENARIO 1: Today''s Prediction (new data, current volatility)\n');
     fprintf('========================================================================\n');
     
     if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
@@ -117,45 +102,14 @@ if scenario == 1
     fprintf('  Trade signal and forecast picture sent to Discord channel\n');
     fprintf('========================================================================\n');
     
-elseif scenario == 2
+else % Scenario 2: full reset
     fprintf('========================================================================\n');
-    fprintf('  EXECUTING SCENARIO 2: Full Ensemble Refinement & Backtesting\n');
-    fprintf('========================================================================\n');
-    
-    if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
-        fprintf('\n--- Step 1/5: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---\n');
-        run_isolated('get_historical_data', asset_name, 2);
-    else
-        fprintf('\n--- Step 1/5: Using synced market data for %s ---\n', asset_name);
-    end
-        
-    fprintf('\n--- Step 2/5: Auto-refining features and assembling ensemble models ---\n');
-    run_isolated('train_knn', asset_name, 2);
-    
-    fprintf('\n--- Step 3/5: Calibrating 5-Pillar Selective Thresholds & Backtesting ---\n');
-    calibrate_asset_thresholds(asset_name, 72.0);
-    
-    fprintf('\n--- Step 4/5: Generating live 21-day future forecast ---\n');
-    run_isolated('future_forecast_knn', asset_name, 2);
-    
-    fprintf('\n--- Step 5/5: Generating Trade Signal Card ---\n');
-    run_isolated('trade_signal', asset_name, 2);
-    
-    fprintf('\n========================================================================\n');
-    fprintf('  SCENARIO 2 COMPLETED SUCCESSFULLY in %.1f seconds!\n', toc(tic_id));
-    fprintf('  Backtest verified and live forecast saved to future_forecast.png\n');
-    fprintf('  Trade signal appended to data/trade_journal.txt\n');
-    fprintf('  Trade signal and forecast picture sent to Discord channel\n');
-    fprintf('========================================================================\n');
-
-else % Scenario 3
-    fprintf('========================================================================\n');
-    fprintf('  EXECUTING SCENARIO 3: Full Rebuild from Scratch & Optimization\n');
+    fprintf('  EXECUTING SCENARIO 2: Full Reset (rebuild, recalibrate, backtest, predict)\n');
     fprintf('========================================================================\n');
     
     if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
         fprintf('\n--- Step 1/6: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---\n');
-        run_isolated('get_historical_data', asset_name, 3);
+        run_isolated('get_historical_data', asset_name, 2);
     else
         fprintf('\n--- Step 1/6: Using synced market data for %s ---\n', asset_name);
     end
@@ -164,19 +118,19 @@ else % Scenario 3
     rebuild_ensemble([], [], [], asset_name);
     
     fprintf('\n--- Step 3/6: Compiling memory banks with new champion configurations ---\n');
-    run_isolated('train_knn', asset_name, 3);
+    run_isolated('train_knn', asset_name, 2);
     
     fprintf('\n--- Step 4/6: Calibrating 5-Pillar Selective Thresholds & Backtesting ---\n');
     calibrate_asset_thresholds(asset_name, 72.0);
     
     fprintf('\n--- Step 5/6: Generating live 21-day future forecast ---\n');
-    run_isolated('future_forecast_knn', asset_name, 3);
+    run_isolated('future_forecast_knn', asset_name, 2);
     
     fprintf('\n--- Step 6/6: Generating Trade Signal Card ---\n');
-    run_isolated('trade_signal', asset_name, 3);
+    run_isolated('trade_signal', asset_name, 2);
     
     fprintf('\n========================================================================\n');
-    fprintf('  SCENARIO 3 COMPLETED SUCCESSFULLY in %.1f seconds!\n', toc(tic_id));
+    fprintf('  SCENARIO 2 COMPLETED SUCCESSFULLY in %.1f seconds!\n', toc(tic_id));
     fprintf('  Entire model pool rebuilt from scratch with multi-source volume.\n');
     fprintf('  Backtest verified and live forecast saved to future_forecast.png\n');
     fprintf('  Trade signal appended to data/trade_journal.txt\n');

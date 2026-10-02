@@ -47,15 +47,23 @@ end
 data = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
 if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
     data = data(end-2500+1 : end, :);
+elseif height(data) > 3500
+    data = data(end-3500+1 : end, :);
 end
 [X_raw, ~, current_volatility, ~, ~, ret_all, ~] = make_inputs(data);
 
 load(model_file, 'ensemble_models', 'forecast_len', 'regime_ensemble_results');
 num_models = length(ensemble_models);
 N = size(X_raw, 1);
+% The held-out boundary must be the one backtest_knn.m uses, which reads seq_len from the model file (not from model 1).
 seq_len = 28;
-if isfield(ensemble_models(1), 'seq_len') && ~isempty(ensemble_models(1).seq_len)
-    seq_len = ensemble_models(1).seq_len;
+try
+    sl_file = load(model_file, 'seq_len');
+    if ~isempty(sl_file.seq_len), seq_len = sl_file.seq_len; end
+catch
+    if isfield(ensemble_models(1), 'seq_len') && ~isempty(ensemble_models(1).seq_len)
+        seq_len = ensemble_models(1).seq_len;
+    end
 end
 
 num_samples = N - seq_len - forecast_len + 1;
@@ -98,11 +106,12 @@ parfor mi = 1:num_models
     X_rank = tiedrank(X_flat')';
     X_zero = X_rank - mean(X_rank, 2);
     history_X_rank_norm{mi} = X_zero ./ (sqrt(sum(X_zero.^2, 2)) + 1e-8);
-    mean_vol_ens{mi} = movmean(current_volatility, [0 s_len-1]);
+    mean_vol_ens{mi} = movmean(current_volatility, [s_len-1 0]);  % trailing window ending at the sequence end (a [0 L-1] window looked L-1 bars into the future)
 end
 
 % Precompute trajectory and regime for test samples
-vol_21 = movstd(ret_all, [20 0]);
+vol_21 = causal_regime_vol(ret_all);  % causal: no return after the signal bar (see causal_regime_vol.m)
+regime_rows = causal_regime_labels(vol_21);   % rolling causal rank of that volatility (see causal_regime_labels.m)
 vol_percentiles = regime_ensemble_results.vol_percentiles;
 
 regimes_test = zeros(num_test, 1);
@@ -122,10 +131,7 @@ parfor ti = 1:num_test
     valid_history_end = t - forecast_len;
     actual_returns(ti) = sum(ret_all(t : t+forecast_len-1));
     
-    vol_c = vol_21(t);
-    if vol_c < vol_percentiles(1), reg = 1;
-    elseif vol_c < vol_percentiles(2), reg = 2;
-    else, reg = 3; end
+    reg = regime_rows(t);
     regimes_test(ti) = reg;
     
     active_mask = (model_regimes == reg);

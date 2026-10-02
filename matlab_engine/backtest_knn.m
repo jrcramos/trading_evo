@@ -29,7 +29,7 @@ end
 if ~exist(model_file, 'file')
     fprintf('Model file %s not found for %s. Auto-training now...\n', model_file, asset_name);
     assignin('base', 'asset_name', asset_name);
-    assignin('base', 'scenario', 3);
+    assignin('base', 'scenario', 2);
     eval('train_knn');
     eval('phase10_grid_search_thresholds');
 end
@@ -114,6 +114,12 @@ if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTC
     if exist('opentimes', 'var') && length(opentimes) > 2500
         opentimes = opentimes(end-2500+1 : end);
     end
+elseif height(data) > 3500
+    data = data(end-3500+1 : end, :);
+    real_btc_prices = data.Close;
+    if exist('opentimes', 'var') && length(opentimes) > 3500
+        opentimes = opentimes(end-3500+1 : end);
+    end
 end
 
 % Regenerate history_X and history_Y with the latest data
@@ -184,7 +190,7 @@ if has_ensemble
         X_rank_norm_m = X_rank_zero_m ./ (sqrt(sum(X_rank_zero_m.^2, 2)) + 1e-8);
         
         history_X_rank_norm_ens{mi} = X_rank_norm_m;
-        mean_vol_ens{mi} = movmean(current_volatility, [0 seq_len_m-1]);
+        mean_vol_ens{mi} = movmean(current_volatility, [seq_len_m-1 0]);  % trailing window ending at the sequence end (a [0 L-1] window looked L-1 bars into the future)
         seq_lens_ens(mi) = seq_len_m;
         Ks_ens(mi) = K_m;
         vote_weights_ens(mi) = ensemble_models(mi).vote_weight;
@@ -235,7 +241,8 @@ Regime_arr = zeros(num_samples, 1); % Per-bar volatility regime
 Coh_arr = ones(num_samples, 1);     % Per-bar intra-neighbour analog coherence (meta-model feature)
 
 % Precompute causal volatility vector
-vol_21 = movstd(ret_all, [20 0]);
+vol_21 = causal_regime_vol(ret_all);  % causal: no return after the signal bar (see causal_regime_vol.m)
+regime_rows = causal_regime_labels(vol_21);   % rolling causal rank of that volatility (see causal_regime_labels.m)
 
 open_pool6();
 
@@ -251,7 +258,7 @@ parfor i = 1:num_samples
             continue;
         end
     else
-        if valid_history_end < K
+        if i - forecast_len < K
             Y_pred_traj(i, :) = zeros(1, forecast_len);
             Y_pred_vote_dirs(i) = 0;
             Y_pred_raw_vote_dirs(i) = 0;
@@ -267,15 +274,7 @@ parfor i = 1:num_samples
             % Dynamically classify current volatility regime causally
             current_regime = 0;
             if has_regime_info
-                vol_current = vol_21(t);
-                vol_percentiles = regime_ensemble_results.vol_percentiles;
-                if vol_current < vol_percentiles(1)
-                    current_regime = 1;
-                elseif vol_current < vol_percentiles(2)
-                    current_regime = 2;
-                else
-                    current_regime = 3;
-                end
+                current_regime = regime_rows(t);
             end
             
             % Resolve active models and normalize their weights for the current regime
@@ -453,8 +452,10 @@ parfor i = 1:num_samples
             end
         else
             % Database of valid historical patterns and their outcomes
-            past_X = history_X(1:valid_history_end, :);
-            past_Y = history_Y(1:valid_history_end, :);
+            % history_X / history_Y are indexed by SAMPLE (sample j ends at row j+seq_len-1, label reaches j+seq_len+F-2);
+            % the last sample whose label is complete before the query's row is i - forecast_len (not t - forecast_len).
+            past_X = history_X(1:i-forecast_len, :);
+            past_Y = history_Y(1:i-forecast_len, :);
             query_X = history_X(i, :);
             
             % Vectorized fast distance evaluation
@@ -526,7 +527,13 @@ actual_cum_return = sum(history_Y, 2);
 pred_cum_return = sum(Y_pred_traj, 2);
 
 % Only evaluate on samples where we had enough history to make a real prediction
-eval_idx = (forecast_len + K) : num_samples;
+% First sample that can have a prediction: its history bound (t - forecast_len) must reach the longest sequence + K.
+if has_ensemble
+    first_pred = max(forecast_len + K, max(seq_lens_ens) + max(Ks_ens) + forecast_len - seq_len + 1);
+else
+    first_pred = forecast_len + K;
+end
+eval_idx = first_pred : num_samples;
 
 actual_dir = sign(actual_cum_return(eval_idx));
 pred_dir_mean = sign(pred_cum_return(eval_idx));
@@ -740,14 +747,16 @@ try
     % Generate Equity Curve points
     eq_pts = {};
     step_eq = max(1, floor(length(test_idx) / 60));
-    test_dates = opentimes(test_idx);
+    % test_idx holds SAMPLE indices; the sample's last feature row is test_idx + seq_len - 1, and curr_opentimes / curr_p
+    % are indexed by feature row (opentimes / real_btc_prices are indexed by raw bar and are ~warmup bars apart).
+    test_rows = min(test_idx + seq_len - 1, numel(curr_p));
     pt_count = 0;
     for k_pt = 1:step_eq:length(test_idx)
-        pt_idx = test_idx(k_pt);
+        pt_row = test_rows(k_pt);
         cum_ret_so_far = sum(actual_cum_return(test_idx(1:k_pt)) .* (pred_dir_test_active_vote(1:k_pt) ~= 0));
         eq_val = round(10000 * exp(cum_ret_so_far * 0.5), 2);
-        d_str = datestr(opentimes(pt_idx), 'yyyy-mm-dd');
-        bench_val = round(10000 * real_btc_prices(pt_idx) / real_btc_prices(test_idx(1)), 2);
+        d_str = datestr(curr_opentimes(min(pt_row, numel(curr_opentimes))), 'yyyy-mm-dd');
+        bench_val = round(10000 * curr_p(pt_row) / curr_p(test_rows(1)), 2);
         pt_count = pt_count + 1;
         eq_pts{pt_count} = struct('date', d_str, 'equity', eq_val, 'benchmark', bench_val);
     end
@@ -769,18 +778,14 @@ try
         thresh_val = 60.0;
         if has_regime_info
             t_bar = min(length(vol_21), bar_real_idx + seq_len - 1);
-            vol_c = vol_21(t_bar);
-            vol_p = regime_ensemble_results.vol_percentiles;
-            if vol_c < vol_p(1), reg_val = 1;
-            elseif vol_c < vol_p(2), reg_val = 2;
-            else, reg_val = 3; end
+            reg_val = regime_rows(t_bar);
             if isfield(regime_ensemble_results, 'abstention_thresholds')
                 thresh_val = round(regime_ensemble_results.abstention_thresholds(reg_val) * 100, 1);
             end
         end
         conf_val = round(dir_acc_test_active_vote, 1);
         dollar_val = round(10000 * pnl / 100, 2);
-        recent_tr{end+1} = struct('date', datestr(opentimes(bar_real_idx), 'yyyy-mm-dd'), ...
+        recent_tr{end+1} = struct('date', datestr(curr_opentimes(min(bar_real_idx + seq_len - 1, numel(curr_opentimes))), 'yyyy-mm-dd'), ...
             'regime', reg_val, ...
             'direction', dir_s, ...
             'confidence', conf_val, ...

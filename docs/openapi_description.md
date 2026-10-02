@@ -211,6 +211,18 @@ Prices are classified into 3 regimes using 20-day log-return standard deviation:
 - **2 = MEDIUM VOLATILITY** (within ± 0.5·std of mean)
 - **3 = HIGH VOLATILITY** (σ > mean + 0.5·std)
 
+### The Range (same logic as the forecast fan and the trade card)
+The prediction's range comes from the **mixture-of-experts range engine**, the same one that draws the fan and sets the stop-loss in the web app, instead of
+the quartiles of ten analog returns. For **today's prediction** (`date` omitted, or the newest bar) with the default 21-bar horizon, `predicted_p5_return`,
+`predicted_p25_return`, `predicted_p75_return` and `predicted_p95_return` are that range, in % from `close`, and `range_source` is `"moe"`; `range` carries the
+same numbers with the anchor (the last closed bar), the training date and, with `include_trajectories`, the 21-point price paths. The analogs keep the direction
+(`predicted_direction`, `predicted_median_return`, `predicted_mean_return`) and their own quartiles move to `analog_p25_return` / `analog_p75_return`.
+
+The range is **not** served for past dates or other horizons: the models are trained on data up to `range`'s `trained_through`, so a range for an earlier date would be in-sample
+and break the walk-forward promise of this API. There `range_source` is `"analogs"`, `predicted_p5_return` / `predicted_p95_return` are `null`, the quartiles are the analogs'
+(walk-forward safe) and `range_note` says why. `/range` (batch, for model training) therefore always returns analog quartiles, marked `range_source: "analogs"`.
+Out of time (2016-2026) the range scored 5.2% better than the plain analog band and covered 87.7% of outcomes with its 90% interval; it has no direction skill.
+
 ### Ground Truth
 When the forecast horizon has elapsed (i.e. the 21 days after the query date are
 in the dataset), the response includes `ground_truth` with the actual outcome.
@@ -240,7 +252,7 @@ df = pd.read_csv(
 # Feature columns
 feature_cols = [
     "predicted_median_return", "predicted_mean_return",
-    "predicted_p25_return", "predicted_p75_return",
+    "predicted_p25_return", "predicted_p75_return",    # analog quartiles in this (historical, walk-forward) series
     "analog_bullish_pct", "analog_mean_similarity", "analog_iqr",
     "regime",
 ] + [f"analog_{i}_similarity" for i in range(1, 11)]
@@ -320,4 +332,22 @@ vol = r.json()["volatility_forecast"]
 
 print("Predicted 21D Volatility:", vol["predicted_avg_volatility"], "%")
 print("Forecasted Regime:      ", vol["regime_name"])
+```
+
+### 4. Mixture-of-Experts Range (the forecast fan's range)
+**`GET /api/moe/readings/{asset_id}`** (all assets: `GET /api/moe/readings`; models and evidence: `GET /api/moe/status`)
+
+A calibrated 5-95% range for the next 21 bars from volatility-routed experts, plus the experts' weights, the volatility regime it read and the analogs the trust network relied on. It is a range, not a direction
+(no direction skill was found). Since 2026-10-02 it is also the fan's P5 / P25 / P75 / P95 inside every signal (`forecast_prices`, `range_source: "moe"`), so the card's stop-loss and
+risk:reward come from it; the analogs' own band is kept as `knn_fan`. The same block is inside every signal as `moe_forecast`.
+
+```python
+r = requests.get("http://localhost:8000/api/moe/readings/SP500")
+m = r.json()["reading"]
+
+print("As of:                 ", m["as_of"], "anchor", m["anchor_price"])
+print("21D range (% moves):   ", m["terminal_pct"])        # p5, p25, p50, p75, p95
+print("Regime:                ", m["regime"])               # asset / global volatility percentile and tercile
+print("Band path (price):     ", m["bands"]["p5"][-1], "to", m["bands"]["p95"][-1])
+print("Out-of-time evidence:  ", m["evidence"]["asset"])   # coverage of the 90% band, gain over the plain KNN band
 ```

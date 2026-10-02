@@ -221,6 +221,18 @@ function renderForecastChart(signal, activeOverlaysSet = null) {
     });
   }
 
+  // 8. When the fan's P5 / P25 / P75 / P95 are the mixture-of-experts range (signal.range_source === 'moe'), the KNN analogs' own, previous band
+  // stays visible as two thin grey dotted lines so the two can be compared at a glance.
+  if (signal && signal.range_source === 'moe' && signal.knn_fan && Array.isArray(signal.knn_fan.p5) && signal.knn_fan.p5.length) {
+    const kf = signal.knn_fan;
+    const mk = (label, arr) => datasets.push({
+      label, data: [entryPrice, ...arr], borderColor: '#94A3B8', borderWidth: 1.2, borderDash: [1, 4],
+      backgroundColor: 'transparent', fill: false, pointRadius: 0, tension: 0.3, order: 5,
+    });
+    mk('Previous KNN band (P95)', kf.p95);
+    mk('Previous KNN band (P5)', kf.p5);
+  }
+
   // Chart.js configuration
   forecastChartInstance = new Chart(ctx, {
     type: 'line',
@@ -2315,6 +2327,50 @@ function renderPerformanceDrawdownChart(drawdownData) {
   });
 }
 
+// --- Risk-Managed Portfolio (Trade Brain) charts -----------------------------------------------------------
+let pbEquityChartInstance = null;
+let pbDrawdownChartInstance = null;
+const PB_COLORS = ['#00F0FF', '#FFB300', '#9E9E9E'];
 
+function pbChartOptions(yTitle, isLog, pctTicks) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: true, position: 'top', labels: { color: '#B0BEC5', font: { family: 'Outfit', size: 12, weight: 600 }, usePointStyle: true, boxWidth: 8 } },
+      tooltip: {
+        backgroundColor: 'rgba(10, 15, 29, 0.95)', titleColor: '#FFFFFF', bodyColor: '#ECEFF1', borderColor: 'rgba(0, 240, 255, 0.4)', borderWidth: 1, padding: 12,
+        callbacks: {
+          label: (c) => pctTicks ? `${c.dataset.label}: ${(c.raw * 100).toFixed(1)}%` : `${c.dataset.label}: ${Number(c.raw).toFixed(2)}x`,
+        },
+      },
+    },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#90A4AE', maxTicksLimit: 10, font: { family: 'JetBrains Mono', size: 10 } } },
+      y: {
+        type: isLog ? 'logarithmic' : 'linear', position: 'right', grid: { color: 'rgba(255,255,255,0.05)' },
+        ticks: { color: '#00F0FF', font: { family: 'JetBrains Mono', size: 11 }, callback: (v) => pctTicks ? `${(v * 100).toFixed(0)}%` : `${v}x` },
+        title: { display: true, text: yTitle, color: '#00F0FF', font: { family: 'Outfit', size: 11, weight: 600 } },
+      },
+    },
+  };
+}
 
-
+function renderPortfolioCharts(chart, names) {
+  const eqCanvas = document.getElementById('pbEquityChart');
+  const ddCanvas = document.getElementById('pbDrawdownChart');
+  if (!eqCanvas || !ddCanvas || !chart || !chart.dates) return;
+  const mk = (src) => names.map((n, i) => ({
+    label: n, data: (src[n] || []), borderColor: PB_COLORS[i % PB_COLORS.length], backgroundColor: 'transparent',
+    borderWidth: i === 0 ? 2.4 : 1.6, pointRadius: 0, tension: 0.1, borderDash: i === 2 ? [5, 4] : [],
+  }));
+  if (pbEquityChartInstance) pbEquityChartInstance.destroy();
+  if (pbDrawdownChartInstance) pbDrawdownChartInstance.destroy();
+  pbEquityChartInstance = new Chart(eqCanvas.getContext('2d'), {
+    type: 'line', data: { labels: chart.dates, datasets: mk(chart.equity) }, options: pbChartOptions('Growth of 1', true, false),
+  });
+  pbDrawdownChartInstance = new Chart(ddCanvas.getContext('2d'), {
+    type: 'line', data: { labels: chart.dates, datasets: mk(chart.drawdown) }, options: pbChartOptions('Drawdown', false, true),
+  });
+}

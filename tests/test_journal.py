@@ -256,6 +256,6 @@ def test_journal_evaluate_tp_sl_and_expiry_logic(tmp_path):
     }
     eval_sl = journal._evaluate_live_signal(dict(sl_live_trade), live_prices={"BTC": 56000.0})
     assert eval_sl["outcome"] == "LOSS"
-    assert eval_sl["exit_price"] == 57000.0
+    assert eval_sl["exit_price"] == 56000.0   # the live price had already gapped past the 57000 stop: it fills there, not at the stop
 
 

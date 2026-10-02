@@ -64,8 +64,10 @@ else
     data_file = fullfile('data', [asset_name '_1d.csv']);
 end
 asset_table = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
-if height(asset_table) > 2500
-    asset_table = asset_table(end-2500+1 : end, :);
+cap_bars = 2500;   % same window as every other script: 2,500 bars, 3,500 for BTC
+if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT'), cap_bars = 3500; end
+if height(asset_table) > cap_bars
+    asset_table = asset_table(end-cap_bars+1 : end, :);
 end
 [X_raw, ~, current_volatility, curr_p, ~, ret_all, ~] = make_inputs(asset_table);
 
@@ -105,7 +107,7 @@ for mi = 1:num_models
     X_rank_norm_m = X_rank_zero_m ./ (sqrt(sum(X_rank_zero_m.^2, 2)) + 1e-8);
     
     history_X_rank_norm_ens{mi} = X_rank_norm_m;
-    mean_vol_ens{mi} = movmean(current_volatility, [0 seq_len_m-1]);
+    mean_vol_ens{mi} = movmean(current_volatility, [seq_len_m-1 0]);  % trailing window ending at the sequence end (a [0 L-1] window looked L-1 bars into the future)
     seq_lens_ens(mi) = seq_len_m;
     Ks_ens(mi) = K_m;
     vote_weights_ens(mi) = ensemble_models(mi).vote_weight;
@@ -129,7 +131,8 @@ num_test = length(test_idx);
 fprintf('Generating base predictions over the %d test set samples...\n', num_test);
 
 P_test = zeros(num_test, num_models);
-vol_21 = movstd(ret_all, [20 0]);
+vol_21 = causal_regime_vol(ret_all);  % causal: no return after the signal bar (see causal_regime_vol.m)
+regime_rows = causal_regime_labels(vol_21);   % rolling causal rank of that volatility (see causal_regime_labels.m)
 regimes_test = zeros(num_test, 1);
 vol_percentiles = regime_ensemble_results.vol_percentiles;
 
@@ -137,14 +140,7 @@ for ti = 1:num_test
     i = test_idx(ti);
     t = i + seq_len - 1;
     
-    vol_current = vol_21(t);
-    if vol_current < vol_percentiles(1)
-        regimes_test(ti) = 1;
-    elseif vol_current < vol_percentiles(2)
-        regimes_test(ti) = 2;
-    else
-        regimes_test(ti) = 3;
-    end
+    regimes_test(ti) = regime_rows(t);
     
     active_models_mask = (regimes_test(ti) == [ensemble_models.regime]');
     active_weights = vote_weights_ens .* active_models_mask;

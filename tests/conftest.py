@@ -46,3 +46,11 @@ def _real_journal_must_not_change():
             "Restore the file with `git checkout -- journal/trade_journal.txt` and fix the offending test.",
             pytrace=False,
         )
+
+
+@pytest.fixture(autouse=True)
+def _no_trading_costs_unless_a_test_asks(monkeypatch):
+    """Tests assert raw price moves; the cost model (core/trade_costs.py) has its own tests that switch it back on."""
+    from core import trade_costs
+
+    monkeypatch.setattr(trade_costs, "OVERRIDE", {"fee_pct_per_side": 0.0, "slippage_pct_per_side": 0.0, "daily_funding_pct": 0.0})

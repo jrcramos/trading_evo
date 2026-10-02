@@ -15,9 +15,11 @@ import threading
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+import os
 from pathlib import Path
 from typing import Any, Callable, Dict, Generator, List, Optional
 
+from core import trade_costs
 from core.horizon import horizon_exit_date, trades_every_day
 
 logger = logging.getLogger(__name__)
@@ -56,6 +58,8 @@ class TradeJournal:
     _closure_hooks: List[Callable[[Dict[str, Any]], bool]] = []
     # Give up retrying an undelivered closure alert after this many days.
     ALERT_RETRY_DAYS = 3
+    # Opt-in for tests that exercise the alert path against a temporary database with a fake hook.
+    force_alerts: bool = False
 
     @classmethod
     def register_closure_hook(cls, hook: Callable[[Dict[str, Any]], bool]) -> None:
@@ -462,6 +466,15 @@ class TradeJournal:
         hooks = list(TradeJournal._closure_hooks)
         if not hooks or not trades:
             return
+        # Only the real journal may alert. Any other database (tests, scratch copies, backups) holds fixture or
+        # historical trades; alerting for those is what flooded the live #closed channel with the same fake trades.
+        if not self.force_alerts:
+            try:
+                is_real = Path(self.db_path).resolve() == Path(JOURNAL_DB).resolve()
+            except Exception:
+                is_real = False
+            if not is_real or "PYTEST_CURRENT_TEST" in os.environ:
+                return
 
         def _worker() -> None:
             for t in trades:
@@ -676,7 +689,7 @@ class TradeJournal:
                         exit_date = today_str
                     elif sl_price > 0 and curr_c <= sl_price:
                         outcome = "LOSS"
-                        exit_price = sl_price
+                        exit_price = min(sl_price, curr_c)
                         exit_date = today_str
                 elif direction == "SHORT":
                     if tp_price > 0 and curr_c <= tp_price:
@@ -685,7 +698,7 @@ class TradeJournal:
                         exit_date = today_str
                     elif sl_price > 0 and curr_c >= sl_price:
                         outcome = "LOSS"
-                        exit_price = sl_price
+                        exit_price = max(sl_price, curr_c)
                         exit_date = today_str
 
                 if outcome is None:
@@ -693,6 +706,8 @@ class TradeJournal:
                         unrealized_pct = ((curr_c - entry_price) / entry_price) * 100
                     else:
                         unrealized_pct = ((entry_price - curr_c) / entry_price) * 100
+                    # Mark to market NET of costs: entry + exit fees and slippage, plus funding accrued so far
+                    unrealized_pct -= trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, today_str))
                     signal["outcome"] = "ACTIVE"
                     signal["exit_price"] = round(curr_c, 4)
                     signal["pnl_pct"] = round(unrealized_pct, 2)
@@ -726,40 +741,56 @@ class TradeJournal:
                         if curr_h > 1.80 * entry_price:
                             curr_h = entry_price
 
+                # A daily bar does not say which level was touched first. When ONE bar touches both the take-profit and the
+                # stop the trade is booked as a LOSS (the pessimistic order), and a stop that the bar gaps through fills
+                # at the bar's open, not at the stop price. Both used to favour the trade (TP was tested first and the
+                # stop always filled at its own price), which inflated the win rate of every real trade.
+                bar_open = float(row.get("Open", bar_c))
+                if entry_price > 10.0 and (bar_open < 0.60 * entry_price or bar_open > 1.80 * entry_price):
+                    bar_open = entry_price   # bad tick: do not let it set a fill price
+                is_today = row_date == today_str
                 if direction == "LONG":
-                    if tp_price > 0 and curr_h >= tp_price:
-                        if row_date == today_str and live_p and live_p < 0.95 * tp_price:
-                            logger.info(f"Journal evaluation: suppressing false LONG TP on current bar for {asset_id} (live price {live_p} < TP {tp_price})")
-                        else:
-                            outcome = "WIN"
-                            exit_price = tp_price
-                            exit_date = row_date
-                            break
-                    elif sl_price > 0 and curr_l <= sl_price:
-                        if row_date == today_str and live_p and live_p > 1.05 * sl_price:
-                            logger.info(f"Journal evaluation: suppressing false LONG SL on current bar for {asset_id} (live price {live_p} > SL {sl_price})")
-                        else:
-                            outcome = "LOSS"
-                            exit_price = sl_price
-                            exit_date = row_date
-                            break
+                    tp_hit = tp_price > 0 and curr_h >= tp_price
+                    sl_hit = sl_price > 0 and curr_l <= sl_price
+                    both_touched = tp_hit and sl_hit
+                    if tp_hit and is_today and live_p and live_p < 0.95 * tp_price:
+                        logger.info(f"Journal evaluation: suppressing false LONG TP on current bar for {asset_id} (live price {live_p} < TP {tp_price})")
+                        tp_hit = False
+                    if sl_hit and is_today and live_p and live_p > 1.05 * sl_price:
+                        logger.info(f"Journal evaluation: suppressing false LONG SL on current bar for {asset_id} (live price {live_p} > SL {sl_price})")
+                        sl_hit = False
+                    if both_touched and is_today:
+                        # Today's bar touched both levels and a tick filter discarded one of them: the order is unknowable and
+                        # the bar is still forming, so decide nothing yet instead of booking the flattering side.
+                        tp_hit = sl_hit = False
+                    if sl_hit:
+                        outcome, exit_date = "LOSS", row_date
+                        exit_price = min(sl_price, bar_open) if bar_open > 0 else sl_price
+                        break
+                    if tp_hit:
+                        outcome, exit_price, exit_date = "WIN", tp_price, row_date
+                        break
                 elif direction == "SHORT":
-                    if tp_price > 0 and curr_l <= tp_price:
-                        if row_date == today_str and live_p and live_p > 1.05 * tp_price:
-                            logger.info(f"Journal evaluation: suppressing false SHORT TP on current bar for {asset_id} (live price {live_p} > TP {tp_price})")
-                        else:
-                            outcome = "WIN"
-                            exit_price = tp_price
-                            exit_date = row_date
-                            break
-                    elif sl_price > 0 and curr_h >= sl_price:
-                        if row_date == today_str and live_p and live_p < 0.95 * sl_price:
-                            logger.info(f"Journal evaluation: suppressing false SHORT SL on current bar for {asset_id} (live price {live_p} < SL {sl_price})")
-                        else:
-                            outcome = "LOSS"
-                            exit_price = sl_price
-                            exit_date = row_date
-                            break
+                    tp_hit = tp_price > 0 and curr_l <= tp_price
+                    sl_hit = sl_price > 0 and curr_h >= sl_price
+                    both_touched = tp_hit and sl_hit
+                    if tp_hit and is_today and live_p and live_p > 1.05 * tp_price:
+                        logger.info(f"Journal evaluation: suppressing false SHORT TP on current bar for {asset_id} (live price {live_p} > TP {tp_price})")
+                        tp_hit = False
+                    if sl_hit and is_today and live_p and live_p < 0.95 * sl_price:
+                        logger.info(f"Journal evaluation: suppressing false SHORT SL on current bar for {asset_id} (live price {live_p} < SL {sl_price})")
+                        sl_hit = False
+                    if both_touched and is_today:
+                        # Today's bar touched both levels and a tick filter discarded one of them: the order is unknowable and
+                        # the bar is still forming, so decide nothing yet instead of booking the flattering side.
+                        tp_hit = sl_hit = False
+                    if sl_hit:
+                        outcome, exit_date = "LOSS", row_date
+                        exit_price = max(sl_price, bar_open) if bar_open > 0 else sl_price
+                        break
+                    if tp_hit:
+                        outcome, exit_price, exit_date = "WIN", tp_price, row_date
+                        break
 
                 # If bar reached or passed scheduled exit date, close trade on expiration
                 if exit_date_target and row_date >= exit_date_target:
@@ -792,6 +823,10 @@ class TradeJournal:
                     elif live_prices and asset_id == "BTC" and "BTCUSDT" in live_prices and live_prices["BTCUSDT"] > 0:
                         curr_c = float(live_prices["BTCUSDT"])
 
+                    if entry_price > 10.0 and (curr_c < 0.60 * entry_price or curr_c > 1.80 * entry_price):
+                        logger.warning(f"Journal evaluation: ignoring anomalous live price {curr_c} for {asset_id} (entry was {entry_price})")
+                        curr_c = entry_price
+
                     # Check if live quote crossed TP or SL
                     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
                     if direction == "LONG":
@@ -801,7 +836,7 @@ class TradeJournal:
                             exit_date = today_str
                         elif sl_price > 0 and curr_c <= sl_price:
                             outcome = "LOSS"
-                            exit_price = sl_price
+                            exit_price = min(sl_price, curr_c)
                             exit_date = today_str
                     elif direction == "SHORT":
                         if tp_price > 0 and curr_c <= tp_price:
@@ -810,7 +845,7 @@ class TradeJournal:
                             exit_date = today_str
                         elif sl_price > 0 and curr_c >= sl_price:
                             outcome = "LOSS"
-                            exit_price = sl_price
+                            exit_price = max(sl_price, curr_c)
                             exit_date = today_str
 
                     if outcome is None:
@@ -818,6 +853,7 @@ class TradeJournal:
                             unrealized_pct = ((curr_c - entry_price) / entry_price) * 100
                         else:
                             unrealized_pct = ((entry_price - curr_c) / entry_price) * 100
+                        unrealized_pct -= trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, today_str))
                         signal["outcome"] = "ACTIVE"
                         signal["exit_price"] = round(curr_c, 4)
                         signal["pnl_pct"] = round(unrealized_pct, 2)
@@ -832,6 +868,14 @@ class TradeJournal:
             else:
                 pnl_pct = ((entry_price - exit_price) / entry_price) * 100
 
+            # Realised P&L is NET of costs (fees and slippage both ways, funding for longs): a trade that closes a hair
+            # above its entry is a loss once it has paid for itself, so the outcome follows the net result.
+            gross_pct = pnl_pct
+            cost_pct = trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, exit_date))
+            pnl_pct = gross_pct - cost_pct
+            outcome = "WIN" if pnl_pct > 0 else "LOSS"
+            signal["gross_pnl_pct"] = round(gross_pct, 2)
+            signal["cost_pct"] = round(cost_pct, 2)
             dollar_pnl = round(self._position_notional(signal) * (pnl_pct / 100.0), 2)
             signal["outcome"] = outcome
             signal["exit_price"] = round(exit_price, 4)
@@ -886,6 +930,8 @@ class TradeJournal:
                     evaluated.get("pnl_pct"),
                     evaluated.get("dollar_pnl"),
                     status_str,
+                    evaluated.get("gross_pnl_pct"),
+                    evaluated.get("cost_pct"),
                     r["id"]
                 ))
                 reconciled += 1
@@ -904,7 +950,8 @@ class TradeJournal:
                             exit_date = ?,
                             pnl_pct = ?,
                             dollar_pnl = ?,
-                            status = ?
+                            status = ?,
+                            extra_json = json_set(COALESCE(NULLIF(extra_json, ''), '{}'), '$.gross_pnl_pct', ?, '$.cost_pct', ?)
                         WHERE id = ?;
                         """,
                         updates_to_persist
@@ -961,7 +1008,7 @@ class TradeJournal:
         if "asset policy" in low:
             return "Asset policy veto (direction switched off for this asset)"
         if "contrarian" in low or "short blocked" in low or "protected by timesfm" in low:
-            return "Contrarian filter (Neural Network disagrees with the KNN call)"
+            return "Contrarian filter (TimesFM disagrees with the KNN call)"
         if "risk management" in low or "risk:reward" in low or ("reward" in low and "minimum" in low):
             return "Risk gate: reward/risk below the minimum"
         if "liquidation" in low:
@@ -999,15 +1046,11 @@ class TradeJournal:
         filter_type: Optional[str] = "all",
         direction: Optional[str] = None,
         live_prices: Optional[Dict[str, float]] = None,
-        include_simulated: bool = False,
     ) -> Dict[str, Any]:
         """
         Journal records with realized / floating results evaluated against the price history.
 
-        Only REAL forward trades are returned unless `include_simulated` is set. The `<ASSET>_trade_cards.json` files
-        hold a synthetic replay (core/historical_trades.py picks each card's direction from the realized return), so
-        they are never counted as performance; when requested they are tagged `simulated` and kept out of nothing
-        else, so a caller can still see them but can never mistake them for a track record.
+        Only REAL forward trades are returned; there are no simulated or replayed trades anywhere in the system.
         """
         if live_prices is None:
             try:
@@ -1034,7 +1077,6 @@ class TradeJournal:
         for r in self.get_records(limit=None):
             eval_r = self._evaluate_live_signal(dict(r), live_prices=live_prices)
             eval_r["is_historical"] = False
-            eval_r["simulated"] = False
             eval_r["era"] = eval_r.get("era") or "LIVE FORWARD"
             self._normalise_dollars(eval_r)
 
@@ -1049,42 +1091,7 @@ class TradeJournal:
             seen_ids.add(rec_id)
             all_records.append(eval_r)
 
-        # 2. Synthetic replay cards: counted so the UI can say how many were left out, loaded only on request.
-        #    They are never generated here any more (the old code rebuilt them on demand).
-        try:
-            from core.data_engine import load_assets_registry
-            target_assets = [a["id"].strip().upper() for a in load_assets_registry()]
-        except Exception:
-            target_assets = ["BTC", "ETH", "NVDA", "MSTR", "SP500", "GOLD", "JPY_USD", "GOOGL", "BRK_B"]
-        if asset_id:
-            target_assets = [asset_id.strip().upper()]
-
-        simulated_available = 0
-        for aid in target_assets:
-            cards_file = DATA_DIR / f"{aid}_trade_cards.json"
-            if not cards_file.exists():
-                continue
-            try:
-                with open(cards_file, "r", encoding="utf-8") as f:
-                    cards = json.load(f)
-            except Exception as e:
-                logger.warning(f"Error loading trade cards for {aid}: {e}")
-                continue
-            if not isinstance(cards, list):
-                continue
-            simulated_available += len(cards)
-            if not include_simulated:
-                continue
-            for c in cards:
-                cid = c.get("id")
-                if cid and cid not in seen_ids:
-                    seen_ids.add(cid)
-                    c["is_historical"] = True
-                    c["simulated"] = True
-                    c["era"] = f"SIMULATED REPLAY - {c.get('era') or 'not a model result'}"
-                    all_records.append(c)
-
-        # 3. Apply Filtering: asset / direction scope first (the counts of realized and open trades in the banner
+        # 2. Apply Filtering: asset / direction scope first (the counts of realized and open trades in the banner
         #    describe that scope), then the view (closed / active / abstain / all).
         scoped: List[Dict[str, Any]] = []
         for r in all_records:
@@ -1129,11 +1136,10 @@ class TradeJournal:
         summary["active_count"] = len(active)
         summary["floating_dollar_pnl"] = round(sum(float(r.get("dollar_pnl") or 0.0) for r in active), 2)
         summary["realized_count"] = len(realized)
-        summary["realized_count_all"] = sum(1 for r in scoped if not r.get("simulated") and self._is_realized(r))
-        summary["active_count_all"] = sum(1 for r in scoped if not r.get("simulated") and self._is_active(r))
+        summary["realized_count_all"] = sum(1 for r in scoped if self._is_realized(r))
+        summary["active_count_all"] = sum(1 for r in scoped if self._is_active(r))
         summary["abstained_count"] = len(abstained)
-        real_rows = [r for r in all_records if not r.get("simulated")]
-        summary["logged_readings"] = len(real_rows)
+        summary["logged_readings"] = len(all_records)
         reasons: Dict[str, int] = {}
         for r in abstained:
             why = self._abstain_reason(r)
@@ -1141,8 +1147,6 @@ class TradeJournal:
         summary["abstain_reasons"] = sorted(
             ({"reason": k, "count": v} for k, v in reasons.items()), key=lambda x: -x["count"]
         )[:3]
-        summary["simulated_included"] = bool(include_simulated)
-        summary["simulated_excluded"] = 0 if include_simulated else simulated_available
 
         # Apply limit to records
         paginated = filtered[:limit] if limit is not None else filtered

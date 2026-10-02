@@ -61,30 +61,13 @@ def test_floating_gains_are_not_counted_as_realized_wins(journal, tmp_path):
     assert act["basis"] == "active_mtm" and act["total_trades"] == 1
 
 
-def test_synthetic_replay_cards_are_excluded_unless_requested(journal, tmp_path):
-    cards = [{"id": "ETH_2020-01-01_TEST", "asset_id": "ETH", "date": "2020-01-01", "direction": "LONG",
-              "outcome": "WIN", "pnl_pct": 5.0, "dollar_pnl": 500.0, "status": "WIN (+5.00%)", "era": "TEST ERA (OOS)"}]
-    (tmp_path / "ETH_trade_cards.json").write_text(json.dumps(cards), encoding="utf-8")
+def test_no_simulated_trades_exist_in_the_journal(journal, tmp_path):
     journal.log_signal(_trade("ETH", "LONG"))
-
-    default = journal.get_enriched_records(limit=None, live_prices={}, asset_id="ETH")
-    assert default["summary"]["simulated_excluded"] == 1
-    assert all(not r.get("simulated") for r in default["records"])
-    assert default["summary"]["realized_count"] == 0
-
-    with_sim = journal.get_enriched_records(limit=None, live_prices={}, asset_id="ETH", include_simulated=True)
-    sim = [r for r in with_sim["records"] if r.get("simulated")]
-    assert len(sim) == 1 and sim[0]["era"].startswith("SIMULATED REPLAY")
-
-    # even if a caller passes them in, the performance dashboard never counts them
-    dash = get_full_performance_dashboard_data(with_sim["records"], {}, initial_capital=1000.0)
-    assert dash["kpis"]["total_closed_trades"] == 0
-    assert dash["scoreboard"]["closed"]["n"] == 0
-
-
-def test_cards_are_never_generated_on_demand(journal, tmp_path):
-    journal.get_enriched_records(limit=None, live_prices={}, asset_id="BTC")
-    assert not (tmp_path / "BTC_trade_cards.json").exists()
+    out = journal.get_enriched_records(limit=None, live_prices={}, asset_id="ETH")
+    assert "simulated_excluded" not in out["summary"]
+    assert all(not r.get("simulated") and not r.get("is_historical") for r in out["records"])
+    assert out["summary"]["realized_count"] == 0
+    assert not list(tmp_path.glob("*_trade_cards.json"))
 
 
 def test_abstain_reasons_are_readable(journal):
@@ -254,14 +237,13 @@ def _closed(asset, direction, entry_date, exit_date, outcome, pnl, entry=100.0, 
             "entry_price": entry, "exit_price": exit_price}
 
 
-def test_scoreboard_withholds_a_verdict_and_ignores_simulated_cards():
+def test_scoreboard_withholds_a_verdict_until_enough_independent_trades():
     recs = [_closed("ZZZ", "LONG", "2026-01-01", "2026-01-22", "WIN", 5.0),
             _closed("ZZZ", "LONG", "2026-01-05", "2026-01-26", "WIN", 4.0),          # overlaps the first: same window
-            {**_closed("YYY", "LONG", "2026-01-01", "2026-01-22", "WIN", 5.0), "simulated": True}]
-    sb = build_scoreboard(recs, simulated_excluded=5)
+            ]
+    sb = build_scoreboard(recs)
     assert sb["closed"]["n"] == 2 and sb["closed"]["independent"] == 1
     assert sb["verdict"]["level"] == "too_early" and sb["verdict"]["needed_independent"] == MIN_INDEPENDENT
-    assert sb["simulated_excluded"] == 5
 
 
 def test_independent_windows_merge_overlaps_per_asset():
@@ -383,3 +365,62 @@ def test_legacy_rows_without_a_recorded_size_are_put_on_the_standard_dollar_basi
     assert recs["ETH"]["dollar_pnl"] == 30.0 and recs["ETH"]["dollar_basis"] == "recorded position size"
     with journal._get_connection() as c:                                       # display only: the stored row is untouched
         assert c.execute("select dollar_pnl from signals where asset_id='MSTR'").fetchone()[0] == -1957.66
+
+
+# ---- pessimistic fills in the journal --------------------------------------------------------------------------------
+
+def _bars(tmp_path, rows):
+    head = "Date,Open,High,Low,Close,Volume"
+    body = [f"{d},{o},{h},{l},{c},1" for d, o, h, l, c in rows]
+    (tmp_path / "ETH_1d.csv").write_text("\n".join([head] + body) + "\n", encoding="utf-8")
+
+
+def test_a_bar_that_touches_both_target_and_stop_is_booked_as_a_loss(journal, tmp_path):
+    _bars(tmp_path, [("2026-09-20", 100, 101, 99, 100), ("2026-09-21", 100, 112, 94, 105)])   # TP 110 and SL 95 both hit
+    journal.log_signal(_trade("ETH", "LONG", "2026-09-20", entry=100.0, tp=110.0, sl=95.0))
+    rec = journal.get_enriched_records(limit=None, live_prices={}, asset_id="ETH")["records"][0]
+    assert rec["outcome"] == "LOSS" and rec["exit_price"] == 95.0
+
+
+def test_a_stop_that_gaps_is_filled_at_the_open_not_at_the_stop(journal, tmp_path):
+    _bars(tmp_path, [("2026-09-20", 100, 101, 99, 100), ("2026-09-21", 90, 92, 88, 91)])     # opens below SL 95
+    journal.log_signal(_trade("ETH", "LONG", "2026-09-20", entry=100.0, tp=110.0, sl=95.0))
+    rec = journal.get_enriched_records(limit=None, live_prices={}, asset_id="ETH")["records"][0]
+    assert rec["outcome"] == "LOSS" and rec["exit_price"] == 90.0 and rec["pnl_pct"] == -10.0
+
+
+# ---- trading costs ---------------------------------------------------------------------------------------------------
+
+def test_round_trip_cost_model():
+    from core import trade_costs
+
+    c = {"fee_pct_per_side": 0.05, "slippage_pct_per_side": 0.03, "daily_funding_pct": 0.03}
+    assert trade_costs.round_trip_pct("LONG", 10, c) == pytest.approx(0.16 + 0.30)
+    assert trade_costs.round_trip_pct("SHORT", 10, c) == pytest.approx(0.16)      # a short is never credited funding
+    assert trade_costs.days_between("2026-09-01", "2026-09-22") == 21
+
+
+def test_realised_pnl_is_net_of_costs_and_a_hair_of_profit_is_a_loss(journal, tmp_path, monkeypatch):
+    from core import trade_costs
+
+    monkeypatch.setattr(trade_costs, "OVERRIDE", {"fee_pct_per_side": 0.05, "slippage_pct_per_side": 0.03, "daily_funding_pct": 0.03})
+    # 21 days later the price is +0.20% above entry: gross win, but costs are 0.16% + 21 x 0.03% funding = 0.79%
+    rows = [("2026-09-01", 100, 100.5, 99.5, 100)] + [(f"2026-09-{d:02d}", 100, 100.5, 99.5, 100.2) for d in range(2, 23)]
+    _bars(tmp_path, rows)
+    journal.log_signal(_trade("ETH", "LONG", "2026-09-01", entry=100.0, tp=110.0, sl=90.0, exit_date="2026-09-22"))
+    rec = journal.get_enriched_records(limit=None, live_prices={}, asset_id="ETH")["records"][0]
+    assert rec["gross_pnl_pct"] == 0.2 and rec["cost_pct"] == pytest.approx(0.79, abs=0.01)
+    assert rec["pnl_pct"] == pytest.approx(-0.59, abs=0.01) and rec["outcome"] == "LOSS"
+
+
+def test_todays_bar_touching_both_levels_is_not_booked_as_a_win(journal, tmp_path):
+    from datetime import datetime, timedelta, timezone
+
+    today = datetime.now(timezone.utc).date()
+    prev = today - timedelta(days=1)
+    # LONG 100, TP 110, SL 95. Today's bar ranged 94..112 (both levels), the live price is 109, so the tick filter would
+    # discard the stop hit; the trade must stay open instead of being booked as a win at 110.
+    _bars(tmp_path, [(prev.isoformat(), 100, 101, 99, 100), (today.isoformat(), 100, 112, 94, 109)])
+    journal.log_signal(_trade("ETH", "LONG", prev.isoformat(), entry=100.0, tp=110.0, sl=95.0))
+    rec = journal.get_enriched_records(limit=None, live_prices={"ETH": 109.0}, asset_id="ETH")["records"][0]
+    assert rec["outcome"] == "ACTIVE"

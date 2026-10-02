@@ -45,6 +45,13 @@ p75_end  = signal.predicted_p75(end);
 p95_end  = signal.predicted_p95(end);
 mean_end = signal.predicted_mean(end);
 
+% Where the band comes from: since 2026-10-02 predicted_p5/p25/p75/p95 are the mixture-of-experts range (range_source 'moe'); the KNN median and
+% mean paths (direction, take-profit) are unchanged. The old KNN band is in signal.knn_predicted_p*.
+range_tag = '';
+if isfield(signal, 'range_source') && strcmp(signal.range_source, 'moe')
+    range_tag = ' [mixture-of-experts range]';
+end
+
 % Worst-case price along the ENTIRE path (not just endpoint)
 p5_worst  = min(signal.predicted_p5);    % Lowest point on the P5 path
 p95_worst = max(signal.predicted_p95);   % Highest point on the P95 path
@@ -391,6 +398,10 @@ blended_return_pct = mean_pct;
 tfm_return_pct = 0.0;
 tfm_direction = 'NEUTRAL';
 filter_contrarian_short = false;
+% The TimesFM "contrarian short" flag is shown on the card but does NOT veto a trade. Historical out-of-sample test
+% (2026-10-01, 9 assets): KNN shorts the filter blocks hit 39.1% vs 39.6% for the shorts it allows, i.e. it removes
+% nothing worse than what it keeps. Set to true only after a test shows the filter helps.
+tfm_veto_enabled = false;
 tfm_agreement = 'NEUTRAL';
 tfm_conf_mult = 1.0;
 fwd_vol = 0.0;
@@ -460,42 +471,10 @@ actionable_icon = dir_icon;
 actionable_reason = 'Meets all risk management and trend alignment parameters.';
 
 if direction == 1 % Raw model says LONG
-    % TACTICAL OVERRIDE: If the 21-day integrated path has a strong bearish bias
-    % (average return < -1.0%) and the peak upside is extremely capped (max < 0.5%),
-    % a SHORT is tactically superior as the price spends the vast majority of its lifecycle in decline.
-    if average_path_p50 < -1.0 && max_path_p50 < 0.5
-        actionable_recommendation = 'SHORT';
-        actionable_icon = '▼';
-        actionable_reason = sprintf('TACTICAL OVERRIDE (LONG -> SHORT): Despite raw endpoint consensus being positive, the 21-day integrated path is heavily Bearish-Biased (average return = %.2f%%) with capped upside (max = %.2f%%). The price spends the vast majority of its lifecycle in decline. Reversing to SHORT is safer and highly profitable.', average_path_p50, max_path_p50);
-        
-        % Re-compute trade levels as a SHORT trade
-        direction = -1; % Operational override
-        tp_price = min(min(signal.predicted_p50), entry_price * 0.99); % Target expected path trough, max 1% below entry
-        sl_price = max(p95_worst, entry_price * 1.01);                 % Worst-case upside along entire path, min 1% above entry
-        reward   = entry_price - tp_price;
-        risk     = sl_price - entry_price;
-        
-        tp_pct     = (tp_price - entry_price) / entry_price * 100;
-        sl_pct     = (sl_price - entry_price) / entry_price * 100;
-        unleveraged_tp = -tp_pct;
-        unleveraged_sl = -sl_pct;
-        liq_price = entry_price * (1 + 1/leverage) / (1 + mmr);
-        liq_dist_pct = (liq_price - entry_price) / entry_price * 100;
-        sl_cushion_pct = (liq_price - sl_price) / entry_price * 100;
-        safe_sl_price = entry_price * (1 + (max_leveraged_risk / 100) / leverage);
-        max_safe_lev = max(1, floor(1 / max(1e-6, (sl_price / entry_price) * (1 + mmr) - 1)));
-        liq_hazard = (sl_price >= liq_price);
-        
-        % Recalculate leverage metrics
-        leveraged_tp = unleveraged_tp * leverage;
-        leveraged_sl = unleveraged_sl * leverage;
-        leveraged_mean = -mean_pct * leverage;
-        if risk > 0
-            rr_ratio = reward / risk;
-        else
-            rr_ratio = Inf;
-        end    % Standard skip/abstain rules for bad risk/reward or mild bearish bias
-    elseif rr_ratio < 0.5 || average_path_p50 < -0.5
+    % No direction flips. A trade always has the direction the validated ensemble vote gave it: a path-shape heuristic
+    % that reversed the vote (the old "tactical override") was never validated, so the walk-forward accuracy does not
+    % describe it. A vote that the 21-day path strongly contradicts is skipped instead (next rule).
+    if rr_ratio < 0.5 || average_path_p50 < -0.5
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
         direction = 0; % Operational override to ABSTAIN
@@ -509,49 +488,15 @@ if direction == 1 % Raw model says LONG
     end
     
 elseif direction == -1 % Raw model says SHORT
-    % TimesFM Foundation AI Contrarian Short Trap Protection
-    if has_tfm && filter_contrarian_short
+    % TimesFM Foundation AI Contrarian Short Trap Protection (disabled unless tfm_veto_enabled; see above)
+    if has_tfm && filter_contrarian_short && tfm_veto_enabled
         actionable_recommendation = 'ABSTAIN / SHORT BLOCKED';
         actionable_icon = '🛡️';
-        actionable_reason = sprintf('CONTRARIAN SHORT FILTER: OmniKNN signals SHORT (%+.1f%%), but Neural Network projects upward momentum (%+.2f%%). Trade filtered to prevent short squeeze trap.', mean_pct, tfm_return_pct);
+        actionable_reason = sprintf('CONTRARIAN SHORT FILTER: OmniKNN signals SHORT (%+.1f%%), but TimesFM projects upward momentum (%+.2f%%). Trade filtered to prevent short squeeze trap.', mean_pct, tfm_return_pct);
         direction = 0; % Operational override to ABSTAIN
-    % TACTICAL OVERRIDE: If the 21-day integrated path has a strong bullish bias
-    % (average return > 1.0%) and the drawdown downside is extremely capped (min > -0.5%),
-    % a LONG is tactically superior as the price spends the vast majority of its lifecycle in profit.
-    elseif average_path_p50 > 1.0 && min_path_p50 > -0.5
-        actionable_recommendation = 'LONG';
-        actionable_icon = '▲';
-        actionable_reason = sprintf('TACTICAL OVERRIDE (SHORT -> LONG): Despite raw endpoint consensus being negative, the 21-day integrated path is heavily Bullish-Biased (average return = %.2f%%) with capped downside (min = %.2f%%). The price spends the vast majority of its lifecycle in upward expansion. Reversing to LONG is safer and highly profitable.', average_path_p50, min_path_p50);
-        
-        % Re-compute trade levels as a LONG trade
-        direction = 1; % Operational override
-        tp_price = max(max(signal.predicted_p50), entry_price * 1.01); % Target expected path peak, min 1% above entry
-        sl_price = min(p5_worst, entry_price * 0.99);                  % Worst-case downside along entire path, max 1% below entry
-        reward   = tp_price - entry_price;
-        risk     = entry_price - sl_price;
-        
-        tp_pct     = (tp_price - entry_price) / entry_price * 100;
-        sl_pct     = (sl_price - entry_price) / entry_price * 100;
-        unleveraged_tp = tp_pct;
-        unleveraged_sl = sl_pct;
-        liq_price = entry_price * (1 - 1/leverage) / (1 - mmr);
-        liq_dist_pct = (liq_price - entry_price) / entry_price * 100;
-        sl_cushion_pct = (sl_price - liq_price) / entry_price * 100;
-        safe_sl_price = entry_price * (1 - (max_leveraged_risk / 100) / leverage);
-        max_safe_lev = max(1, floor(1 / max(1e-6, 1 - (sl_price / entry_price) * (1 - mmr))));
-        liq_hazard = (sl_price <= liq_price);
-        
-        % Recalculate leverage metrics
-        leveraged_tp = unleveraged_tp * leverage;
-        leveraged_sl = unleveraged_sl * leverage;
-        leveraged_mean = mean_pct * leverage;
-        if risk > 0
-            rr_ratio = reward / risk;
-        else
-            rr_ratio = Inf;
-        end
-        
-    % Standard skip/abstain rules for bad risk/reward or mild bullish bias
+    % No direction flips. A trade always has the direction the validated ensemble vote gave it: a path-shape heuristic
+    % that reversed the vote (the old "tactical override") was never validated, so the walk-forward accuracy does not
+    % describe it. A vote that the 21-day path strongly contradicts is skipped instead (next rule).
     elseif rr_ratio < 0.5 || average_path_p50 > 0.5
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
@@ -565,10 +510,10 @@ elseif direction == -1 % Raw model says SHORT
         end
     end
 else % direction == 0 (Raw model says ABSTAIN / NEUTRAL)
-    if has_tfm && filter_contrarian_short
+    if has_tfm && filter_contrarian_short && tfm_veto_enabled
         actionable_recommendation = 'ABSTAIN / SHORT BLOCKED';
         actionable_icon = '🛡️';
-        actionable_reason = sprintf('CONTRARIAN TRAP GUARD: Weak/chop consensus with negative lean (%+.1f%%), but Neural Network forecasts upward momentum (%+.2f%%). Range shorting is strictly blocked.', mean_pct, tfm_return_pct);
+        actionable_reason = sprintf('CONTRARIAN TRAP GUARD: Weak/chop consensus with negative lean (%+.1f%%), but TimesFM forecasts upward momentum (%+.2f%%). Range shorting is strictly blocked.', mean_pct, tfm_return_pct);
     else
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
@@ -603,8 +548,8 @@ end
 if direction == 0
     if risk_gate_hit
         status = ['NO TRADE — ', actionable_reason];
-    elseif has_tfm && filter_contrarian_short
-        status = sprintf('NO TRADE — Contrarian Short Trap Guarded (OmniKNN %+.1f%% vs Neural Network %+.2f%%)', mean_pct, tfm_return_pct);
+    elseif has_tfm && filter_contrarian_short && tfm_veto_enabled
+        status = sprintf('NO TRADE — Contrarian Short Trap Guarded (OmniKNN %+.1f%% vs TimesFM %+.2f%%)', mean_pct, tfm_return_pct);
     else
         status = 'NO TRADE — Model abstains (low confidence)';
     end
@@ -748,10 +693,11 @@ if direction == 1 % LONG
     net_sl_price = sl_price - funding_acc_val;
 elseif direction == -1 % SHORT
     % SHORT receives positive funding
-    net_unleveraged_tp = unleveraged_tp + funding_acc_pct;
-    net_unleveraged_sl = unleveraged_sl + funding_acc_pct;
-    net_tp_price = tp_price + funding_acc_val;
-    net_sl_price = sl_price + funding_acc_val;
+    % A short is NOT credited funding (positive funding is not guaranteed; the journal charges longs only)
+    net_unleveraged_tp = unleveraged_tp;
+    net_unleveraged_sl = unleveraged_sl;
+    net_tp_price = tp_price;
+    net_sl_price = sl_price;
 else
     net_unleveraged_tp = 0;
     net_unleveraged_sl = 0;
@@ -796,14 +742,16 @@ if strcmp(actionable_recommendation, 'ABSTAIN / SKIP')
         dip_direction = 1;
         dip_entry = p5_end;
         dip_tp = p50_end;
-        dip_sl = p5_worst;
+        % The stop sits at least 1% beyond the limit entry, like the main trade's. A quantile band that only widens (the mixture-of-experts range)
+        % has its lowest P5 point AT the entry, which would otherwise mean a zero-risk trade with an absurd risk:reward and no size.
+        dip_sl = min(p5_worst, dip_entry * 0.99);
         dip_reward = dip_tp - dip_entry;
         dip_risk = dip_entry - dip_sl;
     elseif v_sum < 0 % Raw SHORT skipped
         dip_direction = -1;
         dip_entry = p95_end;
         dip_tp = p50_end;
-        dip_sl = p95_worst;
+        dip_sl = max(p95_worst, dip_entry * 1.01);
         dip_reward = dip_entry - dip_tp;
         dip_risk = dip_sl - dip_entry;
     end
@@ -1061,12 +1009,12 @@ if has_tfm
     card_buf{end+1} = sprintf('  Expected Move (Blended 70/30): %+.2f%% asset (%+.2f%% leveraged) over %d days', ...
         blended_return_pct, blended_return_pct * leverage, forecast_len);
     card_buf{end+1} = sprintf('    • OmniKNN Consensus:         %+.2f%%', mean_pct);
-    card_buf{end+1} = sprintf('    • Neural Network Forecast:   %+.2f%% (%s)', tfm_return_pct, tfm_direction);
+    card_buf{end+1} = sprintf('    • TimesFM Forecast:          %+.2f%% (%s)', tfm_return_pct, tfm_direction);
 else
     card_buf{end+1} = sprintf('  Expected Move:   %+.1f%% asset (%+.1f%% leveraged) over %d days', ...
         mean_pct, leveraged_mean, forecast_len);
 end
-card_buf{end+1} = sprintf('  Forecast Range:  %s (P5) -> %s (P95)', format_usd_int(p5_end), format_usd_int(p95_end));
+card_buf{end+1} = sprintf('  Forecast Range:  %s (P5) -> %s (P95)%s', format_usd_int(p5_end), format_usd_int(p95_end), range_tag);
 card_buf{end+1} = '';
 
 if direction ~= 0
@@ -1140,9 +1088,9 @@ end
 
 if has_tfm
     card_buf{end+1} = '========================================================================';
-    card_buf{end+1} = '  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)';
+    card_buf{end+1} = '  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)';
     card_buf{end+1} = '========================================================================';
-    card_buf{end+1} = sprintf('  Neural Network 21-Day Forecast: %+.2f%% (%s)', tfm_return_pct, tfm_direction);
+    card_buf{end+1} = sprintf('  TimesFM 21-Day Forecast:        %+.2f%% (%s)', tfm_return_pct, tfm_direction);
     if fwd_vol > 0
         card_buf{end+1} = sprintf('  Forward Realized Volatility:    %.1f%% annualized (Trend: %s)', fwd_vol, vol_trend);
     end
@@ -1150,7 +1098,7 @@ if has_tfm
     card_buf{end+1} = sprintf('  70/30 Blended Return:           %+.2f%%', blended_return_pct);
     card_buf{end+1} = sprintf('  Conviction Multiplier:          %.2fx', tfm_conf_mult);
     if filter_contrarian_short
-        card_buf{end+1} = '  Contrarian Trap Guard:          ACTIVE (SHORT scalp blocked)';
+        card_buf{end+1} = '  Contrarian Trap Flag:           SET (information only: back-tested, it does not improve short accuracy)';
     end
     card_buf{end+1} = '========================================================================';
     card_buf{end+1} = '';
@@ -1179,10 +1127,10 @@ if direction == 0
     fprintf('  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP\n');
     fprintf('  (For active traders wishing to trade the range despite ABSTAIN status)\n');
     fprintf('========================================================================\n');
-    if has_tfm && filter_contrarian_short && scalp_direction == -1
+    if has_tfm && filter_contrarian_short && tfm_veto_enabled && scalp_direction == -1
         fprintf('  Scalp Direction: %s\n', scalp_dir_str);
         fprintf('  ⚠️ HAZARD WARNING: Contrarian Short Trap Detected!\n');
-        fprintf('     OmniKNN endpoints lean negative, but Neural Network predicts upward continuation (%+.2f%%).\n', tfm_return_pct);
+        fprintf('     OmniKNN endpoints lean negative, but TimesFM predicts upward continuation (%+.2f%%).\n', tfm_return_pct);
         fprintf('     Shorting this chop has an asymmetric risk of getting squeezed. Trade BLOCKED.\n');
     else
         fprintf('  Scalp Direction: %s\n', scalp_dir_str);
@@ -1399,7 +1347,7 @@ end
 fprintf(fid, '\n');
 fprintf(fid, '  Expected Move:   %+.1f%% asset (%+.1f%% leveraged) over %d days\n', ...
     mean_pct, leveraged_mean, forecast_len);
-fprintf(fid, '  Forecast Range:  %s (P5) -> %s (P95)\n', format_usd_int(p5_end), format_usd_int(p95_end));
+fprintf(fid, '  Forecast Range:  %s (P5) -> %s (P95)%s\n', format_usd_int(p5_end), format_usd_int(p95_end), range_tag);
 fprintf(fid, '  STATUS:          %s\n', status);
 
 if direction ~= 0
@@ -1678,6 +1626,11 @@ if has_tfm
     signal.blended_return_pct = blended_return_pct;
     signal.filter_contrarian_short = filter_contrarian_short;
 end
+
+% The levels the card, the risk gate and the journal must all use (Python reads these instead of re-deriving them)
+signal.tp_price = tp_price;
+signal.sl_price = sl_price;
+signal.risk_reward = min(rr_ratio, 999);
 
 % Save optional setup details for tracking/UI if needed
 signal.dip_direction = dip_direction;

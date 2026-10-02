@@ -216,7 +216,7 @@ def test_price_csv_date_formats_both_parse():
     assert pd.isna(got.iloc[2])
 
 
-def test_research_refresh_runs_after_scenario_2_and_3_inside_matlab_lock():
+def test_research_refresh_runs_after_a_full_reset_inside_matlab_lock():
     from core import pipeline as pl
 
     p = pl.OmniKNNPipeline.__new__(pl.OmniKNNPipeline)
@@ -225,8 +225,7 @@ def test_research_refresh_runs_after_scenario_2_and_3_inside_matlab_lock():
     p._run_research_refresh = lambda aid, cb=None: calls.append((aid, pl._MATLAB_RUN_LOCK.locked()))
     p.load_matlab_signal = lambda aid: {"asset_id": aid, "fresh": True}
     assert p.run_matlab_pipeline("eth", scenario=1) == {"asset_id": "ETH"}
-    assert calls == []                                    # daily forecast: no research refresh
-    for sc in (2, 3):
-        assert p.run_matlab_pipeline("eth", scenario=sc)["fresh"] is True
-    assert calls == [("ETH", True), ("ETH", True)]        # ran while the MATLAB lock was still held
+    assert calls == []                                    # today's prediction: no research refresh
+    assert p.run_matlab_pipeline("eth", scenario=2)["fresh"] is True
+    assert calls == [("ETH", True)]        # ran while the MATLAB lock was still held
     assert not pl._MATLAB_RUN_LOCK.locked()

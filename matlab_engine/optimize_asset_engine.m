@@ -28,8 +28,8 @@ fprintf('\n=====================================================================
 fprintf('  STARTING DEEP FEATURE OPTIMIZATION & CALIBRATION: %s\n', asset_name);
 fprintf('========================================================================\n');
 
-% Delegate to master run_pipeline with Scenario 3 (Full Rebuild & Calibration)
-run_pipeline(asset_name, 3);
+% Delegate to master run_pipeline with Scenario 2 (Full Reset & Calibration)
+run_pipeline(asset_name, 2);
 
 fprintf('========================================================================\n');
 fprintf('  COMPLETED OPTIMIZATION & CALIBRATION FOR: %s\n', asset_name);

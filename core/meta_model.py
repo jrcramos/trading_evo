@@ -17,7 +17,7 @@ the win probability for a long (P(up)) or a short (1 - P(up)) and feeds sizing d
 
 Rows used: from each asset's `start_frac` mark onward, because after the rebuild_ensemble.m fix the
 KNN features were chosen on the first 45% of history only; earlier rows would make the KNN look better
-than it is. (Until Scenario 3 is re-run with that fix, KNN features still saw later data too.)
+than it is. (Until a Scenario 2 full reset is re-run with that fix, KNN features still saw later data too.)
 
     python -m core.meta_model            # walk-forward evaluation + fit the live model
 """

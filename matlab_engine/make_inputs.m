@@ -1827,11 +1827,13 @@ function garch_proxy = calc_garch_proxy_local(log_returns, ewma_vol)
     N = length(log_returns);
     cond_var = zeros(N, 1);
     cond_var(1) = ewma_vol(1)^2;
-    omega = 0.05 * mean(log_returns.^2);
+    % Long-run variance is an EXPANDING mean over returns up to t-1 (a full-sample mean would leak future returns).
+    mean_sq = cumsum(log_returns.^2) ./ (1:N)';
     alpha = 0.10;
     beta = 0.85;
     for t = 2:N
-        cond_var(t) = omega + alpha * (log_returns(t-1)^2) + beta * cond_var(t-1);
+        omega_t = 0.05 * mean_sq(t-1);
+        cond_var(t) = omega_t + alpha * (log_returns(t-1)^2) + beta * cond_var(t-1);
     end
     garch_vol = sqrt(cond_var);
     garch_proxy = (garch_vol - ewma_vol) ./ (ewma_vol + 1e-8);

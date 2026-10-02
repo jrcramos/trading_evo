@@ -41,8 +41,8 @@ if nargin < 1 || isempty(X_raw)
     data = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
     if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
         data = data(end-2500+1 : end, :);
-    elseif height(data) > 3000
-        data = data(end-3000+1 : end, :);
+    elseif height(data) > 3500
+        data = data(end-3500+1 : end, :);
     end
     [X_raw, ~, current_volatility, ~, ~, ret_all, feature_names_all] = make_inputs(data);
 else
@@ -186,10 +186,11 @@ for k = 1:min(10, numel(cand_pool))
 end
 
 % Step 4: Classify Volatility Regimes (33.3% / 66.7% percentiles on training history)
-vol_21 = movstd(ret_all, [20 0]);
+vol_21 = causal_regime_vol(ret_all);  % causal: no return after the signal bar (see causal_regime_vol.m)
 valid_vol = vol_21(train_idx);
 vol_percentiles = prctile(valid_vol, [33.33, 66.67]);
-fprintf('\nStep 2/4: Asset-Calibrated Volatility Regimes (21-day EWMA Std):\n');
+fprintf('\nStep 2/4: Volatility regimes = rolling causal terciles of the 21-bar volatility (causal_regime_labels.m).\n');
+fprintf('  Reference cut-offs on the training slice (information only):\n');
 fprintf('  Regime 1 (Low Vol):    vol < %.5f\n', vol_percentiles(1));
 fprintf('  Regime 2 (Medium Vol): %.5f <= vol < %.5f\n', vol_percentiles(1), vol_percentiles(2));
 fprintf('  Regime 3 (High Vol):   vol >= %.5f\n', vol_percentiles(2));
@@ -301,7 +302,8 @@ fprintf('  Model parameter search completed in %.2f seconds!\n', toc(t_search));
 
 % Step 6: Normalize Voting Weights per Regime
 regime_ensemble_results = struct();
-regime_ensemble_results.vol_percentiles = vol_percentiles;
+regime_ensemble_results.vol_percentiles = vol_percentiles;      % information only: the regime is a rolling causal rank
+regime_ensemble_results.regime_method = 'rolling_rank_756';     % causal_regime_labels.m (win 756, min_hist 63)
 regime_ensemble_results.abstention_thresholds = [0.65; 0.65; 0.65];
 regime_ensemble_results.regime_best_weights = cell(3, 1);
 regime_ensemble_results.regime_selected_models = cell(3, 1);

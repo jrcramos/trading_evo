@@ -41,10 +41,15 @@ MIN_INDEPENDENT_FAVORABLE = 30
 BRACKETS = {"b05": (0.5, 0.5), "b10_05": (1.0, 0.5)}       # (take-profit, stop) in units of the asset's 21-day sigma
 _LOCK = threading.Lock()
 
+RANGE_LEVELS = ("p05", "p25", "p50", "p75", "p95")
+RANGE_COLUMNS = [f"{src}_{lv}_pct" for src in ("moe", "knn") for lv in RANGE_LEVELS]     # 21-bar return quantiles in % (mixture of experts, app KNN)
 RECORD_COLUMNS = ["as_of", "asset_id", "p_up_context", "threshold", "favorable", "knn_dir", "knn_active", "tier",
-                  "model_trained_through", "logged_at"]
+                  "model_trained_through", "p_up_nn", "nn_trained_through", "tfm_ret_pct", "knn_conf", "p_up_kronos", "kronos_ret_pct"] + \
+    RANGE_COLUMNS + ["moe_trained_through", "logged_at"]
+EXTRA_KEYS = ("p_up_nn", "nn_trained_through", "tfm_ret_pct", "knn_conf", "p_up_kronos", "kronos_ret_pct") + tuple(RANGE_COLUMNS) + \
+    ("moe_trained_through",)      # the other voices, logged for a fair forward comparison
 RESULT_COLUMNS = ["resolved", "entry_close", "sigma21", "fwd21", "up"] + \
-    [f"{k}_{s}" for k in BRACKETS for s in ("R", "tp_first")]
+    [f"{k}_{s}" for k in BRACKETS for s in ("R", "tp_first")] + [f"{src}_{m}" for src in ("moe", "knn") for m in ("in90", "in50", "pinball")]
 COLUMNS = RECORD_COLUMNS + RESULT_COLUMNS
 
 
@@ -55,6 +60,8 @@ def _load(path: Path) -> pd.DataFrame:
     for c in COLUMNS:
         if c not in df.columns:
             df[c] = np.nan
+    for c in ("tier", "model_trained_through", "nn_trained_through", "moe_trained_through", "logged_at"):
+        df[c] = df[c].astype(object)           # text columns: an all-empty column reads back as float and rejects strings
     return df[COLUMNS]
 
 
@@ -64,8 +71,9 @@ def _save(df: pd.DataFrame, path: Path) -> None:
 
 
 def record(asset_id: str, ctx: Optional[Dict[str, Any]], knn_dir: int = 0, knn_active: bool = False,
-           path: Path = LEDGER_PATH) -> bool:
-    """Log today's reading once per (asset, latest bar). Returns True if a new row was written."""
+           path: Path = LEDGER_PATH, extras: Optional[Dict[str, Any]] = None) -> bool:
+    """Log today's reading once per (asset, latest bar). Returns True if a new row was written.
+    `extras` carries the other voices (pretrained network P(up), TimesFM predicted return %, KNN confidence)."""
     if not ctx:
         return False
     aid = asset_id.strip().upper()
@@ -76,12 +84,23 @@ def record(asset_id: str, ctx: Optional[Dict[str, Any]], knn_dir: int = 0, knn_a
         return False
     with _LOCK:
         df = _load(path)
-        if ((df["asset_id"] == aid) & (df["as_of"] == as_of)).any():
+        have = (df["asset_id"] == aid) & (df["as_of"] == as_of)
+        if have.any():
+            # the row exists (an earlier run today): fill in voices that were not available then, never overwrite
+            changed = False
+            for k in EXTRA_KEYS:
+                v = (extras or {}).get(k)
+                if v is not None and pd.isna(df.loc[have, k]).all():
+                    df.loc[have, k] = v
+                    changed = True
+            if changed:
+                _save(df, path)
             return False
         row = {"as_of": as_of, "asset_id": aid, "p_up_context": ctx.get("p_up_context"),
                "threshold": ctx.get("favorable_threshold"), "favorable": int(ctx.get("context") == "FAVORABLE"),
                "knn_dir": int(knn_dir), "knn_active": int(bool(knn_active)), "tier": ctx.get("tier"),
                "model_trained_through": ctx.get("trained_through"),
+               **{k: (extras or {}).get(k) for k in EXTRA_KEYS},
                "logged_at": pd.Timestamp.now(tz="UTC").isoformat(), "resolved": 0}
         new = pd.DataFrame([row]).reindex(columns=COLUMNS)
         _save(new if df.empty else pd.concat([df, new], ignore_index=True), path)
@@ -103,6 +122,44 @@ def bracket_outcome(path_returns: np.ndarray, sigma21: float, k_tp: float, k_sl:
     if i_sl < i_tp:
         return {"R": -1.0, "tp_first": 0.0}
     return {"R": float(np.clip(path_returns[-1] / (k_sl * sigma21), -1.0, k_tp / k_sl)), "tp_first": 0.0}
+
+
+PIN_TAUS = {"p05": 0.05, "p25": 0.25, "p50": 0.50, "p75": 0.75, "p95": 0.95}
+
+
+def _score_ranges(df: pd.DataFrame, i: Any, realised_pct: float) -> None:
+    """Coverage of the logged 90% / 50% bands and the mean pinball loss over the five logged quantiles, for the mixture of experts and the app KNN."""
+    for src in ("moe", "knn"):
+        q = {lv: df.at[i, f"{src}_{lv}_pct"] for lv in RANGE_LEVELS}
+        if any(pd.isna(v) for v in q.values()):
+            continue
+        df.at[i, f"{src}_in90"] = float(q["p05"] <= realised_pct <= q["p95"])
+        df.at[i, f"{src}_in50"] = float(q["p25"] <= realised_pct <= q["p75"])
+        pin = [max(t * (realised_pct - float(q[lv])), (t - 1) * (realised_pct - float(q[lv]))) for lv, t in PIN_TAUS.items()]
+        df.at[i, f"{src}_pinball"] = float(np.mean(pin))
+
+
+def range_scorecard(res: pd.DataFrame) -> Dict[str, Any]:
+    """The mixture-of-experts band against the app's KNN band on the SAME resolved rows: how often the 21-bar return landed inside the 90% and
+    50% bands (nominal 0.90 / 0.50) and the mean pinball loss (lower is better). Verdict withheld until MIN_INDEPENDENT_SCORECARD windows."""
+    d = res.dropna(subset=["moe_in90"])
+    out: Dict[str, Any] = {"rows": int(len(d)), "independent_windows": round(len(d) / HORIZON, 1)}
+    if d.empty:
+        out["verdict"] = "waiting for resolved readings"
+        return out
+    ni = max(int(round(len(d) / HORIZON)), 1)
+    for src in ("moe", "knn"):
+        e = d.dropna(subset=[f"{src}_in90"])
+        if e.empty:
+            continue
+        c90, c50 = float(e[f"{src}_in90"].mean()), float(e[f"{src}_in50"].mean())
+        out[src] = {"coverage90_pct": round(c90 * 100, 1), "ci95": wilson_interval(round(c90 * ni), ni), "coverage50_pct": round(c50 * 100, 1),
+                    "mean_pinball_pct": round(float(e[f"{src}_pinball"].mean()), 3)}
+    if "moe" in out and "knn" in out and out["knn"]["mean_pinball_pct"] > 0:
+        out["pinball_gain_vs_knn_pct"] = round((1 - out["moe"]["mean_pinball_pct"] / out["knn"]["mean_pinball_pct"]) * 100, 1)
+    out["verdict"] = ("withheld: fewer than %d independent windows" % MIN_INDEPENDENT_SCORECARD if len(d) / HORIZON < MIN_INDEPENDENT_SCORECARD
+                      else "judge on coverage near 90% and a lower pinball than the KNN band")
+    return out
 
 
 def resolve(path: Path = LEDGER_PATH) -> int:
@@ -135,6 +192,7 @@ def resolve(path: Path = LEDGER_PATH) -> int:
                 for k, (ktp, ksl) in BRACKETS.items():
                     o = bracket_outcome(pr, sig[pos], ktp, ksl)
                     df.at[i, f"{k}_R"], df.at[i, f"{k}_tp_first"] = o["R"], o["tp_first"]
+                _score_ranges(df, i, pr[-1] * 100.0)
                 df.at[i, "resolved"] = 1
                 n_done += 1
         if n_done:
@@ -151,6 +209,42 @@ def _rate(s: pd.Series, n_indep: float) -> Dict[str, Any]:
             "ci95": wilson_interval(round(up * ni), ni)}
 
 
+MIN_INDEPENDENT_SCORECARD = 100
+
+
+def _auc_with_ci(y: np.ndarray, s: np.ndarray, n_indep: float) -> Dict[str, Any]:
+    """AUC with a Hanley-McNeil interval, using the number of INDEPENDENT windows (rows / 21) as the sample size."""
+    from sklearn.metrics import roc_auc_score
+
+    auc = float(roc_auc_score(y, s))
+    scale = n_indep / max(len(y), 1)
+    nP, nN = max(y.sum() * scale, 2.0), max((len(y) - y.sum()) * scale, 2.0)
+    q1, q2 = auc / (2 - auc), 2 * auc ** 2 / (1 + auc)
+    se = float(np.sqrt(max((auc * (1 - auc) + (nP - 1) * (q1 - auc ** 2) + (nN - 1) * (q2 - auc ** 2)) / (nP * nN), 1e-12)))
+    return {"auc": round(auc, 4), "ci95": [round(auc - 1.96 * se, 4), round(auc + 1.96 * se, 4)]}
+
+
+def signal_scorecard(res: pd.DataFrame) -> Dict[str, Any]:
+    """The five voices on the SAME resolved rows: AUC for "rose over 21 bars" (0.5 = no information)."""
+    res = res.copy()
+    res["knn_score"] = res["knn_dir"].astype(float) * res["knn_conf"].astype(float)
+    out: Dict[str, Any] = {}
+    for name, col in (("market_context", "p_up_context"), ("pretrained_network", "p_up_nn"), ("timesfm", "tfm_ret_pct"), ("kronos", "p_up_kronos"), ("knn", "knn_score")):
+        d = res.dropna(subset=[col])
+        d = d[d[col].map(np.isfinite)] if len(d) else d
+        ind = len(d) / HORIZON
+        entry: Dict[str, Any] = {"rows": int(len(d)), "independent_windows": round(ind, 1)}
+        if len(d) >= 50 and d["up"].nunique() > 1:
+            entry.update(_auc_with_ci(d["up"].values.astype(int), d[col].values.astype(float), ind))
+            lo = entry["ci95"][0]
+            entry["verdict"] = ("withheld: fewer than %d independent windows" % MIN_INDEPENDENT_SCORECARD if ind < MIN_INDEPENDENT_SCORECARD
+                                else ("beats chance" if lo > 0.5 else "no evidence of skill"))
+        else:
+            entry["verdict"] = "waiting for resolved readings"
+        out[name] = entry
+    return out
+
+
 def report(path: Path = LEDGER_PATH) -> Dict[str, Any]:
     df = _load(path)
     res = df[df["resolved"] == 1].copy()
@@ -163,6 +257,14 @@ def report(path: Path = LEDGER_PATH) -> Dict[str, Any]:
     if res.empty:
         out["status"] = "waiting for the first 21-bar outcomes"
         return out
+    try:
+        out["scorecard"] = signal_scorecard(res)
+    except Exception as e:                      # never let the extra scorecard break the original ledger report
+        logger.warning(f"Signal scorecard unavailable: {e}")
+    try:
+        out["range_scorecard"] = range_scorecard(res)
+    except Exception as e:
+        logger.warning(f"Range scorecard unavailable: {e}")
     fav = res[res["favorable"] == 1]
     out["all_rows"] = _rate(res["up"], len(res) / HORIZON)
     out["favorable"] = _rate(fav["up"], len(fav) / HORIZON)

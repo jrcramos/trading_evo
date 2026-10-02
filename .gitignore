@@ -75,3 +75,9 @@ data_cache/market_context_1d.csv
 
 # Scratch output of scripts/research/*
 scripts/research/_work/
+
+# Kronos weights and code (fetched with: python -m core.kronos_engine --download)
+models/kronos/
+
+# Mixture-of-experts live readings cache (rebuilt from the price files and models/moe)
+matlab_engine/data/moe_readings.json

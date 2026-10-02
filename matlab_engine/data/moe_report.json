@@ -1,0 +1,272 @@
+{
+ "generated": "2026-10-02T13:20:07Z",
+ "trained_through": "2026-09-10",
+ "verdict": {
+  "P1_vs_plain_knn": true,
+  "P2_vs_vol_model": false,
+  "P3_calibration": true,
+  "P4_barrier_probabilities": false,
+  "P5_direction": "no skill: AUC 0.487, accuracy equals always-long",
+  "P6_risk_sizing": false,
+  "summary": "Out of time (2016-2026) the mixture's 5-95% range scores 5.2% better than the plain KNN band (all nine assets, both halves) and is calibrated about as well as it, but it is no better than a plain volatility model (-0.2%): the analogs add no information beyond volatility, their probabilities of reaching a target before a stop are worse than a constant, and the range has no direction skill."
+ },
+ "confirmation": {
+  "years": "2016-2026",
+  "n_queries": 11967,
+  "pooled": {
+   "cov90_pct": 87.7,
+   "cov50_pct": 50.0,
+   "knn_cov90_pct": 87.8,
+   "knn_cov50_pct": 48.9,
+   "vol_cov90_pct": 88.3,
+   "tail_lo_pct": 5.7,
+   "tail_hi_pct": 6.6,
+   "pinball": 1.2622,
+   "knn_pinball": 1.331,
+   "vol_pinball": 1.2601,
+   "pinball_gain_vs_knn_pct": 5.2,
+   "pinball_gain_vs_vol_pct": -0.2,
+   "auc": 0.487,
+   "n": 11967
+  },
+  "gain_vs_knn_ci95_pct": [
+   3.9,
+   6.4
+  ],
+  "gain_vs_vol_ci95_pct": [
+   -0.6,
+   0.2
+  ],
+  "by_asset": {
+   "BTC": {
+    "cov90_pct": 86.1,
+    "cov50_pct": 52.9,
+    "knn_cov90_pct": 85.5,
+    "knn_cov50_pct": 49.0,
+    "vol_cov90_pct": 88.1,
+    "tail_lo_pct": 6.3,
+    "tail_hi_pct": 7.7,
+    "pinball": 1.3102,
+    "knn_pinball": 1.4025,
+    "vol_pinball": 1.3099,
+    "pinball_gain_vs_knn_pct": 6.6,
+    "pinball_gain_vs_vol_pct": -0.0,
+    "auc": 0.506,
+    "n": 1291
+   },
+   "ETH": {
+    "cov90_pct": 85.8,
+    "cov50_pct": 47.9,
+    "knn_cov90_pct": 86.9,
+    "knn_cov50_pct": 46.4,
+    "vol_cov90_pct": 86.3,
+    "tail_lo_pct": 6.4,
+    "tail_hi_pct": 7.8,
+    "pinball": 1.3378,
+    "knn_pinball": 1.4628,
+    "vol_pinball": 1.3325,
+    "pinball_gain_vs_knn_pct": 8.5,
+    "pinball_gain_vs_vol_pct": -0.4,
+    "auc": 0.443,
+    "n": 1249
+   },
+   "GOLD": {
+    "cov90_pct": 87.7,
+    "cov50_pct": 49.7,
+    "knn_cov90_pct": 86.0,
+    "knn_cov50_pct": 47.1,
+    "vol_cov90_pct": 88.4,
+    "tail_lo_pct": 3.9,
+    "tail_hi_pct": 8.4,
+    "pinball": 1.2572,
+    "knn_pinball": 1.3163,
+    "vol_pinball": 1.2538,
+    "pinball_gain_vs_knn_pct": 4.5,
+    "pinball_gain_vs_vol_pct": -0.3,
+    "auc": 0.503,
+    "n": 1340
+   },
+   "GOOGL": {
+    "cov90_pct": 89.8,
+    "cov50_pct": 49.1,
+    "knn_cov90_pct": 89.9,
+    "knn_cov50_pct": 49.6,
+    "vol_cov90_pct": 89.4,
+    "tail_lo_pct": 5.5,
+    "tail_hi_pct": 4.7,
+    "pinball": 1.219,
+    "knn_pinball": 1.2621,
+    "vol_pinball": 1.2159,
+    "pinball_gain_vs_knn_pct": 3.4,
+    "pinball_gain_vs_vol_pct": -0.3,
+    "auc": 0.463,
+    "n": 1340
+   },
+   "JPY_USD": {
+    "cov90_pct": 89.0,
+    "cov50_pct": 52.4,
+    "knn_cov90_pct": 87.9,
+    "knn_cov50_pct": 50.3,
+    "vol_cov90_pct": 89.5,
+    "tail_lo_pct": 6.4,
+    "tail_hi_pct": 4.6,
+    "pinball": 1.2663,
+    "knn_pinball": 1.2994,
+    "vol_pinball": 1.2605,
+    "pinball_gain_vs_knn_pct": 2.5,
+    "pinball_gain_vs_vol_pct": -0.5,
+    "auc": 0.537,
+    "n": 1387
+   },
+   "MSTR": {
+    "cov90_pct": 85.8,
+    "cov50_pct": 50.6,
+    "knn_cov90_pct": 87.1,
+    "knn_cov50_pct": 47.4,
+    "vol_cov90_pct": 86.9,
+    "tail_lo_pct": 6.4,
+    "tail_hi_pct": 7.8,
+    "pinball": 1.291,
+    "knn_pinball": 1.3693,
+    "vol_pinball": 1.2794,
+    "pinball_gain_vs_knn_pct": 5.7,
+    "pinball_gain_vs_vol_pct": -0.9,
+    "auc": 0.47,
+    "n": 1340
+   },
+   "NVDA": {
+    "cov90_pct": 86.5,
+    "cov50_pct": 48.5,
+    "knn_cov90_pct": 88.5,
+    "knn_cov50_pct": 50.4,
+    "vol_cov90_pct": 86.0,
+    "tail_lo_pct": 4.6,
+    "tail_hi_pct": 8.9,
+    "pinball": 1.2378,
+    "knn_pinball": 1.3477,
+    "vol_pinball": 1.2464,
+    "pinball_gain_vs_knn_pct": 8.2,
+    "pinball_gain_vs_vol_pct": 0.7,
+    "auc": 0.445,
+    "n": 1340
+   },
+   "SP500": {
+    "cov90_pct": 90.6,
+    "cov50_pct": 51.0,
+    "knn_cov90_pct": 90.1,
+    "knn_cov50_pct": 52.6,
+    "vol_cov90_pct": 91.0,
+    "tail_lo_pct": 6.3,
+    "tail_hi_pct": 3.1,
+    "pinball": 1.1978,
+    "knn_pinball": 1.2433,
+    "vol_pinball": 1.1994,
+    "pinball_gain_vs_knn_pct": 3.7,
+    "pinball_gain_vs_vol_pct": 0.1,
+    "auc": 0.458,
+    "n": 1340
+   },
+   "BRK_B": {
+    "cov90_pct": 88.3,
+    "cov50_pct": 47.9,
+    "knn_cov90_pct": 88.6,
+    "knn_cov50_pct": 47.0,
+    "vol_cov90_pct": 88.7,
+    "tail_lo_pct": 5.1,
+    "tail_hi_pct": 6.6,
+    "pinball": 1.2498,
+    "knn_pinball": 1.2886,
+    "vol_pinball": 1.2501,
+    "pinball_gain_vs_knn_pct": 3.0,
+    "pinball_gain_vs_vol_pct": 0.0,
+    "auc": 0.452,
+    "n": 1340
+   }
+  },
+  "by_regime": {
+   "low": {
+    "cov90_pct": 87.5,
+    "cov50_pct": 47.6,
+    "knn_cov90_pct": 84.7,
+    "knn_cov50_pct": 44.6,
+    "vol_cov90_pct": 90.0,
+    "tail_lo_pct": 5.7,
+    "tail_hi_pct": 6.8,
+    "pinball": 1.3995,
+    "knn_pinball": 1.4558,
+    "vol_pinball": 1.3933,
+    "pinball_gain_vs_knn_pct": 3.9,
+    "pinball_gain_vs_vol_pct": -0.4,
+    "auc": 0.489,
+    "n": 4046
+   },
+   "mid": {
+    "cov90_pct": 86.1,
+    "cov50_pct": 48.5,
+    "knn_cov90_pct": 87.4,
+    "knn_cov50_pct": 46.5,
+    "vol_cov90_pct": 86.0,
+    "tail_lo_pct": 5.9,
+    "tail_hi_pct": 8.0,
+    "pinball": 1.2928,
+    "knn_pinball": 1.3689,
+    "vol_pinball": 1.295,
+    "pinball_gain_vs_knn_pct": 5.6,
+    "pinball_gain_vs_vol_pct": 0.2,
+    "auc": 0.48,
+    "n": 3792
+   },
+   "high": {
+    "cov90_pct": 89.5,
+    "cov50_pct": 53.7,
+    "knn_cov90_pct": 91.4,
+    "knn_cov50_pct": 55.3,
+    "vol_cov90_pct": 88.6,
+    "tail_lo_pct": 5.4,
+    "tail_hi_pct": 5.0,
+    "pinball": 1.0997,
+    "knn_pinball": 1.1739,
+    "vol_pinball": 1.0977,
+    "pinball_gain_vs_knn_pct": 6.3,
+    "pinball_gain_vs_vol_pct": -0.2,
+    "auc": 0.487,
+    "n": 4129
+   }
+  }
+ },
+ "studies": {
+  "pre_registration": "scripts/research/moe/PREREGISTRATION.md",
+  "confirmation_gain_vs_knn": {
+   "gain_pct": 5.17,
+   "ci95_pct": [
+    3.94,
+    6.42
+   ],
+   "halves_pct": {
+    "2016-2020": 6.3,
+    "2021-2026": 4.38
+   },
+   "assets_better": "9/9"
+  },
+  "confirmation_gain_vs_volatility_model": {
+   "gain_pct": -0.17,
+   "ci95_pct": [
+    -0.56,
+    0.21
+   ],
+   "assets_better": "3/9"
+  },
+  "barrier_TP1.0_SL0.5_brier_skill_vs_constant_pct": {
+   "volatility_model": 0.9,
+   "plain_analogs": -3.7,
+   "trust_weighted_analogs": -1.4,
+   "analog_probability_added_to_volatility_model_after_recalibration": -0.1
+  },
+  "risk_sizing_exceedance_pct": {
+   "mixture of experts": 5.2,
+   "plain KNN band (A2_own)": 4.6,
+   "volatility-only band": 4.7,
+   "fixed 1x notional": 27.6
+  }
+ }
+}

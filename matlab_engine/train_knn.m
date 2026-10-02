@@ -80,8 +80,8 @@ end
 
 [X_raw, ~, current_volatility, ~, ~, ret_all, feature_names_all, start_price] = make_inputs(data);
 
-% If running Scenario 3 (Full Rebuild from Scratch), rebuild the entire ensemble only if not already freshly generated
-if exist('scenario', 'var') && scenario == 3
+% If running Scenario 2 (Full Reset), rebuild the entire ensemble only if not already freshly generated
+if exist('scenario', 'var') && scenario == 2
     asset_res_file_check = fullfile('data', [asset_name '_heterogeneous_search_results.mat']);
     if ~exist(asset_res_file_check, 'file') && (strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT'))
         asset_res_file_check = 'heterogeneous_search_results.mat';
@@ -101,13 +101,6 @@ if exist('scenario', 'var') && scenario == 3
         catch ME
             fprintf('Note: rebuild_ensemble encountered warning: %s\n', ME.message);
         end
-    end
-% If running Scenario 2 (Ensemble Refinement), automatically screen and optimize features
-elseif exist('scenario', 'var') && scenario == 2
-    try
-        auto_refine_ensemble(X_raw, ret_all, feature_names_all, asset_name);
-    catch ME
-        fprintf('Note: auto_refine_ensemble encountered warning: %s\n', ME.message);
     end
 end
 feature_names = feature_names_all;

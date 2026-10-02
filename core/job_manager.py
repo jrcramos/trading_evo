@@ -1,6 +1,6 @@
 """
 OmniKNN Trading Hub — Server-Side Persistent Job Manager
-Provides asynchronous background job execution for Scenario 1, 2, and 3 pipelines.
+Provides asynchronous background job execution for the two pipeline scenarios (1: today's prediction, 2: full reset).
 Maintains job state across browser refreshes, tracks per-step and per-asset progress,
 stores live execution logs, and supports clean process cancellation.
 """
@@ -251,6 +251,8 @@ class JobManager:
         force_refresh: bool = True,
         dispatch_discord: bool = False,
     ) -> Job:
+        if scenario not in (1, 2):
+            raise ValueError(f"Unknown scenario {scenario}: use 1 (today's prediction) or 2 (full reset).")
         with self._lock:
             if self._active_job and self._active_job.status in ("RUNNING", "PENDING"):
                 if self._worker_thread and self._worker_thread.is_alive():

@@ -22,14 +22,14 @@ def run_asset_pipeline(
     force_refresh: bool = Query(False),
     force_rebuild_model: bool = Query(False),
     dispatch_discord: bool = Query(False),
-    scenario: int = Query(1, ge=1, le=3, description="Execution scenario (1: Daily Forecast, 2: Refinement & Backtest, 3: Full Rebuild)"),
+    scenario: int = Query(1, ge=1, le=2, description="Execution scenario (1: Today's prediction, 2: Full reset)"),
 ) -> Dict[str, Any]:
-    """Executes pipeline for a single asset with scenario 1, 2, or 3."""
+    """Executes pipeline for a single asset with scenario 1 (today's prediction) or 2 (full reset)."""
     try:
         signal = pipeline.run_pipeline(
             asset_id=asset_id,
             force_refresh=force_refresh or (scenario > 1),
-            force_rebuild_model=force_rebuild_model or (scenario == 3),
+            force_rebuild_model=force_rebuild_model or (scenario == 2),
             dispatch_discord=dispatch_discord,
             scenario=scenario,
         )
@@ -42,7 +42,7 @@ def run_asset_pipeline(
 @router.post("/pipeline/optimize/{asset_id}")
 def optimize_asset_endpoint(asset_id: str) -> Dict[str, Any]:
     """
-    Executes Scenario 3 Full Optimization for this asset:
+    Executes the Scenario 2 full reset for this asset:
     Screens candidate features via IC, optimizes 63-model ensemble,
     tunes 3D selective thresholds, and updates the walk-forward backtest.
     """
@@ -61,9 +61,9 @@ def optimize_asset_endpoint(asset_id: str) -> Dict[str, Any]:
 def run_all_assets_pipeline(
     force_refresh: bool = Query(False),
     dispatch_discord: bool = Query(False),
-    scenario: int = Query(1, ge=1, le=3, description="Execution scenario (1: Daily Forecast, 2: Refinement & Backtest, 3: Full Rebuild)"),
+    scenario: int = Query(1, ge=1, le=2, description="Execution scenario (1: Today's prediction, 2: Full reset)"),
 ) -> Dict[str, Any]:
-    """Executes the pipeline across all registered assets with scenario 1, 2, or 3."""
+    """Executes the pipeline across all registered assets with scenario 1 (today's prediction) or 2 (full reset)."""
     try:
         results = pipeline.run_all_pipelines(
             force_refresh=force_refresh or (scenario > 1),
@@ -82,7 +82,7 @@ def optimize_all_assets_endpoint(
     background_tasks: BackgroundTasks = None,
 ) -> Dict[str, Any]:
     """
-    Executes Scenario 3 Full Optimization across all registered assets:
+    Executes the Scenario 2 full reset across all registered assets:
     Dynamic IC feature screening, regime boundary fitting, 3D threshold optimization,
     and out-of-sample backtesting to ensure all assets match BTC directional accuracy.
     """
@@ -102,7 +102,7 @@ def optimize_all_assets_endpoint(
 
 @router.post("/jobs/start")
 def start_job_endpoint(
-    scenario: int = Query(1, ge=1, le=3, description="Execution scenario (1: Daily, 2: Refine & Backtest, 3: Full Rebuild)"),
+    scenario: int = Query(1, ge=1, le=2, description="Execution scenario (1: Today's prediction, 2: Full reset)"),
     asset_id: str = Query("ALL", description="Target asset ticker, comma-separated list, or ALL"),
     force_refresh: bool = Query(True),
     dispatch_discord: bool = Query(False),

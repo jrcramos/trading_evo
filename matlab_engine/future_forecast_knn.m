@@ -108,9 +108,50 @@ elseif height(data) > 3500
     end
 end
 
+% ---- Which bar do the live features describe? --------------------------------------------------------------------
+% Only a CLOSED bar may feed the features. The data engine writes today's live price into a bar dated today (UTC); that
+% bar is still moving, so it is left out and the features end at the previous bar. When the newest bar is dated before
+% today it is a finished close (weekend, holiday, pre-market) and is used. make_inputs never emits a row for the last
+% bar, so in that case one flat placeholder bar is appended purely to obtain the row for the newest closed bar; every
+% feature is causal (verified: rows do not change when later bars are added), so the placeholder cannot alter any row
+% that is used.
+today_day = dateshift(datetime('now', 'TimeZone', 'UTC'), 'start', 'day');
+today_day.TimeZone = '';
+newest_day = opentimes(end);
+newest_day.TimeZone = '';
+last_bar_partial = dateshift(newest_day, 'start', 'day') >= today_day;
+n_bars = height(data);
+% A cached intraday snapshot of a past day (written while the day was still forming) must not pass as a finished close:
+% a bar with far less volume than its recent neighbours is treated as unfinished.
+if ~last_bar_partial && ismember('Volume', data.Properties.VariableNames) && n_bars > 25
+    v_recent = double(data.Volume(end-20:end-1));
+    if median(v_recent) > 0 && double(data.Volume(end)) < 0.35 * median(v_recent)
+        last_bar_partial = true;
+        fprintf('Newest bar %s has only %.0f%% of the recent median volume: treated as unfinished.\n', ...
+            datestr(newest_day, 'yyyy-mm-dd'), 100 * double(data.Volume(end)) / median(v_recent));
+    end
+end
+data_feat = data;
+if last_bar_partial
+    feat_bar = n_bars - 1;      % features end at the last CLOSED bar
+    fprintf('Newest bar %s is still forming: features end at the previous closed bar.\n', datestr(newest_day, 'yyyy-mm-dd'));
+else
+    feat_bar = n_bars;          % newest bar is a finished close: use it
+    pad = data(end, :);
+    for cn = {'Open', 'High', 'Low'}
+        if ismember(cn{1}, pad.Properties.VariableNames), pad.(cn{1}) = pad.Close; end
+    end
+    data_feat = [data_feat; pad];
+    fprintf('Newest bar %s is a finished close: features include it.\n', datestr(newest_day, 'yyyy-mm-dd'));
+end
+anchor_date = opentimes(feat_bar);
+
 % Regenerate history_X, history_Y, and current_volatility with the latest data
 fprintf('Regenerating memory bank with the latest %s data...\n', asset_name);
-[X_raw, ~, current_volatility, ~, ~, ret_all, ~] = make_inputs(data);
+[X_raw, ~, current_volatility, ~, ~, ret_all, ~] = make_inputs(data_feat);
+if ~last_bar_partial
+    ret_all(end) = NaN;         % the placeholder bar's return is not a real return and must never be used as a label
+end
 
 N = size(X_raw, 1);
 num_samples  = N - seq_len - forecast_len + 1;
@@ -165,7 +206,7 @@ if has_ensemble
         X_rank_norm_m = X_rank_zero_m ./ (sqrt(sum(X_rank_zero_m.^2, 2)) + 1e-8);
         
         history_X_rank_norm_ens{mi} = X_rank_norm_m;
-        mean_vol_ens{mi} = movmean(current_volatility, [0 seq_len_m-1]);
+        mean_vol_ens{mi} = movmean(current_volatility, [seq_len_m-1 0]);  % trailing window ending at the sequence end (a [0 L-1] window looked L-1 bars into the future)
         seq_lens_ens(mi) = seq_len_m;
         Ks_ens(mi) = K_m;
         vote_weights_ens(mi) = ensemble_models(mi).vote_weight;
@@ -203,7 +244,7 @@ num_forecasts = 1;  % E.g., 2 blocks of forecast_len days deep into the future
 % =========================================================================
 % Step 2: Recursive Future Forecasting Loop
 % =========================================================================
-current_prices = real_btc_prices;
+current_prices = real_btc_prices(1:feat_bar);   % the forecast fan starts from the last CLOSED bar that the features describe
 predicted_prices_all = [];
 
 % Proper Quantiles & Confidence Bands
@@ -222,8 +263,8 @@ fprintf('Starting recursive %d-day forecasting for %d iterations...\n', forecast
 
 for f = 1:num_forecasts
     % Rebuild features with current expanding prices (including appended forecasts)
-    if f == 1 && exist('data', 'var') && istable(data)
-        [X_current_raw, ~, current_vol_live, ~, ~, ~, ~] = make_inputs(data);
+    if f == 1 && exist('data_feat', 'var') && istable(data_feat)
+        [X_current_raw, ~, current_vol_live, ~, ~, ~, ~] = make_inputs(data_feat);
     else
         [X_current_raw, ~, current_vol_live, ~, ~, ~, ~] = make_inputs(current_prices);
     end
@@ -235,14 +276,9 @@ for f = 1:num_forecasts
         vol_21_temp = movstd(ret_temp, [20 0]);
         vol_current = vol_21_temp(end);
         
-        vol_percentiles = regime_ensemble_results.vol_percentiles;
-        if vol_current < vol_percentiles(1)
-            current_regime = 1;
-        elseif vol_current < vol_percentiles(2)
-            current_regime = 2;
-        else
-            current_regime = 3;
-        end
+        % Same rule as the backtest: where this bar's volatility ranks within its own trailing history
+        regime_series = causal_regime_labels(vol_21_temp);
+        current_regime = regime_series(end);
         regime_names = {'LOW VOLATILITY', 'MEDIUM VOLATILITY', 'HIGH VOLATILITY'};
         fprintf('Forecast Iteration %d: Current Volatility = %.6f (Classified as %s Regime %d)\n', ...
             f, vol_current, regime_names{current_regime}, current_regime);
@@ -567,6 +603,17 @@ for f = 1:num_forecasts
 end
 
 % =========================================================================
+% Range source. The fan's outer lines (P5 / P25 / P75 / P95) come from the mixture-of-experts range that Python wrote just before this run
+% (apply_range_override.m checks that it describes this very bar); the KNN's own band is kept in the signal as knn_predicted_p*. The KNN median
+% and mean paths (direction, take-profit) are untouched.
+% =========================================================================
+knn_p5_all = predicted_p5_all;  knn_p25_all = predicted_p25_all;  knn_p75_all = predicted_p75_all;  knn_p95_all = predicted_p95_all;
+[predicted_p5_all, predicted_p25_all, predicted_p75_all, predicted_p95_all, range_info] = apply_range_override(asset_name, anchor_date, ...
+    real_btc_prices(feat_bar), forecast_len, predicted_p5_all, predicted_p25_all, predicted_p75_all, predicted_p95_all);
+fprintf('Forecast range source: %s (%s)\n', range_info.source, range_info.note);
+if strcmp(range_info.source, 'moe'), range_tag = ' (MoE)'; else, range_tag = ''; end
+
+% =========================================================================
 % Step 3: Visualization
 % =========================================================================
 fig = figure('Name', 'Multi-Block Future Analog Forecast', 'Position', [100, 100, 950, 520], 'Renderer', 'painters', 'Visible', 'off');
@@ -577,7 +624,7 @@ plot(opentimes(plot_start:end), real_btc_prices(plot_start:end), 'k-', 'LineWidt
 hold on;
 
 % Define X coordinates for the future forecast
-last_real_date = opentimes(end);
+last_real_date = anchor_date;
 future_x = last_real_date + (1:length(predicted_prices_all));
 
 % 1. Plot individual analog paths in the background (suppress legend to keep it clean)
@@ -587,7 +634,7 @@ for f = 1:num_forecasts
     
     if f == 1
         start_date = last_real_date;
-        start_pr = real_btc_prices(end);
+        start_pr = real_btc_prices(feat_bar);
     else
         start_date = future_x((f-1)*forecast_len);
         start_pr = predicted_prices_all((f-1)*forecast_len);
@@ -605,12 +652,12 @@ end
 
 % 2. Plot Quantile Confidence Boundary Lines (Clean paired limits without shaded fills)
 % 90% Outer Tail Limits (P5 and P95) in Red (dashed)
-plot(future_x, predicted_p95_all, '--', 'Color', [0.90, 0.20, 0.20], 'LineWidth', 1.8, 'DisplayName', '90% Upper Limit (P95)');
-plot(future_x, predicted_p5_all,  '--', 'Color', [0.90, 0.20, 0.20], 'LineWidth', 1.8, 'DisplayName', '90% Lower Limit (P5)');
+plot(future_x, predicted_p95_all, '--', 'Color', [0.90, 0.20, 0.20], 'LineWidth', 1.8, 'DisplayName', ['90% Upper Limit (P95)' range_tag]);
+plot(future_x, predicted_p5_all,  '--', 'Color', [0.90, 0.20, 0.20], 'LineWidth', 1.8, 'DisplayName', ['90% Lower Limit (P5)' range_tag]);
 
 % 50% Core Limits (P25 and P75) in Green (solid)
-plot(future_x, predicted_p75_all, '-',  'Color', [0.10, 0.75, 0.35], 'LineWidth', 1.8, 'DisplayName', '50% Core Upper (P75)');
-plot(future_x, predicted_p25_all, '-',  'Color', [0.10, 0.75, 0.35], 'LineWidth', 1.8, 'DisplayName', '50% Core Lower (P25)');
+plot(future_x, predicted_p75_all, '-',  'Color', [0.10, 0.75, 0.35], 'LineWidth', 1.8, 'DisplayName', ['50% Core Upper (P75)' range_tag]);
+plot(future_x, predicted_p25_all, '-',  'Color', [0.10, 0.75, 0.35], 'LineWidth', 1.8, 'DisplayName', ['50% Core Lower (P25)' range_tag]);
 
 % 3. Plot the Median Future Forecast Trajectory (Typical Path)
 plot(future_x, predicted_p50_all, 'b-', 'LineWidth', 1.8, 'DisplayName', 'Median Path (P50)');
@@ -643,9 +690,9 @@ try
                 tfm_traj = reshape(tfm_plot_data.timesfm_forecast.trajectory, 1, []);
                 if length(tfm_traj) >= length(future_x)
                     tfm_traj_sub = tfm_traj(1:length(future_x));
-                    % Plot Neural Network Foundation Forecast (single row vector)
+                    % Plot TimesFM Foundation Forecast (single row vector)
                     plot(future_x, tfm_traj_sub, '--', 'Color', [0.65, 0.35, 0.95], 'LineWidth', 2.0, ...
-                        'DisplayName', sprintf('Neural Network (%+.1f%%)', tfm_plot_data.timesfm_forecast.predicted_return_pct));
+                        'DisplayName', sprintf('TimesFM (%+.1f%%)', tfm_plot_data.timesfm_forecast.predicted_return_pct));
                     
                     % Compute and plot 70/30 Blended Trajectory (strictly 1D row vector to avoid matrix expansion)
                     pred_knn_row = reshape(predicted_prices_all(1:length(future_x)), 1, []);
@@ -664,9 +711,10 @@ end
 
 % Plot a marker at the junction (Today)
 plot(opentimes(end), real_btc_prices(end), 'ko', 'MarkerFaceColor', 'r', 'HandleVisibility', 'off');
+plot(anchor_date, real_btc_prices(feat_bar), 'ks', 'MarkerFaceColor', 'b', 'HandleVisibility', 'off');
 
 if has_tfm_plot
-    title({ sprintf('%s KNN + Neural Network Hybrid Forecast (70/30 Blend)', asset_name), ...
+    title({ sprintf('%s KNN + TimesFM Hybrid Forecast (70/30 Blend)', asset_name), ...
             sprintf('Consensus: %s (%d blocks of %d days)', first_block_consensus, num_forecasts, forecast_len) }, ...
             'FontSize', 10);
 else
@@ -695,12 +743,22 @@ signal.date = datestr(opentimes(end), 'yyyy-mm-dd');
 signal.entry_price = real_btc_prices(end);
 signal.forecast_len = forecast_len;
 signal.exit_date = datestr(opentimes(end) + forecast_len, 'yyyy-mm-dd');
+signal.feature_date = datestr(anchor_date, 'yyyy-mm-dd');   % last CLOSED bar the features and the regime describe
+signal.last_bar_partial = last_bar_partial;
+signal.anchor_price = real_btc_prices(feat_bar);            % the forecast fan starts here
 signal.predicted_mean = predicted_prices_all';
 signal.predicted_p5 = predicted_p5_all';
 signal.predicted_p25 = predicted_p25_all';
 signal.predicted_p50 = predicted_p50_all';
 signal.predicted_p75 = predicted_p75_all';
 signal.predicted_p95 = predicted_p95_all';
+signal.knn_predicted_p5 = knn_p5_all';                     % the KNN analogs' own band (replaced above when the mixture-of-experts range is used)
+signal.knn_predicted_p25 = knn_p25_all';
+signal.knn_predicted_p75 = knn_p75_all';
+signal.knn_predicted_p95 = knn_p95_all';
+signal.range_source = range_info.source;                    % 'moe' = predicted_p5/p25/p75/p95 are the mixture-of-experts range; 'knn' = the analog band
+signal.range_note = range_info.note;
+signal.range_trained_through = range_info.trained_through;
 signal.consensus_str = first_block_consensus;
 if has_ensemble
     signal.num_models = num_models;

@@ -1120,7 +1120,7 @@ body {
 
 .forecast-workspace {
   display: grid;
-  grid-template-columns: 1.25fr 0.75fr;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
   gap: 18px;
 }
 
@@ -1606,7 +1606,8 @@ body {
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.05);
   overflow-x: auto;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .card-footer {

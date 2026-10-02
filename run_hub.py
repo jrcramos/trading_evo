@@ -2,16 +2,14 @@
 OmniKNN Trading Hub — Master CLI & Server Orchestrator
 Provides single-command launching for:
   - Web UI Trading Terminal (FastAPI + Modern Web Dashboard)
-  - CLI Scenario 1: Daily Multi-Asset Ingestion + 21-Day Forecasts + Signals
-  - CLI Scenario 2: Causal Walk-Forward Backtesting
-  - CLI Scenario 3: Full 63-Model Ensemble Rebuild from Scratch
+  - CLI Scenario 1: Today's prediction (new data, current volatility regime) for the chosen assets
+  - CLI Scenario 2: Full reset (rebuild the 63-model ensemble, recalibrate, backtest, then predict)
 
 Usage:
   python run_hub.py               # Launches Web Trading Hub UI (default)
   python run_hub.py --server      # Launches Web Trading Hub UI
-  python run_hub.py --scenario 1  # Daily update & forecast for all assets
-  python run_hub.py --scenario 2  # Walk-forward backtest across assets
-  python run_hub.py --scenario 3  # Full rebuild & retraining
+  python run_hub.py --scenario 1  # Today's prediction for all assets
+  python run_hub.py --scenario 2  # Full reset & retraining
   python run_hub.py --asset BTC   # Target single asset (e.g. BTC, MSTR, SP500, GOLD, JPY_USD)
 """
 
@@ -73,7 +71,7 @@ def run_scenario_1(target_asset: str = "ALL", dispatch_discord: bool = False):
     from core.data_engine import load_assets_registry
     pipeline = OmniKNNPipeline()
     print("========================================================================")
-    print(f"  EXECUTING SCENARIO 1: Daily Multi-Asset Update & 21-Day Forecasting ({target_asset})")
+    print(f"  EXECUTING SCENARIO 1: Today's Prediction ({target_asset})")
     print("========================================================================")
 
     if target_asset.upper() == "ALL":
@@ -91,43 +89,13 @@ def run_scenario_1(target_asset: str = "ALL", dispatch_discord: bool = False):
             print(f"\nError running Scenario 1 for {tid}: {e}")
 
 
-def run_scenario_2(target_asset: str = "BTC", test_fraction: float = 0.20):
-    """Full Ensemble Refinement & Causal Out-of-Sample Backtesting"""
+def run_scenario_2(target_asset: str = "ALL"):
+    """Full reset: rebuild from scratch, recalibrate, backtest, predict"""
     from core.pipeline import OmniKNNPipeline
     from core.data_engine import load_assets_registry
     pipeline = OmniKNNPipeline()
     print("========================================================================")
-    print(f"  EXECUTING SCENARIO 2: Causal Walk-Forward Backtesting ({target_asset})")
-    print("========================================================================")
-
-    if target_asset.upper() == "ALL":
-        targets = [a["id"] for a in load_assets_registry() if a.get("enabled", True)]
-    elif "," in target_asset:
-        targets = [t.strip().upper() for t in target_asset.split(",") if t.strip()]
-    else:
-        targets = [target_asset.strip().upper()]
-
-    for tid in targets:
-        print(f"\n>>> Running Scenario 2 (Refinement & Walk-Forward Backtest) for {tid}...")
-        try:
-            bt = pipeline.run_backtest(tid, test_fraction=test_fraction)
-            print(f"  Results for {bt.get('asset_name', tid)} ({bt.get('asset_id', tid)}):")
-            print(f"    Active Directional Win Rate: {bt.get('win_rate_pct')}%")
-            print(f"    Profit Factor:               {bt.get('profit_factor')}")
-            print(f"    Net Simulated Return:        {bt.get('net_return_pct', 0):+,.2f}%")
-            print(f"    Max Drawdown:                {bt.get('max_drawdown_pct', 0):.2f}%")
-            print(f"    Active Trade Coverage:       {bt.get('coverage_pct')}% ({bt.get('active_trades')} trades, {bt.get('abstain_trades')} filtered abstentions)")
-        except Exception as e:
-            print(f"  Error running {tid}: {e}")
-
-
-def run_scenario_3(target_asset: str = "ALL"):
-    """Full Rebuild from Scratch & Parameter Re-Optimization"""
-    from core.pipeline import OmniKNNPipeline
-    from core.data_engine import load_assets_registry
-    pipeline = OmniKNNPipeline()
-    print("========================================================================")
-    print(f"  EXECUTING SCENARIO 3: Full 63-Model Ensemble Rebuild from Scratch ({target_asset})")
+    print(f"  EXECUTING SCENARIO 2: Full Reset (63-Model Ensemble Rebuild) ({target_asset})")
     print("========================================================================")
 
     assets = load_assets_registry()
@@ -243,8 +211,8 @@ def cli_restore_backup(target_file: str):
 def main():
     parser = argparse.ArgumentParser(description="OmniKNN Trading Prediction Hub")
     parser.add_argument("--server", action="store_true", help="Launch FastAPI Web Hub UI (default)")
-    parser.add_argument("--scenario", type=int, choices=[1, 2, 3], help="Execute CLI Scenario 1, 2, or 3")
-    parser.add_argument("--optimize", type=str, metavar="ASSET", help="Run Scenario 3 Native Feature Tuning for specific asset")
+    parser.add_argument("--scenario", type=int, choices=[1, 2], help="Execute CLI Scenario 1 (today's prediction) or 2 (full reset)")
+    parser.add_argument("--optimize", type=str, metavar="ASSET", help="Run the Scenario 2 full reset for specific asset")
     parser.add_argument("--asset", type=str, default="ALL", help="Asset ticker (BTC, ETH, NVDA, MSTR, SP500, GOLD, JPY_USD, or ALL)")
     parser.add_argument("--discord", action="store_true", help="Broadcast output Trade Cards to Discord webhook")
     parser.add_argument("--port", type=int, default=8000, help="Web server port (default 8000)")
@@ -269,13 +237,11 @@ def main():
     elif args.backup:
         cli_create_backup(backup_type=args.backup, asset_id=args.asset, note=args.note)
     elif args.optimize:
-        run_scenario_3(target_asset=args.optimize)
+        run_scenario_2(target_asset=args.optimize)
     elif args.scenario == 1:
         run_scenario_1(target_asset=args.asset, dispatch_discord=args.discord)
     elif args.scenario == 2:
-        run_scenario_2(target_asset=args.asset if args.asset != "ALL" else "BTC")
-    elif args.scenario == 3:
-        run_scenario_3(target_asset=args.asset)
+        run_scenario_2(target_asset=args.asset)
     else:
         # Default action: launch web trading hub server
         launch_web_server(port=args.port, open_browser=not args.no_browser, reload=args.reload)

@@ -143,7 +143,7 @@ class SignalNotifier:
 
         raw_dir = str(signal_data.get("direction", "ABSTAIN")).upper()
         asset_id = str(signal_data.get("asset_id", "ASSET")).upper().strip()
-        asset_name = signal_data.get("asset_name", asset_id)
+        asset_name = signal_data.get("asset_name") or asset_id
         signal_date = signal_data.get("date", "")
         entry = float(signal_data.get("entry_price", 0.0))
         tp = float(signal_data.get("take_profit", 0.0))
@@ -432,7 +432,7 @@ class SignalNotifier:
             return {"success": False, "error": "No Discord webhook URL configured for closed signals (no enabled 'Closed trades' channel)."}
 
         asset_id = str(trade_data.get("asset_id", "ASSET")).upper().strip()
-        asset_name = trade_data.get("asset_name", asset_id)
+        asset_name = trade_data.get("asset_name") or asset_id
         direction = str(trade_data.get("direction", "LONG")).upper().strip()
         outcome = str(trade_data.get("outcome", "WIN")).upper().strip()
         entry_price = float(trade_data.get("entry_price", 0.0))

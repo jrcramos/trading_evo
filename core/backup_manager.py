@@ -48,7 +48,7 @@ class BackupManager:
     def _collect_files(self, backup_type: str = "essential", asset_id: Optional[str] = None) -> List[Path]:
         """
         Gathers list of existing relative paths based on the requested backup profile:
-          - 'essential': Journal SQLite database, text logs, configs, and latest signal JSONs (< 5MB)
+          - 'essential': Journal SQLite database, text logs, forward ledger, configs, and latest signal JSONs (< 5MB)
           - 'models': Native MATLAB .mat weights and search matrices (per-asset or all)
           - 'full': Everything included in 'essential' + all trained model .mat weights
         """
@@ -63,9 +63,17 @@ class BackupManager:
                 self.project_root / "journal" / "trade_journal.json",
                 self.project_root / "journal" / "trade_journal.txt",
                 self.project_root / "trade_journal.txt",
+                # The forward ledger is the pre-registered live test: every row is a reading that can never be re-created.
+                self.project_root / "journal" / "forward_ledger.csv",
             ]
             for p in journal_paths:
                 if p.exists() and p.is_file():
+                    files.append(p)
+
+            # The mixture-of-experts models (about 2 hours of training) and the evidence file that goes with them
+            for p in (self.project_root / "models" / "moe" / "meta.json", self.project_root / "models" / "moe" / "nets.pt",
+                      self.project_root / "matlab_engine" / "data" / "moe_report.json"):
+                if p.exists() and p.is_file() and not target_asset:
                     files.append(p)
 
             # Config directory
@@ -83,7 +91,6 @@ class BackupManager:
             if matlab_data.exists():
                 patterns = [
                     "*_last_signal.json",
-                    "*_trade_cards.json",
                     "*_last_card_text.txt",
                     "app_settings.txt",
                     "last_signal.json",

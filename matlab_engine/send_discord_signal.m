@@ -298,7 +298,7 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
         embed.color = 16724838; % hex2dec('FF3366') Vivid Red
     else
         if has_tfm && isfield(tfm_val, 'filter_contrarian_short') && tfm_val.filter_contrarian_short
-            embed.title = sprintf('🟡 %s MARKET REGIME — ABSTAIN (Short Scalp Guarded) ⊘', asset_name);
+            embed.title = sprintf('🟡 %s MARKET REGIME — ABSTAIN (TimesFM leans up: information only) ⊘', asset_name);
         else
             embed.title = sprintf('🟡 %s MARKET REGIME — %s', asset_name, advice_str);
         end
@@ -364,7 +364,7 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
 
     if ~isempty(fc_range_str) || ~isempty(exp_move_str) || ~isempty(omni_move_str) || has_tfm
         if has_tfm
-            fc_val = sprintf('• **Expected Move (70/30 Blended):** `%+.2f%%`\n• **OmniKNN Move:** `%s`\n• **Neural Network Forecast:** `%+.2f%% (%s)`\n• **Forecast Range:** `%s`', ...
+            fc_val = sprintf('• **Expected Move (70/30 Blended):** `%+.2f%%`\n• **OmniKNN Move:** `%s`\n• **TimesFM Forecast:** `%+.2f%% (%s)`\n• **Forecast Range:** `%s`', ...
                 tfm_val.blended_return_pct, omni_move_str, tfm_fc.predicted_return_pct, tfm_fc.predicted_direction, fc_range_str);
         else
             fc_val = sprintf('• **Expected Move:** `%s`\n• **Forecast Range:** `%s`', exp_move_str, fc_range_str);
@@ -415,7 +415,7 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
     % Optional range micro-scalp setup
     if isfield(s, 'scalp_direction') && s.scalp_direction ~= 0
         if has_tfm && isfield(tfm_val, 'filter_contrarian_short') && tfm_val.filter_contrarian_short && s.scalp_direction == -1
-            scalp_val = sprintf('• **Status:** ⚠️ **SHORT SCALP BLOCKED / GUARDED**\n• **Neural Network Momentum:** `%+.2f%% (%s)`\n• **Risk Advisory:** OmniKNN detects chop but Neural Network forecasts upward expansion. Shorting range lows has high contrarian squeeze risk. Short scalps suppressed.\n• **Recommended Bias:** Await range breakout or limit dip-buy.', ...
+            scalp_val = sprintf('• **Status:** ⚠️ **SHORT SCALP: COUNTER-TREND WARNING (information only)**\n• **TimesFM Momentum:** `%+.2f%% (%s)`\n• **Risk Advisory:** OmniKNN detects chop but TimesFM forecasts upward expansion. Shorting range lows runs against that lean; back-tests show the lean does not change short accuracy, so this is a caution, not a block.\n• **Recommended Bias:** Await range breakout or limit dip-buy.', ...
                 tfm_fc.predicted_return_pct, tfm_fc.predicted_direction);
             fields = [fields, struct('name', '💡 Range Micro-Scalp (Protected)', 'value', scalp_val, 'inline', false)];
         else
@@ -428,16 +428,16 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
         end
     end
 
-    % Neural Network & Forward Volatility Validation
+    % TimesFM & Forward Volatility Validation
     if has_tfm
-        tfm_f_val = sprintf('• **Neural Network 21d:** `%+.2f%% [%s]`\n• **Forward Volatility (21d):** `%.1f%% annualized (%s)`\n• **Consensus Agreement:** `%s`\n• **70/30 Blended Return:** `%+.2f%%`\n• **Conviction Multiplier:** `%.2fx`', ...
+        tfm_f_val = sprintf('• **TimesFM 21d:** `%+.2f%% [%s]`\n• **Forward Volatility (21d):** `%.1f%% annualized (%s)`\n• **Consensus Agreement:** `%s`\n• **70/30 Blended Return:** `%+.2f%%`\n• **Conviction Multiplier:** `%.2fx`', ...
             tfm_fc.predicted_return_pct, tfm_fc.predicted_direction, ...
             tfm_vol.predicted_avg_volatility, tfm_vol.vol_trend, ...
             tfm_val.agreement, tfm_val.blended_return_pct, tfm_val.confidence_multiplier);
         if isfield(tfm_val, 'filter_contrarian_short') && tfm_val.filter_contrarian_short
-            tfm_f_val = sprintf('%s\n• **Contrarian Guard:** `ACTIVE (Short Scalp Blocked)`', tfm_f_val);
+            tfm_f_val = sprintf('%s\n• **Contrarian Guard:** `FLAG SET (information only, not a veto)`', tfm_f_val);
         end
-        fields = [fields, struct('name', '🧠 Neural Network Validation (70/30 Hybrid)', 'value', tfm_f_val, 'inline', false)];
+        fields = [fields, struct('name', '🤖 TimesFM Validation (70/30 Hybrid)', 'value', tfm_f_val, 'inline', false)];
     end
 
     embed.fields = fields;

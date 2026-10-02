@@ -116,6 +116,7 @@ async function bootstrapApp() {
   initJobTracker();
   initStudio();
   initPerformanceControls();
+  initPortfolioControls();
 
   // 2. Fetch data in parallel without blocking the UI rendering
   initAuth();
@@ -268,12 +269,14 @@ function switchTab(targetId) {
     loadJournal();
   } else if (targetId === 'tab-performance') {
     loadPerformanceDashboard();
+  } else if (targetId === 'tab-portfolio') {
+    loadPortfolioBrain();
   }
 }
 
 // --- Scenario Synchronization & Target State Coordination ---
 function syncScenarioSelectors(scenario) {
-  const scNum = parseInt(scenario) || 1;
+  const scNum = parseInt(scenario) === 2 ? 2 : 1;   // only two modes: 1 = today's prediction, 2 = full reset
   HubState.selectedScenario = scNum;
 
   const globalSel = document.getElementById('global-scenario-select');
@@ -290,14 +293,11 @@ function syncScenarioSelectors(scenario) {
   const refreshBtn = document.getElementById('btn-refresh-forecast');
 
   if (scNum === 1) {
-    if (refreshLabel) refreshLabel.textContent = 'Refresh Forecast';
-    if (refreshBtn) refreshBtn.title = 'Execute Scenario 1: Daily 21-day forecast for this asset';
-  } else if (scNum === 2) {
-    if (refreshLabel) refreshLabel.textContent = 'Refine & Backtest';
-    if (refreshBtn) refreshBtn.title = 'Execute Scenario 2: Ensemble feature refinement + walk-forward backtest + forecast for this asset';
-  } else if (scNum === 3) {
-    if (refreshLabel) refreshLabel.textContent = 'Full Rebuild (Scratch)';
-    if (refreshBtn) refreshBtn.title = 'Execute Scenario 3: Full 63-model ensemble rebuild from scratch for this asset';
+    if (refreshLabel) refreshLabel.textContent = "Today's Prediction";
+    if (refreshBtn) refreshBtn.title = "Execute Scenario 1: today's prediction with the newest data and the current volatility regime";
+  } else {
+    if (refreshLabel) refreshLabel.textContent = 'Full Reset';
+    if (refreshBtn) refreshBtn.title = 'Execute Scenario 2: full reset - rebuild the 63-model ensemble, recalibrate, backtest, then predict';
   }
 
   updateRunButtonState();
@@ -538,9 +538,8 @@ function updateRunButtonState() {
   }
 
   const scenarioNames = {
-    1: 'Daily',
-    2: 'Refine & Backtest',
-    3: 'Full Rebuild'
+    1: "Today's Prediction",
+    2: 'Full Reset'
   };
 
   const scName = scenarioNames[scNum] || 'Pipeline';
@@ -1764,6 +1763,76 @@ async function renderAllocationWidget() {
   }
 }
 
+// Forecast range: since 2026-10-02 the calibrated 21-day band from volatility-routed experts IS the fan's P5 / P25 / P75 / P95 and the card's stop-loss
+// (signal.range_source === 'moe'); the KNN's old band is shown for comparison. Scored on the forward ledger.
+function renderMoeCard(signal) {
+  const card = document.getElementById('moe-card');
+  const legend = document.getElementById('legend-moe');
+  const moe = signal && signal.moe_forecast;
+  if (!card) return;
+  if (!moe || !moe.terminal_pct) {
+    card.style.display = 'none';
+    if (legend) legend.style.display = 'none';
+    const l90 = document.getElementById('legend-range-90'); if (l90) l90.textContent = '90% Limits (P5 / P95)';
+    const l50 = document.getElementById('legend-range-50'); if (l50) l50.textContent = '50% Core (P25 / P75)';
+    return;
+  }
+  const f = (x, d = 1) => (typeof x === 'number' && isFinite(x)) ? `${x >= 0 ? '+' : ''}${x.toFixed(d)}%` : 'n/a';
+  const usedByFan = signal.range_source === 'moe';
+  const srcTag = document.getElementById('moe-source-tag');
+  if (srcTag) srcTag.textContent = usedByFan ? 'mixture of experts: the range the fan, the stop-loss and the card use' : 'mixture of experts (shown for comparison: this run kept the KNN band)';
+  const l90 = document.getElementById('legend-range-90');
+  const l50 = document.getElementById('legend-range-50');
+  if (l90) l90.textContent = usedByFan ? '90% Limits (P5 / P95), mixture of experts' : '90% Limits (P5 / P95)';
+  if (l50) l50.textContent = usedByFan ? '50% Core (P25 / P75), mixture of experts' : '50% Core (P25 / P75)';
+  const t = moe.terminal_pct;
+  const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  set('moe-range-line', `5%: <strong>${f(t.p5)}</strong> &nbsp;|&nbsp; 25%: ${f(t.p25)} &nbsp;|&nbsp; median <strong>${f(t.p50)}</strong> &nbsp;|&nbsp; 75%: ${f(t.p75)} &nbsp;|&nbsp; 95%: <strong>${f(t.p95)}</strong> &nbsp;<span style="color:#94A3B8">(from the last closed bar ${moe.as_of}; a 90% range, not a forecast of direction)</span>`);
+  const k = moe.knn_band;
+  if (k && typeof k.p5_pct === 'number') {
+    const ratio = (moe.width_vs_knn != null) ? ` The KNN fan is ${moe.width_vs_knn >= 1 ? 'narrower' : 'wider'} by a factor of ${(moe.width_vs_knn >= 1 ? moe.width_vs_knn : 1 / moe.width_vs_knn).toFixed(2)}.` : '';
+    const above = k.p5_pct > 0 ? ' <strong style="color:#FBBF24">Its 5% line was above today\'s price: it claimed a 95% chance of a rise.</strong>' : '';
+    const why = usedByFan ? '' : ` <strong style="color:#FBBF24">This run kept the KNN band${signal.range_note ? ` (${signal.range_note})` : ''}.</strong>`;
+    set('moe-vs-knn-line', `${usedByFan ? 'Previous KNN band' : 'KNN band'} (p5 to p95): ${f(k.p5_pct)} to ${f(k.p95_pct)}.${ratio}${above}${why}`);
+  } else {
+    set('moe-vs-knn-line', '');
+  }
+  const r = moe.regime || {};
+  const g = (moe.experts && moe.experts.groups) || {};
+  const names = { A: 'plain analogs', T: 'trust-weighted analogs', N: 'neural', B: 'empirical shape', V: 'volatility model' };
+  const mix = Object.entries(g).sort((a, b) => b[1] - a[1]).map(([key, w]) => `${names[key] || key} ${(w * 100).toFixed(0)}%`).join(', ');
+  const pct = (x) => (typeof x === 'number') ? `${Math.round(x * 100)}th pct` : 'n/a';
+  set('moe-regime-line', `Volatility regime: ${assetLabel(signal)} <strong>${r.asset_regime || 'n/a'}</strong> (${pct(r.asset_pct)}), market <strong>${r.global_regime || 'n/a'}</strong> (${pct(r.global_pct)}) &nbsp;|&nbsp; experts called: ${mix || 'n/a'}${moe.stale ? ' &nbsp;|&nbsp; <strong style="color:#FBBF24">stale: retrain</strong>' : ''}`);
+  const ev = moe.evidence || {};
+  const pooled = ev.pooled, asset = ev.asset;
+  const parts = [];
+  if (asset && typeof asset.cov90_pct === 'number') {
+    parts.push(`${signal.asset_id || 'this asset'}, out of time ${ev.years || ''}: the 90% band held ${asset.cov90_pct.toFixed(0)}% of outcomes${typeof asset.knn_cov90_pct === 'number' ? ` (plain-KNN-style band: ${asset.knn_cov90_pct.toFixed(0)}%)` : ''}`);
+  }
+  if (pooled && typeof pooled.pinball_gain_vs_knn_pct === 'number') {
+    parts.push(`all nine assets: ${pooled.pinball_gain_vs_knn_pct >= 0 ? '+' : ''}${pooled.pinball_gain_vs_knn_pct.toFixed(1)}% better range score than the plain KNN band`);
+  }
+  const rs = signal.regime_context && signal.regime_context.live_track && signal.regime_context.live_track.range_scorecard;
+  if (rs && rs.rows > 0 && rs.moe && rs.knn) {
+    parts.push(`live since go-live: ${rs.independent_windows} independent windows resolved, the 90% band held ${rs.moe.coverage90_pct}% (KNN fan ${rs.knn.coverage90_pct}%), verdict ${String(rs.verdict).startsWith('withheld') ? 'withheld until 100 windows' : 'available'}`);
+  } else {
+    parts.push('live record: nothing resolved yet (the first outcomes arrive about 2026-10-31)');
+  }
+  parts.push('<em>a range, not a direction: no direction skill; the KNN still makes the call and sets the take-profit</em>');
+  set('moe-evidence-line', parts.join(' &nbsp;|&nbsp; '));
+  const body = document.getElementById('moe-analogs-body');
+  if (body) {
+    const sim = (x) => (typeof x === 'number') ? x.toFixed(2) : '–';
+    body.innerHTML = (moe.analogs || []).map(a => `<tr style="border-top: 1px solid rgba(255,255,255,0.06);"><td style="padding: 3px 6px;">${a.asset}</td><td style="padding: 3px 6px;">${a.date}</td><td style="padding: 3px 6px;">${a.trust_pct}%</td><td style="padding: 3px 6px;">${sim(a.sim_shape)}</td><td style="padding: 3px 6px;">${sim(a.sim_indicators)}</td><td style="padding: 3px 6px;">${sim(a.sim_context)}</td><td style="padding: 3px 6px;">${f(a.fwd21_pct)}</td></tr>`).join('');
+  }
+  card.style.display = 'block';
+  if (legend) legend.style.display = (usedByFan && signal.knn_fan) ? 'inline-flex' : 'none';
+}
+
+function assetLabel(signal) {
+  return signal && signal.asset_id ? signal.asset_id : 'asset';
+}
+
 function renderForecastSignal(signal) {
   if (!signal) return;
   const assetId = signal.asset_id || HubState.selectedAsset;
@@ -1796,7 +1865,7 @@ function renderForecastSignal(signal) {
     const val = signal.timesfm_validation;
     if (tfmDesc) {
       const sign = val.blended_return_pct >= 0 ? '+' : '';
-      const agreeText = val.agreement.includes('AGREE') ? 'Strong Consensus Confirmation' : (val.agreement.includes('SHORT') ? 'Contrarian Short Filtered (ABSTAIN)' : 'Model Divergence');
+      const agreeText = val.agreement.includes('AGREE') ? 'Strong Consensus Confirmation' : (val.agreement.includes('SHORT') ? 'Contrarian Short flag (information only, not a veto)' : 'Model Divergence');
       tfmDesc.innerHTML = `OmniKNN 70% + TimesFM 30% Blended Return: <strong>${sign}${val.blended_return_pct}%</strong> | Stance: <strong>${val.agreement}</strong> (${agreeText}) | Conviction Multiplier: <strong>${val.confidence_multiplier}x</strong>`;
     }
     const sign = val.blended_return_pct >= 0 ? '+' : '';
@@ -1806,6 +1875,36 @@ function renderForecastSignal(signal) {
   } else if (fcTimesfmPill) {
     fcTimesfmPill.style.display = 'none';
   }
+
+  // Pretrained global network: a third voice next to the KNN and TimesFM. Information only; judged on the forward ledger.
+  const nnBar = document.getElementById('nn-info-bar');
+  const nnDesc = document.getElementById('nn-status-desc');
+  if (nnBar && nnDesc) {
+    const nn = signal.nn_forecast;
+    if (nn && typeof nn.p_up === 'number') {
+      const stale = nn.stale ? ' | <strong>stale: retrain</strong>' : '';
+      nnDesc.innerHTML = `P(up over 21 bars) <strong>${(nn.p_up * 100).toFixed(1)}%</strong> (${nn.direction}; ${nn.n_models} models, trained on data to ${nn.trained_through || '?'})${stale} | <em>information only: no demonstrated timing skill, scored on the forward ledger</em>`;
+      nnBar.style.display = 'flex';
+    } else {
+      nnBar.style.display = 'none';
+    }
+  }
+
+  // Kronos-small candlestick model: a fourth voice, information only, judged on the forward ledger.
+  const krBar = document.getElementById('kronos-info-bar');
+  const krDesc = document.getElementById('kronos-status-desc');
+  if (krBar && krDesc) {
+    const kr = signal.kronos_forecast;
+    if (kr && typeof kr.p_up === 'number') {
+      const sgn = kr.median_ret_pct >= 0 ? '+' : '';
+      krDesc.innerHTML = `${(kr.p_up * 100).toFixed(0)}% of ${kr.samples} sampled 21-day futures end higher (median ${sgn}${Number(kr.median_ret_pct).toFixed(1)}%) | <em>information only: no demonstrated timing skill, scored on the forward ledger</em>`;
+      krBar.style.display = 'flex';
+    } else {
+      krBar.style.display = 'none';
+    }
+  }
+
+  renderMoeCard(signal);
 
   if (legendTimesfm) {
     legendTimesfm.style.display = (signal.timesfm_forecast && signal.timesfm_forecast.trajectory) ? 'inline-flex' : 'none';
@@ -2058,7 +2157,7 @@ function renderTrustStrip(acc, ctx) {
   if (edge) {
     set('meta-edge-status', edge.label, levelCls[edge.level] || 'text-slate', edge.reason);
   } else {
-    set('meta-edge-status', '--', 'text-slate', 'Run Scenario 2 or 3 to build the walk-forward validation.');
+    set('meta-edge-status', '--', 'text-slate', 'Run a Scenario 2 full reset to build the walk-forward validation.');
   }
 
   if (acc && acc.walk_forward_accuracy_pct != null) {
@@ -2073,7 +2172,7 @@ function renderTrustStrip(acc, ctx) {
   }
 
   if (!ctx) {
-    set('meta-context', 'Not built yet', 'text-slate', 'The market-context model is fitted after each Scenario 2/3 run.');
+    set('meta-context', 'Not built yet', 'text-slate', 'The market-context model is fitted after each Scenario 2 (full reset) run.');
     set('meta-context-record', '--', 'text-slate', '');
     return;
   }
@@ -2158,9 +2257,8 @@ async function loadForecast(assetId, forceRefresh = false, scenario = null) {
 
   const asciiDisplay = document.getElementById('ascii-card-display');
   const scenarioNames = {
-    1: 'Scenario 1: Daily forecast update...',
-    2: 'Scenario 2: Full ensemble refinement, backtesting & forecast...',
-    3: 'Scenario 3: Full 63-model ensemble rebuild, parameter search & backtest...'
+    1: "Scenario 1: today's prediction with new data and current volatility...",
+    2: 'Scenario 2: full reset - 63-model rebuild, recalibration, backtest & prediction...'
   };
   if (asciiDisplay) {
     asciiDisplay.textContent = `Triggering Native MATLAB Engine (${scenarioNames[chosenScenario] || 'Processing...'})`;
@@ -2777,9 +2875,8 @@ async function startBackgroundJob(scenario, targetAsset = 'ALL') {
   }
 
   const scenarioTitles = {
-    1: 'Daily Multi-Asset Forecasts',
-    2: 'Ensemble Refinement & Backtesting',
-    3: 'Full 63-Model Ensemble Rebuild from Scratch'
+    1: "Today's Prediction",
+    2: 'Full Reset (63-Model Rebuild)'
   };
 
   const targetDesc = targetAsset === 'ALL' ? 'all assets' : targetAsset;
@@ -3363,9 +3460,7 @@ async function loadJournal() {
 
     const banner = document.getElementById('journal-truth-banner');
     if (banner) {
-      const sim = summary.simulated_excluded || 0;
       banner.innerHTML = `<strong>Real forward trades only.</strong> ${summary.realized_count_all ?? 0} closed and ${summary.active_count_all ?? 0} open trades are counted`
-        + (sim ? `; ${sim} simulated replay cards are excluded because they are not a track record` : '')
         + `. Judging the model needs about ${MIN_JUDGE} independent closed trades &mdash; see the Live Scoreboard in the Performance tab.`;
     }
     const countNote = document.getElementById('journal-count-note');
@@ -5731,3 +5826,145 @@ function renderStudioSidebarAnalogs(analogs = []) {
   });
 }
 
+// =====================================================================================================
+// Risk-Managed Portfolio (Trade Brain): long-only, volatility-budgeted, forecasts nothing
+// =====================================================================================================
+const PB_STORE = 'omniknn_portfolio_controls';
+
+function pbReadControls() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(PB_STORE) || '{}') || {}; } catch (e) { saved = {}; }
+  return saved;
+}
+
+function pbSaveControls(c) {
+  try { localStorage.setItem(PB_STORE, JSON.stringify(c)); } catch (e) { /* private window: the page still works */ }
+}
+
+function initPortfolioControls() {
+  const saved = pbReadControls();
+  const cap = document.getElementById('pb-capital');
+  const tv = document.getElementById('pb-target-vol');
+  const tr = document.getElementById('pb-trend');
+  const gd = document.getElementById('pb-gold');
+  if (cap && saved.capital) cap.value = saved.capital;
+  if (tv && saved.target_vol) tv.value = saved.target_vol;
+  if (tr) tr.checked = ('trend' in saved) ? !!saved.trend : true;      // defensive mode is the default until the user chooses otherwise
+  if (gd) gd.checked = !!saved.gold;
+  const reload = () => loadPortfolioBrain(true);
+  ['pb-capital', 'pb-target-vol', 'pb-trend', 'pb-gold'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', reload);
+  });
+  const btn = document.getElementById('btn-refresh-portfolio');
+  if (btn) btn.addEventListener('click', reload);
+}
+
+async function loadPortfolioBrain(force = false) {
+  const tbody = document.getElementById('pb-holdings-tbody');
+  if (!tbody) return;
+  const cap = document.getElementById('pb-capital');
+  const tv = document.getElementById('pb-target-vol');
+  const tr = document.getElementById('pb-trend');
+  const gd = document.getElementById('pb-gold');
+  const params = new URLSearchParams();
+  const capital = cap && cap.value ? parseFloat(cap.value) : null;
+  if (capital && capital > 0) params.set('capital', String(capital));
+  params.set('target_vol', tv ? tv.value : '0.10');
+  if (tr && tr.checked) params.set('trend_filter', 'true');
+  if (gd && gd.checked) params.set('include', 'GOLD');
+  pbSaveControls({ capital: capital || '', target_vol: tv ? tv.value : '0.10', trend: !!(tr && tr.checked), gold: !!(gd && gd.checked) });
+  try {
+    const res = await fetch(`/api/portfolio/trade-brain?${params.toString()}`);
+    const d = await res.json();
+    if (!res.ok || !d.success) {
+      tbody.innerHTML = `<tr><td colspan="9" class="text-center">${(d && d.detail) || 'The portfolio could not be computed.'}</td></tr>`;
+      return;
+    }
+    if (cap && !cap.value) cap.value = d.capital;
+    renderPortfolioBrain(d);
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="9" class="text-center">Could not reach the server: ${e.message}</td></tr>`;
+  }
+}
+
+const pbPct = (v, nd = 1) => (v === null || v === undefined || Number.isNaN(v)) ? '--' : `${(v * 100).toFixed(nd)}%`;
+const pbSigned = (v, nd = 1) => (v === null || v === undefined || Number.isNaN(v)) ? '--' : `${v >= 0 ? '+' : ''}${(v * 100).toFixed(nd)}%`;
+const pbNum = (v, nd = 2) => (v === null || v === undefined || Number.isNaN(v)) ? '--' : Number(v).toFixed(nd);
+const pbMoney = (v) => (v === null || v === undefined) ? '--' : `$${Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function renderPortfolioBrain(d) {
+  const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  set('pb-honesty', (d.caveats || []).slice(0, 2).join(' ') + ' It does not use the KNN, TimesFM or the pretrained network.');
+  set('pb-asof', d.as_of);
+  set('pb-asof-sub', `holdings set at the ${d.last_rebalance} close`);
+  set('pb-invested', `${d.invested_pct}%`);
+  set('pb-invested-sub', `${pbMoney(d.capital * d.invested_pct / 100)} of ${pbMoney(d.capital)}`);
+  set('pb-cash', `${d.cash_pct}%`);
+  set('pb-target-show', `${d.target_vol_pct}%`);
+  set('pb-npos', String((d.positions || []).length));
+  set('pb-excluded-sub', (d.excluded || []).length ? `${d.excluded.length} left out (below)` : 'none left out');
+  set('pb-rebalance', d.is_rebalance_day ? 'Today' : d.next_rebalance);
+  set('pb-rebalance-sub', d.is_rebalance_day
+    ? 'last trading day of the week: set the new weights, trade at the next close'
+    : 'next weekly rebalance (last trading day of the week)');
+
+  const rows = (d.positions || []).map(p => {
+    const w = p.weight || 0, t = p.target_today || 0;
+    const delta = t - w;
+    const sig = p.signal || '--';
+    const sigCls = sig === 'LONG' ? 'text-emerald' : (sig === 'SHORT' ? 'text-rose' : 'text-slate');
+    const note = p.note ? `<br><small title="${p.note}">${p.note}</small>` : '';
+    return `<tr>
+      <td><strong>${p.asset_id}</strong><br><small>${p.name || ''}</small>${note}</td>
+      <td>${p.class || ''}</td>
+      <td><strong>${pbPct(w)}</strong></td>
+      <td>${pbMoney(p.dollars)}</td>
+      <td>${pbPct(t)}</td>
+      <td class="${Math.abs(delta) < 0.005 ? 'text-slate' : (delta > 0 ? 'text-emerald' : 'text-rose')}">${Math.abs(delta) < 0.0005 ? '0.0 pp' : `${delta > 0 ? '+' : ''}${(delta * 100).toFixed(1)} pp`}</td>
+      <td>${pbPct(p.volatility_63d)}</td>
+      <td class="${(p.return_12m || 0) >= 0 ? 'text-emerald' : 'text-rose'}">${pbSigned(p.return_12m)}</td>
+      <td class="${sigCls}">${sig}</td>
+    </tr>`;
+  });
+  rows.push(`<tr><td><strong>Cash</strong></td><td></td><td><strong>${d.cash_pct}%</strong></td><td>${pbMoney(d.capital * d.cash_pct / 100)}</td><td colspan="5"></td></tr>`);
+  set('pb-holdings-tbody', rows.join(''));
+  set('pb-excluded', (d.excluded || []).length
+    ? '<strong>Not held:</strong> ' + d.excluded.map(e => `${e.asset_id} (${e.reason})`).join('; ') + '.'
+    : '');
+
+  // backtest table
+  const statRows = [];
+  (d.stats || []).forEach(row => {
+    (d.series_names || []).forEach((name, i) => {
+      const m = row[name] || {};
+      statRows.push(`<tr>${i === 0 ? `<td rowspan="${d.series_names.length}"><strong>${row.period}</strong><br><small>${(row[name] || {}).days ?? 0} trading days</small></td>` : ''}
+        <td>${name}</td><td>${pbSigned(m.cagr)}</td><td>${pbPct(m.volatility)}</td><td>${pbNum(m.sharpe)}</td><td>${pbPct(m.max_drawdown)}</td></tr>`);
+    });
+  });
+  set('pb-stats-tbody', statRows.join(''));
+  const fwd = d.forward_days || 0;
+  set('pb-chart-sub', `Since ${d.chart.start}, weekly points. Forward test since go-live (${d.go_live}): ${fwd} trading day${fwd === 1 ? '' : 's'} so far.`);
+
+  // survivor-free method check
+  const mc = d.method_check;
+  if (mc && mc.periods) {
+    const labels = { trade_brain: 'Trade Brain (10% vol)', trade_brain_defensive: 'Trade Brain, defensive mode', equal_weight_industries: '49 industries, no risk control', market: 'Market buy & hold' };
+    const keys = Object.keys(labels).filter(k => mc.periods[0] && mc.periods[0][k]);
+    const mrows = [];
+    mc.periods.forEach(row => {
+      keys.forEach((k, i) => {
+        const m = row[k] || {};
+        mrows.push(`<tr>${i === 0 ? `<td rowspan="${keys.length}"><strong>${row.period}</strong></td>` : ''}<td>${labels[k]}</td><td>${pbSigned(m.cagr)}</td><td>${pbPct(m.volatility)}</td><td>${pbNum(m.sharpe)}</td><td>${pbPct(m.max_drawdown)}</td></tr>`);
+      });
+    });
+    set('pb-method-tbody', mrows.join(''));
+    set('pb-method-sub', `${mc.universe}. ${mc.assumptions}.`);
+    set('pb-stress-tbody', (mc.stress || []).map(s => `<tr><td>${s.window}</td>${['trade_brain', 'trade_brain_defensive', 'equal_weight_industries', 'market'].map(k => s[k]
+      ? `<td>${pbSigned(s[k].return)} <small>(worst ${pbPct(s[k].max_drawdown)})</small></td>` : '<td>--</td>').join('')}</tr>`).join(''));
+  }
+  set('pb-caveats', (d.caveats || []).map(c => `<li>${c}</li>`).join('') +
+    (mc ? `<li>On the survivor-free data the Trade Brain was on average ${mc.average_invested_pct}% invested${mc.average_invested_pct_defensive != null ? ` (defensive mode ${mc.average_invested_pct_defensive}%)` : ''} and fully invested on ${mc.share_of_days_fully_invested}% of days: it gives up return in strong bull markets in exchange for much shallower drawdowns.</li>` : ''));
+
+  if (typeof renderPortfolioCharts === 'function') renderPortfolioCharts(d.chart, d.series_names || []);
+}

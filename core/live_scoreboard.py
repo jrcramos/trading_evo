@@ -21,6 +21,8 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
+from core import trade_costs
+
 from core.validation import wilson_interval
 
 logger = logging.getLogger("OmniKNN-LiveScoreboard")
@@ -108,11 +110,10 @@ def _verdict(win_rate: Optional[float], ci_low: Optional[float], bar: Optional[f
 def build_scoreboard(
     records: List[Dict[str, Any]],
     open_positions: Optional[List[Dict[str, Any]]] = None,
-    simulated_excluded: int = 0,
     ledger: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """`records`: real journal records already evaluated (WIN/LOSS closed, ACTIVE open). Simulated cards are ignored."""
-    real = [r for r in records if not r.get("simulated")]
+    """`records`: real journal records already evaluated (WIN/LOSS closed, ACTIVE open). """
+    real = list(records)
     closed = [r for r in real if str(r.get("outcome") or "").upper() in ("WIN", "LOSS")
               and str(r.get("direction") or "").upper() in ("LONG", "SHORT")]
     cache: Dict[str, Optional[pd.Series]] = {}
@@ -122,20 +123,27 @@ def build_scoreboard(
         move = _market_move_pct(r, cache)
         pnl = float(r.get("pnl_pct") or 0.0)
         d = str(r.get("direction")).upper()
+        # The trade's pnl is NET of costs, so the baselines it is compared with must pay the same costs over the same window:
+        # a long holder pays fees, slippage and funding; a short holder pays fees and slippage.
+        held = trade_costs.days_between(str(r.get("date") or "")[:10], str(r.get("exit_date") or "")[:10])
+        hold_long = None if move is None else move - trade_costs.round_trip_pct("LONG", held)
+        hold_short = None if move is None else -move - trade_costs.round_trip_pct("SHORT", held)
         rows.append({
             "id": r.get("id"), "asset_id": str(r.get("asset_id") or "").upper(), "direction": d,
             "entry_date": str(r.get("date") or "")[:10], "exit_date": str(r.get("exit_date") or "")[:10],
             "outcome": r.get("outcome"), "pnl_pct": round(pnl, 2),
             "market_move_pct": None if move is None else round(move, 2),
-            # A long holder over the same window made `move`; the trade made `pnl`.
-            "vs_always_long_pct": None if move is None else round(pnl - move, 2),
+            "hold_long_net_pct": None if hold_long is None else round(hold_long, 2),
+            "hold_short_net_pct": None if hold_short is None else round(hold_short, 2),
+            # A long holder over the same window made `hold_long` after costs; the trade made `pnl` after costs.
+            "vs_always_long_pct": None if hold_long is None else round(pnl - hold_long, 2),
         })
 
     n = len(rows)
     wins = sum(1 for x in rows if x["outcome"] == "WIN")
     n_ind = independent_windows(closed)
     with_move = [x for x in rows if x["market_move_pct"] is not None]
-    up_flags = [x["market_move_pct"] > 0 for x in with_move]
+    up_flags = [x["hold_long_net_pct"] > 0 for x in with_move]
     up_rate = _rate(sum(up_flags), len(up_flags))
     longs = [x for x in rows if x["direction"] == "LONG"]
     shorts = [x for x in rows if x["direction"] == "SHORT"]
@@ -150,10 +158,11 @@ def build_scoreboard(
 
     def side(block: List[Dict[str, Any]], is_long: bool) -> Dict[str, Any]:
         w = sum(1 for x in block if x["outcome"] == "WIN")
-        moved = [x["market_move_pct"] for x in block if x["market_move_pct"] is not None]
+        key = "hold_long_net_pct" if is_long else "hold_short_net_pct"
+        moved = [x[key] for x in block if x[key] is not None]
         same_dir = None
         if moved:
-            same_dir = _rate(sum((m > 0) if is_long else (m < 0) for m in moved), len(moved))
+            same_dir = _rate(sum(m > 0 for m in moved), len(moved))
         return {"n": len(block), "wins": w, "win_rate_pct": _rate(w, len(block)),
                 "market_moved_that_way_pct": same_dir,
                 "mean_pnl_pct": round(sum(x["pnl_pct"] for x in block) / len(block), 2) if block else None}
@@ -198,5 +207,4 @@ def build_scoreboard(
         },
         "trades": rows,
         "forward_ledger": ledger,
-        "simulated_excluded": simulated_excluded,
     }

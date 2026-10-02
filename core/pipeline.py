@@ -29,6 +29,7 @@ import numpy as np
 import pandas as pd
 
 from core.data_engine import DataEngine, data_is_current, get_asset_by_id, load_assets_registry
+from core import trade_costs
 from core.journal import TradeJournal
 from core.notifier import SignalNotifier, legacy_channels, normalize_channels
 from core.asset_lab import load_policy, policy_veto
@@ -54,6 +55,24 @@ def _to_int_or_none(val: Any) -> Optional[int]:
         return int(val)
     except (TypeError, ValueError):
         return None
+
+
+def _tfm_governs(tfm_cfg: Dict[str, Any]) -> bool:
+    """
+    Whether TimesFM may veto or resize a trade. Off unless BOTH `govern_signals` and `governance_validated` are true.
+    The contrarian-short veto was back-tested on all nine assets (2026-10-01): the shorts it blocks hit 39.1%, the ones it
+    allows 39.6%, and TimesFM's direction barely separates market up-rates (59.5% vs 57.4%). Until a test shows it helps it
+    only informs (the per-asset policy lab, which IS validated on unseen data, still decides TimesFM agreement requirements).
+    """
+    return bool(tfm_cfg.get("govern_signals", False)) and bool(tfm_cfg.get("governance_validated", False))
+
+
+def _to_float_or_none(val: Any) -> Optional[float]:
+    try:
+        f = float(val)
+    except (TypeError, ValueError):
+        return None
+    return f if f == f and abs(f) != float("inf") else None
 
 
 class OmniKNNPipeline:
@@ -196,7 +215,7 @@ class OmniKNNPipeline:
             with open(txt_path, "w", encoding="utf-8") as f:
                 f.write(f"capital={self.settings.get('capital', 1000.0):.2f}\n")
                 f.write(f"leverage={int(self.settings.get('default_leverage', 3))}\n")
-                f.write("daily_funding=0.0300\n")
+                f.write(f"daily_funding={trade_costs.get_costs()['daily_funding_pct']:.4f}\n")   # one funding rate for the card and the journal
                 f.write("scenario=1\n")
                 # Webhook URLs are intentionally NOT written here: this file is git-tracked and MATLAB no
                 # longer posts to Discord (the Python hub is the only sender).
@@ -447,11 +466,16 @@ class OmniKNNPipeline:
         sl_pct = abs(float(s.get("net_leveraged_sl", 10.0)))
         lev = int(s.get("leverage", 5))
 
-        # Target levels
+        # Target levels. MATLAB's trade_signal.m exports the exact levels its card and risk gate used (tp_price /
+        # sl_price); use those so the card, the gate and the journal judge the same trade. Older JSON files lack them and
+        # fall back to the forecast bands.
         tp_val = p50[-1] if p50 else 0.0
         p5_worst = min(p5) if p5 else 0.0
         p95_worst = max(p95) if p95 else 0.0
         sl_val = p5_worst if direction_str == "LONG" else (p95_worst if direction_str == "SHORT" else 0.0)
+        m_tp, m_sl = _to_float_or_none(s.get("tp_price")), _to_float_or_none(s.get("sl_price"))
+        if direction_str in ("LONG", "SHORT") and m_tp and m_sl and m_tp > 0 and m_sl > 0:
+            tp_val, sl_val = m_tp, m_sl
 
         # Risk reward
         rr_ratio = 1.0
@@ -459,6 +483,14 @@ class OmniKNNPipeline:
             rr_ratio = round(abs(tp_val - entry_pr) / abs(entry_pr - sl_val), 2)
         elif direction_str == "SHORT" and abs(sl_val - entry_pr) > 1e-4:
             rr_ratio = round(abs(entry_pr - tp_val) / abs(sl_val - entry_pr), 2)
+
+        # A trade's target must lie on the profit side of its entry and its stop on the loss side. Anything else (for
+        # example a LONG whose median forecast sits below the entry) would be booked as an instant "win" at a loss.
+        levels_ok = True
+        if direction_str == "LONG":
+            levels_ok = tp_val > entry_pr > sl_val > 0
+        elif direction_str == "SHORT":
+            levels_ok = 0 < tp_val < entry_pr < sl_val
 
         # --- Risk gates (enforced here too, so cached / older MATLAB JSON can never publish a bad trade) ---
         lev_hazard = bool(s.get("leverage_hazard", False))
@@ -469,7 +501,10 @@ class OmniKNNPipeline:
             min_rr = 1.2
         risk_gate_note = ""
         if direction_str in ("LONG", "SHORT"):
-            if lev_hazard:
+            if not levels_ok:
+                risk_gate_note = (f"RISK GATE: target {tp_val:,.2f} / stop {sl_val:,.2f} are not on the correct sides of "
+                                  f"the {entry_pr:,.2f} entry for a {direction_str}.")
+            elif lev_hazard:
                 risk_gate_note = (
                     f"RISK GATE: Stop-Loss lies beyond the liquidation price at {lev}x leverage"
                     + (f" (max safe leverage {max_safe_lev}x)." if max_safe_lev else ".")
@@ -550,6 +585,10 @@ class OmniKNNPipeline:
             "card_text": card_text,
             "engine": "MATLAB R2025b (Native)",
             "dates": fc_dates,
+            "range_source": s.get("range_source", "knn"),
+            "range_note": s.get("range_note", ""),
+            "knn_fan": ({k: [float(x) for x in s.get(f"knn_predicted_{k}", [])] for k in ("p5", "p25", "p75", "p95")}
+                        if s.get("range_source") == "moe" and s.get("knn_predicted_p5") else None),
             "forecast_prices": {
                 "p5": p5,
                 "p25": p25,
@@ -595,7 +634,19 @@ class OmniKNNPipeline:
         if meta:
             signal["meta_model"] = meta
 
-        regime = self._regime_prediction(asset_id.strip().upper(), s)
+        nn = self._nn_prediction(asset_id.strip().upper())
+        if nn:
+            signal["nn_forecast"] = nn
+
+        kr = self._kronos_prediction(asset_id.strip().upper())
+        if kr:
+            signal["kronos_forecast"] = kr
+
+        moe = self._moe_prediction(asset_id.strip().upper(), s)
+        if moe:
+            signal["moe_forecast"] = moe
+
+        regime = self._regime_prediction(asset_id.strip().upper(), s, nn=nn, kronos=kr, moe=moe)
         if regime:
             signal["regime_context"] = regime
 
@@ -642,7 +693,7 @@ class OmniKNNPipeline:
                 if "timesfm_volatility" in s:
                     signal["timesfm_volatility"] = s["timesfm_volatility"]
 
-                if tfm_cfg.get("govern_signals", True):
+                if _tfm_governs(tfm_cfg):
                     if blend_res.get("filter_contrarian_short") and direction_str == "SHORT":
                         signal["raw_matlab_direction"] = direction_str
                         signal["direction"] = "ABSTAIN"
@@ -652,7 +703,7 @@ class OmniKNNPipeline:
                         if "ACTIONABLE ADVICE:" in signal.get("card_text", ""):
                             signal["card_text"] = signal["card_text"].replace("ACTIONABLE ADVICE: SHORT", "ACTIONABLE ADVICE: ABSTAIN (Protected by TimesFM)")
                     elif direction_str == "LONG" and blend_res.get("agreement") == "CONTRARIAN_LONG_CONFLICT":
-                        if "kelly_sizing" in signal and tfm_cfg.get("adjust_sizing_on_conflict", True):
+                        if "kelly_sizing" in signal and tfm_cfg.get("adjust_sizing_on_conflict", False):
                             orig_usd = signal["kelly_sizing"].get("recommended_position_usd", 0.0)
                             signal["kelly_sizing"]["recommended_position_usd"] = round(orig_usd * 0.70, 2)
                             signal["kelly_sizing"]["governance_adjustment"] = "Position size reduced 30% due to conflicting TimesFM macro signal."
@@ -667,7 +718,7 @@ class OmniKNNPipeline:
                             if tfm_price:
                                 signal["timesfm_forecast"] = tfm_price
                                 knn_dir = "UP" if direction_str == "LONG" else ("DOWN" if direction_str == "SHORT" else "NEUTRAL")
-                                knn_ret = ((tp_val - entry_pr) / max(entry_pr, 1e-4) * 100.0) if direction_str == "LONG" else (-sl_pct_val if direction_str == "SHORT" else 0.0)
+                                knn_ret = ((tp_val - entry_pr) / max(entry_pr, 1e-4) * 100.0) if direction_str in ("LONG", "SHORT") else 0.0   # expected move to the target (negative for a short)
                                 blend_res = timesfm_engine.blend_signals(
                                     omni_return_pct=knn_ret,
                                     omni_direction=knn_dir if knn_dir != "NEUTRAL" else tfm_price["predicted_direction"],
@@ -677,7 +728,7 @@ class OmniKNNPipeline:
                                 )
                                 signal["timesfm_validation"] = blend_res
 
-                                if tfm_cfg.get("govern_signals", True):
+                                if _tfm_governs(tfm_cfg):
                                     if blend_res.get("filter_contrarian_short") and direction_str == "SHORT":
                                         signal["raw_matlab_direction"] = direction_str
                                         signal["direction"] = "ABSTAIN"
@@ -687,7 +738,7 @@ class OmniKNNPipeline:
                                         if "ACTIONABLE ADVICE:" in signal.get("card_text", ""):
                                             signal["card_text"] = signal["card_text"].replace("ACTIONABLE ADVICE: SHORT", "ACTIONABLE ADVICE: ABSTAIN (Protected by TimesFM)")
                                     elif direction_str == "LONG" and blend_res.get("agreement") == "CONTRARIAN_LONG_CONFLICT":
-                                        if "kelly_sizing" in signal and tfm_cfg.get("adjust_sizing_on_conflict", True):
+                                        if "kelly_sizing" in signal and tfm_cfg.get("adjust_sizing_on_conflict", False):
                                             orig_usd = signal["kelly_sizing"].get("recommended_position_usd", 0.0)
                                             signal["kelly_sizing"]["recommended_position_usd"] = round(orig_usd * 0.70, 2)
                                             signal["kelly_sizing"]["governance_adjustment"] = "Position size reduced 30% due to conflicting TimesFM macro signal."
@@ -817,7 +868,7 @@ class OmniKNNPipeline:
         self, clean_id: str, step_callback: Optional[Callable[[str, float, Optional[str]], None]] = None
     ) -> None:
         """
-        After Scenario 2/3 re-exported the KNN predictions: re-score them (walk-forward validation),
+        After a Scenario 2 (full reset) re-exported the KNN predictions: re-score them (walk-forward validation),
         extend the TimesFM backtest to any new dates and refit the pooled meta-model. Runs as a separate
         process so the TimesFM weights are released afterwards. Never fails the job: on error the
         previous research files stay in place.
@@ -851,9 +902,8 @@ class OmniKNNPipeline:
     ) -> Optional[Dict[str, Any]]:
         """
         Executes native MATLAB script for the asset via batch command line.
-        Scenario 1: future_forecast_knn + trade_signal
-        Scenario 2: run_pipeline(asset, 2)
-        Scenario 3: run_pipeline(asset, 3)
+        Scenario 1 (today's prediction): future_forecast_knn + trade_signal on the trained model.
+        Scenario 2 (full reset): run_pipeline(asset, 2) - rebuild, recalibrate, backtest, then predict.
         """
         asset_clean = asset_id.strip().upper()
         logger.info(f"Triggering Native MATLAB Engine (R2025b) for {asset_clean} (Scenario {scenario})...")
@@ -864,13 +914,12 @@ class OmniKNNPipeline:
             batch_cmd = f"cd('{m_dir_str}'); asset_name = '{asset_clean}'; scenario = 1; future_forecast_knn; trade_signal; exit;"
         elif scenario == 2:
             batch_cmd = f"cd('{m_dir_str}'); run_pipeline('{asset_clean}', 2); exit;"
-        elif scenario == 3:
-            batch_cmd = f"cd('{m_dir_str}'); run_pipeline('{asset_clean}', 3); exit;"
         else:
-            batch_cmd = f"cd('{m_dir_str}'); run_pipeline('{asset_clean}', {scenario}); exit;"
+            raise ValueError(f"Unknown scenario {scenario}: use 1 (today's prediction) or 2 (full reset).")
 
-        timeout_sec = 300 if scenario == 1 else (1800 if scenario == 2 else 2400)
+        timeout_sec = 300 if scenario == 1 else 2400
         proc = None
+        self._prepare_range_override(asset_clean, step_callback)
         try:
             if step_callback:
                 step_callback("Step 2/5: Executing MATLAB Engine", 0.35, f"Launched MATLAB R2025b batch worker for {asset_clean}...")
@@ -1006,7 +1055,7 @@ class OmniKNNPipeline:
     ) -> Dict[str, Any]:
         """
         Executes forecasting pipeline for an asset natively via MATLAB R2025b.
-        scenario: 1 (Daily Forecast), 2 (Refinement & Backtest), 3 (Full Rebuild)
+        scenario: 1 (today's prediction with new data and current volatility) or 2 (full reset)
         """
         clean_id = asset_id.strip().upper()
         asset_info = get_asset_by_id(clean_id)
@@ -1057,7 +1106,7 @@ class OmniKNNPipeline:
         # Step 2: Execute Native MATLAB Engine with chosen scenario
         eff_scenario = scenario
         if force_rebuild_model:
-            eff_scenario = 3
+            eff_scenario = 2
         mat_sig = self.run_matlab_pipeline(
             clean_id,
             scenario=eff_scenario,
@@ -1170,7 +1219,7 @@ class OmniKNNPipeline:
     def ensure_asset_optimized(self, asset_id: str, min_accuracy: float = 70.0) -> Dict[str, Any]:
         """
         Checks whether an asset has a calibrated model and out-of-sample backtest.
-        If missing or underperforming, triggers Scenario 3 feature optimization automatically.
+        If missing or underperforming, triggers a Scenario 2 full reset automatically.
         """
         clean_id = asset_id.strip().upper()
         model_mat = MATLAB_DATA_DIR / f"{clean_id}_knn_model.mat"
@@ -1199,7 +1248,7 @@ class OmniKNNPipeline:
 
     def optimize_asset(self, asset_id: str) -> Dict[str, Any]:
         """
-        Executes native Scenario 3 optimization for this asset:
+        Executes the native Scenario 2 (full reset) optimization for this asset:
         - Information Coefficient (IC) feature screening across ~196 transforms
         - Volatility regime boundaries calibrated to the asset
         - Causal BLAS architecture search (seq_len & K)
@@ -1349,7 +1398,88 @@ class OmniKNNPipeline:
             logger.warning(f"Meta-model prediction unavailable for {clean_id}: {e}")
             return None
 
-    def _regime_prediction(self, clean_id: str, s: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    def _nn_prediction(self, clean_id: str) -> Optional[Dict[str, Any]]:
+        """Pretrained global network (core/nn_engine.py): P(up over 21 bars) from the last 256 CLOSED bars. Informational only."""
+        try:
+            from core.nn_engine import get_engine
+
+            eng = get_engine()
+            if not eng.available():
+                return None
+            from core.timesfm_backtest import load_closes
+
+            c = load_closes(clean_id)
+            if c.empty:
+                return None
+            idx = pd.DatetimeIndex(c.index)
+            idx = idx.tz_convert(None) if idx.tz is not None else idx
+            # a bar dated today is still forming (the data engine writes the live price into it): leave it out, like the KNN
+            if idx[-1].normalize() >= pd.Timestamp.now(tz="UTC").tz_localize(None).normalize():
+                c = c.iloc[:-1]
+            return eng.predict(c.values, as_of=str(c.index[-1])[:10])
+        except Exception as e:
+            logger.warning(f"Pretrained network unavailable for {clean_id}: {e}")
+            return None
+
+    def _kronos_prediction(self, clean_id: str) -> Optional[Dict[str, Any]]:
+        """Kronos-small (core/kronos_engine.py): P(up over 21 bars) from the last 512 CLOSED OHLCV bars. Informational only, cached per bar."""
+        try:
+            from core.kronos_engine import get_engine
+
+            eng = get_engine()
+            if not eng.available():
+                return None
+            return eng.reading(clean_id)
+        except Exception as e:
+            logger.warning(f"Kronos unavailable for {clean_id}: {e}")
+            return None
+
+    def _prepare_range_override(self, clean_id: str, step_callback: Optional[Callable[[str, float, Optional[str]], None]] = None) -> None:
+        """Write (or delete) matlab_engine/data/<ASSET>_range_override.json: the mixture-of-experts range that MATLAB's future_forecast_knn.m swaps
+        into the fan's P5 / P25 / P75 / P95, and with it the card's stop-loss, scalp levels and "Forecast Range". Never fails a run: without models, data
+        or a matching bar MATLAB keeps the KNN band. Switch off with `moe_range_enabled: false` in config/app_settings.json."""
+        try:
+            from core.moe_engine import write_range_override
+
+            if step_callback:
+                step_callback("Step 2/5: Preparing the forecast range", 0.33, f"Computing the volatility-routed range for {clean_id}...")
+            enabled = bool((getattr(self, "settings", None) or {}).get("moe_range_enabled", True))
+            path = write_range_override(clean_id, enabled=enabled)
+            logger.info(f"Forecast range for {clean_id}: {'mixture of experts' if path else 'KNN analog band (no override)'}")
+        except Exception as e:
+            logger.warning(f"Range override for {clean_id} could not be prepared: {e}")
+
+    @staticmethod
+    def _knn_band_pct(s: Dict[str, Any]) -> Optional[Dict[str, float]]:
+        """The KNN analogs' own 21-day band as % moves from the last closed bar, None if the signal lacks it. Since the fan's P5 / P25 / P75 / P95 can be
+        the mixture-of-experts range (signal range_source == 'moe'), the KNN band is read from knn_predicted_p* when present."""
+        try:
+            anchor = float(s.get("anchor_price") or s.get("entry_price"))
+            out = {}
+            for k in ("p5", "p25", "p50", "p75", "p95"):
+                arr = s.get(f"knn_predicted_{k}") or (s.get(f"predicted_{k}") if k == "p50" or s.get("range_source") != "moe" else None)
+                if not arr:
+                    return None
+                out[f"{k}_pct"] = round((float(arr[-1]) / anchor - 1.0) * 100.0, 2)
+            return out
+        except (TypeError, ValueError, ZeroDivisionError):
+            return None
+
+    def _moe_prediction(self, clean_id: str, s: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Mixture-of-experts range (core/moe_engine.py): calibrated 21-bar band from volatility-routed experts. Information only; logged to the forward ledger."""
+        try:
+            from core.moe_engine import get_engine
+
+            eng = get_engine()
+            if not eng.available():
+                return None
+            return eng.reading(clean_id, self._knn_band_pct(s))
+        except Exception as e:
+            logger.warning(f"Mixture of experts unavailable for {clean_id}: {e}")
+            return None
+
+    def _regime_prediction(self, clean_id: str, s: Dict[str, Any], nn: Optional[Dict[str, Any]] = None,
+                           kronos: Optional[Dict[str, Any]] = None, moe: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """Market-context view (core/regime_model.py); None until `python -m core.regime_model` has run."""
         try:
             from core.regime_model import predict_live
@@ -1361,10 +1491,19 @@ class OmniKNNPipeline:
                 try:  # forward test: log today's reading once per bar; outcomes resolve 21 bars later
                     from core import forward_ledger
 
-                    forward_ledger.record(clean_id, ctx, raw_dir, active)
+                    tfm = (s.get("timesfm_forecast") or {}).get("predicted_return_pct")
+                    rng = {}
+                    for lv, k in (("p05", "p5"), ("p25", "p25"), ("p50", "p50"), ("p75", "p75"), ("p95", "p95")):
+                        rng[f"moe_{lv}_pct"] = ((moe or {}).get("terminal_pct") or {}).get(k)
+                        rng[f"knn_{lv}_pct"] = ((moe or {}).get("knn_band") or {}).get(f"{k}_pct")
+                    forward_ledger.record(clean_id, ctx, raw_dir, active, extras={
+                        "p_up_nn": (nn or {}).get("p_up"), "nn_trained_through": (nn or {}).get("trained_through"),
+                        "tfm_ret_pct": tfm, "knn_conf": s.get("confidence"),
+                        "p_up_kronos": (kronos or {}).get("p_up"), "kronos_ret_pct": (kronos or {}).get("median_ret_pct"),
+                        "moe_trained_through": (moe or {}).get("trained_through"), **rng})
                     rep = forward_ledger.report()
                     ctx["live_track"] = {k: rep.get(k) for k in ("logged_rows", "resolved_rows", "first_logged", "first_resolved_expected",
-                                                                 "status", "all_rows", "favorable")}
+                                                                 "status", "all_rows", "favorable", "range_scorecard")}
                 except Exception as e:
                     logger.warning(f"Forward ledger unavailable: {e}")
             return ctx

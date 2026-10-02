@@ -1,0 +1,371 @@
+"""
+Trade Brain: a risk-managed, long-only portfolio of the assets in the hub.
+
+It does not predict anything. Every honest test in this project found no price-based signal that predicts 21-day direction
+better than holding, in any era or asset class (see ASSET_OPTIMIZATION_PLAYBOOK.md). What does hold up is collecting the long-run
+premium of risky assets while controlling risk:
+
+  1. Hold every stock, index, crypto and commodity asset. FX has no long-run premium and is not held; continuous futures series
+     (symbols ending "=F") carry roll costs that the price does not show, so they are not held either. Both can be switched on.
+  2. Weight each asset by 1 / its 63-day volatility, so no single asset dominates the risk.
+  3. Scale the whole book toward a 10% annualised volatility target, never above 100% invested (no leverage).
+  4. Rebalance on the last trading day of each week; trade at the next close; charge costs on turnover.
+
+Method adapted from the user's `GitHub/test/trade_brain.py` (research done there on 100 assets, 2001-2025). Weights at each date use only
+data up to that date's close (tests/test_trade_brain.py recomputes them on truncated data to prove it).
+
+This is a backtested research tool, not financial advice. The hub's own assets are survivors (they are in the hub because they did
+well), so a backtest on them is flattered; compare the Trade Brain with "same assets, no risk control", not with the market, and see
+the survivor-free method check (scripts/research/trade_brain_method_check.py).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+import numpy as np
+import pandas as pd
+
+logger = logging.getLogger("OmniKNN-TradeBrain")
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT / "matlab_engine" / "data"
+METHOD_CHECK_PATH = DATA_DIR / "trade_brain_method_check.json"
+GO_LIVE = "2026-10-01"                 # forward performance is measured from here (weights use only past data, so a backtest from here IS the forward test)
+
+CLASS_FROM_CATEGORY = {"crypto": "crypto", "equity": "stock", "index": "index", "etf": "index", "commodity": "commodity",
+                       "forex": "fx", "fx": "fx"}
+# One-way cost per unit of weight traded (commission + half-spread + slippage estimate), from the research this is based on
+COST_BPS = {"stock": 5.0, "index": 3.0, "commodity": 3.0, "future": 3.0, "fx": 2.0, "crypto": 15.0}
+NOT_HELD = frozenset({"fx", "future"})
+REASON_NOT_HELD = {
+    "fx": "FX has no long-run premium (it earned nothing in the research this is based on)",
+    "future": "continuous futures series: the price ignores roll costs, so a long-run backtest would flatter it",
+}
+
+
+@dataclass
+class BrainConfig:
+    target_vol: float = 0.10
+    vol_lookback: int = 63
+    max_gross: float = 1.0
+    trend_filter: bool = False             # defensive mode: hold an asset only above its 200-day average and up over 12 months
+    include: Tuple[str, ...] = ()          # asset ids held even if their class is not (e.g. GOLD, a futures series)
+    exclude: Tuple[str, ...] = ()          # asset ids never held
+
+    def cache_key(self) -> Tuple:
+        return (self.target_vol, self.vol_lookback, self.max_gross, self.trend_filter, tuple(sorted(self.include)), tuple(sorted(self.exclude)))
+
+
+# ---------------------------------------------------------------------------------------------------
+# Engine (works on any close-price DataFrame; no app dependency)
+# ---------------------------------------------------------------------------------------------------
+class TradeBrain:
+    def __init__(self, classes: Dict[str, str], cfg: Optional[BrainConfig] = None):
+        self.classes = dict(classes)
+        self.cfg = cfg or BrainConfig()
+
+    # -- who may be held -------------------------------------------------------------------------
+    def held_columns(self, columns: Iterable[str]) -> List[str]:
+        out = []
+        for c in columns:
+            if c in self.cfg.exclude:
+                continue
+            if self.classes.get(c, "stock") in NOT_HELD and c not in self.cfg.include:
+                continue
+            out.append(c)
+        return out
+
+    # -- weights decided at each day's close, using only data up to that close -------------------
+    def target_weights(self, close: pd.DataFrame) -> pd.DataFrame:
+        cfg = self.cfg
+        rets = close.pct_change(fill_method=None)
+        vol = np.log(close.where(close > 0)).diff().rolling(cfg.vol_lookback, min_periods=int(cfg.vol_lookback * 0.65)).std()
+        vol = vol.where(vol > 1e-8)                                   # a flat (stale) series has no meaningful volatility
+        risky = self.held_columns(close.columns)
+        inv_vol = (1.0 / vol[risky]).where(close[risky].notna())
+        w = inv_vol.div(inv_vol.sum(axis=1), axis=0)
+        if cfg.trend_filter:
+            ma200 = close[risky].rolling(200, min_periods=150).mean()
+            uptrend = (close[risky] > ma200) & (close[risky] > close[risky].shift(252))
+            w = w.where(uptrend, 0.0)                                 # out-of-trend assets go to cash rather than being reallocated
+        w = w.reindex(columns=close.columns).fillna(0.0)
+
+        # Scale toward the volatility target using the unscaled book's trailing realised volatility
+        book = (w.shift(1) * rets.fillna(0.0)).sum(axis=1)
+        realized = book.rolling(cfg.vol_lookback, min_periods=40).std() * np.sqrt(252)
+        w = w.mul((cfg.target_vol / realized).clip(upper=10.0).fillna(0.0), axis=0)
+        gross = w.abs().sum(axis=1)
+        return w.div(np.maximum(gross / cfg.max_gross, 1.0), axis=0)
+
+    @staticmethod
+    def weekly(w: pd.DataFrame) -> pd.DataFrame:
+        """Weights as actually held: decided on the last trading day of each week, carried until the next one."""
+        week_ends = w.groupby(w.index.to_period("W-FRI")).tail(1).index
+        return w.where(pd.Series(w.index.isin(week_ends), index=w.index), axis=0).ffill().fillna(0.0)
+
+    def costs(self, columns: Iterable[str]) -> pd.Series:
+        return pd.Series({c: COST_BPS.get(self.classes.get(c, "stock"), 5.0) / 1e4 for c in columns})
+
+    def backtest(self, close: pd.DataFrame, weights: Optional[pd.DataFrame] = None) -> Tuple[pd.Series, pd.DataFrame]:
+        """Rebalance weekly; decided at close t, traded at close t+1, earns from t+1 to t+2; costs on turnover."""
+        w = self.weekly(self.target_weights(close) if weights is None else weights)
+        held = w.shift(2).fillna(0.0)
+        returns = (held * close.pct_change(fill_method=None).fillna(0.0)).sum(axis=1) - (held.diff().abs() * self.costs(close.columns)).sum(axis=1)
+        return returns, held
+
+    def equal_weight(self, close: pd.DataFrame) -> pd.Series:
+        """The same assets, no risk control: equal weights among the held assets that exist on the day, weekly rebalance, same costs."""
+        risky = self.held_columns(close.columns)
+        avail = close[risky].notna() & close[risky].shift(1).notna()
+        w = avail.astype(float).div(avail.sum(axis=1).replace(0, np.nan), axis=0).reindex(columns=close.columns).fillna(0.0)
+        returns, _ = self.backtest(close, weights=w)
+        return returns
+
+
+def performance(returns: pd.Series, start=None, end=None, rf: Optional[pd.Series] = None) -> Dict[str, Optional[float]]:
+    """Return statistics. Annualised by the CALENDAR (bars per year actually observed), not by an assumed 252: Ken French's daily
+    series trade six days a week until 1952 (about 300 bars a year), and dividing by 252 there overstated the years and so understated
+    the CAGR (the market's 1927-2026 CAGR came out 9.8% instead of 10.2%). With `rf` (daily risk-free returns) the Sharpe ratio is
+    excess of cash; without it, as for the hub's own backtests, cash earns nothing and the Sharpe ratio is not excess of cash."""
+    r = returns.loc[start:end].dropna()
+    if len(r) < 5 or r.std() == 0:
+        return {"days": int(len(r)), "total_return": None, "cagr": None, "volatility": None, "sharpe": None, "max_drawdown": None}
+    equity = (1 + r).cumprod()
+    span_days = (r.index[-1] - r.index[0]).days if isinstance(r.index, pd.DatetimeIndex) else 0
+    years = span_days / 365.25 if span_days >= 30 else len(r) / 252
+    ppy = len(r) / years
+    ex = r - rf.reindex(r.index).ffill().fillna(0.0) if rf is not None else r
+    return {"days": int(len(r)), "total_return": float(equity.iloc[-1] - 1),
+            "cagr": float(equity.iloc[-1] ** (1 / years) - 1) if years >= 1 else None,
+            "volatility": float(r.std() * np.sqrt(ppy)), "sharpe": float(ex.mean() / ex.std() * np.sqrt(ppy)),
+            "max_drawdown": float((equity / equity.cummax() - 1).min())}
+
+
+# ---------------------------------------------------------------------------------------------------
+# App data
+# ---------------------------------------------------------------------------------------------------
+def _asset_registry() -> List[Dict[str, Any]]:
+    try:
+        from core.data_engine import load_assets_registry
+
+        return [a for a in load_assets_registry() if a.get("enabled", True)]
+    except Exception as e:
+        logger.warning(f"Asset registry unavailable: {e}")
+        return []
+
+
+def classify(asset: Dict[str, Any]) -> str:
+    """Asset class of a registry entry. A symbol ending '=F' is a continuous futures series whatever the registry says."""
+    symbol = str(asset.get("symbol") or "")
+    if symbol.endswith("=F"):
+        return "future"
+    return CLASS_FROM_CATEGORY.get(str(asset.get("category") or "").strip().lower(), "stock")
+
+
+def _today(now: Optional[pd.Timestamp] = None) -> pd.Timestamp:
+    t = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
+    return (t.tz_convert(None) if t.tzinfo is not None else t).normalize()
+
+
+def _next_trading_day(d: pd.Timestamp) -> pd.Timestamp:
+    from core.horizon import HOLIDAYS
+
+    return pd.Timestamp(np.busday_offset(np.datetime64(d.date()), 1, roll="forward", holidays=HOLIDAYS))
+
+
+def rebalance_info(asof: pd.Timestamp) -> Dict[str, Any]:
+    """Whether the last closed bar is a weekly rebalance day (the last trading day of its week) and when the next one is."""
+    d = asof
+    while _next_trading_day(d).to_period("W-FRI") == asof.to_period("W-FRI"):
+        d = _next_trading_day(d)
+    return {"is_rebalance_day": bool(d == asof), "next_rebalance": d.strftime("%Y-%m-%d")}
+
+
+def load_app_closes(assets: List[Dict[str, Any]], data_dir: Optional[Path] = None, drop_forming_bar: bool = True,
+                    now: Optional[pd.Timestamp] = None) -> pd.DataFrame:
+    """Closes of every asset on the NYSE calendar (the S&P 500's trading days; 24/7 assets use their last close on each of them).
+    A bar dated today (UTC) is still forming: it is left out, exactly as for the KNN and the pretrained network."""
+    from core.timesfm_backtest import load_closes
+
+    series: Dict[str, pd.Series] = {}
+    for a in assets:
+        try:
+            s = load_closes(a["id"], data_dir)
+        except Exception as e:
+            logger.info(f"Trade Brain: no price file for {a['id']} ({e})")
+            continue
+        idx = pd.DatetimeIndex(s.index)
+        idx = idx.tz_convert(None) if idx.tz is not None else idx
+        s = pd.Series(s.values, index=idx.normalize())
+        s = s[~s.index.duplicated(keep="last")].dropna()
+        s = s[s > 0]
+        if len(s):
+            series[a["id"]] = s
+    if not series:
+        return pd.DataFrame()
+    today = _today(now)
+    if drop_forming_bar:
+        series = {k: (v[v.index < today] if len(v) and v.index[-1] >= today else v) for k, v in series.items()}
+    master_id = "SP500" if "SP500" in series else max(series, key=lambda k: len(series[k]))
+    calendar = series[master_id].index
+    close = pd.DataFrame({k: v.reindex(calendar, method="ffill") for k, v in series.items()})
+    for k, v in series.items():                                        # no values before an asset's own first bar
+        close.loc[close.index < v.index[0], k] = np.nan
+    return close
+
+
+def _signal_hint(asset_id: str) -> Optional[str]:
+    """The hub's latest KNN signal for the asset (LONG / SHORT / ABSTAIN), read without side effects."""
+    try:
+        s = json.loads((DATA_DIR / f"{asset_id}_last_signal.json").read_text(encoding="utf-8"))
+        return {1: "LONG", -1: "SHORT"}.get(int(s.get("direction_final", 0)), "ABSTAIN")
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------------------------------------------
+# Report for the web front
+# ---------------------------------------------------------------------------------------------------
+_CACHE: Dict[Any, Dict[str, Any]] = {}
+
+
+def _f(x: Any, nd: int = 4) -> Optional[float]:
+    try:
+        return None if x is None or not np.isfinite(x) else round(float(x), nd)
+    except (TypeError, ValueError):
+        return None
+
+
+def build_report(capital: float = 1000.0, cfg: Optional[BrainConfig] = None, since: str = "2010-01-01",
+                 assets: Optional[List[Dict[str, Any]]] = None, close: Optional[pd.DataFrame] = None,
+                 now: Optional[pd.Timestamp] = None) -> Dict[str, Any]:
+    cfg = cfg or BrainConfig()
+    assets = assets if assets is not None else _asset_registry()
+    meta = {a["id"]: a for a in assets}
+    classes = {a["id"]: classify(a) for a in assets}
+    close = load_app_closes(assets, now=now) if close is None else close
+    if close.empty or len(close) < 300:
+        return {"success": False, "error": "not enough price history to run the Trade Brain"}
+    brain = TradeBrain(classes, cfg)
+
+    held_ids = [c for c in brain.held_columns(close.columns)]
+    excluded = []
+    for a in assets:
+        if a["id"] in held_ids:
+            continue
+        if a["id"] in cfg.exclude:
+            reason = "excluded by you"
+        elif a["id"] not in close.columns:
+            reason = "no price history"
+        else:
+            reason = REASON_NOT_HELD.get(classes[a["id"]], "not held")
+        excluded.append({"asset_id": a["id"], "name": a.get("name", a["id"]), "class": classes[a["id"]], "reason": reason})
+
+    w_all = brain.target_weights(close)
+    asof = close.index[-1]
+    target = w_all.iloc[-1]
+    reb = rebalance_info(asof)
+    # Holdings = the weights decided at the last week end that has already been TRADED (decided at that close, traded at the next
+    # one). When the last closed bar is itself a week end, today's weights are only the NEW target: they trade at the next close.
+    week_end_dates = w_all.groupby(w_all.index.to_period("W-FRI")).tail(1).index
+    true_week_ends = week_end_dates if reb["is_rebalance_day"] else week_end_dates[:-1]       # the current week is not over yet
+    hold_date = true_week_ends[-2] if reb["is_rebalance_day"] and len(true_week_ends) > 1 else true_week_ends[-1]
+    held_now = w_all.loc[hold_date]
+    last_rebalance = hold_date
+    vol63 = np.log(close.where(close > 0)).diff().rolling(cfg.vol_lookback).std().iloc[-1] * np.sqrt(252)
+    mom252 = close.iloc[-1] / close.shift(252).iloc[-1] - 1
+
+    positions = []
+    for c in held_ids:
+        positions.append({
+            "asset_id": c, "name": meta.get(c, {}).get("name", c), "class": classes.get(c), "weight": _f(held_now.get(c, 0.0)),
+            "target_today": _f(target.get(c, 0.0)), "dollars": _f(float(held_now.get(c, 0.0)) * capital, 2),
+            "target_dollars": _f(float(target.get(c, 0.0)) * capital, 2), "volatility_63d": _f(vol63.get(c)),
+            "return_12m": _f(mom252.get(c)), "signal": _signal_hint(c),
+            "note": "continuous futures series (roll cost not in the price)" if classes.get(c) == "future" else None,
+        })
+    positions.sort(key=lambda p: -(p["weight"] or 0.0))
+    invested = float(held_now.sum())
+
+    # ---- backtests and benchmarks -------------------------------------------------------------------
+    brain_r, _ = brain.backtest(close, weights=w_all)
+    ew_r = brain.equal_weight(close)
+    spx = close["SP500"].pct_change(fill_method=None).fillna(0.0) if "SP500" in close.columns else None
+    series = {"Trade Brain": brain_r, "Same assets, no risk control": ew_r}
+    if spx is not None:
+        series["S&P 500 buy & hold (price index)"] = spx
+    t0 = pd.Timestamp(since)
+    periods = {"Since " + since[:4]: (since, None), "Last 5 years": ((asof - pd.DateOffset(years=5)).strftime("%Y-%m-%d"), None),
+               "Last 12 months": ((asof - pd.DateOffset(years=1)).strftime("%Y-%m-%d"), None),
+               f"Since go-live ({GO_LIVE})": (GO_LIVE, None)}
+    stats = []
+    for pname, (a, b) in periods.items():
+        row = {"period": pname}
+        for sname, r in series.items():
+            row[sname] = {k: _f(v) for k, v in performance(r, a, b).items()}
+        stats.append(row)
+
+    # ---- equity curves, sampled weekly -----------------------------------------------------------------
+    curve = {}
+    idx = brain_r.loc[t0:].index
+    weekly_idx = pd.DatetimeIndex([g.index[-1] for _, g in pd.Series(0, index=idx).groupby(idx.to_period("W-FRI"))]) if len(idx) else idx
+    for sname, r in series.items():
+        eq = (1 + r.loc[t0:]).cumprod()
+        curve[sname] = [_f(v, 4) for v in eq.reindex(weekly_idx).values]
+    dd = {}
+    for sname, r in series.items():
+        eq = (1 + r.loc[t0:]).cumprod()
+        dd[sname] = [_f(v, 4) for v in (eq / eq.cummax() - 1).reindex(weekly_idx).values]
+
+    # ---- exposure through time (how much the book was de-risked) -------------------------------------
+    gross = brain.weekly(w_all).sum(axis=1).loc[t0:]
+    exposure = [_f(v, 3) for v in gross.reindex(weekly_idx).values]
+
+    method_check = None
+    try:
+        method_check = json.loads(METHOD_CHECK_PATH.read_text(encoding="utf-8")) if METHOD_CHECK_PATH.exists() else None
+    except Exception:
+        pass
+
+    return {
+        "success": True,
+        "as_of": asof.strftime("%Y-%m-%d"),
+        "last_rebalance": last_rebalance.strftime("%Y-%m-%d"), **reb,
+        "capital": capital, "invested_pct": _f(invested * 100, 1), "cash_pct": _f(max(1 - invested, 0) * 100, 1),
+        "target_vol_pct": cfg.target_vol * 100, "vol_lookback": cfg.vol_lookback, "trend_filter": cfg.trend_filter,
+        "positions": positions, "excluded": excluded,
+        "stats": stats, "series_names": list(series.keys()),
+        "chart": {"dates": [d.strftime("%Y-%m-%d") for d in weekly_idx], "equity": curve, "drawdown": dd, "exposure": exposure, "start": since},
+        "go_live": GO_LIVE,
+        "forward_days": int(len(brain_r.loc[GO_LIVE:])),
+        "method_check": method_check,
+        "caveats": [
+            "This portfolio does not forecast anything. It holds the assets with a volatility budget and de-risks when markets get wild.",
+            "The hub's assets are survivors: they are here because they did well, so their backtest is flattered. Judge the Trade Brain against "
+            "'same assets, no risk control', which has the same hindsight, not against the market.",
+            "Costs are estimates (3-15 bps one way), cash earns nothing, taxes are ignored, closes are used, crypto uses its last close on each "
+            "NYSE trading day. A backtest is not a promise.",
+            f"Performance since go-live ({GO_LIVE}) is a true forward test: the weights use only past data, so it cannot be tuned afterwards.",
+        ],
+        "notes": {"not_held": REASON_NOT_HELD},
+    }
+
+
+def cached_report(capital: float, cfg: BrainConfig, since: str = "2010-01-01") -> Dict[str, Any]:
+    """build_report with a small cache keyed on the price files' modification times."""
+    try:
+        stamp = tuple(sorted((p.name, p.stat().st_mtime) for p in DATA_DIR.glob("*_1d.csv")))
+    except Exception:
+        stamp = ()
+    key = (stamp, round(float(capital), 2), cfg.cache_key(), since)
+    hit = _CACHE.get("last")
+    if hit and hit["key"] == key:
+        return hit["report"]
+    report = build_report(capital, cfg, since)
+    _CACHE["last"] = {"key": key, "report": report}
+    return report

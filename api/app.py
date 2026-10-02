@@ -25,7 +25,9 @@ from api.routers.auth import router as auth_router
 from api.routers.backups import router as backups_router
 from api.routers.journal import router as journal_router
 from api.routers.market import router as market_router
+from api.routers.moe import router as moe_router
 from api.routers.pipeline import router as pipeline_router
+from api.routers.portfolio import router as portfolio_router
 from api.routers.predict import router as predict_router
 from api.routers.system import router as system_router
 from api.routers.websockets import router as websockets_router
@@ -179,6 +181,8 @@ app.include_router(backups_router)
 app.include_router(market_router)
 app.include_router(pipeline_router)
 app.include_router(journal_router)
+app.include_router(portfolio_router)
+app.include_router(moe_router)
 app.include_router(analogs_export_router)
 app.include_router(predict_router)
 app.include_router(websockets_router)

@@ -16,15 +16,18 @@ prediction date is used, exactly mirroring what the model would have seen in rea
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
+
+from core.regime_labels import REGIME_KEY, compute_regimes
 
 logger = logging.getLogger("OmniKNN-AnalogEngine")
 
@@ -90,34 +93,14 @@ class AnalogEngine:
         return prices, dates, df
 
     # ------------------------------------------------------------------
-    # Volatility regime detection (matches pipeline & historical_trades.py)
+    # Volatility regime detection (MATLAB is the source of truth)
     # ------------------------------------------------------------------
-    @staticmethod
-    def _compute_regimes(prices: np.ndarray) -> np.ndarray:
+    def _compute_regimes(self, prices: np.ndarray, asset_id: str) -> np.ndarray:
         """
-        Returns per-bar volatility regime (1=Low, 2=Medium, 3=High) using
-        20-day log-return standard deviation with ±0.5σ boundaries.
+        Per-bar volatility regime (1=Low, 2=Medium, 3=High), identical to the MATLAB ensemble's: the tercile of the 21-bar
+        log-return std within the asset's own trailing 756 bars (see core/regime_labels.py).
         """
-        N = len(prices)
-        log_ret = np.zeros(N)
-        log_ret[1:] = np.log(np.maximum(1e-8, prices[1:] / prices[:-1]))
-        vol20 = np.zeros(N)
-        for i in range(20, N):
-            vol20[i] = np.std(log_ret[i - 20 : i])
-
-        valid_vol = vol20[20:]
-        if len(valid_vol) == 0:
-            return np.ones(N, dtype=int)
-
-        vol_mean = np.mean(valid_vol)
-        vol_std = np.std(valid_vol)
-        t1 = vol_mean - 0.5 * vol_std
-        t2 = vol_mean + 0.5 * vol_std
-
-        regimes = np.full(N, 2, dtype=int)
-        regimes[vol20 < t1] = 1
-        regimes[vol20 > t2] = 3
-        return regimes
+        return compute_regimes(prices, asset_id, self.data_dir)
 
     # ------------------------------------------------------------------
     # Core: single-date analog computation (walk-forward safe)
@@ -313,56 +296,72 @@ class AnalogEngine:
         List of per-day prediction records.
         """
         clean_id = asset_id.strip().upper()
-
-        # Check cache
-        cache_suffix = f"_lb{lookback}_fl{forecast_len}_n{n_top}_s{step}"
-        cache_path = self.data_dir / f"{clean_id}_analog_history{cache_suffix}.json"
-        if use_cache and cache_path.exists():
-            try:
-                with open(cache_path, "r", encoding="utf-8") as f:
-                    cached = json.load(f)
-                if isinstance(cached, list) and len(cached) > 0:
-                    # Apply date filters on cached data
-                    if start_date:
-                        cached = [r for r in cached if r["date"] >= start_date]
-                    if end_date:
-                        cached = [r for r in cached if r["date"] <= end_date]
-                    logger.info(f"Loaded {len(cached)} cached analog records for {clean_id}")
-                    return cached
-            except Exception as e:
-                logger.warning(f"Cache read failed for {clean_id}: {e}")
-
         prices, dates, df = self._load_price_data(clean_id)
-        regimes = self._compute_regimes(prices)
+        regimes = self._compute_regimes(prices, clean_id)
         N = len(prices)
 
-        # Determine valid index range
-        # Earliest: need at least lookback + forecast_len + 20 bars of history
+        # Earliest: need at least lookback + forecast_len + 20 bars of history.
+        # Latest: need forecast_len bars of future for ground truth.
         min_start = lookback + forecast_len + 20
-        # Latest: need forecast_len bars of future for ground truth
         max_end = N - forecast_len - 1
-
         if min_start > max_end:
             return []
 
-        # Apply date filters
-        start_idx = min_start
-        end_idx = max_end
-        if start_date:
-            for i in range(min_start, max_end + 1):
-                if str(dates[i])[:10] >= start_date:
-                    start_idx = max(min_start, i)
-                    break
-        if end_date:
-            for i in range(max_end, min_start - 1, -1):
-                if str(dates[i])[:10] <= end_date:
-                    end_idx = min(max_end, i)
-                    break
+        def _label(idx: int) -> Tuple[int, str]:
+            r = int(regimes[idx])
+            return r, ["LOW", "MEDIUM", "HIGH"][r - 1] + " VOLATILITY"
+
+        # ---- cache: fingerprinted by the price history, extended incrementally, never saved from a filtered run ----
+        # The analogs of an old date depend only on prices up to that date, so when new bars arrive only the new dates
+        # are computed. The regime labels depend on the MATLAB model's volatility cut-offs, so they are re-stamped
+        # whenever those change. (The old cache ignored both: it served stale data after a price update and, because it
+        # was written from a date-filtered run, could even hold only a slice of the history.)
+        cache_suffix = f"_lb{lookback}_fl{forecast_len}_n{n_top}_s{step}"
+        cache_path = self.data_dir / f"{clean_id}_analog_history{cache_suffix}.json"
+        meta_path = cache_path.with_suffix(".meta.json")
+        reg_key = list(REGIME_KEY)                       # the rule's parameters: a change re-labels cached records
+        cacheable = use_cache and not include_trajectories
+
+        def _hash_prefix(n_bars: int) -> str:
+            return hashlib.sha1(np.round(prices[:n_bars], 6).tobytes()).hexdigest()
 
         records: List[Dict[str, Any]] = []
-        total_indices = list(range(start_idx, end_idx + 1, step))
-        logger.info(f"Computing walk-forward analogs for {clean_id}: {len(total_indices)} dates "
-                    f"(range {dates[start_idx]} to {dates[end_idx]}, step={step})")
+        if cacheable and cache_path.exists() and meta_path.exists():
+            try:
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                cached = json.loads(cache_path.read_text(encoding="utf-8"))
+                n_old = int(meta["n_bars"])
+                if (isinstance(cached, list) and cached and meta.get("version") == 2 and 0 < n_old <= N
+                        and meta.get("price_hash") == _hash_prefix(n_old)):
+                    records = [r for r in cached if int(r["bar_index"]) <= min(max_end, n_old - forecast_len - 1)]
+                    if meta.get("regime_key") != reg_key:
+                        for r in records:
+                            r["regime"], r["regime_name"] = _label(int(r["bar_index"]))
+            except Exception as e:
+                logger.warning(f"Analog cache for {clean_id} unusable, recomputing: {e}")
+                records = []
+
+        # ---- which dates still need computing ----
+        if cacheable:
+            start_idx, end_idx = min_start, max_end           # always the full range; filters apply to the output only
+        else:
+            start_idx, end_idx = min_start, max_end
+            if start_date:
+                for i in range(min_start, max_end + 1):
+                    if str(dates[i])[:10] >= start_date:
+                        start_idx = max(min_start, i)
+                        break
+            if end_date:
+                for i in range(max_end, min_start - 1, -1):
+                    if str(dates[i])[:10] <= end_date:
+                        end_idx = min(max_end, i)
+                        break
+        done_upto = max((int(r["bar_index"]) for r in records), default=None)
+        total_indices = [i for i in range(start_idx, end_idx + 1, step) if done_upto is None or i > done_upto]
+        if total_indices:
+            logger.info(f"Computing walk-forward analogs for {clean_id}: {len(total_indices)} dates "
+                        f"(range {dates[total_indices[0]]} to {dates[total_indices[-1]]}, step={step}, "
+                        f"{len(records)} reused from cache)")
 
         for count, idx in enumerate(total_indices):
             if count % 200 == 0 and count > 0:
@@ -386,14 +385,15 @@ class AnalogEngine:
 
             pred_dir = result["predicted_direction"]
             prediction_correct = (pred_dir == actual_direction) if pred_dir != "NEUTRAL" else None
+            reg_i, reg_name = _label(idx)
 
             record: Dict[str, Any] = {
                 "date": str(dates[idx])[:10],
                 "bar_index": int(idx),
                 "close": round(entry_price, 4),
                 "exit_price": round(exit_price, 4),
-                "regime": int(regimes[idx]),
-                "regime_name": ["LOW", "MEDIUM", "HIGH"][regimes[idx] - 1] + " VOLATILITY",
+                "regime": reg_i,
+                "regime_name": reg_name,
                 # Analog predictions
                 "n_analogs_found": len(result["analogs"]),
                 "analog_dates": [a["date"] for a in result["analogs"]],
@@ -405,6 +405,7 @@ class AnalogEngine:
                 "predicted_mean_return": result["predicted_mean_return"],
                 "predicted_p25_return": result["predicted_p25_return"],
                 "predicted_p75_return": result["predicted_p75_return"],
+                "range_source": "analogs",       # walk-forward series: the mixture-of-experts range is served for today's prediction only (see predict_for_date)
                 # Ground truth
                 "actual_return_21d": round(float(actual_return), 3),
                 "actual_direction": actual_direction,
@@ -425,16 +426,18 @@ class AnalogEngine:
 
             records.append(record)
 
-        # Save to cache
-        if use_cache and records:
+        # Save: only a full-range, trajectory-free result is cached
+        if cacheable and records:
             try:
-                with open(cache_path, "w", encoding="utf-8") as f:
-                    json.dump(records, f)
+                cache_path.write_text(json.dumps(records), encoding="utf-8")
+                meta_path.write_text(json.dumps({"version": 2, "n_bars": int(N), "price_hash": _hash_prefix(N),
+                                                 "regime_key": reg_key, "last_date": str(dates[-1])[:10]}),
+                                     encoding="utf-8")
                 logger.info(f"Cached {len(records)} analog history records to {cache_path}")
             except Exception as e:
                 logger.warning(f"Failed to cache analog history: {e}")
 
-        # Apply date filters on results (in case of fresh computation)
+        # Date filters apply to what is returned
         if start_date:
             records = [r for r in records if r["date"] >= start_date]
         if end_date:
@@ -478,7 +481,7 @@ class AnalogEngine:
                 prices = np.append(prices, float(live_price))
                 dates = np.append(dates, today_str)
 
-        regimes = self._compute_regimes(prices)
+        regimes = self._compute_regimes(prices, clean_id)
         target_idx = len(prices) - 1
 
         result = self.compute_analogs_for_date(
@@ -668,7 +671,7 @@ class AnalogEngine:
         """
         clean_id = asset_id.strip().upper()
         prices, dates, df = self._load_price_data(clean_id)
-        regimes = self._compute_regimes(prices)
+        regimes = self._compute_regimes(prices, clean_id)
 
         records = self.compute_historical_analog_series(
             asset_id=clean_id,
@@ -837,6 +840,33 @@ class AnalogEngine:
     # ------------------------------------------------------------------
     # Single-date prediction (date-string interface for external callers)
     # ------------------------------------------------------------------
+    def _apply_range_engine(self, response: Dict[str, Any], clean_id: str, resolved_date: str, forecast_len: int, include_trajectories: bool) -> None:
+        """Same logic as the forecast fan and the trade card: for TODAY's prediction the P5 / P25 / P75 / P95 are the mixture-of-experts range
+        (core/moe_engine.py); the analogs keep the direction (median / mean) and their own quartiles move to analog_p25_return / analog_p75_return.
+        Past dates stay walk-forward safe and keep the analog quartiles (range_source "analogs", range_note says why)."""
+        response["analog_p25_return"] = response["predicted_p25_return"]
+        response["analog_p75_return"] = response["predicted_p75_return"]
+        response["predicted_p5_return"] = None
+        response["predicted_p95_return"] = None
+        response["range_source"] = "analogs"
+        try:
+            from core.moe_engine import range_for_prediction
+
+            rng, note = range_for_prediction(clean_id, resolved_date, response["close"], forecast_len)
+        except Exception as e:
+            rng, note = None, f"mixture-of-experts range unavailable ({e}): analog quartiles"
+        response["range_note"] = note
+        if not rng:
+            return
+        response["predicted_p5_return"] = rng["p5"]
+        response["predicted_p25_return"] = rng["p25"]
+        response["predicted_p75_return"] = rng["p75"]
+        response["predicted_p95_return"] = rng["p95"]
+        response["range_source"] = "moe"
+        response["range"] = {k: rng[k] for k in ("p5", "p25", "p50", "p75", "p95", "anchor_date", "anchor_price", "trained_through")}
+        if include_trajectories:
+            response["range"]["prices"] = rng["prices"]
+
     def predict_for_date(
         self,
         asset_id: str,
@@ -901,7 +931,7 @@ class AnalogEngine:
                     prices = np.append(prices, float(live_price))
                     dates = np.append(dates, today_str)
 
-        regimes = self._compute_regimes(prices)
+        regimes = self._compute_regimes(prices, clean_id)
         N = len(prices)
 
         if not date_str:
@@ -964,6 +994,7 @@ class AnalogEngine:
             "analog_bullish_pct": bullish_pct,
             "analogs": result["analogs"],
         }
+        self._apply_range_engine(response, clean_id, resolved_date, forecast_len, include_trajectories)
 
         if include_trajectories:
             response["matrix_shape"] = result.get("matrix_shape", [len(result["analogs"]), forecast_len])
@@ -1055,7 +1086,7 @@ class AnalogEngine:
         """
         clean_id = asset_id.strip().upper()
         prices, dates, df = self._load_price_data(clean_id)
-        regimes = self._compute_regimes(prices)
+        regimes = self._compute_regimes(prices, clean_id)
         N = len(prices)
 
         # Resolve start/end to bar indices

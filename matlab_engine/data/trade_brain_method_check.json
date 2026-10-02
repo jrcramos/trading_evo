@@ -1,0 +1,396 @@
+{
+ "universe": "Ken French 49 industry portfolios (value-weighted, daily) + market, 1926-2026; survivor-free",
+ "built": "2026-10-01",
+ "assumptions": "3 bps one way on turnover; idle cash earns the risk-free rate and the Sharpe ratio is excess of it; CAGR and volatility are annualised by the calendar (the data trade six days a week before 1953); weights decided at the weekly close, traded at the next close; defensive = an industry is held only while above its 200-day average and up over 12 months",
+ "periods": [
+  {
+   "period": "1927-1949",
+   "trade_brain": {
+    "days": 6644.0,
+    "total_return": 3.4124,
+    "cagr": 0.0682,
+    "volatility": 0.1153,
+    "sharpe": 0.5811,
+    "max_drawdown": -0.5448
+   },
+   "trade_brain_defensive": {
+    "days": 6644.0,
+    "total_return": 4.6573,
+    "cagr": 0.0801,
+    "volatility": 0.1023,
+    "sharpe": 0.7491,
+    "max_drawdown": -0.4133
+   },
+   "equal_weight_industries": {
+    "days": 6644.0,
+    "total_return": 6.8818,
+    "cagr": 0.0961,
+    "volatility": 0.236,
+    "sharpe": 0.4828,
+    "max_drawdown": -0.8318
+   },
+   "market": {
+    "days": 6644.0,
+    "total_return": 2.2477,
+    "cagr": 0.0537,
+    "volatility": 0.2346,
+    "sharpe": 0.3162,
+    "max_drawdown": -0.8407
+   }
+  },
+  {
+   "period": "1950-1989",
+   "trade_brain": {
+    "days": 10141.0,
+    "total_return": 67.2283,
+    "cagr": 0.1114,
+    "volatility": 0.096,
+    "sharpe": 0.6263,
+    "max_drawdown": -0.3824
+   },
+   "trade_brain_defensive": {
+    "days": 10141.0,
+    "total_return": 174.2749,
+    "cagr": 0.1379,
+    "volatility": 0.0861,
+    "sharpe": 0.9611,
+    "max_drawdown": -0.2197
+   },
+   "equal_weight_industries": {
+    "days": 10141.0,
+    "total_return": 125.2494,
+    "cagr": 0.1286,
+    "volatility": 0.1252,
+    "sharpe": 0.6292,
+    "max_drawdown": -0.5168
+   },
+   "market": {
+    "days": 10141.0,
+    "total_return": 99.1918,
+    "cagr": 0.1221,
+    "volatility": 0.1238,
+    "sharpe": 0.5881,
+    "max_drawdown": -0.4816
+   }
+  },
+  {
+   "period": "1990-2009",
+   "trade_brain": {
+    "days": 5043.0,
+    "total_return": 4.2219,
+    "cagr": 0.0862,
+    "volatility": 0.1013,
+    "sharpe": 0.4997,
+    "max_drawdown": -0.2275
+   },
+   "trade_brain_defensive": {
+    "days": 5043.0,
+    "total_return": 4.8579,
+    "cagr": 0.0924,
+    "volatility": 0.0943,
+    "sharpe": 0.5909,
+    "max_drawdown": -0.1834
+   },
+   "equal_weight_industries": {
+    "days": 5043.0,
+    "total_return": 5.5803,
+    "cagr": 0.0988,
+    "volatility": 0.1742,
+    "sharpe": 0.4148,
+    "max_drawdown": -0.5674
+   },
+   "market": {
+    "days": 5043.0,
+    "total_return": 3.9875,
+    "cagr": 0.0837,
+    "volatility": 0.1837,
+    "sharpe": 0.3271,
+    "max_drawdown": -0.5457
+   }
+  },
+  {
+   "period": "2010-2026",
+   "trade_brain": {
+    "days": 4190.0,
+    "total_return": 2.1757,
+    "cagr": 0.0718,
+    "volatility": 0.108,
+    "sharpe": 0.5617,
+    "max_drawdown": -0.2386
+   },
+   "trade_brain_defensive": {
+    "days": 4190.0,
+    "total_return": 2.3471,
+    "cagr": 0.0752,
+    "volatility": 0.1015,
+    "sharpe": 0.6219,
+    "max_drawdown": -0.1584
+   },
+   "equal_weight_industries": {
+    "days": 4190.0,
+    "total_return": 6.8637,
+    "cagr": 0.1318,
+    "volatility": 0.1808,
+    "sharpe": 0.6952,
+    "max_drawdown": -0.3837
+   },
+   "market": {
+    "days": 4190.0,
+    "total_return": 8.3189,
+    "cagr": 0.1434,
+    "volatility": 0.1765,
+    "sharpe": 0.7655,
+    "max_drawdown": -0.3422
+   }
+  },
+  {
+   "period": "Whole history 1927-2026",
+   "trade_brain": {
+    "days": 26018.0,
+    "total_return": 4991.5085,
+    "cagr": 0.0897,
+    "volatility": 0.1037,
+    "sharpe": 0.5769,
+    "max_drawdown": -0.5448
+   },
+   "trade_brain_defensive": {
+    "days": 26018.0,
+    "total_return": 19440.7456,
+    "cagr": 0.1047,
+    "volatility": 0.0943,
+    "sharpe": 0.7702,
+    "max_drawdown": -0.4133
+   },
+   "equal_weight_industries": {
+    "days": 26018.0,
+    "total_return": 51489.7502,
+    "cagr": 0.1156,
+    "volatility": 0.1748,
+    "sharpe": 0.5337,
+    "max_drawdown": -0.8318
+   },
+   "market": {
+    "days": 26018.0,
+    "total_return": 15122.5872,
+    "cagr": 0.1019,
+    "volatility": 0.1752,
+    "sharpe": 0.4623,
+    "max_drawdown": -0.8407
+   }
+  }
+ ],
+ "stress": [
+  {
+   "window": "1929-32 crash",
+   "trade_brain": {
+    "return": -0.5369,
+    "max_drawdown": -0.5448
+   },
+   "trade_brain_defensive": {
+    "return": -0.2336,
+    "max_drawdown": -0.2422
+   },
+   "equal_weight_industries": {
+    "return": -0.8302,
+    "max_drawdown": -0.8311
+   },
+   "market": {
+    "return": -0.839,
+    "max_drawdown": -0.8402
+   }
+  },
+  {
+   "window": "1973-74 bear",
+   "trade_brain": {
+    "return": -0.3243,
+    "max_drawdown": -0.3643
+   },
+   "trade_brain_defensive": {
+    "return": -0.1816,
+    "max_drawdown": -0.2197
+   },
+   "equal_weight_industries": {
+    "return": -0.4581,
+    "max_drawdown": -0.5034
+   },
+   "market": {
+    "return": -0.4162,
+    "max_drawdown": -0.4816
+   }
+  },
+  {
+   "window": "2000-02 dot-com",
+   "trade_brain": {
+    "return": 0.005,
+    "max_drawdown": -0.1697
+   },
+   "trade_brain_defensive": {
+    "return": 0.0463,
+    "max_drawdown": -0.1245
+   },
+   "equal_weight_industries": {
+    "return": 0.0039,
+    "max_drawdown": -0.2879
+   },
+   "market": {
+    "return": -0.368,
+    "max_drawdown": -0.4923
+   }
+  },
+  {
+   "window": "2008-09 crisis",
+   "trade_brain": {
+    "return": -0.1653,
+    "max_drawdown": -0.2175
+   },
+   "trade_brain_defensive": {
+    "return": -0.1333,
+    "max_drawdown": -0.1506
+   },
+   "equal_weight_industries": {
+    "return": -0.4581,
+    "max_drawdown": -0.5674
+   },
+   "market": {
+    "return": -0.4459,
+    "max_drawdown": -0.5457
+   }
+  },
+  {
+   "window": "Feb-Mar 2020",
+   "trade_brain": {
+    "return": -0.2356,
+    "max_drawdown": -0.2386
+   },
+   "trade_brain_defensive": {
+    "return": -0.1235,
+    "max_drawdown": -0.1274
+   },
+   "equal_weight_industries": {
+    "return": -0.3811,
+    "max_drawdown": -0.3837
+   },
+   "market": {
+    "return": -0.3382,
+    "max_drawdown": -0.3422
+   }
+  },
+  {
+   "window": "2022 bear",
+   "trade_brain": {
+    "return": -0.1105,
+    "max_drawdown": -0.1209
+   },
+   "trade_brain_defensive": {
+    "return": -0.1044,
+    "max_drawdown": -0.1155
+   },
+   "equal_weight_industries": {
+    "return": -0.1924,
+    "max_drawdown": -0.2103
+   },
+   "market": {
+    "return": -0.2485,
+    "max_drawdown": -0.2544
+   }
+  }
+ ],
+ "target_vol_sweep": [
+  {
+   "target_vol": 0.06,
+   "days": 26018.0,
+   "total_return": 1099.6209,
+   "cagr": 0.0732,
+   "volatility": 0.0682,
+   "sharpe": 0.6085,
+   "max_drawdown": -0.3617
+  },
+  {
+   "target_vol": 0.08,
+   "days": 26018.0,
+   "total_return": 2658.6985,
+   "cagr": 0.0828,
+   "volatility": 0.0878,
+   "sharpe": 0.5918,
+   "max_drawdown": -0.4619
+  },
+  {
+   "target_vol": 0.1,
+   "days": 26018.0,
+   "total_return": 4991.5085,
+   "cagr": 0.0897,
+   "volatility": 0.1037,
+   "sharpe": 0.5769,
+   "max_drawdown": -0.5448
+  },
+  {
+   "target_vol": 0.12,
+   "days": 26018.0,
+   "total_return": 8674.4176,
+   "cagr": 0.0958,
+   "volatility": 0.1157,
+   "sharpe": 0.5767,
+   "max_drawdown": -0.6121
+  },
+  {
+   "target_vol": 0.15,
+   "days": 26018.0,
+   "total_return": 13098.7797,
+   "cagr": 0.1003,
+   "volatility": 0.128,
+   "sharpe": 0.5655,
+   "max_drawdown": -0.6934
+  }
+ ],
+ "target_vol_sweep_defensive": [
+  {
+   "target_vol": 0.06,
+   "days": 26018.0,
+   "total_return": 4769.9766,
+   "cagr": 0.0892,
+   "volatility": 0.0673,
+   "sharpe": 0.836,
+   "max_drawdown": -0.2823
+  },
+  {
+   "target_vol": 0.08,
+   "days": 26018.0,
+   "total_return": 10851.8861,
+   "cagr": 0.0982,
+   "volatility": 0.0829,
+   "sharpe": 0.7932,
+   "max_drawdown": -0.3544
+  },
+  {
+   "target_vol": 0.1,
+   "days": 26018.0,
+   "total_return": 19440.7456,
+   "cagr": 0.1047,
+   "volatility": 0.0943,
+   "sharpe": 0.7702,
+   "max_drawdown": -0.4133
+  },
+  {
+   "target_vol": 0.12,
+   "days": 26018.0,
+   "total_return": 25640.045,
+   "cagr": 0.1078,
+   "volatility": 0.1026,
+   "sharpe": 0.743,
+   "max_drawdown": -0.4569
+  },
+  {
+   "target_vol": 0.15,
+   "days": 26018.0,
+   "total_return": 30828.0441,
+   "cagr": 0.1099,
+   "volatility": 0.1105,
+   "sharpe": 0.7143,
+   "max_drawdown": -0.5044
+  }
+ ],
+ "average_invested_pct": 80.4,
+ "share_of_days_fully_invested": 38.8,
+ "average_invested_pct_defensive": 76.3,
+ "share_of_days_fully_invested_defensive": 44.1
+}

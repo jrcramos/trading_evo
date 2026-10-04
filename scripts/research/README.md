@@ -76,6 +76,21 @@ compared with "always long" (and, where relevant, a direction-blind caller).
 | 62 | `test_idea10_breakeven_ratchet.py` | Break-Even Trailing Ratchet (+0.8R / +1.0R) benchmark (Idea 10). (Expectancy drops to +0.196 R vs +0.223 R: REJECTED). |
 | 63 | `test_idea11_timesfm_governance.py` | TimesFM 3.0 AI Consensus Confirmation (Idea 11). (Sharpe +0.45 vs +0.55 Base: REJECTED as blanket gate). |
 | 64 | `test_idea12_relative_strength_ranking.py` | Cross-Sectional Relative Strength (RS) Ranking (Idea 12). (Top-2 RS Sharpe +0.09 / CAGR -1.7% vs Equal-Weight +0.31 / +4.4%: REJECTED). |
+| 65 | `test_idea13_path_signatures.py` | Path Signatures (Iterated Integrals / Rough Paths) on (Price, Vol) (Idea 13). (Sig KNN 52.2% / Sig Ridge 57.0% vs Always-Long 59.2%: FAIL). |
+| 66 | `test_idea14_gadf_mtf.py` | 2D Computer Vision Fields (GADF & MTF) (Idea 14). (GADF 53.1% / MTF 55.6% vs Always-Long 59.2%: FAIL). |
+| 67 | `test_idea15_directional_changes.py` | Intrinsic Event-Time / Directional Changes (DC) Shape Profiling (Idea 15). (DC KNN 51.7% / DC State 49.8% vs Always-Long 59.1%: FAIL). |
+| 68 | `test_idea16_phase_space_rqa.py` | Phase-Space Attractor Reconstruction & Recurrence Quantification (RQA) (Idea 16). (PS KNN 53.4% / RQA Gated 53.4% vs Always-Long 59.2%: FAIL). |
+| 69 | `test_idea17_forward_envelope_gating.py` | Forward Path Envelope Asymmetry Gating (Idea 17). (Cuts MDD from 46.9% to 29.0%, but Sharpe drops to 0.35 vs 0.46 due to low exposure: REJECTED as blanket gate). |
+| 70 | `test_idea18_volatility_targeting.py` | Continuous Volatility-Targeted Sizing (Idea 18). (CAGR +9.7% vs +8.6%, Sharpe +0.43 vs +0.42: INCONCLUSIVE/NEUTRAL). |
+| 71 | `test_idea19_time_decay_expiry.py` | Time-Decay & Progress Expiry at Bar 7 (Idea 19). (Early exit cuts winners prematurely: Sharpe drops to 0.33 vs 0.42: FAIL). |
+| 72 | `test_idea20_pullback_in_trend.py` | Multi-Timeframe Pullback Entries inside Macro Trend (Idea 20). (Waiting for dips reduces exposure to ~14%, CAGR collapses: FAIL). |
+| 73 | `test_idea21_risk_parity_portfolio.py` | Cross-Asset Risk Parity & Rebalancing Allocation (Idea 21). (Sharpe surges from 0.42 to 1.22–1.54, MDD slashed to 14.6%: **ADOPTED**). |
+| 74 | `test_idea22_risk_parity_with_analog_stops.py` | Risk Parity Portfolio with Dynamic Analog Stops (Idea 22). (Portfolio-level stops vs single-asset stops benchmark). |
+| 75 | `test_idea23_composite_distance_knn.py` | Composite Distance KNN (Rank Correlation + Volatility & Trend Penalties) (Idea 23). (Comp KNN lifts accuracy to 53.9% vs Base 52.8% (+1.0%), but still trails Always-Long 59.3%: FAIL). |
+| 76 | `test_idea24_quality_gate_softmax.py` | Quality-Floor Gate (rho >= 0.65) & Softmax Analog Weighting (Idea 24). (Softmax beta=4.0 lifts accuracy to 53.9% (+1.0%), but Quality Gate trails Always-Long 59.2%: FAIL). |
+| 77 | `test_idea25_orthogonal_feature_knn.py` | Low-Dimensional Orthogonal Feature Space KNN (Idea 25). (5D State Vector lifts accuracy to 54.3% vs Base 28D 53.0% (+1.3%), but still trails Always-Long 59.1%: FAIL as alpha engine). |
+| 78 | `test_idea26_pca_cluster_knn.py` | PCA Dimensionality Reduction + Unsupervised Macro Clustering KNN (Idea 26). (PCA Blend surges accuracy from 53.0% to 56.4% (+3.5%) and lifts Long/Flat strategy CAGR from 16.6% to 26.0% (+9.4%/yr), Sharpe from 0.63 to 0.78 (+24%), beating Buy & Hold on NVDA, BRK_B, and ETH: **ADOPTED as upgraded KNN Analog Engine**). |
+| 79 | `test_idea27_full_input_pca.py` | PCA on ALL 214 Features vs 12 Optimal Features (Idea 27). (PCA on all 214 features + cluster blend reaches 56.1% vs 53.6% Base (+2.5%), surging on NVDA 64.9% and BRK_B 59.8%, proving PCA macro clustering is robust across both full raw feature spaces and curated orthogonal state spaces). |
 
 Notes
 * Alignment: `make_inputs` feature row `r` describes bar `valid_idx(r)` (the last bar `N` never gets a row). The scripts

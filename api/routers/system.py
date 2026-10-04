@@ -82,6 +82,7 @@ def get_capital_allocation(
     except Exception as e:
         logger.warning(f"Allocation: open-position context unavailable ({e})")
         open_now = []
+    alloc_mode = str(s.get("allocation_mode", "risk_parity")).lower()
     return build_allocation(
         signals,
         validations,
@@ -92,6 +93,7 @@ def get_capital_allocation(
         daily_funding_pct=float(s.get("daily_funding", s.get("daily_funding_rate", 0.03))),
         heat_budget_pct=heat_budget_pct,
         kelly_fraction=kelly_fraction,
+        allocation_mode=alloc_mode,
     )
 
 

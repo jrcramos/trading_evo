@@ -229,3 +229,54 @@ def test_research_refresh_runs_after_a_full_reset_inside_matlab_lock():
     assert p.run_matlab_pipeline("eth", scenario=2)["fresh"] is True
     assert calls == [("ETH", True)]        # ran while the MATLAB lock was still held
     assert not pl._MATLAB_RUN_LOCK.locked()
+
+
+def test_risk_parity_weights_inverse_volatility(tmp_path):
+    # Low-volatility asset L (std ~0.005) vs High-volatility asset H (std ~0.030)
+    dates = pd.date_range("2024-01-01", periods=250, freq="D")
+    rng = np.random.default_rng(42)
+    p_low = 100.0 * np.exp(np.cumsum(rng.normal(0.0005, 0.005, size=250)))
+    p_high = 100.0 * np.exp(np.cumsum(rng.normal(0.0005, 0.030, size=250)))
+
+    pd.DataFrame({"Date": dates, "Close": p_low}).to_csv(tmp_path / "LOW_1d.csv", index=False)
+    pd.DataFrame({"Date": dates, "Close": p_high}).to_csv(tmp_path / "HIGH_1d.csv", index=False)
+
+    rp = allocation.compute_risk_parity_weights(["LOW", "HIGH"], data_dir=tmp_path, lookback=63)
+    assert rp["LOW"]["normalized_weight"] > rp["HIGH"]["normalized_weight"]
+    assert abs(rp["LOW"]["normalized_weight"] + rp["HIGH"]["normalized_weight"] - 1.0) < 1e-3
+
+
+def test_risk_parity_trend_governance_drops_asset_below_sma200(tmp_path):
+    # Asset A in strong uptrend (above SMA200), Asset B in downtrend (below SMA200)
+    dates = pd.date_range("2024-01-01", periods=250, freq="D")
+    # Steady rise
+    p_up = np.linspace(100, 200, 250)
+    # Steady fall
+    p_down = np.linspace(200, 100, 250)
+
+    pd.DataFrame({"Date": dates, "Close": p_up}).to_csv(tmp_path / "UP_1d.csv", index=False)
+    pd.DataFrame({"Date": dates, "Close": p_down}).to_csv(tmp_path / "DOWN_1d.csv", index=False)
+
+    rp = allocation.compute_risk_parity_weights(["UP", "DOWN"], data_dir=tmp_path, apply_trend_filter=True)
+    assert rp["UP"]["above_sma200"] is True
+    assert rp["DOWN"]["above_sma200"] is False
+    assert rp["DOWN"]["normalized_weight"] == 0.0
+    assert rp["UP"]["normalized_weight"] == 1.0
+
+
+def test_build_allocation_risk_parity_mode(tmp_path):
+    sigs = {
+        "A": {"direction": "LONG", "entry_price": 100.0, "take_profit": 110.0, "stop_loss": 95.0},
+        "B": {"direction": "LONG", "entry_price": 50.0, "take_profit": 55.0, "stop_loss": 48.0},
+    }
+    vals = {
+        "A": {"sizing_inputs": {"p_win": 0.55, "edge_proven": True}},
+        "B": {"sizing_inputs": {"p_win": 0.55, "edge_proven": True}},
+    }
+    out = allocation.build_allocation(
+        sigs, vals, capital=10_000, leverage=3, allocation_mode="risk_parity", data_dir=tmp_path
+    )
+    assert out["summary"]["allocation_mode"] == "risk_parity"
+    assert len(out["allocations"]) == 2
+    assert out["summary"]["portfolio_heat_usd"] <= 10_000 * 0.06  # within heat cap
+

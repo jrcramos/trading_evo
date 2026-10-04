@@ -55,6 +55,7 @@ def predict_single_date(
     forecast_len: int = Query(21, ge=5, le=60),
     n_top: int = Query(10, ge=3, le=50),
     include_trajectories: bool = Query(True),
+    engine_mode: Optional[str] = Query(None, description="Engine mode: 'pca_cluster' or 'spearman'"),
 ) -> Dict[str, Any]:
     """Single-date KNN analog prediction for any historical date or today's live prediction."""
     if not get_asset_by_id(asset_id):
@@ -67,6 +68,7 @@ def predict_single_date(
             forecast_len=forecast_len,
             n_top=n_top,
             include_trajectories=include_trajectories,
+            engine_mode=engine_mode,
         )
         return {"success": True, **result}
     except FileNotFoundError as e:
@@ -89,6 +91,7 @@ def predict_date_range(
     step: int = Query(21, ge=1, le=63, description="Predict every N-th day (21 = non-overlapping)"),
     include_trajectories: bool = Query(False),
     format: str = Query("json", pattern="^(json|csv)$"),
+    engine_mode: Optional[str] = Query(None, description="Engine mode: 'pca_cluster' or 'spearman'"),
 ) -> Any:
     """Batch predictions over a date range — the ML training feeder endpoint."""
     if not get_asset_by_id(asset_id):
@@ -104,6 +107,7 @@ def predict_date_range(
             step=step,
             include_trajectories=include_trajectories,
             output_format=format,
+            engine_mode=engine_mode,
         )
         if format == "csv":
             return Response(

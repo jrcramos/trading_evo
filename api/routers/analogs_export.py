@@ -52,6 +52,7 @@ def get_analog_history(
     start_date: Optional[str] = Query(None, description="Start date filter (YYYY-MM-DD)"),
     end_date: Optional[str] = Query(None, description="End date filter (YYYY-MM-DD)"),
     include_trajectories: bool = Query(False, description="Include full 22-point trajectory arrays per analog"),
+    engine_mode: Optional[str] = Query(None, description="Engine mode: 'pca_cluster' or 'spearman'"),
 ) -> Dict[str, Any]:
     """
     Walk-forward historical analog predictions across every valid date.
@@ -63,7 +64,7 @@ def get_analog_history(
         records = analog_engine.compute_historical_analog_series(
             asset_id=asset_id, lookback=lookback, forecast_len=forecast_len,
             n_top=n_top, step=step, start_date=start_date, end_date=end_date,
-            include_trajectories=include_trajectories,
+            include_trajectories=include_trajectories, engine_mode=engine_mode,
         )
         return {"success": True, "asset_id": asset_id.upper(), "count": len(records), "records": records}
     except FileNotFoundError as e:
@@ -80,6 +81,7 @@ def get_analog_accuracy(
     forecast_len: int = Query(21, ge=5, le=60),
     n_top: int = Query(10, ge=3, le=50),
     step: int = Query(1, ge=1, le=63),
+    engine_mode: Optional[str] = Query(None, description="Engine mode: 'pca_cluster' or 'spearman'"),
 ) -> Dict[str, Any]:
     """
     Returns aggregate accuracy statistics for the analog predictions:
@@ -91,7 +93,7 @@ def get_analog_accuracy(
     try:
         stats = analog_engine.get_analog_accuracy_stats(
             asset_id=asset_id, lookback=lookback, forecast_len=forecast_len,
-            n_top=n_top, step=step,
+            n_top=n_top, step=step, engine_mode=engine_mode,
         )
         return {"success": True, **stats}
     except FileNotFoundError as e:
@@ -111,6 +113,7 @@ def export_training_dataset(
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
     format: str = Query("json", pattern="^(json|csv)$", description="Output format: json or csv"),
+    engine_mode: Optional[str] = Query(None, description="Engine mode: 'pca_cluster' or 'spearman'"),
 ) -> Any:
     """Exports a flat, ML-ready training dataset."""
     if not get_asset_by_id(asset_id):
@@ -119,7 +122,7 @@ def export_training_dataset(
         result = analog_engine.export_training_dataset(
             asset_id=asset_id, lookback=lookback, forecast_len=forecast_len,
             n_top=n_top, step=step, start_date=start_date, end_date=end_date,
-            output_format=format,
+            output_format=format, engine_mode=engine_mode,
         )
         if format == "csv":
             return Response(

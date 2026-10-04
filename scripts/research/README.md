@@ -64,6 +64,18 @@ compared with "always long" (and, where relevant, a direction-blind caller).
 | 50 | `moe/barrier_eval.py`, `moe/barrier_stack.py`, `moe/extremes_eval.py` | P4 and its extensions: P(take-profit before stop) from analog paths vs a volatility model vs a constant; walk-forward logistic stacking (do analog probabilities add anything to the volatility model's?); the worst / best close inside the 21 bars. |
 | 51 | `moe/risk_sizing_eval.py` | P6: using the range to size a long (risk budget 2% of equity, cap 3x), does the promised risk match the realised risk? Mixture vs plain KNN band vs volatility-only band vs fixed notional, costs included. |
 | 52 | `moe/train_final.py` | Turns the confirmation run into the shipped model (`models/moe/`) and the evidence file (`matlab_engine/data/moe_report.json`). The yearly retrain is `python -m core.moe_train`. |
+| 53 | `test_idea1_regime_bins.py` | Volatility-regime binned KNN (Idea 1). Hard tercile bins vs soft vol penalty vs baseline, 2016-present walk-forward. (Hard bins 52.5% vs always-long 59.0%: FAIL.) |
+| 54 | `test_idea2_shape_archetypes.py` | Pre-made shape archetypes via K-Means centroids (Idea 2). K=8 scale-free 28d paths. (57.6% vs always-long 59.2%: FAIL.) |
+| 55 | `test_idea3_sax_bins.py` | Symbolic Aggregate ApproXimation (SAX) shape words (Idea 3). 4 weekly segments, 3 tercile bins. (Gated 56.8% vs always-long 59.2%: FAIL.) |
+| 56 | `test_idea4_dtw.py` | Dynamic Time Warping (DTW) elastic warping KNN (Idea 4). Sakoe-Chiba band r=3 via Numba. (54.0% vs always-long 59.2%: FAIL.) |
+| 57 | `test_idea5_expectancy_brackets.py` | Asymmetric volatility brackets TP=+1.0s / SL=-0.5s (Idea 5). KNN consensus gating vs unconditional. (Uncond +0.234 R vs KNN +0.149 R: FAIL as directional filter.) |
+| 58 | `test_idea6_long_flat_policy.py` | Long/Flat vs. Long/Short policy benchmark (Idea 6). Cash 0% on bearish signals. (Sharpe +0.57 vs +0.14, CAGR +16.2% vs -10.0%, MDD 45.3% vs 66.0%: **ADOPTED**). |
+| 59 | `test_idea7_market_context_gating.py` | Market Context Macro Gating on Long/Flat (Idea 7). Favorable Only vs. Skip Worst 30% vs. Base. (Sharpe +0.53 vs +0.56: REJECTED as blanket gate). |
+| 60 | `test_idea8_dynamic_range_stops.py` | Dynamic Analog Range Stops vs. Fixed 6%/3% & Volatility Brackets (Idea 8). (Analog Range Sharpe +0.46 / CAGR +9.8% vs Fixed +0.26 / +2.6%: **ADOPTED**). |
+| 61 | `test_idea9_trend_filter.py` | Macro Trend Filter Circuit Breaker (Close > SMA200) on Long/Flat (Idea 9). (Cuts MDD from 45.3% to 34.0% with +15.8% CAGR: **ADOPTED**). |
+| 62 | `test_idea10_breakeven_ratchet.py` | Break-Even Trailing Ratchet (+0.8R / +1.0R) benchmark (Idea 10). (Expectancy drops to +0.196 R vs +0.223 R: REJECTED). |
+| 63 | `test_idea11_timesfm_governance.py` | TimesFM 3.0 AI Consensus Confirmation (Idea 11). (Sharpe +0.45 vs +0.55 Base: REJECTED as blanket gate). |
+| 64 | `test_idea12_relative_strength_ranking.py` | Cross-Sectional Relative Strength (RS) Ranking (Idea 12). (Top-2 RS Sharpe +0.09 / CAGR -1.7% vs Equal-Weight +0.31 / +4.4%: REJECTED). |
 
 Notes
 * Alignment: `make_inputs` feature row `r` describes bar `valid_idx(r)` (the last bar `N` never gets a row). The scripts

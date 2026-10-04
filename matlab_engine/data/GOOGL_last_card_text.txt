@@ -1,36 +1,36 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-10-01
+  TRADE SIGNAL CARD — 2026-10-02
 ========================================================================
   Raw Model Consensus: SHORT ▼
-  Confidence:          71.1% (Agreement = 0.711, Threshold = 0.500)
-  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 31.5% (STABLE)
-  Model Agreement:     13/21 active models agree (61.9%)
+  Confidence:          72.2% (Agreement = 0.722, Threshold = 0.500)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 31.5% (EXPANDING)
+  Model Agreement:     14/21 active models agree (66.7%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       CRITICAL: Violates Risk Management (Risk:Reward = 1:0.09 < 1:0.5) & Trajectory is heavily Bullish-Biased (average path return = 1.24%). Price spends the vast majority of the 21 days in drawdown for SHORT. Skip SHORT trade.
+  Advice Reason:       CRITICAL: Violates Risk Management (Risk:Reward = 1:0.07 < 1:0.5) & Trajectory is heavily Bullish-Biased (average path return = 0.84%). Price spends the vast majority of the 21 days in drawdown for SHORT. Skip SHORT trade.
 
-  Entry Price:     $341.62  (current close)
+  Entry Price:     $343.50  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): +0.24% asset (+0.97% leveraged) over 21 days
-    • OmniKNN Consensus:         -1.22%
-    • Neural Network Forecast:   +3.66% (UP)
-  Forecast Range:  $293 (P5) -> $378 (P95)
+  Expected Move (Blended 70/30): +0.08% asset (+0.31% leveraged) over 21 days
+    • OmniKNN Consensus:         -1.34%
+    • TimesFM Forecast:          +3.38% (UP)
+  Forecast Range:  $298 (P5) -> $396 (P95) [mixture-of-experts range]
 
 ========================================================================
-  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: +3.66% (UP)
-  Forward Realized Volatility:    31.5% annualized (Trend: STABLE)
+  TimesFM 21-Day Forecast:        +3.38% (UP)
+  Forward Realized Volatility:    31.5% annualized (Trend: EXPANDING)
   Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
-  70/30 Blended Return:           +0.24%
+  70/30 Blended Return:           +0.08%
   Conviction Multiplier:          0.50x
   Contrarian Trap Flag:           SET (information only: back-tested, it does not improve short accuracy)
 ========================================================================
 
   STATUS:          NO TRADE — Model abstains (low confidence)
-  HORIZON:         Exit by 2026-10-22 if neither TP nor SL is hit
+  HORIZON:         Exit by 2026-10-23 if neither TP nor SL is hit
 ========================================================================

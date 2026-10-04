@@ -1,35 +1,35 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-10-01
+  TRADE SIGNAL CARD — 2026-10-02
 ========================================================================
-  Raw Model Consensus: ABSTAIN ⊘
-  Confidence:          31.0% (Combined = 0.310, Threshold = 0.330)
-  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 14.8% (STABLE)
-  Model Agreement:     17/21 active models agree (81.0%)
+  Raw Model Consensus: LONG ▲
+  Confidence:          51.1% (Combined = 0.511, Threshold = 0.330)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 15.0% (STABLE)
+  Model Agreement:     18/21 active models agree (85.7%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       Low model consensus / confidence below trading threshold.
+  Advice Reason:       WARNING: Violates Risk Management (Risk:Reward = 1:0.35 < 1:0.5). Downside tail risk is highly disproportionate to the target reward. Skip LONG trade.
 
-  Entry Price:     $497.66  (current close)
+  Entry Price:     $502.65  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): +1.74% asset (+6.95% leveraged) over 21 days
-    • OmniKNN Consensus:         +2.56%
-    • Neural Network Forecast:   -0.19% (DOWN)
-  Forecast Range:  $490 (P5) -> $530 (P95)
+  Expected Move (Blended 70/30): +1.25% asset (+5.00% leveraged) over 21 days
+    • OmniKNN Consensus:         +2.06%
+    • TimesFM Forecast:          -0.63% (DOWN)
+  Forecast Range:  $473 (P5) -> $533 (P95) [mixture-of-experts range]
 
 ========================================================================
-  NEURAL NETWORK & VOLATILITY VALIDATION (70/30 Hybrid)
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  Neural Network 21-Day Forecast: -0.19% (DOWN)
-  Forward Realized Volatility:    14.8% annualized (Trend: STABLE)
+  TimesFM 21-Day Forecast:        -0.63% (DOWN)
+  Forward Realized Volatility:    15.0% annualized (Trend: STABLE)
   Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
-  70/30 Blended Return:           +1.74%
+  70/30 Blended Return:           +1.25%
   Conviction Multiplier:          0.70x
 ========================================================================
 
   STATUS:          NO TRADE — Model abstains (low confidence)
-  HORIZON:         Exit by 2026-10-22 if neither TP nor SL is hit
+  HORIZON:         Exit by 2026-10-23 if neither TP nor SL is hit
 ========================================================================

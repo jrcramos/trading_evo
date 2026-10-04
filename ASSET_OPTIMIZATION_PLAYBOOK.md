@@ -262,7 +262,39 @@ caller and a coin flip, counts independent trades (overlapping windows on one as
 independent closed trades. The forward ledger's progress (independent favorable trades resolved out of 30) is shown there
 too. The asymmetric-bracket lead stays parked until that ledger has resolved enough trades.
 
+## Update (2026-10-04): Market Shape Discretization, Archetype Centroids, SAX Bins, and DTW (Ideas 1–5)
+
+Tested directly on all nine assets (`BTC`, `ETH`, `GOLD`, `GOOGL`, `JPY_USD`, `MSTR`, `NVDA`, `SP500`, `BRK_B`), 2016–present causal walk-forward with a 21-bar embargo and non-overlapping 21-bar trade evaluation (averaged across all 21 phase offsets).
+
+Question: Can we improve the KNN across all assets by conforming price action into pre-made shapes, archetypes, or discrete bins?
+
+| # | Experiment / Script | Description | Accuracy / Metric | Always-Long Baseline | Verdict |
+|---|---|---|---|---|---|
+| 1 | `test_idea1_regime_bins.py` | Volatility-regime binned KNN: restrict candidates to same rolling vol tercile | 52.5% (-0.3 vs base) | 59.0% | Rejected (shrinks candidate pool, increases variance) |
+| 2 | `test_idea2_shape_archetypes.py` | Pre-made shape archetypes: cluster 28d paths into K=8 canonical K-Means centroids | 57.6% | 59.2% (-1.6 vs long) | Rejected (cannot beat drift; short calls drag down P&L) |
+| 3 | `test_idea3_sax_bins.py` | Symbolic Aggregate ApproXimation (SAX): 4-letter words with >=60% consensus gating | 56.8% (active 36%) | 59.2% (-2.4 vs long) | Rejected (even high-conviction shapes lag passive drift) |
+| 4 | `test_idea4_dtw.py` | Dynamic Time Warping (DTW) with +/-3 bar Sakoe-Chiba elastic warping | 54.0% | 59.2% (-5.2 vs long) | Rejected (elastic warping overfits spurious chart noise) |
+| 5 | `test_idea5_expectancy_brackets.py` | Asymmetric volatility brackets (TP=+1.0s, SL=-0.5s): KNN consensus gating vs unconditional | E[R] +0.189 R | E[R] +0.234 R | Rejected as directional filter (cuts profitable bull exposure) |
+| 6 | `test_idea6_long_flat_policy.py` | Long/Flat vs. Long/Short policy: cash (0%) on bearish signals instead of shorting | Sharpe +0.57 / CAGR +16.2% | Sharpe +0.14 / CAGR -10.0% (L/S) | **ADOPTED**: 4x Sharpe boost, cuts MDD to 45.3%, converts -10% CAGR to +16.2% |
+| 7 | `test_idea7_market_context_gating.py` | Market Context Macro Gating: Favorable Only vs. Skip Worst 30% vs. Base Long/Flat | Sharpe +0.53 / CAGR +14.7% | Sharpe +0.56 / CAGR +15.5% (Base) | Rejected as blanket gate (aids Crypto/MSTR, but sits out too much equity momentum) |
+| 8 | `test_idea8_dynamic_range_stops.py` | Dynamic Analog Range Stops (P15 MAE / P75 MFE) vs. Fixed (6%/3%) & Vol Brackets | Sharpe +0.46 / CAGR +9.8% | Sharpe +0.26 / CAGR +2.6% (Fixed) | **ADOPTED**: +77% Sharpe lift and ~4x CAGR vs fixed brackets |
+| 9 | `test_idea9_trend_filter.py` | Macro Trend Filter Circuit Breaker (Close > SMA200): abstain when asset is below 200d SMA | MDD 34.0% / CAGR +15.8% | MDD 45.3% / CAGR +16.1% (Base) | **ADOPTED**: Slashes portfolio MDD by -11.3% (NVDA 33% vs 55%, MSTR 52% vs 80%, ETH 49% vs 69%) |
+| 10 | `test_idea10_breakeven_ratchet.py` | Break-Even Trailing Ratchet (+0.8R / +1.0R to move stop to entry price) | E[R] +0.196 R | E[R] +0.223 R (Standard) | Rejected: premature scratches on normal volatility pullbacks choke full +2R winners |
+| 11 | `test_idea11_timesfm_governance.py` | Google TimesFM 3.0 AI Consensus Confirmation (512-bar context agreement) | Sharpe +0.45 / CAGR +19.4% | Sharpe +0.55 / CAGR +30.5% (Base) | Rejected as blanket gate: transformer lags fast breakouts on Bitcoin and Gold |
+| 12 | `test_idea12_relative_strength_ranking.py` | Cross-Sectional Relative Strength (RS) Ranking: concentrate in Top-2 / Top-3 RS Leaders | Sharpe +0.09 / CAGR -1.7% | Sharpe +0.31 / CAGR +4.4% (Equal-Weight) | Rejected: turnover drag, whipsaws, and loss of portfolio diversification destroy compounding |
+
+Key findings:
+1. **The Short-Side Penalty**: All assets exhibit structural upward drift (55–69%). Whenever shape models identify a "bearish shape" and short, win rate drops to 40–45%, dragging the system below a direction-blind baseline. Active shorting produced an average CAGR of -10.0% across the 9 assets.
+2. **Geometric Shape Overfitting**: In Brownian motion with low signal-to-noise, two 28-day charts can look identical in Euclidean, Spearman, or DTW distance, yet their subsequent 21-day trajectories diverge completely.
+3. **The 2:1 Asymmetric Bracket Edge**: The asymmetric bracket itself yields strongly positive expectancy (+0.234 R), but price-shape KNN filtering degrades it to +0.189 R by sitting out bull moves.
+4. **Adoption of Idea 6 (Long/Flat Policy)**: Setting `"shorts_mode": "off"` in `config/app_settings.json` turns all unproven short signals into clean ABSTAIN / Cash positions. This eliminated catastrophic short losses across all assets (e.g. BTC CAGR moved from -2.8% to +42.0%, NVDA from +1.7% to +38.1%, ETH from -36.4% to +18.2%), boosting average Sharpe from +0.14 to +0.57.
+5. **Adoption of Idea 8 (Dynamic Analog Range Barriers)**: Static percentage stops (e.g. fixed 3% stop) fail by stopping out volatile assets (BTC/NVDA) on normal intraday breathing room and leaving massive upside on the table. Deriving TP and SL dynamically from the analog distribution's P15 adverse excursion and P75 favorable excursion lifted Sharpe from +0.26 to +0.46 and CAGR from +2.6% to +9.8%, validating the live MoE Forecast Range architecture.
+6. **Adoption of Idea 9 (Macro Trend Filter Circuit Breaker)**: Gating Long entries by $Close > SMA_{200}$ prevents catching falling knives in macro bear markets. It cut portfolio maximum drawdowns by -11.3 percentage points (down to 34.0%) while maintaining +15.8% CAGR with 46% market exposure.
+7. **Failure of Premature Scratches (Idea 10)**: Ratcheting stops to break-even after a partial run (+0.8R) choked winning trades on ordinary retracements, dropping expectancy across the board.
+8. **Failure of Concentrated Momentum Chasing (Idea 12)**: Daily top-2 relative strength concentration suffered from turnover friction and lost the essential benefit of risk diversification across uncorrelated assets.
+
 ## Update (2026-09-30, full logic audit): look-ahead and alignment defects removed
+
 
 Every defect below was found by reading the code and confirmed numerically; none had been caught by the earlier honest-validation
 work because that work scored the exports, not the code that produced them. **Re-run a Scenario 2 full reset for every asset**:

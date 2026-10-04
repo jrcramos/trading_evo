@@ -3923,6 +3923,9 @@ async function loadPerformanceDashboard(forceReload = false) {
       elMaxDD.className = `stat-value ${dd <= 25 ? 'text-emerald' : (dd <= 45 ? 'text-amber' : 'text-rose')}`;
     }
 
+    const elUW = document.getElementById('perf-stat-underwater');
+    if (elUW) elUW.textContent = `Under water: ${kpis.current_days_under_water ?? 0} days (longest ${kpis.longest_days_under_water ?? 0} days)`;
+
     if (elExp) {
       const exp = kpis.expectancy_pct ?? 0;
       elExp.textContent = `${exp >= 0 ? '+' : ''}${exp.toFixed(2)}%`;

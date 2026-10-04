@@ -424,3 +424,16 @@ def test_todays_bar_touching_both_levels_is_not_booked_as_a_win(journal, tmp_pat
     journal.log_signal(_trade("ETH", "LONG", prev.isoformat(), entry=100.0, tp=110.0, sl=95.0))
     rec = journal.get_enriched_records(limit=None, live_prices={"ETH": 109.0}, asset_id="ETH")["records"][0]
     assert rec["outcome"] == "ACTIVE"
+
+
+def test_funding_differs_by_asset_class_and_can_be_overridden(monkeypatch):
+    from core import trade_costs
+    monkeypatch.setattr(trade_costs, "OVERRIDE", None)
+    monkeypatch.setattr(trade_costs, "_settings", lambda: {"daily_funding_rate": 0.03})
+    assert trade_costs.daily_funding_pct("BTC") == pytest.approx(0.03)        # crypto = the settings rate
+    assert trade_costs.daily_funding_pct("GOLD") == pytest.approx(0.02)
+    assert trade_costs.daily_funding_pct("JPY_USD") == pytest.approx(0.01)
+    assert trade_costs.round_trip_pct("LONG", 10, asset_id="GOLD") == pytest.approx(0.16 + 0.20)
+    assert trade_costs.round_trip_pct("SHORT", 10, asset_id="GOLD") == pytest.approx(0.16)
+    monkeypatch.setattr(trade_costs, "_settings", lambda: {"trade_costs": {"daily_funding_pct_by_asset": {"GOLD": 0}}})
+    assert trade_costs.daily_funding_pct("GOLD") == 0.0

@@ -214,3 +214,12 @@ def test_kpis_and_equity_curve_use_the_same_dollars():
     assert min(d["equity_curve"]["drawdown"]) == pytest.approx(-9.52, abs=0.01)
     attr = {a["asset_id"]: a["total_dollar_pnl"] for a in d["asset_attribution"]}
     assert attr == {"ETH": 50.0, "BTC": -100.0}
+
+
+def test_time_under_water_counts_calendar_days_below_the_previous_peak():
+    from core.portfolio_analytics import time_under_water
+    dates = ["2026-09-01", "2026-09-03", "2026-09-10", "2026-09-20", "2026-09-25"]
+    eq = [1000.0, 1100.0, 1050.0, 1090.0, 1120.0]        # peak 09-03, below it until 09-25 makes a new high
+    assert time_under_water(dates, eq) == {"current_days_under_water": 0, "longest_days_under_water": 17}
+    assert time_under_water(dates[:4], eq[:4])["current_days_under_water"] == 17
+    assert time_under_water([], []) == {"current_days_under_water": 0, "longest_days_under_water": 0}

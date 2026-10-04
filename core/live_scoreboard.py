@@ -126,8 +126,8 @@ def build_scoreboard(
         # The trade's pnl is NET of costs, so the baselines it is compared with must pay the same costs over the same window:
         # a long holder pays fees, slippage and funding; a short holder pays fees and slippage.
         held = trade_costs.days_between(str(r.get("date") or "")[:10], str(r.get("exit_date") or "")[:10])
-        hold_long = None if move is None else move - trade_costs.round_trip_pct("LONG", held)
-        hold_short = None if move is None else -move - trade_costs.round_trip_pct("SHORT", held)
+        hold_long = None if move is None else move - trade_costs.round_trip_pct("LONG", held, asset_id=r.get("asset_id"))
+        hold_short = None if move is None else -move - trade_costs.round_trip_pct("SHORT", held, asset_id=r.get("asset_id"))
         rows.append({
             "id": r.get("id"), "asset_id": str(r.get("asset_id") or "").upper(), "direction": d,
             "entry_date": str(r.get("date") or "")[:10], "exit_date": str(r.get("exit_date") or "")[:10],

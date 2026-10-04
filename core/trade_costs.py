@@ -10,12 +10,15 @@ the position's NOTIONAL (so they are the same on the unleveraged price move and 
 * fee_pct_per_side       taker fee, charged on entry and on exit               (default 0.05 %)
 * slippage_pct_per_side  adverse fill versus the signal / stop price            (default 0.03 %)
 * daily_funding_pct      funding paid per day by a LONG; a short is NOT credited, because positive funding is not
-                         guaranteed and the point of this module is to avoid flattering the results   (default = the
-                         app's `daily_funding_rate` setting, 0.03 %)
+                         guaranteed and the point of this module is to avoid flattering the results. This is the CRYPTO
+                         rate (default = the app's `daily_funding_rate` setting, 0.03 % a day = Binance's standard
+                         0.01 % per 8 hours, about 11 % a year).
 
-The defaults are the same for every asset class: the app sizes every asset as a leveraged perpetual-style position
-(core/allocation.py, matlab_engine/trade_signal.m), so one cost model keeps assets comparable. Override with a `trade_costs`
-object in config/app_settings.json, e.g. {"fee_pct_per_side": 0.02, "slippage_pct_per_side": 0.01, "daily_funding_pct": 0.01}.
+Funding differs by asset class. A perpetual on crypto pays the 0.03 % baseline; a long on a stock, index or commodity CFD /
+margin account pays financing of roughly the short-term rate plus 2-3 % (about 6-7 % a year, 0.02 % a day), and a currency pair
+pays or earns the rate differential (taken as 0.01 % a day, a rough figure). Spot and ETF holders pay none. The non-crypto
+numbers are estimates; override any asset with `daily_funding_pct_by_asset` in the `trade_costs` object of
+config/app_settings.json, e.g. {"fee_pct_per_side": 0.02, "daily_funding_pct_by_asset": {"GOLD": 0.0, "SP500": 0.0}}.
 """
 
 from __future__ import annotations
@@ -26,6 +29,11 @@ from typing import Any, Dict, Optional
 
 SETTINGS_PATH = Path(__file__).resolve().parent.parent / "config" / "app_settings.json"
 DEFAULTS: Dict[str, float] = {"fee_pct_per_side": 0.05, "slippage_pct_per_side": 0.03, "daily_funding_pct": 0.03}
+
+# Daily funding for non-crypto assets, % of notional per day a LONG is held (the crypto rate is the settings value above).
+NON_CRYPTO_FUNDING_PCT: Dict[str, float] = {
+    "MSTR": 0.02, "NVDA": 0.02, "GOOGL": 0.02, "BRK_B": 0.02, "SP500": 0.02, "GOLD": 0.02, "JPY_USD": 0.01,
+}
 
 # Tests set this to {"fee_pct_per_side": 0, ...} to get raw price moves; None means "read the settings file".
 OVERRIDE: Optional[Dict[str, float]] = None
@@ -64,9 +72,27 @@ def get_costs() -> Dict[str, float]:
     return out
 
 
-def round_trip_pct(direction: str, days_held: float, costs: Optional[Dict[str, float]] = None) -> float:
+def daily_funding_pct(asset_id: Optional[str] = None) -> float:
+    """Funding a LONG pays per day on this asset, in percent of notional (see the module docstring)."""
+    base = get_costs()["daily_funding_pct"]
+    if OVERRIDE is not None or not asset_id:
+        return base
+    aid = str(asset_id).strip().upper()
+    custom = (_settings().get("trade_costs") or {}).get("daily_funding_pct_by_asset") or {}
+    try:
+        if aid in custom:
+            return max(0.0, float(custom[aid]))
+    except (TypeError, ValueError):
+        pass
+    return NON_CRYPTO_FUNDING_PCT.get(aid, base)
+
+
+def round_trip_pct(direction: str, days_held: float, costs: Optional[Dict[str, float]] = None,
+                   asset_id: Optional[str] = None) -> float:
     """Total cost, in percent of notional, of opening and closing a position held for `days_held` calendar days."""
     c = costs or get_costs()
+    if costs is None and asset_id:
+        c = {**c, "daily_funding_pct": daily_funding_pct(asset_id)}
     days = max(float(days_held or 0.0), 0.0)
     cost = 2.0 * (c["fee_pct_per_side"] + c["slippage_pct_per_side"])
     if str(direction).upper() == "LONG":

@@ -177,7 +177,7 @@ def evaluate_active_positions(
         # Net of costs, the same basis the journal uses when the trade closes (core/trade_costs.py)
         _held = trade_costs.days_between(str(r.get("date") or r.get("logged_at") or "")[:10],
                                          datetime.now(timezone.utc).strftime("%Y-%m-%d"))
-        unrealized_pct -= trade_costs.round_trip_pct(dir_raw, _held)
+        unrealized_pct -= trade_costs.round_trip_pct(dir_raw, _held, asset_id=r.get("asset_id"))
 
         # Position size: the notional the trade was recorded at (margin x leverage), or for rows with no recorded size
         # the standard size (a stop-out costs 2% of capital): the SAME rule the journal uses for realized P&L, so a
@@ -562,6 +562,23 @@ def _max_drawdown_from_dollars(closed_trades: List[Dict[str, Any]], initial_capi
     return round(worst, 2)
 
 
+def time_under_water(dates: List[str], equity: List[float]) -> Dict[str, int]:
+    """Calendar days the account has spent below its previous equity peak: the current spell and the longest one."""
+    try:
+        days = [datetime.strptime(str(d)[:10], "%Y-%m-%d") for d in dates]
+    except (TypeError, ValueError):
+        return {"current_days_under_water": 0, "longest_days_under_water": 0}
+    peak, peak_day, longest = float("-inf"), None, 0
+    current = 0
+    for day, eq in zip(days, equity):
+        if eq >= peak:
+            peak, peak_day, current = eq, day, 0
+        elif peak_day is not None:
+            current = (day - peak_day).days
+            longest = max(longest, current)
+    return {"current_days_under_water": int(current), "longest_days_under_water": int(longest)}
+
+
 def get_full_performance_dashboard_data(
     journal_records: List[Dict[str, Any]],
     live_prices: Dict[str, float],
@@ -648,6 +665,7 @@ def get_full_performance_dashboard_data(
             "sharpe_ratio": risk_kpis["sharpe_ratio"],
             "sortino_ratio": risk_kpis["sortino_ratio"],
             "max_drawdown_pct": risk_kpis["max_drawdown_pct"],
+            **time_under_water(equity_data.get("dates", []), equity_data.get("equity", [])),
             "win_rate": risk_kpis["win_rate"],
             "expectancy_pct": risk_kpis["expectancy_pct"],
             "payoff_ratio": risk_kpis["payoff_ratio"],

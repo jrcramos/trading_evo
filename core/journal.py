@@ -707,7 +707,7 @@ class TradeJournal:
                     else:
                         unrealized_pct = ((entry_price - curr_c) / entry_price) * 100
                     # Mark to market NET of costs: entry + exit fees and slippage, plus funding accrued so far
-                    unrealized_pct -= trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, today_str))
+                    unrealized_pct -= trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, today_str), asset_id=asset_id)
                     signal["outcome"] = "ACTIVE"
                     signal["exit_price"] = round(curr_c, 4)
                     signal["pnl_pct"] = round(unrealized_pct, 2)
@@ -853,7 +853,7 @@ class TradeJournal:
                             unrealized_pct = ((curr_c - entry_price) / entry_price) * 100
                         else:
                             unrealized_pct = ((entry_price - curr_c) / entry_price) * 100
-                        unrealized_pct -= trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, today_str))
+                        unrealized_pct -= trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, today_str), asset_id=asset_id)
                         signal["outcome"] = "ACTIVE"
                         signal["exit_price"] = round(curr_c, 4)
                         signal["pnl_pct"] = round(unrealized_pct, 2)
@@ -871,7 +871,7 @@ class TradeJournal:
             # Realised P&L is NET of costs (fees and slippage both ways, funding for longs): a trade that closes a hair
             # above its entry is a loss once it has paid for itself, so the outcome follows the net result.
             gross_pct = pnl_pct
-            cost_pct = trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, exit_date))
+            cost_pct = trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, exit_date), asset_id=asset_id)
             pnl_pct = gross_pct - cost_pct
             outcome = "WIN" if pnl_pct > 0 else "LOSS"
             signal["gross_pnl_pct"] = round(gross_pct, 2)

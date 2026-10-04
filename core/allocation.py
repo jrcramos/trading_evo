@@ -29,6 +29,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 import numpy as np
 import pandas as pd
 
+from core import trade_costs
 from core.timesfm_backtest import parse_dates
 from core.validation import direction_inputs
 
@@ -265,7 +266,7 @@ def build_allocation(
                     carry (stop-out loss, margin, correlation with the new candidates) is deducted from the budgets, so
                     running the allocation again the next day cannot hand out a fresh heat budget on top of them.
     """
-    funding_pct = daily_funding_pct * HORIZON_DAYS
+    funding_pct = daily_funding_pct * HORIZON_DAYS      # the crypto rate; other assets use their own, below
     cands: List[Dict[str, Any]] = []
     skipped: List[Dict[str, Any]] = []
     for aid, sig in signals.items():
@@ -286,7 +287,10 @@ def build_allocation(
             # Pooled meta-model beat always-long out of sample: its calibrated P(up) is the better estimate.
             key = "p_win_long" if direction == "LONG" else "p_win_short"
             inputs = {**inputs, "p_win": min(max(float(meta[key]), 0.30), 0.65), "source": f"meta_model:{direction.lower()}"}
-        m = _candidate_metrics(sig, float(inputs["p_win"]), funding_pct)
+        # funding differs by asset class: scale the crypto rate passed in by this asset's rate relative to it (core/trade_costs.py)
+        base_rate = trade_costs.get_costs()["daily_funding_pct"]
+        asset_funding = funding_pct * (trade_costs.daily_funding_pct(aid) / base_rate) if base_rate > 0 else funding_pct
+        m = _candidate_metrics(sig, float(inputs["p_win"]), asset_funding)
         if m is None:
             skipped.append({"asset_id": aid, "reason": "incomplete trade levels"})
             continue

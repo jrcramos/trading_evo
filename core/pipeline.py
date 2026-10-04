@@ -877,6 +877,19 @@ class OmniKNNPipeline:
         except Exception as e:
             logger.warning(f"Trend filter check failed for {asset_id} ({e}); ignoring")
 
+    def _write_daily_funding(self, asset_id: str) -> None:
+        """Point MATLAB's card at this asset's funding rate (it reads one value from data/app_settings.txt per run)."""
+        txt_path = MATLAB_DATA_DIR / "app_settings.txt"
+        try:
+            lines = txt_path.read_text(encoding="utf-8").splitlines()
+            new = f"daily_funding={trade_costs.daily_funding_pct(asset_id):.4f}"
+            out = [new if ln.startswith("daily_funding=") else ln for ln in lines]
+            if new not in out:
+                out.append(new)
+            txt_path.write_text("\n".join(out) + "\n", encoding="utf-8")
+        except Exception as e:
+            logger.warning(f"Could not set the funding rate for {asset_id} in app_settings.txt ({e}); MATLAB keeps the previous value")
+
     def run_matlab_pipeline(
         self,
         asset_id: str,
@@ -956,6 +969,7 @@ class OmniKNNPipeline:
 
         timeout_sec = 300 if scenario == 1 else 2400
         proc = None
+        self._write_daily_funding(asset_clean)
         self._prepare_range_override(asset_clean, step_callback)
         try:
             if step_callback:

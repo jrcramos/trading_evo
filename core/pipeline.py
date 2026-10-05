@@ -967,7 +967,7 @@ class OmniKNNPipeline:
         else:
             raise ValueError(f"Unknown scenario {scenario}: use 1 (today's prediction) or 2 (full reset).")
 
-        timeout_sec = 300 if scenario == 1 else 2400
+        timeout_sec = 1200 if scenario == 1 else 3600
         proc = None
         self._write_daily_funding(asset_clean)
         self._prepare_range_override(asset_clean, step_callback)

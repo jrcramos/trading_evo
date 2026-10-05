@@ -1189,7 +1189,11 @@ class OmniKNNPipeline:
 
         # Step 5: Optional Discord Broadcast
         if dispatch_discord and self.notifier.has_signal_targets():
-            if already_open:
+            if already_open and mat_sig.get("position_block_code") in ("opposite_open", "already_open"):
+                # Advise instead of staying silent: close the open trade (opposite) or consider adding (same). Never journaled.
+                res = self.notifier.send_discord_signal(mat_sig)
+                mat_sig["discord_dispatched"] = res.get("success", False)
+            elif already_open:
                 logger.info(
                     f"Skipping Discord post for {clean_id} {mat_sig.get('direction')}: "
                     f"{mat_sig.get('position_block_code')} ({mat_sig.get('governance_note')})."
@@ -1232,9 +1236,31 @@ class OmniKNNPipeline:
         sig["existing_trade_date"] = existing.get("date")
         sig["governance_note"] = verdict["reason"]
         sig["status_badge"] = "HOLD (position already open)" if verdict["code"] == "already_open" else "NOT OPENED (position limit)"
+        line = f"  POSITION LIMIT:      {verdict['reason']} Not opened, not posted."
+        if verdict["code"] == "opposite_open":
+            # The model now reads the other way: advise closing the open trade. Closing is the user's call; nothing is
+            # closed or opened here and no trade is journaled for the new reading.
+            old_dir = str(existing.get("direction") or "").upper()
+            new_dir = str(sig.get("direction") or "").upper()
+            msg = (f"OmniKNN now reads {new_dir} on {sig.get('asset_id')} and recommends closing the open {old_dir} "
+                   f"(opened {existing.get('date')}, entry {existing.get('entry_price')}). Closing is your decision; "
+                   f"the {new_dir} below is NOT opened as a trade while the {old_dir} is still open.")
+            sig["close_recommendation"] = msg
+            sig["close_recommended_direction"] = old_dir
+            sig["governance_note"] = msg
+            sig["status_badge"] = f"CLOSE {old_dir} RECOMMENDED"
+            line = f"  CLOSE ADVICE:        {msg}"
+        elif verdict["code"] == "already_open":
+            # Same reading as the open trade: the model still agrees, so say it may be worth adding. Never opened here.
+            d = str(sig.get("direction") or "").upper()
+            msg = (f"OmniKNN still reads {d} on {sig.get('asset_id')}, in line with your open {d} "
+                   f"(opened {existing.get('date')}, entry {existing.get('entry_price')}). It recommends considering "
+                   f"an INCREASE in that position. Sizing is your decision; no new trade is journaled.")
+            sig["increase_recommendation"] = msg
+            sig["governance_note"] = msg
+            line = f"  INCREASE ADVICE:     {msg}"
         card = sig.get("card_text", "")
-        if "POSITION LIMIT:" not in card and card:
-            line = f"  POSITION LIMIT:      {verdict['reason']} Not opened, not posted."
+        if "POSITION LIMIT:" not in card and "CLOSE ADVICE:" not in card and "INCREASE ADVICE:" not in card and card:
             lines = card.split("\n")
             at = next((i for i, l in enumerate(lines) if "ACTIONABLE ADVICE:" in l), None)
             if at is None:

@@ -117,14 +117,19 @@ def test_a_refused_signal_says_so_on_the_card_and_its_own_trade_is_not_a_conflic
     OmniKNNPipeline._annotate_position_limits(pl, later)
     lines = later["card_text"].split("\n")
     assert later["position_blocked"] and later["status_badge"].startswith("HOLD")
-    assert "POSITION LIMIT:" in lines[2] and lines[3] == "REST"                    # right under the advice line
+    assert "INCREASE ADVICE:" in lines[2] and lines[3] == "REST"                    # right under the advice line
     OmniKNNPipeline._annotate_position_limits(pl, later)                            # idempotent
-    assert later["card_text"].count("POSITION LIMIT:") == 1
+    assert later["card_text"].count("INCREASE ADVICE:") == 1 and later["increase_recommendation"]
+
+    flip = {"asset_id": "GOOGL", "direction": "SHORT", "date": "2026-09-29", "card_text": card}   # opposite of the open LONG
+    OmniKNNPipeline._annotate_position_limits(pl, flip)
+    assert flip["position_block_code"] == "opposite_open" and flip["status_badge"] == "CLOSE LONG RECOMMENDED"
+    assert "recommends closing the open LONG" in flip["close_recommendation"] and "CLOSE ADVICE:" in flip["card_text"]
 
     own = {"asset_id": "GOOGL", "direction": "LONG", "date": "2026-09-25", "card_text": card}   # the signal that opened g1
     OmniKNNPipeline._annotate_position_limits(pl, own)
     assert own.get("position_open_from_this_signal") and not own.get("position_blocked")
-    assert "POSITION LIMIT" not in own["card_text"]
+    assert "INCREASE ADVICE" not in own["card_text"] and "CLOSE ADVICE" not in own["card_text"]
 
     abstain = {"asset_id": "GOOGL", "direction": "ABSTAIN", "card_text": card}
     OmniKNNPipeline._annotate_position_limits(pl, abstain)

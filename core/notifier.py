@@ -248,6 +248,19 @@ class SignalNotifier:
             },
         ]
 
+        close_rec = signal_data.get("close_recommendation")
+        if close_rec:
+            fields.insert(0, {
+                "name": f"⚠️ RECOMMENDATION: CLOSE THE OPEN {signal_data.get('close_recommended_direction', '')}",
+                "value": str(close_rec)[:1000],
+                "inline": False,
+            })
+
+        inc_rec = signal_data.get("increase_recommendation")
+        if inc_rec:
+            fields.insert(0, {"name": f"📈 RECOMMENDATION: CONSIDER INCREASING THE OPEN {raw_dir}",
+                              "value": str(inc_rec)[:1000], "inline": False})
+
         # Sizing recommendations
         kelly = signal_data.get("kelly_sizing", {})
         if kelly and kelly.get("recommended_position_usd", 0) > 0 and "ABSTAIN" not in raw_dir:
@@ -315,7 +328,9 @@ class SignalNotifier:
             })
 
         embed = {
-            "title": f"🚀 {icon_emoji} {asset_id} Trade Signal Card — {signal_date}",
+            "title": (f"⚠️ {icon_emoji} {asset_id} Signal Flip — Close Advice — {signal_date}" if close_rec
+                      else f"📈 {icon_emoji} {asset_id} Signal Confirmed — Consider Adding — {signal_date}" if inc_rec
+                      else f"🚀 {icon_emoji} {asset_id} Trade Signal Card — {signal_date}"),
             "description": f"**Asset:** {asset_name} | **Status:** `{status}`",
             "color": color,
             "fields": fields,

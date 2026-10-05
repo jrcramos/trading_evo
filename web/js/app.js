@@ -3525,8 +3525,28 @@ async function loadJournal() {
         <td class="${dollarCls}"><strong>${dollarStr}</strong></td>
         <td><span class="badge ${outcomeCls}">${outcomeIcon} ${escapeHtml(outcome)}</span></td>
         <td><span class="badge badge-neutral">${escapeHtml(era)}</span></td>
-        <td><button class="btn btn-outline btn-sm btn-view-journal-card" data-idx="${escapeHtml(r.id || '')}">View Card</button></td>
+        <td><button class="btn btn-outline btn-sm btn-view-journal-card" data-idx="${escapeHtml(r.id || '')}">View Card</button>
+          ${outcomeIsActive(r) && (r.direction === 'LONG' || r.direction === 'SHORT') ? '<button class="btn btn-outline btn-sm btn-close-journal-trade">Close Trade</button>' : ''}</td>
       `;
+
+      const closeBtn = tr.querySelector('.btn-close-journal-trade');
+      if (closeBtn) closeBtn.addEventListener('click', async () => {
+        const mark = r.exit_price != null ? ` at the current mark (${fmtPrice(r.exit_price)})` : '';
+        const typed = prompt(`Close ${r.direction} ${r.asset_id} opened ${entryDate}${mark}?
+Enter an exit price, or leave empty to use the mark.`, '');
+        if (typed === null) return;
+        const qs = typed.trim() ? `?exit_price=${encodeURIComponent(typed.trim())}` : '';
+        closeBtn.disabled = true;
+        try {
+          const res = await fetch(`/api/journal/${encodeURIComponent(r.id)}/close${qs}`, { method: 'POST' });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+          loadJournal();
+        } catch (e) {
+          closeBtn.disabled = false;
+          alert(`Could not close the trade: ${e.message}`);
+        }
+      });
 
       tr.querySelector('.btn-view-journal-card').addEventListener('click', () => {
         showCardViewerModal(r);

@@ -442,3 +442,18 @@ def test_funding_differs_by_asset_class_and_can_be_overridden(monkeypatch):
     assert trade_costs.round_trip_pct("SHORT", 10, asset_id="GOLD") == pytest.approx(0.16)
     monkeypatch.setattr(trade_costs, "_settings", lambda: {"trade_costs": {"daily_funding_pct_by_asset": {"GOLD": 0}}})
     assert trade_costs.daily_funding_pct("GOLD") == 0.0
+
+
+def test_manual_close_books_the_trade_net_of_costs_and_frees_the_position(journal, monkeypatch):
+    from core import trade_costs
+    monkeypatch.setattr(trade_costs, "OVERRIDE", {"fee_pct_per_side": 0.05, "slippage_pct_per_side": 0.0, "daily_funding_pct": 0.0})
+    journal.log_signal({"asset_id": "BTC", "direction": "SHORT", "date": "2026-09-22", "entry_price": 100.0,
+                        "take_profit": 80.0, "stop_loss": 120.0, "capital": 10000, "card_text": ""})
+    tid = journal.open_positions(reconcile=False)[0]["id"]
+    closed = journal.close_trade_manually(tid, exit_price=90.0)
+    assert closed["outcome"] == "WIN" and closed["manual_close"] and closed["gross_pnl_pct"] == 10.0
+    assert closed["pnl_pct"] < 10.0                                    # net of costs
+    assert journal.open_positions(reconcile=False) == []
+    assert next(r for r in journal.get_records(limit=None) if r["id"] == tid)["status"].startswith("CLOSED_WIN")
+    with pytest.raises(ValueError):
+        journal.close_trade_manually(tid, exit_price=90.0)             # already closed

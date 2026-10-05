@@ -855,7 +855,7 @@ class OmniKNNPipeline:
             return
         try:
             from core.timesfm_backtest import load_closes
-            closes = load_closes(asset_id, self.data_dir)
+            closes = load_closes(asset_id, MATLAB_DATA_DIR)
             if len(closes) < 200:
                 return
             current_close = float(closes.iloc[-1])

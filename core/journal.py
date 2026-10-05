@@ -888,6 +888,67 @@ class TradeJournal:
 
         return signal
 
+    def close_trade_manually(
+        self,
+        trade_id: str,
+        exit_price: Optional[float] = None,
+        live_prices: Optional[Dict[str, float]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Closes one open trade on the user's say-so, before its target, stop or 21-bar horizon is reached. Booked exactly
+        like a natural close (net of fees, slippage and funding for the days held) at `exit_price`, or at the current
+        mark when none is given. A trade that already ended by TP/SL/horizon is settled normally and refused here.
+        """
+        rec = next((r for r in self.get_records(limit=None) if str(r.get("id")) == str(trade_id)), None)
+        if rec is None:
+            raise ValueError(f"Trade {trade_id} not found.")
+        if not self._is_trade(rec):
+            raise ValueError("Only LONG/SHORT trades can be closed.")
+        if rec.get("outcome") in ("WIN", "LOSS") or str(rec.get("status") or "").upper().startswith("CLOSED"):
+            raise ValueError("Trade is already closed.")
+
+        evaluated = self._evaluate_live_signal(dict(rec), live_prices=live_prices or {})
+        if evaluated.get("outcome") in ("WIN", "LOSS"):
+            self.reconcile_and_persist_trades(live_prices=live_prices or {})
+            raise ValueError("Trade already ended by its target, stop or horizon; it has been settled automatically.")
+
+        direction = str(rec.get("direction")).upper()
+        asset_id = str(rec.get("asset_id") or "").upper()
+        entry = float(rec.get("entry_price") or 0)
+        px = float(exit_price) if exit_price else float(evaluated.get("exit_price") or 0)
+        if entry <= 0 or px <= 0:
+            raise ValueError("No usable entry/exit price to close this trade.")
+
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        gross = (px - entry) / entry * 100 if direction == "LONG" else (entry - px) / entry * 100
+        cost = trade_costs.round_trip_pct(direction, trade_costs.days_between(str(rec.get("date"))[:10], today), asset_id=asset_id)
+        pnl = gross - cost
+        outcome = "WIN" if pnl > 0 else "LOSS"
+        closed = dict(rec)
+        closed.update({
+            "outcome": outcome, "exit_price": round(px, 4), "exit_date": today, "pnl_pct": round(pnl, 2),
+            "gross_pnl_pct": round(gross, 2), "cost_pct": round(cost, 2),
+            "dollar_pnl": round(self._position_notional(rec) * (pnl / 100.0), 2),
+            "status": f"CLOSED_{outcome} ({'+' if pnl >= 0 else ''}{pnl:.2f}%)", "manual_close": True,
+        })
+        with self._get_connection() as conn:
+            conn.execute(
+                """
+                UPDATE signals SET outcome = ?, exit_price = ?, exit_date = ?, pnl_pct = ?, dollar_pnl = ?, status = ?,
+                    extra_json = json_set(COALESCE(NULLIF(extra_json, ''), '{}'), '$.gross_pnl_pct', ?, '$.cost_pct', ?,
+                                          '$.manual_close', json('true'))
+                WHERE id = ?;
+                """,
+                (outcome, closed["exit_price"], today, closed["pnl_pct"], closed["dollar_pnl"], closed["status"],
+                 closed["gross_pnl_pct"], closed["cost_pct"], rec["id"]),
+            )
+            conn.commit()
+        try:
+            self._dispatch_closure_alerts([closed])
+        except Exception as e:
+            logger.warning(f"Manual-close alert dispatch skipped: {e}")
+        return closed
+
     def reconcile_and_persist_trades(self, live_prices: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
         """
         Scans all journal entries in SQLite.

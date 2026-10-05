@@ -46,6 +46,22 @@ def reconcile_journal_trades() -> Dict[str, Any]:
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/journal/{trade_id}/close")
+def close_journal_trade(
+    trade_id: str,
+    exit_price: Optional[float] = Query(None, gt=0, description="Exit price; defaults to the current mark"),
+) -> Dict[str, Any]:
+    """Manually closes one open trade (otherwise it stays open until its target, stop or 21-bar horizon)."""
+    try:
+        closed = pipeline.journal.close_trade_manually(trade_id, exit_price=exit_price, live_prices=_live_prices())
+        return {"success": True, "trade": closed}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Manual close failed for {trade_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/forward-ledger")
 def get_forward_ledger() -> Dict[str, Any]:
     """

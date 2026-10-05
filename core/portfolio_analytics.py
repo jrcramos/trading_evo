@@ -258,12 +258,16 @@ def build_portfolio_equity_series(
     closed_trades: List[Dict[str, Any]],
     initial_capital: float = 10000.0,
     timeframe: str = "ALL",
+    floating_dollar: float = 0.0,
 ) -> Dict[str, Any]:
     """
     Builds chronological portfolio equity curve, underwater drawdown curve,
     and benchmark comparison curves (S&P 500 & Bitcoin).
+    `floating_dollar` is the open trades' mark-to-market result: it is added on today's date so the last point of the
+    curve is the live account value (realized + floating), not just what has closed.
     """
-    if not closed_trades:
+    floating_dollar = float(floating_dollar or 0.0)
+    if not closed_trades and not floating_dollar:
         empty_bms = {
             cfg["id"]: {
                 "id": cfg["id"],
@@ -303,7 +307,7 @@ def build_portfolio_equity_series(
             "dollar_pnl": float(t.get("dollar_pnl") or (initial_capital * 0.1 * float(pnl_pct) / 100.0)),
         })
 
-    if not valid_trades:
+    if not valid_trades and not floating_dollar:
         empty_bms = {
             cfg["id"]: {
                 "id": cfg["id"],
@@ -336,6 +340,10 @@ def build_portfolio_equity_series(
         # Dollars are real (recorded or standard-size) amounts on the account: no rescaling. The old capital/10000
         # factor assumed every trade sat on a flat $10k notional and made this curve disagree with the KPI cards.
         daily_pnl[dt] = daily_pnl.get(dt, 0.0) + t["dollar_pnl"]
+
+    if floating_dollar:
+        today_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        daily_pnl[today_key] = daily_pnl.get(today_key, 0.0) + floating_dollar
 
     sorted_dates = sorted(daily_pnl.keys())
 
@@ -633,6 +641,7 @@ def get_full_performance_dashboard_data(
         closed_trades,
         initial_capital=initial_capital,
         timeframe=timeframe,
+        floating_dollar=floating_dollar,
     )
 
     # 6. Asset Attribution

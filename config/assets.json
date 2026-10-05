@@ -107,6 +107,18 @@
       "tick_decimals": 2,
       "currency": "USD",
       "default_leverage": 2
+    },
+    {
+      "id": "WTOIL",
+      "name": "WTI Crude Oil Futures",
+      "symbol": "CL=F",
+      "category": "Commodity",
+      "fallback_symbol": null,
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 2
     }
   ]
 }

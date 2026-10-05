@@ -59,7 +59,7 @@ def test_dynamic_advice_parsing():
 
 def test_matlab_backtest_loading():
     pipeline = get_pipeline()
-    for asset_id in ["BTC", "MSTR"]:
+    for asset_id in ["BTC", "WTOIL"]:
         bt = pipeline.load_matlab_backtest(asset_id)
         assert bt is not None
         assert bt["asset_id"] == asset_id

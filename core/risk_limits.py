@@ -23,6 +23,7 @@ CLUSTERS: Dict[str, tuple] = {
     "crypto": ("BTC", "ETH", "SOL", "MSTR"),
     "us_equity": ("SP500", "NVDA", "GOOGL", "BRK_B"),
     "metals": ("GOLD",),
+    "energy": ("WTOIL",),
     "fx": ("JPY_USD",),
 }
 _CATEGORY_CLUSTER = {"CRYPTO": "crypto", "EQUITY": "us_equity", "INDEX": "us_equity", "COMMODITY": "metals",

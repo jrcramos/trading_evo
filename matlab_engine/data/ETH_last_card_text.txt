@@ -1,35 +1,35 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-10-04
+  TRADE SIGNAL CARD — 2026-10-05
 ========================================================================
   Raw Model Consensus: ABSTAIN ⊘
-  Confidence:          59.8% (VoteMagnitude = 0.598, Threshold = 1.010)
-  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 36.6% (EXPANDING)
-  Model Agreement:     13/21 active models agree (61.9%)
+  Confidence:          90.6% (VoteMagnitude = 0.906, Threshold = 1.010)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 29.9% (EXPANDING)
+  Model Agreement:     20/21 active models agree (95.2%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
   Advice Reason:       Low model consensus / confidence below trading threshold.
 
-  Entry Price:     $2,699.39  (current close)
+  Entry Price:     $2,716.97  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): +21.57% asset (+86.29% leveraged) over 21 days
-    • OmniKNN Consensus:         +31.61%
-    • TimesFM Forecast:          -1.84% (DOWN)
-  Forecast Range:  $2,267 (P5) -> $3,268 (P95) [mixture-of-experts range]
+  Expected Move (Blended 70/30): +21.94% asset (+87.74% leveraged) over 21 days
+    • OmniKNN Consensus:         +32.40%
+    • TimesFM Forecast:          -2.49% (DOWN)
+  Forecast Range:  $2,298 (P5) -> $3,326 (P95) [mixture-of-experts range]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        -1.84% (DOWN)
-  Forward Realized Volatility:    36.6% annualized (Trend: EXPANDING)
+  TimesFM 21-Day Forecast:        -2.49% (DOWN)
+  Forward Realized Volatility:    29.9% annualized (Trend: EXPANDING)
   Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
-  70/30 Blended Return:           +21.57%
+  70/30 Blended Return:           +21.94%
   Conviction Multiplier:          0.70x
 ========================================================================
 
   STATUS:          NO TRADE — Model abstains (low confidence)
-  HORIZON:         Exit by 2026-10-25 if neither TP nor SL is hit
+  HORIZON:         Exit by 2026-10-26 if neither TP nor SL is hit
 ========================================================================

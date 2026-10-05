@@ -18,7 +18,7 @@
   Expected Move (Blended 70/30): +29.41% asset (+117.64% leveraged) over 21 days
     • OmniKNN Consensus:         +41.86%
     • TimesFM Forecast:          +0.35% (UP)
-  Forecast Range:  $113 (P5) -> $231 (P95) [mixture-of-experts range]
+  Forecast Range:  $112 (P5) -> $232 (P95) [mixture-of-experts range]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)

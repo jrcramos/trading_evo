@@ -418,6 +418,7 @@ BENCHMARK_CONFIGS = [
     {"id": "GOOGL", "name": "Alphabet (Google)", "color": "#448AFF", "csv_name": "GOOGL_1d.csv", "fallback": None},
     {"id": "BRK_B", "name": "Berkshire Hathaway", "color": "#69F0AE", "csv_name": "BRK_B_1d.csv", "fallback": None},
     {"id": "JPY_USD", "name": "USD/JPY Forex", "color": "#FF5252", "csv_name": "JPY_USD_1d.csv", "fallback": None},
+    {"id": "WTOIL", "name": "WTI Crude Oil", "color": "#8D6E63", "csv_name": "WTOIL_1d.csv", "fallback": None},
 ]
 
 _BENCHMARK_PRICE_CACHE: Dict[str, Tuple[float, Dict[str, float]]] = {}

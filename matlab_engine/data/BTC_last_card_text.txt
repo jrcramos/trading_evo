@@ -1,35 +1,64 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-10-04
+  TRADE SIGNAL CARD — 2026-10-05
 ========================================================================
   Raw Model Consensus: LONG ▲
   Confidence:          100.0% (Agreement = 1.000, Threshold = 0.530)
-  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 35.0% (STABLE)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 28.0% (EXPANDING)
   Model Agreement:     21/21 active models agree (100.0%)
 
-  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       RISK GATE: Risk:Reward 1:1.16 is below the minimum 1:1.20.
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Meets all risk management and trend alignment parameters.
 
-  Entry Price:     $85,067.99  (current close)
-  Take-Profit:     N/A (no trade)
-  Stop-Loss:       N/A (no trade)
-  Risk:Reward:     N/A
-  Liquidation:     N/A
+  Entry Price:     $85,904.01  (current close)
+  Take-Profit:     $101,485.80  (+18.1% asset, +72.6% leveraged)
+  Stop-Loss:       $75,462.72  (-12.2% asset, -48.6% leveraged)
+  Risk:Reward:     1 : 1.49
 
-  Expected Move (Blended 70/30): +9.25% asset (+37.00% leveraged) over 21 days
-    • OmniKNN Consensus:         +13.53%
-    • TimesFM Forecast:          -0.74% (DOWN)
-  Forecast Range:  $73,844 (P5) -> $99,295 (P95) [mixture-of-experts range]
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  -0.63% asset (-2.52% leveraged at 4x)
+  Net Take-Profit PnL:  +70.0% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -51.1% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 56.2% [walk forward long], edge unproven: probe size):
+  - Quarter Kelly (25%): Margin: $14.40      | Notional: $57.59      | Size: 0.0007 BTC
+  - Half Kelly (50%):    Margin: $14.40      | Notional: $57.59      | Size: 0.0007 BTC
+  - Full Kelly (100%):   Margin: $14.40      | Notional: $57.59      | Size: 0.0007 BTC
+
+  Liquidation:     $64,751.77  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move (Blended 70/30): +10.86% asset (+43.45% leveraged) over 21 days
+    • OmniKNN Consensus:         +15.89%
+    • TimesFM Forecast:          -0.86% (DOWN)
+  Forecast Range:  $75,463 (P5) -> $101,652 (P95) [mixture-of-experts range]
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +36.3%        -24.3%            $43,167.84      -49.7%      +37.6%  ✅ SAFE
+     3x                +54.4%        -36.5%            $57,557.13      -33.0%      +20.8%  ✅ SAFE
+     4x                +72.6%        -48.6%            $64,751.77      -24.6%      +12.5%  ✅ SAFE (Active)
+     5x                +90.7%        -60.8%            $69,068.55      -19.6%       +7.4%  ⚠️ HIGH DRAWDOWN (61% loss)
+     6x               +108.8%        -72.9%            $71,946.41      -16.2%       +4.1%  ⚠️ HIGH DRAWDOWN (73% loss)
+     7x               +127.0%        -85.1%            $74,002.02      -13.9%       +1.7%  ⚠️ TIGHT CUSHION (<2% SL to Liq)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $75,462.72  (-12.2% asset move)
+     Maximum Safe Leverage: 7x  (At >7x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        -0.74% (DOWN)
-  Forward Realized Volatility:    35.0% annualized (Trend: STABLE)
+  TimesFM 21-Day Forecast:        -0.86% (DOWN)
+  Forward Realized Volatility:    28.0% annualized (Trend: EXPANDING)
   Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
-  70/30 Blended Return:           +9.25%
+  70/30 Blended Return:           +10.86%
   Conviction Multiplier:          0.70x
 ========================================================================
 
-  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:1.16 is below the minimum 1:1.20.
-  HORIZON:         Exit by 2026-10-25 if neither TP nor SL is hit
+  STATUS:          MARGINAL — Risk/reward is acceptable but not ideal
+  HORIZON:         Exit by 2026-10-26 if neither TP nor SL is hit
 ========================================================================

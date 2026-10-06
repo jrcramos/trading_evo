@@ -13,6 +13,7 @@ All trained only on rows whose outcomes were known (the walk-forward drivers enf
 
 from __future__ import annotations
 
+import warnings
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -77,8 +78,10 @@ class Standardizer:
         Xf = X.reshape(-1, X.shape[-1]).astype(np.float64)
         if mask is not None:
             Xf = Xf[mask.reshape(-1)]
-        self.mu = np.nanmean(Xf, 0)
-        self.sd = np.nanstd(Xf, 0) + 1e-6
+        with warnings.catch_warnings():                                   # a column with no values yet (early years): NaN mean / sd, as intended
+            warnings.simplefilter("ignore", RuntimeWarning)
+            self.mu = np.nanmean(Xf, 0)
+            self.sd = np.nanstd(Xf, 0) + 1e-6
         self.mu = np.where(np.isfinite(self.mu), self.mu, 0.0)
         return self
 

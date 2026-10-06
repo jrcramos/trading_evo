@@ -88,3 +88,5 @@ matlab_engine/data/moe_readings.json
 # Data engine state (per machine): full-refresh log and the static EIA oil-contract downloads
 data_cache/_full_refresh.json
 data_cache/eia_*.xls
+# Mixture-of-experts out-of-sample curves of the last retrain (large; rebuilt by python -m core.moe_train)
+data_cache/moe_oos_curves.npz

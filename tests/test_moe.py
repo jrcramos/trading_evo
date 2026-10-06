@@ -489,3 +489,27 @@ def test_prediction_api_replaces_the_quartiles_for_today_and_keeps_the_analog_on
     past = {"close": 100.0, "predicted_p25_return": -2.0, "predicted_p75_return": 3.0}
     eng._apply_range_engine(past, "GOLD", "2024-03-15", 21, include_trajectories=False)
     assert past["range_source"] == "analogs" and past["predicted_p25_return"] == -2.0 and past["predicted_p5_return"] is None and "in-sample" in past["range_note"]
+
+
+def test_report_block_is_plain_json_with_float32_curves():
+    import json
+    from core import moe_eval as ev
+    rng = np.random.default_rng(3)
+    curves = [np.sort(rng.normal(size=(60, 4, 19)), -1).astype(np.float32) for _ in range(3)]
+    y = rng.normal(size=(60, 4)).astype(np.float32)
+    json.dumps(ev._block(*curves, y))                                     # numpy 2 keeps float32 through round(): must be cast
+
+
+def test_oos_curves_reload_aligned_by_asset_and_date(tmp_path):
+    from types import SimpleNamespace
+    from core import moe_train as mt
+    from core.moe_dataset import EXPERTS
+    dates = np.array(["2020-01-02", "2020-01-03", "2020-01-02"], dtype="datetime64[D]")
+    ds = SimpleNamespace(n=3, asset_id=np.array([0, 0, 1], np.int8), date=dates)
+    EQ = np.arange(3 * len(EXPERTS) * 2, dtype=np.float32).reshape(3, len(EXPERTS), 2)
+    mt.save_oos(ds, EQ, tmp_path / "oos.npz")
+    later = SimpleNamespace(n=4, asset_id=np.array([1, 0, 0, 2], np.int8),     # reordered, plus a row the saved run did not have
+                            date=np.array(["2020-01-02", "2020-01-03", "2020-01-02", "2020-01-02"], dtype="datetime64[D]"))
+    got = mt.load_oos(later, tmp_path / "oos.npz")
+    assert np.array_equal(got[0], EQ[2]) and np.array_equal(got[1], EQ[1]) and np.array_equal(got[2], EQ[0])
+    assert np.isnan(got[3]).all()

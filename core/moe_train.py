@@ -216,7 +216,8 @@ def fit_final(ds: Dataset, EQ: np.ndarray, groups: Sequence[str] = "TNBV", seeds
     if gate is None:
         raise RuntimeError("not enough out-of-sample rows to fit the gate")
     meta = {"trained_through": str(last), "n_rows": int(len(itr)), "n_oos_rows": int(len(gate_training_rows(ds, EQ, names, before))), "seeds": seeds,
-            "gate_l2": l2, "first_oos_year": FIRST_OOS, "created": __import__("datetime").datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "gate_l2": l2, "first_oos_year": FIRST_OOS,
+            "created": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "design": "pooled analog library; experts A, T, N, B, V; gate on out-of-sample curves"}
     if extra_meta:
         meta.update(extra_meta)
@@ -296,30 +297,67 @@ def load_moe(out_dir: Path) -> Optional[MoEBundle]:
 # ---------------------------------------------------------------------------------------------------
 # Command line: the yearly retrain (rebuilds the dataset, re-runs the whole out-of-sample chain, fits the final models, rewrites the evidence)
 # ---------------------------------------------------------------------------------------------------
+OOS_PATH = md.ROOT_DIR / "data_cache" / "moe_oos_curves.npz"      # the chain's out-of-sample curves of the last retrain (local only, gitignored)
+
+
+def save_oos(ds: Dataset, EQ: np.ndarray, path: Path = OOS_PATH) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(path, EQ=EQ, asset_id=ds.asset_id, date=ds.date.astype("datetime64[D]"), experts=np.array(EXPERTS))
+
+
+def load_oos(ds: Dataset, path: Path = OOS_PATH) -> np.ndarray:
+    """Saved out-of-sample curves aligned to `ds` by (asset, date); rows the saved run did not have stay NaN."""
+    z = np.load(path)
+    if [str(e) for e in z["experts"]] != list(EXPERTS):
+        raise ValueError(f"{path} was written with a different expert list; run the full retrain")
+    saved = {(int(a), int(d)): i for i, (a, d) in enumerate(zip(z["asset_id"], z["date"].astype("datetime64[D]").astype(np.int64)))}
+    EQ = np.full((ds.n,) + z["EQ"].shape[1:], np.nan, dtype=np.float32)
+    rows = [(i, saved.get((int(a), int(d)))) for i, (a, d) in enumerate(zip(ds.asset_id, ds.date.astype("datetime64[D]").astype(np.int64)))]
+    hit = np.array([(i, j) for i, j in rows if j is not None], dtype=np.int64).reshape(-1, 2)
+    EQ[hit[:, 0]] = z["EQ"][hit[:, 1]]
+    return EQ
+
+
+def write_report(ds: Dataset, EQ: np.ndarray, moe: MoEBundle, first_test_year: int) -> Dict:
+    from core import moe_eval
+    from core.moe_engine import REPORT_PATH
+
+    rep = moe_eval.build_report(ds, EQ, moe.gate_experts, moe.meta["trained_through"], first_test_year)
+    REPORT_PATH.write_text(json.dumps(rep, indent=1), encoding="utf-8")
+    return rep
+
+
 def main(argv: Optional[Sequence[str]] = None) -> None:
     import argparse
 
     ap = argparse.ArgumentParser(description="Train the mixture-of-experts range engine (about 2 hours on a GPU).")
     ap.add_argument("--seeds", type=int, default=SEEDS)
     ap.add_argument("--first-test-year", type=int, default=2016, help="first year of the out-of-time evidence window")
+    ap.add_argument("--report-only", action="store_true",
+                    help="only rewrite the evidence report from the saved models and out-of-sample curves of the last retrain (about 5 minutes)")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    from core import moe_eval
     from core import moe_pool as mp
     from core.moe_dataset import build_training
-    from core.moe_engine import MODEL_DIR, REPORT_PATH
+    from core.moe_engine import MODEL_DIR
 
     t0 = time.time()
     panels = md.build_all(md.ASSETS, drop_last="auto")
     lib = mp.build_library(panels)
     ds = build_training(panels, lib)
     print(f"dataset: {ds.n} queries ({time.time()-t0:.0f}s)", flush=True)
-    EQ, _ = run_chain(ds, range(FIRST_OOS, int(ds.year.max()) + 1), "ATNBV", a.seeds, progress=lambda m: print(m, flush=True))
-    moe = fit_final(ds, EQ, seeds=a.seeds)
-    save_moe(moe, MODEL_DIR)
-    print(f"saved {MODEL_DIR}  trained through {moe.meta['trained_through']} ({time.time()-t0:.0f}s)", flush=True)
-    rep = moe_eval.build_report(ds, EQ, moe.gate_experts, moe.meta["trained_through"], a.first_test_year)
-    REPORT_PATH.write_text(json.dumps(rep, indent=1), encoding="utf-8")
+    if a.report_only:
+        moe = load_moe(MODEL_DIR)
+        if moe is None or not OOS_PATH.exists():
+            raise SystemExit(f"--report-only needs {MODEL_DIR} and {OOS_PATH} from a full retrain")
+        EQ = load_oos(ds)
+    else:
+        EQ, _ = run_chain(ds, range(FIRST_OOS, int(ds.year.max()) + 1), "ATNBV", a.seeds, progress=lambda m: print(m, flush=True))
+        save_oos(ds, EQ)                                                 # before anything else can fail: the chain is the expensive part
+        moe = fit_final(ds, EQ, seeds=a.seeds)
+        save_moe(moe, MODEL_DIR)
+        print(f"saved {MODEL_DIR}  trained through {moe.meta['trained_through']} ({time.time()-t0:.0f}s)", flush=True)
+    rep = write_report(ds, EQ, moe, a.first_test_year)
     print("evidence:", json.dumps(rep["confirmation"]["pooled"]))
 
 

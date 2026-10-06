@@ -119,6 +119,28 @@ def test_pooled_candidates_outcome_ends_strictly_before_the_query_date_synthetic
     assert (lib.out_end[oj] >= lib.date[q]).any()
 
 
+
+def test_pooled_pair_features_raise_no_numpy_warnings():
+    """Padding slots and a missing third view (no global context yet) must not produce log1p / All-NaN warnings."""
+    import warnings
+    from dataclasses import replace
+    lib, q = _gap_library()
+    lo, hi = lib.seg["B"]
+    shift = np.timedelta64(3 * 365, "D")                                  # asset B lives 3 years before asset A: B's padding slots point at A's row 0
+    date, out_end = lib.date.copy(), lib.out_end.copy()
+    date[lo:hi] -= shift
+    out_end[lo:hi] = np.where(out_end[lo:hi] < mp.NEVER, out_end[lo:hi] - shift, mp.NEVER)
+    valid = lib.valid.copy()
+    valid[:, 2] = False                                                   # third view missing everywhere
+    lib = replace(lib, date=date, out_end=out_end, valid=valid)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        c = mp.retrieve_pooled(lib, np.array([lo + q]))
+    ok = c.c_row >= 0
+    assert 0 < ok.sum() < c.c_row.shape[1]                                # some padding slots exist
+    assert np.isfinite(c.pair).all()
+    assert (c.pair[~ok] == 0).all()
+
 @needs_data
 def test_pooled_candidates_outcome_ends_strictly_before_the_query_date():
     from dataclasses import replace

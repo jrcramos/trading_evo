@@ -183,7 +183,7 @@ def pooled_pair_features(lib: Library, q_rows: np.ndarray, c_row: np.ndarray, rh
     ix = {n: i for i, n in enumerate(POOL_PAIR_FEATURES)}
     for vi, v in enumerate(VIEWS):
         r = rho[:, :, vi]
-        fill = np.nanmin(np.where(ok, r, np.nan), axis=1, keepdims=True)
+        fill = np.where(ok & np.isfinite(r), r, np.inf).min(axis=1, keepdims=True)     # lowest real similarity; 0 if the view is missing
         fill = np.where(np.isfinite(fill), fill, 0.0)
         r0 = np.where(np.isfinite(r), r, fill)
         F[:, :, ix[f"rho_{v}"]] = r0
@@ -196,7 +196,8 @@ def pooled_pair_features(lib: Library, q_rows: np.ndarray, c_row: np.ndarray, rh
         if v == "v3":
             F[:, :, ix["miss_v3"]] = (~np.isfinite(r)).astype(np.float32)
     qd = lib.date[q_rows][:, None]
-    F[:, :, ix["log_age"]] = np.log1p((qd - lib.date[cj]).astype("timedelta64[D]").astype(float) / 365.25)
+    age_days = np.where(ok, (qd - lib.date[cj]).astype("timedelta64[D]").astype(float), 0.0)        # padding slots: 0 (zeroed below anyway)
+    F[:, :, ix["log_age"]] = np.log1p(age_days / 365.25)
     ap, gp = lib.apct, lib.gpct
     da = np.nan_to_num(ap[cj] - ap[q_rows][:, None], nan=0.0)
     dg = np.nan_to_num(gp[cj] - gp[q_rows][:, None], nan=0.0)

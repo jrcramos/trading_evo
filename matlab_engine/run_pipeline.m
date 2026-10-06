@@ -71,12 +71,9 @@ if scenario == 1
     fprintf('  EXECUTING SCENARIO 1: Today''s Prediction (new data, current volatility)\n');
     fprintf('========================================================================\n');
     
-    if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
-        fprintf('\n--- Step 1/3: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---\n');
-        run_isolated('get_historical_data', asset_name, 1);
-    else
-        fprintf('\n--- Step 1/3: Using synced market data for %s ---\n', asset_name);
-    end
+    % Every asset's file, BTC included, is written by the Python data engine before MATLAB runs (BTC: Binance prices +
+    % Binance/Bitfinex/Coinbase/Kraken volume, core/data_sources.py), so every BTC file holds the same series.
+    fprintf('\n--- Step 1/3: Using synced market data for %s ---\n', asset_name);
     
     % Ensure calibrated model exists; if missing, train and calibrate
     model_file = fullfile('data', [asset_name '_knn_model.mat']);
@@ -107,12 +104,8 @@ else % Scenario 2: full reset
     fprintf('  EXECUTING SCENARIO 2: Full Reset (rebuild, recalibrate, backtest, predict)\n');
     fprintf('========================================================================\n');
     
-    if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
-        fprintf('\n--- Step 1/6: Updating multi-source data (Binance, Coinbase, Bitfinex, Kraken) ---\n');
-        run_isolated('get_historical_data', asset_name, 2);
-    else
-        fprintf('\n--- Step 1/6: Using synced market data for %s ---\n', asset_name);
-    end
+    % BTC included: the Python data engine wrote the file (see Scenario 1 above).
+    fprintf('\n--- Step 1/6: Using synced market data for %s ---\n', asset_name);
     
     fprintf('\n--- Step 2/6: Rebuilding entire 63-model ensemble from scratch ---\n');
     rebuild_ensemble([], [], [], asset_name);

@@ -84,3 +84,7 @@ models/kronos/
 
 # Mixture-of-experts live readings cache (rebuilt from the price files and models/moe)
 matlab_engine/data/moe_readings.json
+
+# Data engine state (per machine): full-refresh log and the static EIA oil-contract downloads
+data_cache/_full_refresh.json
+data_cache/eia_*.xls

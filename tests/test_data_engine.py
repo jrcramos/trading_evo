@@ -130,3 +130,137 @@ def test_equity_stamps_are_left_untouched():
     idx = pd.to_datetime(["2026-09-25 04:00:00+00:00", "2026-09-26 04:00:00+00:00"], utc=True)
     out = drop_non_trading_days(pd.DataFrame({"Close": [1, 2]}, index=idx), "GOOGL")
     assert list(out.index) == [idx[0]]                  # Saturday dropped, Friday's stamp unchanged
+
+
+def test_sanitizer_repairs_ohlc_envelope_and_negative_futures_ticks():
+    import numpy as np
+    import pandas as pd
+
+    from core.data_engine import DataEngine
+
+    idx = pd.date_range("2020-04-20", periods=4, freq="B", tz="UTC")
+    df = pd.DataFrame({
+        "Open":  [18.0, -14.0, 13.12, 157.9],      # WTI 2020-04-21 opened negative
+        "High":  [20.0, 13.86, 13.00, 157.5],      # bar 3: High below Close; bar 4: High below Open (Yahoo FX)
+        "Low":   [17.0, -16.74, 10.26, 157.0],
+        "Close": [18.27, 10.01, 13.78, 157.6],
+        "Volume": 1e6,
+    }, index=idx)
+    out = DataEngine.__new__(DataEngine)._sanitize_dataframe(df)
+    o, h, l, c = (out[k].to_numpy() for k in ("Open", "High", "Low", "Close"))
+    assert (o > 0).all() and (l > 0).all() and (h > 0).all()
+    assert (h >= np.maximum(o, c)).all() and (l <= np.minimum(o, c)).all()
+    assert np.allclose(c, df["Close"])                       # closes are never changed
+    assert np.isclose(h[0], 20.0) and np.isclose(l[0], 17.0)  # a consistent bar is left alone
+    assert np.isclose(o[1], 10.01) and np.isclose(l[1], 10.01) and np.isclose(h[3], 157.9)
+
+
+def _bars(dates, closes):
+    import pandas as pd
+    closes = [float(c) for c in closes]
+    return pd.DataFrame({"Open": closes, "High": [c * 1.01 for c in closes], "Low": [c * 0.99 for c in closes],
+                         "Close": closes, "Volume": 1e6}, index=pd.DatetimeIndex(dates))
+
+
+def test_merge_recent_appends_and_detects_changed_history():
+    import pandas as pd
+    from core.data_engine import DataEngine
+
+    days = pd.date_range("2026-01-01", periods=400, freq="D", tz="UTC")
+    saved = _bars(days, range(100, 500))
+    recent = _bars(pd.date_range(days[-10], periods=13, freq="D", tz="UTC"), range(490, 503))
+    recent.loc[recent.index[-4], "Close"] = 499.4                        # the newest saved bars may change (live / forming)
+    merged = DataEngine._merge_recent(saved, recent)
+    assert merged is not None and len(merged) == 403 and merged.index.is_monotonic_increasing
+    assert merged["Close"].iloc[-1] == 502 and merged["Close"].iloc[0] == 100
+    split = recent.copy(); split[["Open", "High", "Low", "Close"]] /= 4      # a 4:1 split re-scales the whole history
+    assert DataEngine._merge_recent(saved, split) is None
+    assert DataEngine._merge_recent(saved, _bars(pd.date_range("2027-06-01", periods=5, freq="D", tz="UTC"), range(5))) is None
+    hole = recent.drop(recent.index[2])                                  # a settled day missing from the fresh download is kept
+    assert len(DataEngine._merge_recent(saved, hole)) == 403
+
+
+def test_refresh_downloads_only_recent_bars(tmp_path, monkeypatch):
+    from datetime import datetime, timezone
+    import pandas as pd
+    import core.data_engine as de_mod
+    from core.data_engine import DataEngine
+
+    monkeypatch.setattr(de_mod, "MATLAB_DATA_DIR", tmp_path / "matlab")
+    (tmp_path / "matlab").mkdir()
+    today = pd.Timestamp(datetime.now(timezone.utc).date(), tz="UTC")
+    days = pd.date_range(today - pd.Timedelta(days=499), today - pd.Timedelta(days=1), freq="D")
+    full = _bars(days, [100 + 0.1 * i for i in range(len(days))])
+    calls = []
+
+    def fake_fetch(symbol, max_retries=3, start=None):
+        calls.append(start)
+        if start is None:
+            return full.copy()
+        rec = full[full.index >= pd.Timestamp(start, tz="UTC")].copy()
+        return pd.concat([rec, _bars([today], [rec["Close"].iloc[-1] + 1])])
+
+    eng = DataEngine(cache_dir=tmp_path / "cache")
+    monkeypatch.setattr(eng, "_fetch_yfinance", fake_fetch)
+    first = eng.fetch_data("ETH-USD", asset_id="ETH", force_refresh=True)          # no record of a full download yet -> full
+    assert calls == [None] and len(first) == len(full)
+    second = eng.fetch_data("ETH-USD", asset_id="ETH", force_refresh=True)         # now only the recent weeks
+    assert calls[1] is not None and pd.Timestamp(calls[1], tz="UTC") >= today - pd.Timedelta(days=20)
+    assert len(second) == len(full) + 1 and second.index[-1].normalize() == today
+    assert (tmp_path / "matlab" / "ETH_1d.csv").exists()
+    eng.fetch_data("ETH-USD", asset_id="ETH", force_refresh=True, full_history=True)   # Scenario 2: whole history again
+    assert calls[-1] is None
+
+
+def test_jpy_snapshot_closes_take_the_next_open():
+    import pandas as pd
+    from core.data_sources import fx_snapshot_fix
+
+    idx = pd.to_datetime(["2010-08-02", "2010-08-03", "2026-10-01", "2026-10-02", "2026-10-05"], utc=True)
+    df = pd.DataFrame({"Open": [86.0, 86.5, 157.6, 157.9, 157.8], "High": [87.0, 87.0, 158.0, 158.2, 158.3],
+                       "Low": [85.5, 86.0, 157.0, 157.4, 157.4], "Close": [86.4, 86.6, 157.6, 157.9, 158.1], "Volume": 1.0}, index=idx)
+    out = fx_snapshot_fix(df)
+    assert list(out["Close"]) == [86.4, 86.6, 157.9, 157.8, 158.1]       # before 2010-08-04 untouched; newest bar keeps its live close
+    assert (out["High"] >= out[["Open", "Close"]].max(axis=1)).all() and (out["Low"] <= out[["Open", "Close"]].min(axis=1)).all()
+
+
+def test_oil_roll_days_and_adjustment():
+    import numpy as np
+    import pandas as pd
+    from core.data_sources import cl_roll_days, roll_adjust
+
+    days = pd.bdate_range("2020-03-02", "2026-10-05")
+    rolls = dict((d.strftime("%Y-%m-%d"), p.strftime("%Y-%m-%d")) for p, d in cl_roll_days(days))
+    assert rolls["2026-09-23"] == "2026-09-22"          # 25 Sep 2026 is a Friday: last trading day 3 business days before
+    assert rolls["2020-04-22"] == "2020-04-21"          # 25 Apr 2020 is a Saturday: 4 business days before
+    assert not any(k.startswith("2026-10") for k in rolls)   # October's roll has not happened by 2026-10-05
+    idx = pd.to_datetime(["2026-09-21", "2026-09-22", "2026-09-23", "2026-09-24"], utc=True)
+    df = pd.DataFrame({"Open": [95.0, 94.0, 92.0, 94.0], "High": [96.0, 95.0, 93.0, 95.0], "Low": [94.0, 93.0, 91.0, 93.0],
+                       "Close": [95.78, 94.59, 92.16, 94.61], "Volume": 1.0}, index=idx)
+    out = roll_adjust(df, {pd.Timestamp("2026-09-23"): (90.52 / 94.59, "contract")})
+    assert np.isclose(out["Close"].iloc[2] / out["Close"].iloc[1] - 1, 92.16 / 90.52 - 1)   # the roll day shows the new contract's move
+    assert np.allclose(out["Close"].iloc[2:], df["Close"].iloc[2:])                          # prices after the roll stay real quotes
+
+
+def test_btc_source_check():
+    import numpy as np
+    import pandas as pd
+    from core.data_engine import is_binance_btc
+
+    binance = pd.DataFrame({"Close": 1.0, "Volume": 20_000.0}, index=pd.date_range("2017-08-17", periods=900, freq="D", tz="UTC"))
+    yahoo = pd.DataFrame({"Close": 1.0, "Volume": 3e10}, index=pd.date_range("2014-09-17", periods=900, freq="D", tz="UTC"))
+    assert is_binance_btc(binance) and not is_binance_btc(yahoo)
+
+
+def test_jpy_fix_leaves_real_closes_alone():
+    import numpy as np
+    import pandas as pd
+    from core.data_sources import fx_snapshot_fix
+
+    idx = pd.bdate_range("2026-06-01", periods=60, tz="UTC")
+    o = 150 + np.arange(60) * 0.1
+    real = pd.DataFrame({"Open": o, "High": o + 1.0, "Low": o - 1.0, "Close": o + 0.5, "Volume": 1.0}, index=idx)   # closes mid-range
+    assert np.allclose(fx_snapshot_fix(real)["Close"], real["Close"])          # if Yahoo publishes real closes again: untouched
+    snap = real.assign(Close=o + 0.005)                                          # snapshot bars: close ~ open
+    out = fx_snapshot_fix(snap)
+    assert np.allclose(out["Close"].iloc[:-1], snap["Open"].iloc[1:]) and out["Close"].iloc[-1] == snap["Close"].iloc[-1]

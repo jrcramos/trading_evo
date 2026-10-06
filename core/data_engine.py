@@ -16,12 +16,15 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import re
+import shutil
 import threading
 
 import numpy as np
 import pandas as pd
 import requests
 import yfinance as yf
+
+from core import data_sources
 
 # Silence noisy scraping logs from yfinance (delisted warnings, 404s, curl internal messages)
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
@@ -93,6 +96,16 @@ def data_is_current(df: pd.DataFrame, asset_id: str, now: Optional[datetime] = N
     if not gaps.empty and gaps.max() > pd.Timedelta(days=20):
         return False, f"{gaps.max().days}-day gap in price history ending {gaps.idxmax().date()}"
     return True, "ok"
+
+
+def is_binance_btc(df: pd.DataFrame) -> bool:
+    """True when a BTC frame is the Binance series of core/data_sources.py (starts 2017-08-17, volume counted in BTC)
+    rather than an older Yahoo BTC-USD download (starts 2014, volume in dollars)."""
+    try:
+        idx = pd.to_datetime(df.index, utc=True)
+        return idx.min().normalize() == data_sources.BTC_START and float(np.nanmedian(df["Volume"].tail(365))) < 1e7
+    except Exception:
+        return False
 
 
 def label_bars_by_trading_day(df: pd.DataFrame, asset_id: str) -> pd.DataFrame:
@@ -194,9 +207,12 @@ class DataEngine:
         force_refresh: bool = False,
         fallback_symbol: Optional[str] = None,
         allow_stale: bool = False,
+        full_history: bool = False,
     ) -> pd.DataFrame:
         """
         Fetches daily OHLCV data. Uses cached CSV if less than 8h old (or any cache if allow_stale is True) unless force_refresh is True.
+        A refresh downloads only the last few weeks and appends them to the saved history (see _incremental_update); the whole
+        history is downloaded again when full_history is True (Scenario 2), once a week, or when the new bars disagree with the saved ones.
         Synchronizes clean data with matlab_engine/data for native MATLAB execution.
         """
         resolved_id = (asset_id or symbol.replace("^", "").replace("=", "").replace("-", "_")).upper()
@@ -213,19 +229,34 @@ class DataEngine:
                     cache_ok, why = data_is_current(df_raw, resolved_id)
                     if not cache_ok and not allow_stale:
                         logger.warning(f"Cached data for {resolved_id} is not current ({why}); re-downloading.")
+                    elif resolved_id == "BTC" and not is_binance_btc(df_raw):
+                        logger.info("Cached BTC history is not the Binance series; rebuilding it.")
                     elif not df_raw.empty and len(df_raw) > 50:
                         df_clean = drop_non_trading_days(self._sanitize_dataframe(df_raw), resolved_id)
                         if not df_clean.equals(df_raw):
-                            try:
-                                df_clean.to_csv(cache_file, index_label="Date")
-                                df_clean.to_csv(matlab_file, index_label="Date")
-                            except Exception:
-                                pass
+                            self._write_price_files(df_clean, resolved_id, cache_file, matlab_file)
                         return df_clean
                 except Exception as e:
                     logger.warning(f"Failed to read cache for {resolved_id}: {e}")
 
-        # Fetch from Yahoo Finance
+        if resolved_id == "BTC":
+            df = self._fetch_btc(full_history)
+            if df is not None:
+                self._write_price_files(df, resolved_id, cache_file, matlab_file)
+                return df
+            logger.error("Binance BTC data unavailable; keeping the saved BTC history (no Yahoo fallback, so every BTC file stays one source).")
+            for c_path in [cache_file, matlab_file]:
+                if c_path.exists():
+                    return drop_non_trading_days(self._sanitize_dataframe(pd.read_csv(c_path, index_col=0, parse_dates=True)), resolved_id)
+            raise ValueError("Could not retrieve BTC data from Binance and no saved history exists.")
+
+        if not full_history:
+            df = self._incremental_update(symbol, resolved_id, cache_file, matlab_file)
+            if df is not None:
+                self._write_price_files(df, resolved_id, cache_file, matlab_file)
+                return df
+
+        # Fetch the whole history from Yahoo Finance
         df = self._fetch_yfinance(symbol)
 
         # Try fallback if primary failed or too small
@@ -250,29 +281,178 @@ class DataEngine:
             raise ValueError(f"Could not retrieve sufficient OHLCV data for {symbol} (at least 50 bars required).")
 
         df = drop_non_trading_days(self._sanitize_dataframe(df), resolved_id)
-
-        # Save to both data_cache and matlab_engine/data for native MATLAB consumption
-        try:
-            df.index.name = "Date"
-            df.to_csv(cache_file, index_label="Date")
-            df.to_csv(matlab_file, index_label="Date")
-            if resolved_id == "BTC":
-                df.to_csv(MATLAB_DATA_DIR / "BTCUSDT_1d.csv", index_label="Date")
-        except Exception as e:
-            logger.warning(f"Failed to write cache / sync MATLAB data for {resolved_id}: {e}")
-
+        df = self._repair_source(df, resolved_id)
+        if self._write_price_files(df, resolved_id, cache_file, matlab_file):
+            self._record_full_refresh(resolved_id)
         return df
 
-    def _fetch_yfinance(self, symbol: str, max_retries: int = 3) -> Optional[pd.DataFrame]:
-        """Fetches data from Yahoo Finance with exponential backoff retry logic."""
+    def _repair_source(self, df: pd.DataFrame, resolved_id: str, roll_gaps: Optional[Dict[Any, Any]] = None) -> pd.DataFrame:
+        """Repairs specific to a data source, applied to freshly downloaded Yahoo bars only (see core/data_sources.py):
+        JPY_USD closes are start-of-day snapshots since 2010-08-04; WTOIL (CL=F) jumps at every contract roll."""
+        if resolved_id == "JPY_USD":
+            return data_sources.fx_snapshot_fix(df)
+        if resolved_id == "WTOIL":
+            gaps = roll_gaps if roll_gaps is not None else data_sources.cl_roll_gaps(df["Close"], self.cache_dir)
+            return data_sources.roll_adjust(df, gaps)
+        return df
+
+    def _fetch_btc(self, full_history: bool) -> Optional[pd.DataFrame]:
+        """BTC from Binance (OHLC) + Binance/Bitfinex/Coinbase/Kraken volume; every exchange file updates incrementally."""
+        try:
+            df = data_sources.btc_consolidated(MATLAB_DATA_DIR, full=full_history, session=self._http_session)
+        except Exception as e:
+            logger.warning(f"BTC consolidation failed: {e}")
+            return None
+        if df is None or len(df) < 300:
+            return None
+        return self._sanitize_dataframe(df)
+
+    def _write_price_files(self, df: pd.DataFrame, resolved_id: str, cache_file: Path, matlab_file: Path) -> bool:
+        """Save to both data_cache and matlab_engine/data for native MATLAB consumption (written once, then copied)."""
+        try:
+            df.index.name = "Date"
+            out = df
+            idx = pd.DatetimeIndex(df.index)
+            if idx.tz is not None:
+                # pandas formats tz-aware stamps slowly; this is the exact text it would write ("2026-10-05 00:00:00+00:00").
+                stamps = np.datetime_as_string(idx.tz_convert("UTC").tz_localize(None).values, unit="s")
+                out = df.set_axis(pd.Index(np.char.add(np.char.replace(stamps, "T", " "), "+00:00"), name="Date"))
+            out.to_csv(cache_file, index_label="Date")
+            shutil.copyfile(cache_file, matlab_file)
+            if resolved_id == "BTC":
+                shutil.copyfile(cache_file, MATLAB_DATA_DIR / "BTCUSDT_1d.csv")
+            return True
+        except Exception as e:
+            logger.warning(f"Failed to write cache / sync MATLAB data for {resolved_id}: {e}")
+            return False
+
+    # ------------------------------------------------------------------------------------------------
+    # Incremental refresh: download only the recent bars and append them to the saved history
+    # ------------------------------------------------------------------------------------------------
+    INCREMENTAL_LOOKBACK_DAYS = 14      # recent window re-downloaded on every refresh (overlaps the saved history)
+    FULL_REFRESH_EVERY_DAYS = 7         # safety net: the whole history is downloaded again at least this often
+    OVERLAP_TOLERANCE = 0.005           # settled closes must agree within 0.5%, else the history changed (split, revision)
+
+    def _full_refresh_log_path(self) -> Path:
+        return self.cache_dir / "_full_refresh.json"
+
+    def _last_full_refresh(self, key: str) -> Optional[datetime]:
+        try:
+            stamp = json.loads(self._full_refresh_log_path().read_text(encoding="utf-8")).get(key)
+            return datetime.fromisoformat(stamp) if stamp else None
+        except Exception:
+            return None
+
+    def _record_full_refresh(self, key: str) -> None:
+        path = self._full_refresh_log_path()
+        with _get_csv_lock(str(path)):
+            try:
+                log = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+            except Exception:
+                log = {}
+            log[key] = datetime.now(timezone.utc).isoformat()
+            try:
+                path.write_text(json.dumps(log, indent=1), encoding="utf-8")
+            except Exception as e:
+                logger.debug(f"Could not record the full refresh of {key}: {e}")
+
+    @classmethod
+    def _merge_recent(cls, saved: pd.DataFrame, recent: pd.DataFrame, tolerance: Optional[float] = None) -> Optional[pd.DataFrame]:
+        """
+        Append freshly downloaded recent bars to the saved history. The newest two saved bars may still be forming (or carry a
+        live price), so they are replaced without checking; the settled bars before them that both frames share must agree within
+        `tolerance` (closes, or every column of a multi-series frame). Returns None when they do not (a split or a revised
+        history), or when the two frames do not overlap at all: then the caller downloads the whole history.
+        """
+        tol = cls.OVERLAP_TOLERANCE if tolerance is None else tolerance
+        if saved is None or recent is None or saved.empty or recent.empty:
+            return None
+        cols = ["Close"] if "Close" in saved.columns and "Close" in recent.columns else [c for c in saved.columns if c in recent.columns]
+        if not cols:
+            return None
+        day_s, day_r = saved.index.normalize(), recent.index.normalize()
+        settled = day_s[:-2]
+        common = day_r.intersection(settled)
+        if len(common) < 3:
+            return None
+        a = saved[cols].set_axis(day_s)[~day_s.duplicated(keep="last")].loc[common].astype(float)
+        b = recent[cols].set_axis(day_r)[~day_r.duplicated(keep="last")].loc[common].astype(float)
+        dev = (b / a - 1).abs().max().max()
+        if not np.isfinite(dev) or dev > tol:
+            logger.info(f"Recent bars disagree with the saved history (max {dev:.2%} on settled days); downloading the whole history.")
+            return None
+        # A settled saved bar the fresh download happens to lack (a Yahoo hiccup) is kept rather than silently dropped.
+        kept = saved[(day_s >= day_r.min()) & day_s.isin(settled) & ~day_s.isin(day_r)]
+        return pd.concat([saved[day_s < day_r.min()], kept, recent]).sort_index()
+
+    def _incremental_update(self, symbol: str, resolved_id: str, cache_file: Path, matlab_file: Path) -> Optional[pd.DataFrame]:
+        """Saved history + the last INCREMENTAL_LOOKBACK_DAYS downloaded fresh, or None when a full download is needed."""
+        source = cache_file if cache_file.exists() else (matlab_file if matlab_file.exists() else None)
+        last_full = self._last_full_refresh(resolved_id)
+        now = datetime.now(timezone.utc)
+        if source is None or last_full is None or now - last_full > timedelta(days=self.FULL_REFRESH_EVERY_DAYS):
+            return None
+        try:
+            saved = drop_non_trading_days(self._sanitize_dataframe(pd.read_csv(source, index_col=0, parse_dates=True)), resolved_id)
+        except Exception as e:
+            logger.warning(f"Could not read the saved history of {resolved_id} ({e}); downloading the whole history.")
+            return None
+        if len(saved) < 300 or now - saved.index[-1].to_pydatetime() > timedelta(days=60):
+            return None
+        start = (saved.index[-1] - pd.Timedelta(days=self.INCREMENTAL_LOOKBACK_DAYS)).strftime("%Y-%m-%d")
+        recent = self._fetch_yfinance(symbol, max_retries=2, start=start)
+        if recent is None or recent.empty:
+            return None
+        try:
+            recent = drop_non_trading_days(self._sanitize_dataframe(recent), resolved_id)
+            gaps = None
+            if resolved_id == "WTOIL":
+                gaps = self._known_roll_gaps(saved, recent)
+                if gaps is None:
+                    return None
+            recent = self._repair_source(recent, resolved_id, roll_gaps=gaps)
+        except Exception:
+            return None
+        merged = self._merge_recent(saved, recent)
+        if merged is None:
+            return None
+        merged = drop_non_trading_days(self._sanitize_dataframe(merged), resolved_id)
+        ok, why = data_is_current(merged, resolved_id)
+        if not ok:
+            logger.info(f"Incremental refresh of {resolved_id} is not current ({why}); downloading the whole history.")
+            return None
+        logger.info(f"{resolved_id}: refreshed the last {len(recent)} bars (saved history {len(saved)} bars).")
+        return merged
+
+    def _known_roll_gaps(self, saved: pd.DataFrame, recent: pd.DataFrame) -> Optional[Dict[Any, Any]]:
+        """Oil rolls inside the freshly downloaded window, with the gaps a full download already cached; None when one is
+        new (then the whole history must be re-adjusted, so the caller downloads it all)."""
+        naive = lambda i: pd.DatetimeIndex(i).tz_convert(None).normalize() if pd.DatetimeIndex(i).tz is not None else pd.DatetimeIndex(i).normalize()
+        days = naive(saved.index).append(naive(recent.index)).unique().sort_values()
+        first = naive(recent.index).min()
+        try:
+            cached = json.loads((self.cache_dir / "wtoil_roll_gaps.json").read_text(encoding="utf-8"))
+        except Exception:
+            cached = {}
+        out = {}
+        for _, d in data_sources.cl_roll_days(days):
+            if d >= first:
+                rec = cached.get(d.strftime("%Y-%m-%d"))
+                if rec is None:
+                    return None
+                out[d] = (float(rec["gap"]), rec["source"])
+        return out
+
+    def _fetch_yfinance(self, symbol: str, max_retries: int = 3, start: Optional[str] = None) -> Optional[pd.DataFrame]:
+        """Fetches data from Yahoo Finance with exponential backoff retry logic: the whole history, or only the bars from `start` on."""
+        span = {"start": start} if start else {"period": "max"}
         for attempt in range(1, max_retries + 1):
             try:
                 ticker = yf.Ticker(symbol)
-                # Fetch maximum available history with daily interval
-                df = ticker.history(period="max", interval="1d", auto_adjust=False)
+                df = ticker.history(interval="1d", auto_adjust=False, **span)
                 if df.empty:
                     # Try download approach
-                    df = yf.download(symbol, period="max", interval="1d", progress=False, auto_adjust=False)
+                    df = yf.download(symbol, interval="1d", progress=False, auto_adjust=False, **span)
                 if df.empty:
                     if attempt < max_retries:
                         wait = 2 ** attempt
@@ -364,6 +544,16 @@ class DataEngine:
         # Forward-fill and backward-fill missing data
         df = df.ffill().bfill()
 
+        # Non-positive Open/High/Low on a bar whose Close is positive (WTI CL=F opened at -14 on 2020-04-21, the day after the
+        # -37.63 expiry close): log-range features cannot take them, so clip them to the bar's Close.
+        for col in ["Open", "High", "Low"]:
+            df[col] = np.where(df[col].values > 1e-6, df[col].values, df["Close"].values)
+
+        # OHLC envelope: High >= max(Open, Close) and Low <= min(Open, Close). Yahoo's FX bars (JPY=X, still 10-17 a year) and
+        # old futures bars (GC=F before 2012) break it, which feeds negative wick lengths into range-based indicators.
+        df["High"] = np.maximum(df["High"].values, np.maximum(df["Open"].values, df["Close"].values))
+        df["Low"] = np.minimum(df["Low"].values, np.minimum(df["Open"].values, df["Close"].values))
+
         # Handle zero or flat volume (common in Forex like JPY=X or indices)
         vol = df["Volume"].values.astype(float)
         if np.all(vol <= 1e-4) or np.isnan(vol).all():
@@ -379,9 +569,9 @@ class DataEngine:
         return df
 
     def get_asset_data(
-        self, asset_id: str, force_refresh: bool = False, allow_stale: bool = False
+        self, asset_id: str, force_refresh: bool = False, allow_stale: bool = False, full_history: bool = False
     ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
-        """High-level convenience method to fetch asset data using registry config."""
+        """High-level convenience method to fetch asset data using registry config (full_history: re-download every bar)."""
         asset_info = get_asset_by_id(asset_id)
         if not asset_info:
             # Fallback if raw symbol provided
@@ -400,6 +590,7 @@ class DataEngine:
             force_refresh=force_refresh,
             fallback_symbol=asset_info.get("fallback_symbol"),
             allow_stale=allow_stale,
+            full_history=full_history,
         )
         return df, asset_info
 
@@ -911,7 +1102,7 @@ class DataEngine:
         finally:
             self._board_lock.release()
 
-    def sync_macro_indicators(self, force_refresh: bool = False) -> pd.DataFrame:
+    def sync_macro_indicators(self, force_refresh: bool = False, full_history: bool = False) -> pd.DataFrame:
         """
         Synchronizes 10+ years of daily macro indicator series:
         - ^TNX: 10-Year US Treasury Yield
@@ -923,6 +1114,8 @@ class DataEngine:
 
         Saves clean dataset to matlab_engine/data/macro_indicators_1d.csv
         and data_cache/macro_indicators_1d.csv for native MATLAB consumption.
+        A refresh downloads only the recent weeks and appends them; the full 15 years are downloaded again when full_history
+        is True (Scenario 2), once a week, or when the recent values disagree with the saved ones (e.g. a dividend re-adjusts SPY / TIP).
         """
         matlab_macro_path = MATLAB_DATA_DIR / "macro_indicators_1d.csv"
         cache_macro_path = self.cache_dir / "macro_indicators_1d.csv"
@@ -937,7 +1130,6 @@ class DataEngine:
                 except Exception as e:
                     logger.warning(f"Failed to read cached macro data: {e}")
 
-        logger.info("Fetching fresh 10Y macro indicators (^TNX, ^FVX, DXY, TIP, CL=F, SPY)...")
         tickers = {
             "TNX_10Y": "^TNX",
             "FVX_5Y": "^FVX",
@@ -946,10 +1138,21 @@ class DataEngine:
             "OIL_WTI": "CL=F",
             "SPY": "SPY",
         }
+        saved = None
+        last_full = self._last_full_refresh("MACRO")
+        if (not full_history and matlab_macro_path.exists() and last_full is not None
+                and datetime.now(timezone.utc) - last_full <= timedelta(days=self.FULL_REFRESH_EVERY_DAYS)):
+            try:
+                saved = pd.read_csv(matlab_macro_path, index_col=0, parse_dates=True)
+                saved = saved if len(saved) > 500 and set(tickers) <= set(saved.columns) else None
+            except Exception:
+                saved = None
+        start = (saved.index[-1] - pd.Timedelta(days=self.INCREMENTAL_LOOKBACK_DAYS)).strftime("%Y-%m-%d") if saved is not None else None
+        logger.info("Fetching macro indicators (^TNX, ^FVX, DXY, TIP, CL=F, SPY): " + (f"bars since {start}" if start else "full 15 years") + "...")
         dfs = {}
         for name, sym in tickers.items():
             try:
-                raw = yf.download(sym, period="15y", progress=False)
+                raw = yf.download(sym, start=start, progress=False) if start else yf.download(sym, period="15y", progress=False)
                 if isinstance(raw.columns, pd.MultiIndex):
                     raw.columns = raw.columns.get_level_values(0)
                 if "Close" in raw.columns:
@@ -964,7 +1167,16 @@ class DataEngine:
                 return pd.read_csv(matlab_macro_path, index_col=0, parse_dates=True)
             return pd.DataFrame()
 
-        macro_df = pd.DataFrame(dfs).ffill().bfill()
+        macro_df = None
+        if saved is not None and len(dfs) == len(tickers):
+            merged = self._merge_recent(saved, pd.DataFrame(dfs)[list(saved.columns.intersection(list(tickers)))], tolerance=0.001)
+            if merged is not None:
+                macro_df = merged.ffill()
+        if macro_df is None and saved is not None:
+            return self.sync_macro_indicators(force_refresh=True, full_history=True)   # the saved history changed: rebuild it
+        if macro_df is None:
+            macro_df = pd.DataFrame(dfs).ffill().bfill()
+            self._record_full_refresh("MACRO")
         macro_df.index.name = "Date"
         macro_df.to_csv(matlab_macro_path)
         macro_df.to_csv(cache_macro_path)

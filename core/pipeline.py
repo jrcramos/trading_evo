@@ -1117,13 +1117,14 @@ class OmniKNNPipeline:
             step_callback("Step 1/5: Ingesting Market Data", 0.15, f"Fetching OHLCV & macro data for {clean_id}...")
 
         # Step 1: Ensure latest sanitized OHLCV data & macro indicators are synced to MATLAB data directory
-        df, asset_info = self.data_engine.get_asset_data(clean_id, force_refresh=force_refresh or (scenario > 1))
+        # Scenario 2 (full reset) re-downloads every bar; otherwise only the recent bars are fetched and appended.
+        df, asset_info = self.data_engine.get_asset_data(clean_id, force_refresh=force_refresh or (scenario > 1), full_history=scenario > 1)
         current, why = data_is_current(df, clean_id)
         if not current:
             # Never forecast or trade on a stale / gapped history (MSTR once ran on 2018 prices unnoticed).
             raise RuntimeError(f"Price data for {clean_id} is not current ({why}). Refresh the data before trading it.")
         try:
-            self.data_engine.sync_macro_indicators(force_refresh=force_refresh or (scenario > 1))
+            self.data_engine.sync_macro_indicators(force_refresh=force_refresh or (scenario > 1), full_history=scenario > 1)
         except Exception as e:
             logger.warning(f"Macro indicators sync notice: {e}")
 

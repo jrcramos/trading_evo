@@ -46,7 +46,22 @@ end
 if isempty(asset_name), asset_name = 'BTC'; end
 asset_name = upper(char(asset_name));
 
-if ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
+% The Python data engine owns every daily file, BTC included (core/data_sources.py builds BTC exactly as the downloader
+% below did: Binance prices + four-exchange volume). The MATLAB downloader only runs when asked for explicitly
+% (matlab_btc_download = true in the base workspace); otherwise BTC is loaded like any other asset.
+try
+    matlab_btc_download = evalin('base', 'matlab_btc_download');
+catch
+    matlab_btc_download = false;
+end
+if strcmp(asset_name, 'BTCUSDT'), asset_name = 'BTC'; end
+btc_csv = fullfile(data_dir, 'BTCUSDT_1d.csv');
+if strcmp(asset_name, 'BTC') && ~matlab_btc_download && exist(btc_csv, 'file')
+    asset_tbl = readtable(btc_csv, detectImportOptions(btc_csv));
+    fprintf('Loaded synced BTC data (Binance + four-exchange volume): %d rows.\n', height(asset_tbl));
+    return;
+end
+if ~strcmp(asset_name, 'BTC')
     fprintf('==========================================================\n');
     fprintf('Historical Data Handler for Asset: %s\n', asset_name);
     fprintf('==========================================================\n');

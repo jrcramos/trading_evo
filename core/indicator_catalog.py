@@ -191,7 +191,7 @@ def _categorize_feature(feat_name: str) -> Dict[str, Any]:
         color = "#f43f5e"
 
     # 7. Cross-Asset & Macro Yields
-    elif any(k in fn_lower for k in ["macro_yield", "macro_dxy", "macro_tips", "macro_oil", "btc_cross", "mstr_to_btc"]):
+    elif any(k in fn_lower for k in ["macro_yield", "macro_dxy", "macro_tips", "macro_oil", "btc_cross"]):
         category = "Macro & Cross-Asset"
         desc = f"Macroeconomic / Cross-asset transmission feature ({fn})"
         color = "#f59e0b"

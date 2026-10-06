@@ -1,7 +1,7 @@
 % test_agreement_weighted_ensemble.m
 % Tests whether neighbor-agreement weighting inside the ensemble elevates accuracy across all assets
 
-assets = {'BTC', 'ETH', 'NVDA', 'MSTR', 'SP500', 'GOLD', 'JPY_USD'};
+assets = {'BTC', 'ETH', 'NVDA', 'SP500', 'GOLD', 'JPY_USD'};
 
 fprintf('========================================================================================\n');
 fprintf('  EVALUATING NEIGHBOR-CONVICTION WEIGHTED ENSEMBLE ACROSS ALL 7 ASSETS\n');

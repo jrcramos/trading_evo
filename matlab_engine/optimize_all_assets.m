@@ -1,7 +1,7 @@
 % optimize_all_assets.m
 % Optimizes features and selective thresholds for all registered assets
 
-assets_to_optimize = {'BTC', 'ETH', 'NVDA', 'MSTR', 'SP500', 'GOLD', 'JPY_USD', 'GOOGL', 'BRK_B'};
+assets_to_optimize = {'BTC', 'ETH', 'NVDA', 'SP500', 'GOLD', 'JPY_USD', 'GOOGL', 'BRK_B'};
 
 % Try to dynamically read from config/assets.json if available
 config_path = fullfile('..', 'config', 'assets.json');

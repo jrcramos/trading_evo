@@ -48,9 +48,9 @@ def test_matlab_signal_loading_all_assets():
 
 def test_dynamic_advice_parsing():
     pipeline = get_pipeline()
-    mstr_sig = pipeline.load_matlab_signal("MSTR")
-    assert mstr_sig is not None
-    assert mstr_sig["direction"] in ["SHORT", "ABSTAIN", "LONG"]
+    nvda_sig = pipeline.load_matlab_signal("NVDA")
+    assert nvda_sig is not None
+    assert nvda_sig["direction"] in ["SHORT", "ABSTAIN", "LONG"]
 
     eth_sig = pipeline.load_matlab_signal("ETH")
     assert eth_sig is not None

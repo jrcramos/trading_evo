@@ -34,7 +34,7 @@ from core.nn_models import H, T, prep                   # noqa: E402
 
 WORK = ROOT / "scripts" / "research" / "_work" / "global_nn"
 APP = {"BTC": "Y_BTC-USD", "ETH": "Y_ETH-USD", "GOLD": "Y_GC=F", "SP500": "Y_^GSPC", "NVDA": "Y_NVDA", "GOOGL": "Y_GOOGL",
-       "BRK_B": "Y_BRK-B", "MSTR": "Y_MSTR", "JPY_USD": "Y_JPY=X"}
+       "BRK_B": "Y_BRK-B", "JPY_USD": "Y_JPY=X"}
 dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 

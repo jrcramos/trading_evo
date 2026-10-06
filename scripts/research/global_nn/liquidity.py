@@ -9,7 +9,7 @@ WORK = ROOT / "scripts" / "research" / "_work" / "global_nn"
 z = np.load(WORK / "universe.npz", allow_pickle=True)
 names, kinds = z["names"].astype(str), z["kinds"].astype(str)
 want = [(n, n[2:]) for n, k in zip(names, kinds) if k in ("stock", "stock400", "etf", "crypto", "commodity") and n.startswith("Y_")]
-extra = [("Y_" + t, t) for t in ("MSTR", "NVDA", "GOOGL", "BRK-B") if ("Y_" + t) not in {w[0] for w in want}]
+extra = [("Y_" + t, t) for t in ("NVDA", "GOOGL", "BRK-B") if ("Y_" + t) not in {w[0] for w in want}]
 want += extra
 tick = [t for _, t in want]
 frames = []

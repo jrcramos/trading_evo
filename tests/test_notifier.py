@@ -92,8 +92,8 @@ def test_notifier_short_signal_color():
     notifier = SignalNotifier(webhook_url="https://discord.com/api/webhooks/dummy/123")
     signal_data = {
         "direction": "SHORT",
-        "asset_id": "MSTR",
-        "asset_name": "Strategy Inc. (Strategy₿)",
+        "asset_id": "NVDA",
+        "asset_name": "NVIDIA Corporation",
         "date": "2026-09-10",
         "entry_price": 129.44,
         "take_profit": 97.78,

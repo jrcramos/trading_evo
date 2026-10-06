@@ -1,7 +1,7 @@
 % scratch_test_horizons.m
 % Tests 14-day vs 21-day forecast horizons and neighbor agreement across all assets
 
-assets = {'BTC', 'ETH', 'GOLD', 'SP500', 'NVDA', 'MSTR', 'JPY_USD'};
+assets = {'BTC', 'ETH', 'GOLD', 'SP500', 'NVDA', 'JPY_USD'};
 horizons = [14, 21];
 
 fprintf('\n========================================================================================\n');

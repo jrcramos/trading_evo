@@ -847,7 +847,7 @@ class OmniKNNPipeline:
         If `trend_filter_enabled` is True in app_settings.json, forbids LONG trades when
         an asset is trading below its 200-day simple moving average.
         Proven walk-forward across all 9 assets to cut portfolio maximum drawdowns by 11.3 percentage points
-        (NVDA -22%, MSTR -28%, ETH -20%, BTC -17%) without damaging compounded CAGR (+15.8% vs +16.1%).
+        (NVDA -22%, ETH -20%, BTC -17%) without damaging compounded CAGR (+15.8% vs +16.1%).
         """
         if not self.settings.get("trend_filter_enabled", False):
             return
@@ -1121,7 +1121,7 @@ class OmniKNNPipeline:
         df, asset_info = self.data_engine.get_asset_data(clean_id, force_refresh=force_refresh or (scenario > 1), full_history=scenario > 1)
         current, why = data_is_current(df, clean_id)
         if not current:
-            # Never forecast or trade on a stale / gapped history (MSTR once ran on 2018 prices unnoticed).
+            # Never forecast or trade on a stale / gapped history (an asset once ran on years-old prices unnoticed).
             raise RuntimeError(f"Price data for {clean_id} is not current ({why}). Refresh the data before trading it.")
         try:
             self.data_engine.sync_macro_indicators(force_refresh=force_refresh or (scenario > 1), full_history=scenario > 1)

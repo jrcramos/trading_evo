@@ -87,11 +87,11 @@ def test_one_open_position_per_asset_and_cluster_cap():
     assert (same["allowed"], same["code"]) == (False, "already_open")
     opp = risk_limits.check_new_position(opens, "ETH", "LONG")
     assert (opp["allowed"], opp["code"]) == (False, "opposite_open")
-    capped = risk_limits.check_new_position(opens, "MSTR", "SHORT")          # crypto cluster already holds 2 shorts
+    capped = risk_limits.check_new_position(opens, "SOL", "SHORT")           # crypto cluster already holds 2 shorts
     assert (capped["allowed"], capped["code"]) == (False, "cluster_cap") and capped["cluster_open"] == 2
-    assert risk_limits.check_new_position(opens, "MSTR", "LONG")["allowed"]  # other direction: a different bet
+    assert risk_limits.check_new_position(opens, "SOL", "LONG")["allowed"]   # other direction: a different bet
     assert risk_limits.check_new_position(opens, "GOLD", "SHORT")["allowed"]  # another cluster
-    assert risk_limits.check_new_position(opens, "MSTR", "SHORT", max_per_cluster=3)["allowed"]
+    assert risk_limits.check_new_position(opens, "SOL", "SHORT", max_per_cluster=3)["allowed"]
 
 
 def test_pipeline_gate_marks_and_refuses_blocked_signals():
@@ -357,7 +357,7 @@ def test_exchange_file_alone_is_readable_when_the_primary_is_missing(journal, tm
 
 def test_legacy_rows_without_a_recorded_size_are_put_on_the_standard_dollar_basis(journal):
     # Logged before sizing was recorded: dollars were on a flat $10k notional (-$1,957.66 for a -19.58% stop-out).
-    journal.log_signal({"asset_id": "MSTR", "date": "2026-09-17", "direction": "SHORT", "entry_price": 132.25,
+    journal.log_signal({"asset_id": "NVDA", "date": "2026-09-17", "direction": "SHORT", "entry_price": 132.25,
                         "take_profit": 99.33, "stop_loss": 158.14, "outcome": "LOSS", "pnl_pct": -19.58,
                         "dollar_pnl": -1957.66, "status": "CLOSED_LOSS (-19.58%)", "exit_date": "2026-09-21",
                         "exit_price": 158.14})
@@ -365,11 +365,11 @@ def test_legacy_rows_without_a_recorded_size_are_put_on_the_standard_dollar_basi
                               status="CLOSED_WIN (+5.00%)", exit_date="2026-09-15", exit_price=105.0,
                               kelly_sizing={"recommended_position_usd": 100.0, "effective_leverage": 3}))
     recs = {r["asset_id"]: r for r in journal.get_enriched_records(limit=None, live_prices={}, filter_type="closed")["records"]}
-    assert recs["MSTR"]["dollar_pnl"] == pytest.approx(-20.0, abs=0.05)       # a stop-out costs 2% of $1,000
-    assert recs["MSTR"]["dollar_basis"].startswith("standard size")
+    assert recs["NVDA"]["dollar_pnl"] == pytest.approx(-20.0, abs=0.05)       # a stop-out costs 2% of $1,000
+    assert recs["NVDA"]["dollar_basis"].startswith("standard size")
     assert recs["ETH"]["dollar_pnl"] == 30.0 and recs["ETH"]["dollar_basis"] == "recorded position size"
     with journal._get_connection() as c:                                       # display only: the stored row is untouched
-        assert c.execute("select dollar_pnl from signals where asset_id='MSTR'").fetchone()[0] == -1957.66
+        assert c.execute("select dollar_pnl from signals where asset_id='NVDA'").fetchone()[0] == -1957.66
 
 
 # ---- pessimistic fills in the journal --------------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 % test_neighbor_agreement_ensemble.m
-% Tests whether neighbor agreement gating across models elevates ensemble accuracy to 70%+ on NVDA and MSTR
+% Tests whether neighbor agreement gating across models elevates ensemble accuracy to 70%+ on NVDA
 
-target_assets = {'NVDA', 'MSTR'};
+target_assets = {'NVDA'};
 
 for a_i = 1:length(target_assets)
     asset_name = target_assets{a_i};

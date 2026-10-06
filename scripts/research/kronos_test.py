@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from core.kronos_engine import CONTEXT, HORIZON, KronosEngine  # noqa: E402
 
-ASSETS = ["BTC", "ETH", "MSTR", "SP500", "GOLD", "JPY_USD", "NVDA", "GOOGL", "BRK_B"]
+ASSETS = ["BTC", "ETH", "SP500", "GOLD", "JPY_USD", "NVDA", "GOOGL", "BRK_B"]
 CUT = pd.Timestamp("2025-10-01")
 STEP = 3
 SAMPLES = 12

@@ -1,7 +1,7 @@
 % test_all_assets_optimization.m
 % Fast screening and optimization for all 7 assets
 
-assets = {'BTC', 'ETH', 'NVDA', 'MSTR', 'SP500', 'GOLD', 'JPY_USD'};
+assets = {'BTC', 'ETH', 'NVDA', 'SP500', 'GOLD', 'JPY_USD'};
 results_summary = repmat(struct('asset', '', 'raw_acc', 0, 't60_acc', 0, 't60_cov', 0, 't70_acc', 0, 't70_cov', 0, 'best_acc', 0, 'best_cov', 0), length(assets), 1);
 
 for a_idx = 1:length(assets)

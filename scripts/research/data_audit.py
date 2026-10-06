@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 import numpy as np, pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "MSTR", "NVDA", "SP500", "BRK_B", "WTOIL"]
+ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "NVDA", "SP500", "BRK_B", "WTOIL"]
 CRYPTO = {"BTC", "ETH"}
 
 def load(path):
@@ -40,7 +40,7 @@ def audit(a, path):
     recent = big[big.index >= pd.Timestamp("2015-01-01", tz="UTC")]
     if len(big): out.append(f"{len(big)} gaps > {lim} days ({len(recent)} since 2015); largest {big.max()} d ending {big.idxmax().date()}; recent: {[(d.date().isoformat(), int(g)) for d, g in recent.items()][:6]}")
     r = np.diff(np.log(c))
-    thr = 0.35 if a in CRYPTO or a in ("MSTR", "WTOIL") else 0.20
+    thr = 0.35 if a in CRYPTO or a in ("WTOIL") else 0.20
     jumps = np.where(np.abs(r) > thr)[0]
     if len(jumps):
         out.append(f"{len(jumps)} daily moves > {thr:.0%}: " + ", ".join(f"{df.index[j+1].date()} {np.exp(r[j])-1:+.0%}" + (" (reverts)" if j + 1 < len(r) and r[j] * r[j+1] < 0 and abs(r[j+1]) > 0.7 * abs(r[j]) else "") for j in jumps[:8]))

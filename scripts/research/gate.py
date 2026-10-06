@@ -4,7 +4,7 @@ import numpy as np, pandas as pd, math, sys, warnings
 from _common import WORK
 warnings.filterwarnings("ignore")
 H=21
-ASSETS=["BTC","ETH","GOLD","GOOGL","JPY_USD","MSTR","NVDA","SP500","BRK_B"]
+ASSETS=["BTC","ETH","GOLD","GOOGL","JPY_USD","NVDA","SP500","BRK_B"]
 GRID=[0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9]
 def wilson(w,n,z=1.96):
     if n<=0: return (0,0)

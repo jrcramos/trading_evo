@@ -546,7 +546,7 @@ class TradeJournal:
         """
         Put every trade's dollar P&L on ONE basis. Trades logged after position sizing was recorded use that size
         (margin x leverage). The first rows of the journal were logged without one and carry dollars on a flat $10,000
-        notional, which is ten times the account: the MSTR stop-out alone showed -$1,958 on a $1,000 account. For those
+        notional, which is ten times the account: a single stop-out could show about -$2,000 on a $1,000 account. For those
         the dollars are recomputed at the standard size (a stop-out costs DEFAULT_RISK_PCT of DEFAULT_CAPITAL), the same
         rule used for open trades. Display only: the stored row is not changed.
         """

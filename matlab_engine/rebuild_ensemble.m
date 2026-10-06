@@ -143,11 +143,6 @@ for f = 1:num_features
         end
     end
     
-    % Cross-Asset Bitcoin Gatekeeper (Only MSTR uses BTC cross-asset features)
-    if ~strcmp(asset_name, 'MSTR') && (startsWith(fn, 'BTC_Cross_') || startsWith(fn, 'MSTR_to_BTC_'))
-        continue;
-    end
-    
     col = real(X_raw(train_idx, f));
     valid = valid_y & ~isnan(col) & ~isinf(col);
     if sum(valid) > 100 && std(col(valid)) > 1e-6

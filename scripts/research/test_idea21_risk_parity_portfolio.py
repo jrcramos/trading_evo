@@ -1,6 +1,6 @@
 # Research script: Idea 21 - Cross-Asset Risk Parity & Rebalancing Portfolio
 # Rather than trading assets in independent silos, evaluates dynamic portfolio allocation across all 9 assets:
-# Assets: BTC, ETH, GOLD, GOOGL, JPY_USD, MSTR, NVDA, SP500, BRK_B.
+# Assets: BTC, ETH, GOLD, GOOGL, JPY_USD, NVDA, SP500, BRK_B.
 # Rules:
 # 1. Equal-Weight Buy-and-Hold Portfolio (1/N rebalanced periodically).
 # 2. Inverse-Volatility Risk Parity Portfolio: w_i = (1/sigma_i) / sum(1/sigma_j).
@@ -43,7 +43,7 @@ def load_all_prices():
 def main():
     print("=" * 95)
     print("IDEA 21: CROSS-ASSET RISK PARITY & REBALANCING PORTFOLIO BENCHMARK")
-    print("Evaluating Multi-Asset Diversification across 9 Assets (BTC, ETH, GOLD, GOOGL, JPY, MSTR, NVDA, SP500, BRK_B)")
+    print("Evaluating Multi-Asset Diversification across 8 Assets (BTC, ETH, GOLD, GOOGL, JPY, NVDA, SP500, BRK_B)")
     print("Comparison: Equal-Weight BnH vs Risk-Parity vs Trend-Governed Risk Parity (2016-present)")
     print("=" * 95)
 

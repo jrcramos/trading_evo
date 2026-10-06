@@ -12,7 +12,7 @@ from scipy.stats import rankdata
 H, SEP, K = 21, 14, 8
 TEST_START = "2018-10-01"
 FEAT = str(FEAT_DIR / "{}_feat.mat")
-ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "MSTR", "NVDA", "SP500", "BRK_B"]
+ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "NVDA", "SP500", "BRK_B"]
 NONDIR = re.compile("NATR|Vol_Compression|ulcer|Ulcer|IQR_Vol|Choppiness|Entropy|Realized_Vol|Vol_EMA_Ratio|GARCH|SampEn|Hurst|"
                     "Kurtosis|T2Min|T2Max|Autocorr|FFT_Ratio|Drawdown_Dur|Vol_Surprise|Vol_Ratio|ATR_Ratio|VWMA_Vol|Vol_Asymmetry|"
                     "Skewness|DFA_Alpha|Regime_Persistence")

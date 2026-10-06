@@ -90,8 +90,8 @@ def test_api_backtest_btc():
     assert "equity_curve" in bt
     assert len(bt["equity_curve"]) > 0
 
-    # Test GET cached backtest for BTC and MSTR
-    for a in ["BTC", "MSTR"]:
+    # Test GET cached backtest for BTC and NVDA
+    for a in ["BTC", "NVDA"]:
         get_res = client.get(f"/api/backtest/{a}")
         assert get_res.status_code == 200
         get_data = get_res.json()

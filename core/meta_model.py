@@ -105,7 +105,7 @@ def build_dataset(
             logger.warning(f"{aid}: missing KNN export or TimesFM backtest; skipped")
             continue
         # The export's last row is ~21 bars before the last price bar; far older means the KNN was built
-        # on a stale history (MSTR once ran on prices that stopped in 2018) and must not train the model.
+        # on a stale history (an asset once ran on prices that had stopped years earlier) and must not train the model.
         closes_end = load_closes(aid, data_dir).index.max()
         if knn["date"].max() < closes_end - pd.Timedelta(days=60):
             logger.warning(f"{aid}: KNN export ends {knn['date'].max().date()} but prices run to "

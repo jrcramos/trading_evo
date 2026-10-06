@@ -216,9 +216,5 @@
   "Macro_TIPS_EMA21_Dist",
   "Macro_Oil_ROC_21",
   "Macro_Oil_ROC_55",
-  "Macro_Oil_EMA21_Dist",
-  "BTC_Cross_ROC_21",
-  "BTC_Cross_ROC_55",
-  "BTC_Cross_Dist_55",
-  "MSTR_to_BTC_Ratio_ROC_21"
+  "Macro_Oil_EMA21_Dist"
 ]

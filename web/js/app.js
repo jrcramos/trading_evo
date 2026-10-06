@@ -370,7 +370,7 @@ function initTargetAssetPicker() {
   if (btnEquities) {
     btnEquities.addEventListener('click', (e) => {
       e.stopPropagation();
-      selectCategoryTargets(['equity', 'equities', 'index', 'etf'], ['NVDA', 'MSTR', 'SP500', 'BRK_B', 'GOOGL']);
+      selectCategoryTargets(['equity', 'equities', 'index', 'etf'], ['NVDA', 'SP500', 'BRK_B', 'GOOGL']);
     });
   }
 
@@ -590,7 +590,7 @@ function syncTargetSelectorUI() {
     count === cryptoAssets.length &&
     cryptoAssets.every(a => HubState.selectedTargetAssets.has(a.id));
 
-  const equityTickers = ['NVDA', 'MSTR', 'SP500', 'BRK_B', 'GOOGL'];
+  const equityTickers = ['NVDA', 'SP500', 'BRK_B', 'GOOGL'];
   const isEquitiesOnly = count > 0 && Array.from(HubState.selectedTargetAssets).every(t => equityTickers.includes(t)) && equityTickers.every(t => !HubState.assets.some(a => a.id === t) || HubState.selectedTargetAssets.has(t));
 
   const isActiveOnly = count === 1 && HubState.selectedTargetAssets.has(HubState.selectedAsset);
@@ -1431,7 +1431,7 @@ function populateAssetSelects() {
 function updateTuningBadge(assetId) {
   const badge = document.getElementById('asset-tuning-status-badge');
   if (!badge) return;
-  const tunedAssets = ['BTC', 'ETH', 'NVDA', 'MSTR', 'SP500', 'GOLD', 'JPY_USD', 'GOOGL', 'BRK_B'];
+  const tunedAssets = ['BTC', 'ETH', 'NVDA', 'SP500', 'GOLD', 'JPY_USD', 'GOOGL', 'BRK_B'];
   if (tunedAssets.includes(assetId)) {
     badge.textContent = `Model: ${assetId} Native Tuned (63 Models)`;
     badge.style.color = 'var(--emerald)';
@@ -3673,7 +3673,7 @@ function initPerformanceControls() {
       if (_perfDataCache && _perfDataCache.equity_curve && _perfDataCache.equity_curve.benchmarks) {
         _activeBenchmarks = new Set(Object.keys(_perfDataCache.equity_curve.benchmarks));
       } else {
-        _activeBenchmarks = new Set(['BTC', 'SP500', 'ETH', 'NVDA', 'MSTR', 'GOLD', 'SOL', 'GOOGL', 'BRK_B', 'JPY_USD']);
+        _activeBenchmarks = new Set(['BTC', 'SP500', 'ETH', 'NVDA', 'GOLD', 'SOL', 'GOOGL', 'BRK_B', 'JPY_USD']);
       }
       syncBenchmarkChipClasses();
       updateBenchmarkChart();

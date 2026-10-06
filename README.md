@@ -41,7 +41,7 @@ portfolio page** that forecasts nothing.
 The first time an asset is predicted, its 63 models are trained automatically (about 4-6 minutes per asset, longer for BTC); after that a daily run takes a minute or two per asset.
 Discord is optional: add webhooks under **Settings & Alerts** when you want cards and closure alerts posted.
 
-The nine assets: **BTC, ETH, MSTR, SP500 (^GSPC), GOLD (GC=F), JPY_USD (JPY=X), NVDA, GOOGL, BRK_B**. Add more with **+ Add Asset** in the header; a new asset is trained
+The nine assets: **BTC, ETH, SP500 (^GSPC), GOLD (GC=F), JPY_USD (JPY=X), NVDA, GOOGL, BRK_B, WTOIL (CL=F)**. Add more with **+ Add Asset** in the header (checklist: [`ASSET_PLAYBOOK.md`](ASSET_PLAYBOOK.md)); a new asset is trained
 automatically in the background.
 
 | Tab | What it is for |
@@ -256,7 +256,7 @@ The call stands only if it clears that regime's confidence threshold *and* its a
 | **Pretrained network** (`core/nn_engine.py`) | GRU + patch-transformer, four models, trained on 1,086 public series (9.4 million daily returns, from 1926), frozen and applied onward | Information only; its reading is logged for the forward test | 0.530 / 0.504: a between-asset effect, no timing skill |
 | **Kronos-small** (`core/kronos_engine.py`, [shiyu-coder/Kronos](https://github.com/shiyu-coder/Kronos), MIT) | A 25M-parameter model pretrained on candlestick data from 45 exchanges; reads the last 512 daily OHLCV bars and samples 20 futures of 21 bars (P(up) = share ending higher). Fetch the files with `python -m core.kronos_engine --download` (about 110 MB); without them the voice is simply absent | Information only; logged to the forward ledger (columns `p_up_kronos`, `kronos_ret_pct`) | Out of time on the nine assets since 2025-10: AUC 0.488 (95% 0.38-0.58), direction 48.8% vs 51.3% for always long: no skill |
 | **Mixture-of-experts range** (`core/moe_engine.py`) | 21 experts (below) that each give a quantile curve of the next 21-day return; a gate mixes them. Trained on the nine assets since 2001 with analogs pooled across assets | **The fan's range** (P5 / P25 / P75 / P95, hence the stop-loss, the scalp levels and the *Forecast Range* line); logged to the forward ledger next to the KNN band. Does **not** make the LONG / SHORT call and does not set the take-profit | Not a direction voice (AUC 0.487, calls up whenever it is asked). As a range: 5.2% better quantile score than the plain KNN band, no better than a volatility model |
-| **Per-asset policy lab** (`core/asset_lab.py`) | For each asset, picks on the first half of the walk-forward period which directions to trade and whether to require TimesFM agreement, then confirms on the unseen second half | **Can block a call** (reason printed). After the latest Full Reset: SP500, GOOGL and BRK_B long only and only when TimesFM also leans up; GOLD, JPY_USD and NVDA long only; MSTR short only; BTC and ETH both ways | Chosen on one half, confirmed on the other; small samples |
+| **Per-asset policy lab** (`core/asset_lab.py`) | For each asset, picks on the first half of the walk-forward period which directions to trade and whether to require TimesFM agreement, then confirms on the unseen second half | **Can block a call** (reason printed). After the latest Full Reset: SP500, GOOGL and BRK_B long only and only when TimesFM also leans up; GOLD, JPY_USD and NVDA long only; BTC and ETH both ways | Chosen on one half, confirmed on the other; small samples |
 
 A sixth, research-only layer, the pooled meta-model (`core/meta_model.py`: one logistic regression over the KNN vote, TimesFM and trend / volatility features), is attached to the API signal as `meta_model`; the web page does not show it and nothing uses it.
 
@@ -282,7 +282,7 @@ costs at most the per-trade risk limit (35% of it when the edge is unproven). Sh
 * **Pessimistic fills:** if one bar touches both the target and the stop, it is a loss; a gap through a level fills at the open / live price, not at the level.
 * **Costs are charged:** 0.05% fee and 0.03% slippage per side, plus 0.03% a day funding on longs (a short is not credited). A "win" is a win *after* costs.
 * The horizon is **21 bars**, not 21 calendar days: equities, indices, gold and FX run to the 21st trading day, "Day n/21" counts bars, and an expired trade is closed at that bar's close.
-* One open trade per asset, and at most two in the same direction inside a correlated group (crypto: BTC / ETH / MSTR; US equities: SP500 / NVDA / GOOGL / BRK_B; metals; FX).
+* One open trade per asset, and at most two in the same direction inside a correlated group (crypto: BTC / ETH; US equities: SP500 / NVDA / GOOGL / BRK_B; metals; FX).
 * A monitor (every 30 minutes by default) reconciles open trades against live prices and daily bars and posts a Discord alert when one closes.
 
 **The forward ledger** (`core/forward_ledger.py`, `journal/forward_ledger.csv`, `GET /api/forward-ledger`). The only truly clean test is the future. Every run records, per asset and day, what *every* voice said (market context,
@@ -299,6 +299,8 @@ best orthogonal candidates; macro series (10-year yield, dollar index, TIPS, oil
 
 ## 📊 What the evidence says
 
+*The studies below were run in September-October 2026, when MSTR was one of the nine assets. MSTR was removed from the app on 2026-10-06: its own rows and names were taken out, but pooled figures, averages and "n of 9" counts were measured with it and were not re-run.*
+
 ### Walk-forward accuracy of the KNN calls, per asset (post-reset, 2026-10-01)
 
 Thresholds are re-tuned on data *before* each cutoff (21-bar embargo, expanding window) and scored only on the later block, one trade per 21-day horizon. **Compare with the last two columns, not with 50%.**
@@ -311,7 +313,6 @@ Thresholds are re-tuned on data *before* each cutoff (21-bar embargo, expanding 
 | GOLD | 49.7% (32.1-67.9) | 26 | 63.7% | 53.5% | No edge |
 | GOOGL | 57.5% (40.7-75.5) | 27 | 60.3% | 56.2% | No edge |
 | JPY_USD | 52.7% (34.4-68.6) | 29 | 58.8% | 52.6% | No edge |
-| MSTR | 42.1% (27.4-60.8) | 30 | 48.7% | 49.8% | No edge |
 | NVDA | 47.9% (30.0-66.5) | 25 | 66.4% | 56.0% | No edge |
 | SP500 | 57.6% (41.0-70.7) | 39 | 68.0% | 55.5% | No edge |
 
@@ -363,10 +364,10 @@ The test was built to favour it (borrowing at the risk-free rate plus 0.5%, perf
 | Commodities | 22 | 14% | 64% | 86% | 95% |
 | Crypto | 17 | 0% | 82% | 100% | 100% |
 
-* **Not "every asset".** On the nine assets since each one's first bar, 2x beat holding in **three** (gold 16.6% against 11.0% a year, Alphabet 38.7% against 24.8%, Berkshire 13.4% against 10.6%) and lost to it in six (bitcoin, Ethereum, MSTR, NVIDIA, the S&P 500, the yen). 3x ended near zero in bitcoin, Ethereum, MSTR and NVIDIA; 5x ended near zero in five of the nine (those four and the S&P 500) and fell about 99% or more from a peak in all nine.
-* **Why, in one line.** Growth at leverage L is about `L(mu - f) + f - L²sigma²/2`, so 2x beats 1x only when an asset's excess return is above 1.5 times its variance, i.e. when its growth-optimal ("Kelly") leverage is above 1.5. The nine assets' Kelly leverage: gold 3.2, Alphabet 2.7, Berkshire 2.1, bitcoin 1.45, S&P 500 1.35, NVIDIA 1.33, Ethereum 0.8, MSTR 0.6, yen -0.4. The three above 1.5 are exactly the three where 2x won.
-* **"Safe" multiplier.** The largest leverage that would have survived each asset's worst fall from a peak is 1 / that fall: bitcoin 1.2x, Ethereum 1.1x, MSTR 1.0x, NVIDIA 1.1x, S&P 500 1.2x, Alphabet 1.5x, Berkshire 1.9x, yen 2.1x, gold 2.3x. Not 5x for any of them.
-* **Real margin, not the best case.** Opening a 2x / 3x / 5x position at 143-1,170 start dates per asset and holding up to 3 years, with liquidation on the intraday low at 0.5% maintenance margin, it was liquidated in 31% / 45% / 60% of bitcoin's windows, 48% / 71% / 83% of Ethereum's, 38% / 61% / 78% of MSTR's, 29% / 42% / 56% of NVIDIA's. Even where 2x beat holding most of the time (Alphabet 89% of windows, gold 83%, Berkshire 83%) it was not every time.
+* **Not "every asset".** On the eight assets since each one's first bar, 2x beat holding in **three** (gold 16.6% against 11.0% a year, Alphabet 38.7% against 24.8%, Berkshire 13.4% against 10.6%) and lost to it in five (bitcoin, Ethereum, NVIDIA, the S&P 500, the yen). 3x ended near zero in bitcoin, Ethereum and NVIDIA; 5x ended near zero in four of the eight (those three and the S&P 500) and fell about 99% or more from a peak in all eight.
+* **Why, in one line.** Growth at leverage L is about `L(mu - f) + f - L²sigma²/2`, so 2x beats 1x only when an asset's excess return is above 1.5 times its variance, i.e. when its growth-optimal ("Kelly") leverage is above 1.5. The eight assets' Kelly leverage: gold 3.2, Alphabet 2.7, Berkshire 2.1, bitcoin 1.45, S&P 500 1.35, NVIDIA 1.33, Ethereum 0.8, yen -0.4. The three above 1.5 are exactly the three where 2x won.
+* **"Safe" multiplier.** The largest leverage that would have survived each asset's worst fall from a peak is 1 / that fall: bitcoin 1.2x, Ethereum 1.1x, NVIDIA 1.1x, S&P 500 1.2x, Alphabet 1.5x, Berkshire 1.9x, yen 2.1x, gold 2.3x. Not 5x for any of them.
+* **Real margin, not the best case.** Opening a 2x / 3x / 5x position at 143-1,170 start dates per asset and holding up to 3 years, with liquidation on the intraday low at 0.5% maintenance margin, it was liquidated in 31% / 45% / 60% of bitcoin's windows, 48% / 71% / 83% of Ethereum's and 29% / 42% / 56% of NVIDIA's. Even where 2x beat holding most of the time (Alphabet 89% of windows, gold 83%, Berkshire 83%) it was not every time.
 * **Long/short with a "when to buy and sell" rule.** The 200-day trend rule on 40 series (the nine assets and 31 world indices): long/short at 1x beat buy-and-hold in 0 of 40; at 2x, 3x and 5x it **lost money in 45%, 85% and 98%** of them. Long/flat at 2x beat the return of holding in 70% of them (median 10.6% against 10.1% a year) but with a deeper worst drawdown than holding in 57% (median -68% against -60%); at 3x the drawdown was worse in all of them.
 * **Every tool together.** The KNN, TimesFM, the pretrained network and the market-context model each voted long or short per asset per week (all out of time), the combined vote was traded with costs, borrow fees and financing, and compared with buying and holding the same nine assets (pooled, since 2021-02): holding 28.1% a year, Sharpe 1.02, worst drawdown -42%; long/flat 9.7%, 0.75, -17%; long/short 0.3%, 0.04, -33%; long/short only when all agree 3.2%, 0.42, -9%; long/short at 2x -5.1%. Against 300 random-vote strategies with the same long/short mix, the combined vote's Sharpe beat only 11% (long/short) and 16% (long/flat): no better than chance. No tool alone came close either (long/short a year: market context -1.8%, network +1.2%, TimesFM -3.3%, KNN +2.6%). The pre-registered pass rule failed.
 
@@ -392,7 +393,7 @@ True, and measured ([`bracket_longshort_test.py`](scripts/research/bracket_longs
 
 A target that is hit often is half of a trade. What counts is what the stop, the expiry, the costs and the leverage do on the other side.
 
-*Checked a second way* ([`verify_tools_brackets.py`](scripts/research/verify_tools_brackets.py), a plain trade-by-trade loop that writes every trade to `scripts/research/_work/tools_trades_0.25_2.0.csv`): the same 2,414 trades, 79.0% winners, -0.37% per trade. When the tools said LONG (1,700 trades) they made +0.22% per trade, exactly what any long made in those weeks; when they said SHORT (714) they lost **-1.80% per trade**, while simply staying long in those same weeks lost only -0.50%. The ten worst trades were all shorts (nine of them MSTR, -49% to -72% each). Summed over the period (one trade per asset per week): always long +24%, the tools long/short **-903%**, the tools used only to *stand aside* on their SHORT weeks +381%. Standing aside beat always-long in bitcoin, gold, MSTR, Ethereum and the S&P 500 and lost to it in NVIDIA, Alphabet, the yen and Berkshire; against random choices of the same number of weeks it beat 93% (95% would be needed), and it was looked at after the fact on one bracket, so it is a lead, not a result. In the portfolio test above (holding, not brackets) standing aside earned 9.7% a year against 28.1% for holding.
+*Checked a second way* ([`verify_tools_brackets.py`](scripts/research/verify_tools_brackets.py), a plain trade-by-trade loop that writes every trade to `scripts/research/_work/tools_trades_0.25_2.0.csv`): the same 2,414 trades, 79.0% winners, -0.37% per trade. When the tools said LONG (1,700 trades) they made +0.22% per trade, exactly what any long made in those weeks; when they said SHORT (714) they lost **-1.80% per trade**, while simply staying long in those same weeks lost only -0.50%. The ten worst trades were all shorts. Summed over the period (one trade per asset per week): always long +24%, the tools long/short **-903%**, the tools used only to *stand aside* on their SHORT weeks +381%. Standing aside beat always-long in bitcoin, gold, Ethereum and the S&P 500 and lost to it in NVIDIA, Alphabet, the yen and Berkshire; against random choices of the same number of weeks it beat 93% (95% would be needed), and it was looked at after the fact on one bracket, so it is a lead, not a result. In the portfolio test above (holding, not brackets) standing aside earned 9.7% a year against 28.1% for holding.
 
 
 ### "The right longs with compounding, for a small account" and "a bot that learns, per asset, what beats buy and hold" (tested 2026-10-01)
@@ -406,7 +407,6 @@ A target that is hit often is half of a trade. What counts is what the stop, the
 | GOLD | **$3,308** | $2,414 | $2,266 |
 | GOOGL | **$5,783** | $1,797 | $2,088 |
 | JPY_USD | **$1,457** | $1,174 | $856 |
-| MSTR | **$12,076** | $1,099 | $951 |
 | NVDA | **$36,743** | $4,120 | $3,722 |
 | SP500 | **$2,776** | $1,937 | $1,459 |
 | BRK_B | **$2,642** | $1,261 | $954 |
@@ -429,11 +429,11 @@ The 79% is not direction accuracy: it is the share of coin-flip bracket trades t
 | Strategy | Beats buy-and-hold in-sample | Worst drawdown, typical |
 |---|---|---|
 | Trend long/flat, best length in hindsight | **6 of 9** | -32% to -84% |
-| 200-day trend, nothing tuned | 5 of 9 (BTC, ETH, MSTR, NVDA, S&P 500) | -33% to -93% |
+| 200-day trend, nothing tuned | 5 of 9 (BTC, ETH, NVDA, S&P 500 and one since-removed asset) | -33% to -93% |
 | 12-month momentum, nothing tuned | 5 of 9 | -21% to -95% |
 | Trend long/flat at 2x / 3x, best length | 5 of 9 / 5 of 9 | -57% to -100% |
 | Constant leverage, best in hindsight | 5 of 9 (but 1x is the best choice for 4 of them) | -83% to -98% |
-| 2x / 3x constant | 3 of 9 / 3 of 9 | -74% to -100%; 3x ends at $0 in NVIDIA and MSTR |
+| 2x / 3x constant | 3 of 9 / 3 of 9 | -74% to -100%; 3x ends at $0 in NVIDIA |
 | Volatility target 15% / trend x volatility | 1 of 9 / 2 of 9 | smallest of all (-14% to -45%) |
 | Trend long/short, best length | 2 of 9 | -40% to -98% |
 | The four voices as weekly long/flat, from 2017-2021 | 1 of 9 (Ethereum) | |
@@ -469,7 +469,7 @@ What it means:
 * **Analogs do help the analogs.** The trust network improves the plain analog band by about 3% (1.288 vs 1.326) and the pooled library by about 0.5%, so *which analogs to trust* is learnable: from the volatility regime, not the chart shape. It still does not reach the volatility model.
 * **Routing by volatility regime helps the experts, not the router.** A learned softmax gate collapsed to nearly constant weights (unregularised it over-fit and lost 1.6%); the regime specialists did not beat the generalists (1.2622 all experts vs 1.2609 generalists only). The regime information that matters (the volatility percentile, the market's volatility, the VIX family) is *inside* the volatility model.
 * **Do not read the analogs' target probabilities at face value**: a 20-analog "chance of reaching the target" was worse than a constant in every bracket tested.
-* **Today's KNN fans disagree with a volatility-based range** (2026-10-01 bar, % from the last close; KNN p5 to p95 against the mixture's): SP500 +0.2 to +7.7 against -4.9 to +5.7 (the KNN's whole band above today's price), BRK_B -1.5 to +6.4 against -5.8 to +6.2, NVDA -10.0 to +6.9 against -13.8 to +17.2, MSTR -56 to +89 against -30 to +46, ETH -6 to +49 against -15 to +21. The app's own fans cannot be scored historically (only point forecasts were saved), so the forward ledger now logs both bands for the same rows (`moe_p05..p95_pct`, `knn_p05..p95_pct`) and judges coverage and pinball loss live (scorecard `range_scorecard`, verdict withheld until 100 independent windows).
+* **Today's KNN fans disagree with a volatility-based range** (2026-10-01 bar, % from the last close; KNN p5 to p95 against the mixture's): SP500 +0.2 to +7.7 against -4.9 to +5.7 (the KNN's whole band above today's price), BRK_B -1.5 to +6.4 against -5.8 to +6.2, NVDA -10.0 to +6.9 against -13.8 to +17.2, ETH -6 to +49 against -15 to +21. The app's own fans cannot be scored historically (only point forecasts were saved), so the forward ledger now logs both bands for the same rows (`moe_p05..p95_pct`, `knn_p05..p95_pct`) and judges coverage and pinball loss live (scorecard `range_scorecard`, verdict withheld until 100 independent windows).
 
 ### What would change this assessment
 
@@ -488,8 +488,8 @@ FX and continuous futures series (GOLD = GC=F, whose price ignores roll costs) a
 
 **Using it weekly.** On the last trading day of the week, after the close, open the tab. The *REBALANCE* card shows the next rebalance date; the table shows each asset's current *Holding*, the *Target if rebalanced today* and the *Change*; the cash line is what the volatility budget and the trend filter leave uninvested. Move toward the targets at the next close.
 Controls: capital, risk target (6-15% a year), *Defensive mode (trend filter)* and *Include gold futures*.
-Snapshot on 2026-09-30 ($1,000; it will have moved), defensive mode: the holdings set at the 2026-09-25 close were S&P 500 37.9%, Berkshire 29.7%, Alphabet 12.0%, NVIDIA 11.0% (cash 9.5%); BTC, ETH and MSTR sat out because they are below their trends, and Berkshire had just fallen out of its own, so the next rebalance would drop it (63% invested).
-Standard mode on the same day held 62% (S&P 500 20.5%, Berkshire 16.1%, Alphabet 6.5%, BTC 6.0%, NVIDIA 6.0%, ETH 4.5%, MSTR 2.7%).
+Snapshot on 2026-09-30 ($1,000; it will have moved), defensive mode: the holdings set at the 2026-09-25 close were S&P 500 37.9%, Berkshire 29.7%, Alphabet 12.0%, NVIDIA 11.0% (cash 9.5%); BTC and ETH sat out because they are below their trends, and Berkshire had just fallen out of its own, so the next rebalance would drop it (63% invested).
+Standard mode on the same day held S&P 500 20.5%, Berkshire 16.1%, Alphabet 6.5%, BTC 6.0%, NVIDIA 6.0% and ETH 4.5%.
 
 **Does the rule work? Survivor-free check**, 49 US industry portfolios, 1927-2026 (`scripts/research/trade_brain_method_check.py`; Sharpe ratios are excess of cash, idle cash earns the risk-free rate, 3 bps costs):
 
@@ -503,7 +503,7 @@ Standard mode on the same day held 62% (S&P 500 20.5%, Berkshire 16.1%, Alphabet
 
 Worst episodes (return over the window, defensive / standard / market): 1929-32 **-23.4%** / -53.7% / -83.9%; 1973-74 -18.2% / -32.4% / -41.6%; 2000-02 **+4.6%** / +0.5% / -36.8%; 2008-09 **-13.3%** / -16.5% / -44.6%; Feb-Mar 2020 -12.3% / -23.6% / -33.8%; 2022 -10.4% / -11.1% / -24.9%.
 **It is a risk product, not a return product.** Defensive mode had a better Sharpe ratio than the market in three of four eras and a worst drawdown half the market's, and over the whole 99 years it even matched the market's growth (10.5% against 10.2% a year, though the same industries with no risk control grew 11.6%). In the 2010-2026 bull market it lagged badly (7.5% against 14.3%, Sharpe 0.62 against 0.77). That is the price of the protection.
-On the hub's own assets the backtest is flattered by hindsight (NVIDIA, bitcoin and MSTR are here because they won), so judge it against *"same assets, no risk control"*, not against the market: since 2010 the standard mode returned 10.7% a year with a -21% worst drawdown and the defensive mode 9.6% with -20%, against 29.7% and -54% without the risk control.
+On the hub's own assets the backtest is flattered by hindsight (NVIDIA and bitcoin are here because they won), so judge it against *"same assets, no risk control"*, not against the market: since 2010 the standard mode returned 10.7% a year with a -21% worst drawdown and the defensive mode 9.6% with -20%, against 29.7% and -54% without the risk control.
 **Performance since go-live, 2026-10-01, is a true forward test:** the weights use only past data, so they cannot be tuned afterwards.
 
 *Correction (2026-10-01 evening).* The first version of this table annualised by 252 bars a year, although Ken French's data traded six days a week until 1953, and let idle cash earn nothing; that understated the market's CAGR by 0.4 points (9.8% instead of 10.2%) and the standard Trade Brain's by 0.9 (8.1% instead of 9.0%). The page and the numbers above are corrected; the conclusions are not changed.

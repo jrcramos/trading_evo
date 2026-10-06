@@ -1,7 +1,7 @@
 """
 Portfolio-level capital allocation for the KNN trade signals.
 
-Sizing each signal on its own (per-signal Kelly) ignores that BTC/ETH/MSTR (or NVDA/GOOGL/SP500) tend
+Sizing each signal on its own (per-signal Kelly) ignores that BTC/ETH (or NVDA/GOOGL/SP500) tend
 to lose together, so several "small" bets add up to one large, hidden one. This module sizes every
 active signal jointly:
 

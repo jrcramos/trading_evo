@@ -29,6 +29,7 @@ from core.moe_pool import POOL_PAIR_FEATURES
 logger = logging.getLogger("OmniKNN-MoE")
 
 EMBARGO = np.timedelta64(32, "D")
+LEGACY_ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "MSTR", "NVDA", "SP500", "BRK_B"]    # models saved before meta["assets"] existed
 FIRST_OOS = 2008
 HALF_LIFE_Y = 3.0
 GATE_L2 = 0.03
@@ -215,7 +216,7 @@ def fit_final(ds: Dataset, EQ: np.ndarray, groups: Sequence[str] = "TNBV", seeds
     gate = fit_gate_at(ds, EQ, names, before=before, l2=l2)
     if gate is None:
         raise RuntimeError("not enough out-of-sample rows to fit the gate")
-    meta = {"trained_through": str(last), "n_rows": int(len(itr)), "n_oos_rows": int(len(gate_training_rows(ds, EQ, names, before))), "seeds": seeds,
+    meta = {"trained_through": str(last), "assets": list(md.ASSETS), "n_rows": int(len(itr)), "n_oos_rows": int(len(gate_training_rows(ds, EQ, names, before))), "seeds": seeds,
             "gate_l2": l2, "first_oos_year": FIRST_OOS,
             "created": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "design": "pooled analog library; experts A, T, N, B, V; gate on out-of-sample curves"}
@@ -265,6 +266,9 @@ def load_moe(out_dir: Path) -> Optional[MoEBundle]:
     if not mp_.exists() or not np_.exists():
         return None
     js = json.loads(mp_.read_text(encoding="utf-8"))
+    trained_on = (js.get("meta") or {}).get("assets", LEGACY_ASSETS)
+    if list(trained_on) != list(md.ASSETS):                         # asset indices / one-hots would be shifted: refuse, do not mis-serve
+        raise ValueError(f"models/moe was trained on {trained_on}, the app now has {md.ASSETS}: retrain with python -m core.moe_train")
     nets = torch.load(np_, map_location="cpu", weights_only=True)
     sh = js["shapes"]
     b = Bundle(n_rows=int(js.get("n_rows", 0)))

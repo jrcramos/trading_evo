@@ -43,7 +43,7 @@ FUTURES = ["GC=F", "SI=F", "CL=F", "NG=F", "HG=F", "ZC=F", "ZS=F", "ZW=F", "PL=F
            "LE=F", "ES=F", "NQ=F", "YM=F", "RTY=F", "ZN=F", "ZB=F"]
 FX = ["EURUSD=X", "JPY=X", "GBPUSD=X", "AUDUSD=X", "CAD=X", "CHF=X", "NZDUSD=X", "EURGBP=X", "EURJPY=X", "GBPJPY=X", "MXN=X", "CNY=X",
       "INR=X", "BRL=X", "ZAR=X", "KRW=X", "SGD=X", "HKD=X", "SEK=X", "NOK=X", "TRY=X"]
-EXTRA_STOCKS = ["MSTR", "COIN", "MARA", "RIOT", "BRK-B", "GOOGL", "NVDA"]       # the user's single names, in case they are not index members
+EXTRA_STOCKS = ["COIN", "MARA", "RIOT", "BRK-B", "GOOGL", "NVDA"]       # the user's single names, in case they are not index members
 FRED_FX = {"DEXJPUS": "JPY", "DEXUSEU": "EUR", "DEXUSUK": "GBP", "DEXCAUS": "CAD", "DEXSZUS": "CHF", "DEXUSAL": "AUD", "DEXUSNZ": "NZD",
            "DEXCHUS": "CNY", "DEXINUS": "INR", "DEXKOUS": "KRW", "DEXMXUS": "MXN", "DEXBZUS": "BRL", "DEXSFUS": "ZAR", "DEXTAUS": "TWD",
            "DEXHKUS": "HKD", "DEXSIUS": "SGD", "DEXSDUS": "SEK", "DEXNOUS": "NOK", "DEXDNUS": "DKK"}

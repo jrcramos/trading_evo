@@ -1,7 +1,7 @@
 % screen_directional_features.m
-% Identifies features with genuine DIRECTIONAL predictive power for NVDA and MSTR
+% Identifies features with genuine DIRECTIONAL predictive power for NVDA
 
-target_assets = {'NVDA', 'MSTR'};
+target_assets = {'NVDA'};
 
 for a_i = 1:length(target_assets)
     asset_name = target_assets{a_i};

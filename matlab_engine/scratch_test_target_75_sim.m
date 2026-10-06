@@ -1,7 +1,7 @@
 % scratch_test_target_75_sim.m
-% Simulates institutional regime-selective gating across SP500, MSTR, JPY_USD, NVDA
+% Simulates institutional regime-selective gating across SP500, JPY_USD, NVDA
 
-target_assets = {'SP500', 'JPY_USD', 'MSTR', 'NVDA'};
+target_assets = {'SP500', 'JPY_USD', 'NVDA'};
 
 fprintf('\n========================================================================================\n');
 fprintf('  SIMULATING REGIME-SELECTIVE ABSTENTION & COHERENCE GATING TO ACHIEVE >=73-75%% ACCURACY\n');

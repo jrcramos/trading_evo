@@ -146,9 +146,6 @@ def main():
     pooled_null = np.array(pooled_null)
     print(f"  pooled: standing aside on the tools' SHORT weeks gave {tot['lf']:+.1f}%; random weeks of the same number gave a median {np.median(pooled_null):+.1f}% "
           f"(5-95%: {np.percentile(pooled_null, 5):+.1f} to {np.percentile(pooled_null, 95):+.1f}) -> beats {(pooled_null < tot['lf']).mean() * 100:.0f}% of them")
-    lf_x = sum(p[3] for p in per if p[0] != "MSTR")
-    al_x = sum(p[1] for p in per if p[0] != "MSTR")
-    print(f"  without MSTR: always long {al_x:+.1f}%, tools long/flat {lf_x:+.1f}%")
 
     OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUT_CSV, index=False)

@@ -166,7 +166,7 @@ def save_assets_registry(assets: List[Dict[str, Any]]) -> None:
 
 
 def get_asset_by_id(asset_id: str) -> Optional[Dict[str, Any]]:
-    """Look up asset metadata by its ID (e.g., BTC, MSTR, SP500)."""
+    """Look up asset metadata by its ID (e.g., BTC, NVDA, SP500)."""
     assets = load_assets_registry()
     asset_id_clean = asset_id.strip().upper()
     for a in assets:
@@ -516,7 +516,7 @@ class DataEngine:
             next_close = np.roll(close_vals, -1)
             next_close[-1] = close_vals[-1]
             # Flag a single bar that drops > 40% or jumps > 100% vs the prior bar AND snaps back next bar
-            # (a scale glitch). A move that persists is a real crash/rally (e.g. MSTR -62% on 2000-03-20)
+            # (a scale glitch). A move that persists is a real crash/rally (e.g. a -60% dot-com crash day)
             # and must be kept.
             jump = (close_vals < 0.60 * prev_close) | (close_vals > 2.0 * prev_close)
             reverts = np.abs(next_close / np.maximum(prev_close, 1e-12) - 1.0) < 0.20

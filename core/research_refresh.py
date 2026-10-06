@@ -2,7 +2,7 @@
 Refresh every Python-side research artefact after MATLAB backtests / rebuilds have been re-run.
 
     python -m core.research_refresh              # all assets
-    python -m core.research_refresh MSTR         # one asset (meta-model is always refit on all)
+    python -m core.research_refresh NVDA         # one asset (meta-model is always refit on all)
 
 Steps (no MATLAB, no parpool; TimesFM uses the GPU and only forecasts dates it has not seen):
   1. <ASSET>_honest_validation.json   walk-forward accuracy, baselines, per-direction win probabilities

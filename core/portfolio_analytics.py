@@ -412,7 +412,6 @@ BENCHMARK_CONFIGS = [
     {"id": "SP500", "name": "S&P 500", "color": "#B388FF", "csv_name": "SP500_1d.csv", "fallback": None},
     {"id": "ETH", "name": "Ethereum", "color": "#00E5FF", "csv_name": "ETH_1d.csv", "fallback": "ETHUSDT_1d.csv"},
     {"id": "NVDA", "name": "NVIDIA", "color": "#76FF03", "csv_name": "NVDA_1d.csv", "fallback": None},
-    {"id": "MSTR", "name": "MicroStrategy", "color": "#FF9100", "csv_name": "MSTR_1d.csv", "fallback": None},
     {"id": "GOLD", "name": "Gold Futures", "color": "#FFD700", "csv_name": "GOLD_1d.csv", "fallback": None},
     {"id": "SOL", "name": "Solana", "color": "#E040FB", "csv_name": "SOL_1d.csv", "fallback": None},
     {"id": "GOOGL", "name": "Alphabet (Google)", "color": "#448AFF", "csv_name": "GOOGL_1d.csv", "fallback": None},

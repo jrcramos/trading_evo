@@ -8,7 +8,7 @@ logged or posted:
 
   1. One open position per asset. A second signal in the same direction is a HOLD; one in the opposite direction is
      refused as a conflict (the running trade decides, not the newest reading).
-  2. Correlated assets share a cluster (BTC/ETH/MSTR, the US equities, ...). At most `max_per_cluster` positions may be
+  2. Correlated assets share a cluster (BTC/ETH, the US equities, ...). At most `max_per_cluster` positions may be
      open in the same direction inside one cluster.
 """
 
@@ -18,9 +18,9 @@ from typing import Any, Dict, Iterable, Optional
 
 DEFAULT_MAX_PER_CLUSTER = 2
 
-# Assets that move together closely enough to count as one bet. MSTR trades as a leveraged bitcoin proxy.
+# Assets that move together closely enough to count as one bet.
 CLUSTERS: Dict[str, tuple] = {
-    "crypto": ("BTC", "ETH", "SOL", "MSTR"),
+    "crypto": ("BTC", "ETH", "SOL"),
     "us_equity": ("SP500", "NVDA", "GOOGL", "BRK_B"),
     "metals": ("GOLD",),
     "energy": ("WTOIL",),

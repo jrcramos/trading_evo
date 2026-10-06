@@ -17,7 +17,6 @@ GROUPS = {
     "crypto-lite": (["BTC", "ETH"], ["fund_z90", "fng", "stable_g30", "ethbtc_m63"]),
     "gold": (["GOLD"], ["real10", "real10_chg21", "real10_chg63", "be10", "be10_chg63", "gsr_m63", "gdx_gld_m63", "gvz", "gvz_pct"]),
     "jpy": (["JPY_USD"], ["us_jp_10y", "us_jp_10y_chg63", "us2_jp_short", "n225_spx_m63", "ewj_spy_m63"]),
-    "mstr": (["MSTR"], ["btc_r21", "btc_r63", "btc_dd252", "btc_spx_rel63", "fng", "fund_z90", "fund_30d"]),
     "nvda": (["NVDA"], ["sox_spx_m21", "sox_spx_m63", "smh_r63", "ndx_spx_m63"]),
     "googl": (["GOOGL"], ["ndx_spx_m21", "ndx_spx_m63", "gv_m21", "gv_m63"]),
     "sp500": (["SP500"], ["rsp_spy_m21", "rsp_spy_m63", "gv_m21", "gv_m63"]),

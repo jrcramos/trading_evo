@@ -1,5 +1,7 @@
 # OmniKNN™ Asset Feature Optimization & Precision Playbook
 
+*MSTR was removed from the app on 2026-10-06. Its own table rows and per-asset figures were taken out of this log; pooled figures, averages and "n of 9" counts below were measured while it was one of the assets and were not re-run.*
+
 > **The Definitive Engineering & Quantitative Reference for Multi-Asset Directional Feature Screening, Regime Foundation Seeding, and Institutional Confidence Calibration.**
 
 ---
@@ -27,7 +29,6 @@ each cutoff with a 21-bar embargo and scored only on the later block; expanding 
 | GOLD | 73.17% | 63.6% | 60.7% (45.7–74.3) | 41 | 0.554 | Weak, unproven |
 | GOOGL | 87.50% | 63.1% | 60.6% (43.7–75.3) | 33 | 0.548 | Weak, unproven |
 | BTC | 74.78% | 51.5% | 53.7% (41.1–64.8) | 64 | 0.523 | Barely above a coin flip |
-| MSTR | 81.58% | 55.9% | 50.5% (35.2–67.5) | 33 | 0.502 | Invalid: built on 2010–2018 prices (see data bug below); rebuild |
 | JPY_USD | 78.72% | 46.9% | 47.3% (30.7–66.0) | 27 | 0.500 | No edge |
 
 **No asset has a statistically proven edge** (every 95% lower bound is at or below 50%), because each has only ~27–64 independent
@@ -44,7 +45,6 @@ each cutoff with a 21-bar embargo and scored only on the later block; expanding 
 | GOLD | 60.7% | 63.6% | 65% | No, worse |
 | NVDA | 61.3% | 66.2% | 96% | No, worse |
 | SP500 | 61.8% | 68.1% | 55% | No, worse |
-| MSTR | 50.5% | 54.2% | 54% | Invalid (2010–2018 data) |
 | JPY_USD | 47.3% | 61.0% | 48% | No, much worse |
 
 Most of the apparent 60%+ accuracy on equities and gold is market drift, not skill. Only ETH shows accuracy above its own base rate.
@@ -72,10 +72,10 @@ probe-sized positions while the edge is unproven; portfolio allocation is in `co
 for always long and 60.7% for the raw KNN vote (2023-10..2026-09, 8 assets). It does not beat the baseline, so it is reported
 on each signal but never used for sizing until a future walk-forward shows `beats_always_long: true`.
 
-**Data bug found and fixed:** `MSTR_1d.csv` had stopped on 2018-10-18 (plus one fake "today" bar), and the cache was never
-refreshed because freshness was judged by file time, which every read bumped. Every MSTR number above came from 2010–2018 data.
-The data engine now checks the bars themselves (`data_is_current`) and the pipeline refuses to trade stale data. MSTR must be
-reset (Scenario 2) before its signals mean anything.
+**Data bug found and fixed:** one asset's price file had stopped on 2018-10-18 (plus one fake "today" bar), and the cache was never
+refreshed because freshness was judged by file time, which every read bumped. Every number above for that asset came from 2010–2018 data.
+The data engine now checks the bars themselves (`data_is_current`) and the pipeline refuses to trade stale data. That asset had to be
+reset (Scenario 2) before its signals meant anything.
 
 ---
 
@@ -116,7 +116,6 @@ rows, with a 21-day block bootstrap on the AUC difference:
 | BTC, ETH | Binance funding rates, Fear & Greed, stablecoin supply, ETH/BTC | AUC +0.01 to +0.03, CI spans zero (-0.08..+0.10); better in only 3-4 of 7 years; alone the data scores ≤0.51; stacking made it worse |
 | GOLD | 10y real yield, breakevens, gold/silver, miners, GVZ | +0.005 to +0.012, CI spans zero; 6-7 of 14 years |
 | JPY_USD | US-Japan rate differential, Nikkei, EWJ | Worse (-0.09, CI excludes zero) |
-| MSTR | BTC momentum/drawdown, funding, Fear & Greed | Worse |
 | NVDA, GOOGL, SP500, BRK_B | SOX/NDX relative strength, growth vs value, equal-weight vs cap-weight | No difference (GOOGL worse) |
 
 None of it adds reliable out-of-sample information, so nothing was wired into the app. Note that BTC/ETH already score the best
@@ -205,16 +204,13 @@ row is genuinely unseen. The first row was logged 2026-09-30 and outcomes start 
 always-long and 50%), walk-forward accuracy with trade count next to the number it must beat, and the market-context
 verdict with its own historical hit rate. By this rule all nine assets currently read "no edge" as standalone KNN signals.
 
-**MSTR rebuilt (Scenario 3, 2026-09-30) on current data:** no volatility regime cleared the tuning bar, so it abstains
-everywhere; walk-forward 40.1% vs 49.6% for a direction-blind caller. There is no edge to trade.
-
 ## Update (2026-09-30, later): the dashboard's 85% was synthetic; what changed
 
 **Finding.** The Live Mark-to-Market dashboard showed 454 closed trades, an 85.2% win rate, Sharpe 1.70 and +$269,866. About
 450 of those trades were synthetic replay cards (`core/historical_trades.py`, since deleted along with the card files): for each card the code drew a random number
 against the asset's claimed backtest accuracy and then flipped the call to match the realised 21-day return, and the
 "confidence" was a random draw. The win rate was therefore the accuracy that had been typed in (387 wins = exactly the number of
-WIN cards on disk), not a model result. The real journal held 4 closed trades (1 win, 3 losses, including a -19.58% MSTR
+WIN cards on disk), not a model result. The real journal held 4 closed trades (1 win, 3 losses, including a -19.58%
 short) and 9 open ones. The synthetic cards, their generator and the `include_simulated` option have since been deleted entirely; there are no simulated trades anywhere in the system.
 
 **Other defects fixed in the same pass**
@@ -247,7 +243,6 @@ it runs), at most 2 per correlated group and direction, and the allocation deduc
 | GOLD | 20.1% | 40.7% | 8 | 7.1 | no (worse than the market) |
 | GOOGL | 57.3% | 38.1% | 6 | 18.8 | no (only 6 trades) |
 | JPY_USD | 31.4% | 42.7% | 9 | 12.1 | no |
-| MSTR | 36.4% | 48.0% | 11 | 15.2 | no |
 | NVDA | 36.2% | 35.5% | 12 | 13.8 | no |
 | SP500 | 26.6% | 32.0% | 11 | 9.7 | no |
 | **Pooled** | **39.6%** | **42.4%** | 111 | - | 0 of 9 |
@@ -264,7 +259,7 @@ too. The asymmetric-bracket lead stays parked until that ledger has resolved eno
 
 ## Update (2026-10-04): Market Shape Discretization, Archetype Centroids, SAX Bins, and DTW (Ideas 1–5)
 
-Tested directly on all nine assets (`BTC`, `ETH`, `GOLD`, `GOOGL`, `JPY_USD`, `MSTR`, `NVDA`, `SP500`, `BRK_B`), 2016–present causal walk-forward with a 21-bar embargo and non-overlapping 21-bar trade evaluation (averaged across all 21 phase offsets).
+Tested directly on all nine assets (`BTC`, `ETH`, `GOLD`, `GOOGL`, `JPY_USD`, `NVDA`, `SP500`, `BRK_B`), 2016–present causal walk-forward with a 21-bar embargo and non-overlapping 21-bar trade evaluation (averaged across all 21 phase offsets).
 
 Question: Can we improve the KNN across all assets by conforming price action into pre-made shapes, archetypes, or discrete bins?
 
@@ -276,9 +271,9 @@ Question: Can we improve the KNN across all assets by conforming price action in
 | 4 | `test_idea4_dtw.py` | Dynamic Time Warping (DTW) with +/-3 bar Sakoe-Chiba elastic warping | 54.0% | 59.2% (-5.2 vs long) | Rejected (elastic warping overfits spurious chart noise) |
 | 5 | `test_idea5_expectancy_brackets.py` | Asymmetric volatility brackets (TP=+1.0s, SL=-0.5s): KNN consensus gating vs unconditional | E[R] +0.189 R | E[R] +0.234 R | Rejected as directional filter (cuts profitable bull exposure) |
 | 6 | `test_idea6_long_flat_policy.py` | Long/Flat vs. Long/Short policy: cash (0%) on bearish signals instead of shorting | Sharpe +0.57 / CAGR +16.2% | Sharpe +0.14 / CAGR -10.0% (L/S) | **ADOPTED**: 4x Sharpe boost, cuts MDD to 45.3%, converts -10% CAGR to +16.2% |
-| 7 | `test_idea7_market_context_gating.py` | Market Context Macro Gating: Favorable Only vs. Skip Worst 30% vs. Base Long/Flat | Sharpe +0.53 / CAGR +14.7% | Sharpe +0.56 / CAGR +15.5% (Base) | Rejected as blanket gate (aids Crypto/MSTR, but sits out too much equity momentum) |
+| 7 | `test_idea7_market_context_gating.py` | Market Context Macro Gating: Favorable Only vs. Skip Worst 30% vs. Base Long/Flat | Sharpe +0.53 / CAGR +14.7% | Sharpe +0.56 / CAGR +15.5% (Base) | Rejected as blanket gate (aids crypto, but sits out too much equity momentum) |
 | 8 | `test_idea8_dynamic_range_stops.py` | Dynamic Analog Range Stops (P15 MAE / P75 MFE) vs. Fixed (6%/3%) & Vol Brackets | Sharpe +0.46 / CAGR +9.8% | Sharpe +0.26 / CAGR +2.6% (Fixed) | **ADOPTED**: +77% Sharpe lift and ~4x CAGR vs fixed brackets |
-| 9 | `test_idea9_trend_filter.py` | Macro Trend Filter Circuit Breaker (Close > SMA200): abstain when asset is below 200d SMA | MDD 34.0% / CAGR +15.8% | MDD 45.3% / CAGR +16.1% (Base) | **ADOPTED**: Slashes portfolio MDD by -11.3% (NVDA 33% vs 55%, MSTR 52% vs 80%, ETH 49% vs 69%) |
+| 9 | `test_idea9_trend_filter.py` | Macro Trend Filter Circuit Breaker (Close > SMA200): abstain when asset is below 200d SMA | MDD 34.0% / CAGR +15.8% | MDD 45.3% / CAGR +16.1% (Base) | **ADOPTED**: Slashes portfolio MDD by -11.3% (NVDA 33% vs 55%, ETH 49% vs 69%) |
 | 10 | `test_idea10_breakeven_ratchet.py` | Break-Even Trailing Ratchet (+0.8R / +1.0R to move stop to entry price) | E[R] +0.196 R | E[R] +0.223 R (Standard) | Rejected: premature scratches on normal volatility pullbacks choke full +2R winners |
 | 11 | `test_idea11_timesfm_governance.py` | Google TimesFM 3.0 AI Consensus Confirmation (512-bar context agreement) | Sharpe +0.45 / CAGR +19.4% | Sharpe +0.55 / CAGR +30.5% (Base) | Rejected as blanket gate: transformer lags fast breakouts on Bitcoin and Gold |
 | 12 | `test_idea12_relative_strength_ranking.py` | Cross-Sectional Relative Strength (RS) Ranking: concentrate in Top-2 / Top-3 RS Leaders | Sharpe +0.09 / CAGR -1.7% | Sharpe +0.31 / CAGR +4.4% (Equal-Weight) | Rejected: turnover drag, whipsaws, and loss of portfolio diversification destroy compounding |
@@ -355,7 +350,6 @@ trades, 95% interval) against always-long, the bar that matters:
 | JPY_USD | 52.7% | 29 | 34.4-68.6 | 58.8% | no edge |
 | GOLD | 49.7% | 26 | 32.1-67.9 | 63.7% | no edge |
 | NVDA | 47.9% | 25 | 30.0-66.5 | 66.4% | no edge |
-| MSTR | 42.1% | 30 | 27.4-60.8 | 48.7% | no edge |
 
 Removing the leaks changed the numbers by a point or two, not by 15: the leaks were not what stood between the model and 70%. No asset
 is "edge supported"; all nine abstain today.
@@ -474,7 +468,7 @@ today is left out, and performance **since go-live (2026-10-01) is a true forwar
 afterwards.
 
 **Today** (2026-09-30 close, $1,000): 62% invested, 38% cash: S&P 500 20.5%, Berkshire 16.1%, Alphabet 6.5%, BTC 6.0%, NVIDIA 6.0%,
-ETH 4.5%, MSTR 2.7%; gold and the yen left out.
+ETH 4.5%; gold and the yen left out.
 
 **Does the method work? Survivor-free check, French 49 industry portfolios 1927-2026**
 (`scripts/research/trade_brain_method_check.py`). **Corrected 2026-10-01 evening:** the first version of this table annualised by 252 bars a
@@ -498,7 +492,7 @@ Standard mode was on average 80% invested (fully invested on 39% of days), defen
 **Honest reading.** A risk product, not a return product: better Sharpe than the market in three of four eras (not 2010-2026), far
 shallower drawdowns, a lag in strong bull markets (2010-2026 CAGR 7.2-7.5% vs 14.3%). Lower risk targets lower the worst drawdown
 (defensive: 6% target -28%, 10% -41%, 15% -50%) and cost a little growth (8.9%, 10.5%, 11.0%). On the hub's own assets the backtest is flattered
-by hindsight (NVIDIA, bitcoin and MSTR are here because they won): since 2010 the standard mode returned 10.7% a year with a -21% worst
+by hindsight (NVIDIA and bitcoin are here because they won): since 2010 the standard mode returned 10.7% a year with a -21% worst
 drawdown and the defensive mode 9.6% with -20%, against 29.7% and -54% for the same assets without risk control.
 
 ## Update (2026-10-01, night): can a rule beat buy-and-hold? Can the KNN warn of danger instead? Tested
@@ -569,7 +563,7 @@ C. Each of the hub's assets on its own (`scripts/research/hub_assets_rules_test.
 price index from 1929; cash earns the risk-free rate). Worst drawdown smaller than buy-and-hold in 89-100% of the nine assets (median ratio 0.41-0.91), Sharpe higher in
 33-78%, median CAGR change -0.4 to -3.4 points (SMA200 33% / 89% / -3.4; TSMOM12 44% / 100% / -2.0; TREND3 44% / 100% / -0.4; VM15 67% / 100% / -1.2; TREND3xVM15 78% / 100% /
 -2.8). Winners and losers: BTC (2018-2026) TSMOM12 52.9% / Sharpe 1.05 / worst drawdown -53% against 38.6% / 0.80 / -77%, TREND3 39.8% / 0.91 / -57%; NVDA SMA200 34.0% / 0.86 / -57%
-against 30.2% / 0.72 / -90%; MSTR SMA200 21.0% / 0.60 / -93% against 9.0% / 0.46 / -100%; ETH about equal on return with a slightly smaller drawdown; GOOGL, gold and
+against 30.2% / 0.72 / -90%; ETH about equal on return with a slightly smaller drawdown; GOOGL, gold and
 Berkshire gave up return; JPY_USD earned about nothing either way. Eight years of bitcoin contain two crashes: an illustration, not evidence.
 
 **Leverage and long/short (user: "a 2x long beats buy-and-hold in EVERY asset; long/short with 2-5x is safe").** Built to favour the claim
@@ -578,11 +572,11 @@ intraday, survivors (today's S&P 500/400 members, bitcoin, NVIDIA) are in the sa
 2x beats holding in 23% (stock indices 81%, ETFs 42%, US industries 50%, stocks 25% / 11% for the 400, commodities 14%, FX 10%, crypto 0%), loses money in 33%
 (commodities 64%, FX 81%, crypto 82%), and its worst drawdown exceeds 90% in 78%; 3x beats holding in 7% and loses money in 71%; 5x beats it in 1% and loses money in 96%.
 (2) The nine assets since their first bar (CAGR buy-and-hold / 2x / 3x / 5x; Kelly leverage; 1 / worst drawdown): BTC 54.3 / 45.5 / -100 / -100; 1.45; 1.20. ETH 27.0 / -29.3 / -100 / -100; 0.80; 1.06.
-GOLD 11.0 / 16.6 / 18.4 / 10.4; 3.19; 2.25. GOOGL 24.8 / 38.7 / 40.5 / 7.4; 2.66; 1.53. JPY_USD 1.1 / -1.9 / -6.2 / -18.5; -0.36; 2.06. MSTR 10.0 / -100 / -100 / -100; 0.63; 1.00.
+GOLD 11.0 / 16.6 / 18.4 / 10.4; 3.19; 2.25. GOOGL 24.8 / 38.7 / 40.5 / 7.4; 2.66; 1.53. JPY_USD 1.1 / -1.9 / -6.2 / -18.5; -0.36; 2.06.
 NVDA 36.6 / 27.2 / -100 / -100; 1.33; 1.11. SP500 (price index from 1928) 6.3 / 5.2 / 0.2 / -100; 1.35; 1.16. BRK_B 10.6 / 13.4 / 10.8 / -8.7; 2.10; 1.86. Growth at leverage L is
 ~ L(mu - f) + f - L²sigma²/2, so 2x beats 1x only if (mu - f) > 1.5 sigma², i.e. Kelly leverage > 1.5: the three assets where 2x won (gold, Alphabet, Berkshire) are exactly the three with
 Kelly leverage above 1.5. (3) Real margin mechanics (open at 143-1,170 start dates per asset, hold up to 3 years, liquidate on the intraday low at 0.5% maintenance margin), 2x / 3x / 5x:
-beats holding / liquidated, BTC 61/31, 55/45, 40/60 %; ETH 43/48, 26/71, 17/83; GOLD 83/0, 83/4, 79/14; GOOGL 89/8, 82/18, 67/33; JPY_USD 33/0, 33/5, 32/26; MSTR 50/38, 34/61, 20/78; NVDA 67/29, 57/42, 44/56;
+beats holding / liquidated, BTC 61/31, 55/45, 40/60 %; ETH 43/48, 26/71, 17/83; GOLD 83/0, 83/4, 79/14; GOOGL 89/8, 82/18, 67/33; JPY_USD 33/0, 33/5, 32/26; NVDA 67/29, 57/42, 44/56;
 SP500 67/9, 66/20, 54/41; BRK_B 83/1, 80/14, 63/33. (4) The 200-day trend rule on 40 series (the nine assets and 31 world indices; shorts pay 1% a year borrow, earn the risk-free rate on proceeds,
 5 bps per unit traded), against buying and holding (median CAGR 10.1%, median worst drawdown -59.5%): long/flat 1x 20% beat, median 8.1% / -38%; 2x 70% beat, 10.6% / -68%, worse drawdown than holding in 57%,
 8% lost money; 3x 65% beat, 10.6% / -86%, 12% lost money; 5x 25% beat, 5.0% / -99%, 35% lost money. Long/short 1x 0% beat, 4.6% / -68%, 15% lost money; 2x 2% beat, 0.9% / -96%, 45% lost money; 3x 2%, -8.5% / -100%, 85% lost;
@@ -613,10 +607,10 @@ bootstrap runs from the random-direction results): 0.25/2.0 at 1x median equity 
 +0.26 / +0.80 / -1.10 / -0.15, 70%. **Reading:** the hit rate is a property of the distances (a near target and a far stop win three trades in four on a coin flip), volatility raises target AND stop touches, the expiry
 leaves 19-64% of trades to a coin flip minus costs, the short side lost 0.7%-1.6% per trade in every bracket, and the tools' direction is inside the random range (never near 95%) and below always-long in all six brackets.
 Independent check (`scripts/research/verify_tools_brackets.py`, plain loop, every trade exported): 2,414 trades, 79.0% winners (+2.24% average) and 21.0% losers (-10.22% average), -0.37% per trade, exactly as the vectorised run.
-Tools LONG 1,700 trades +0.22% per trade (= always long in those weeks); tools SHORT 714 trades -1.80% per trade, while always long in those weeks made -0.50%. The ten worst trades are shorts (nine MSTR, -49% to -72%).
+Tools LONG 1,700 trades +0.22% per trade (= always long in those weeks); tools SHORT 714 trades -1.80% per trade, while always long in those weeks made -0.50%. The ten worst trades are shorts.
 Summed results per asset (always long | tools long/short | tools long/flat = stand aside on SHORT weeks; share of 2,000 random week choices that standing aside beats): BTC -93.6 | -44.9 | +85.5 (99%); ETH +47.1 | -89.0 | +77.3 (80%);
-GOLD +16.5 | +30.9 | +54.7 (99%); GOOGL +151.7 | +24.1 | +87.6 (16%); JPY_USD -141.5 | -137.1 | -112.9 (19%); MSTR -337.5 | -527.5 | -35.2 (85%); NVDA +400.2 | -97.4 | +232.2 (3%); SP500 -13.3 | -32.4 | -1.5 (74%);
-BRK_B -5.3 | -29.7 | -6.5 (45%); total +24.4 | -903.1 | +381.3, the pooled stand-aside result beating 93% of random week choices (median +151.7, 5-95% -94.3 to +409.5); without MSTR +361.8 vs +416.4.
+GOLD +16.5 | +30.9 | +54.7 (99%); GOOGL +151.7 | +24.1 | +87.6 (16%); JPY_USD -141.5 | -137.1 | -112.9 (19%); NVDA +400.2 | -97.4 | +232.2 (3%); SP500 -13.3 | -32.4 | -1.5 (74%);
+BRK_B -5.3 | -29.7 | -6.5 (45%); total +24.4 | -903.1 | +381.3, the pooled stand-aside result beating 93% of random week choices (median +151.7, 5-95% -94.3 to +409.5).
 Reading: the tools' SHORT calls are worthless as shorts; as a "stand aside" filter they are a lead (93%, post hoc, one bracket) that the forward ledger can test, not a result. In the holding (non-bracket) portfolio test the long/flat
 version earned 9.7% a year against 28.1% for holding.
 
@@ -625,14 +619,14 @@ invest; why not a bot that learns for each asset what beats buy and hold").** `s
 a round trip, no funding, cash at the risk-free rate, compounded, one position at a time. Part 1, final value from the first week all tools vote (buy and hold / hold on the tools'
 LONG weeks / tools' LONG bracket trades 0.25/2.0 / always-long bracket trades / tools long/short; CAGR and worst drawdown in the run log): BTC (2019-09) 8,384 / 2,032 / 1,470 / 1,629 / 1,410;
 ETH (2021-01) 1,932 / 3,237 / 1,944 / 261 / 1,571; GOLD (2018-06) 3,308 / 2,414 / 2,266 / 2,922 / 2,192; GOOGL 5,783 / 1,797 / 2,088 / 3,406 / 995; JPY_USD (2017-09) 1,457 / 1,174 / 856 / 741 / 949;
-MSTR 12,076 / 1,099 / 951 / 1,579 / 53; NVDA 36,743 / 4,120 / 3,722 / 22,192 / 450; SP500 2,776 / 1,937 / 1,459 / 1,824 / 1,693; BRK_B 2,642 / 1,261 / 954 / 1,864 / 957. Holding wins in eight of nine (ETH is
+NVDA 36,743 / 4,120 / 3,722 / 22,192 / 450; SP500 2,776 / 1,937 / 1,459 / 1,824 / 1,693; BRK_B 2,642 / 1,261 / 954 / 1,864 / 957. Holding wins in eight of nine (ETH is
 the exception, -55% vs -79% worst drawdown); the post-hoc "stand aside" lead from the summed bracket test does not survive one-at-a-time compounding (it beats always-long brackets only in ETH and JPY_USD).
 Part 2, a walk-forward bot that every January picks, per asset, the strategy with the best compounded return (or Sharpe) over the last L years and runs it for the year (0.16% to switch).
 A (classic menu BH / SMA200 / TSMOM12 / VM15 / TREND3xVM15, L = 3, each asset's whole history), final value of $1,000 for buy and hold / bot (return pick) / bot (Sharpe pick) / hindsight bot:
 BTC 2018-26 5,964 / 1,494 / 1,414 / 97,311; ETH 2021-26 3,645 / 1,526 / 6,323 / 17,581; GOLD 2004-26 10,084 / 8,999 / 8,908 / 17,835; GOOGL 2008-26 19,540 / 7,278 / 3,264 / 57,567; JPY_USD 2000-26 1,543 / 1,609 / 1,335 / 3,310;
-MSTR 2002-26 41,138 / 1,309 / 846 / 4,763,980; NVDA 2003-26 2,403,276 / 955,740 / 171,096 / 46,462,567; SP500 1932-26 941,706 / 319,880 / 531,794 / 47,187,856; BRK_B 2000-26 13,639 / 9,597 / 7,922 / 22,917:
+NVDA 2003-26 2,403,276 / 955,740 / 171,096 / 46,462,567; SP500 1932-26 941,706 / 319,880 / 531,794 / 47,187,856; BRK_B 2000-26 13,639 / 9,597 / 7,922 / 22,917:
 1 of 9 (return pick) and 1 of 9 (Sharpe pick). B (A's menu plus every tool-based strategy, L = 2, from the first year the tools have two years of history): BTC 2022-26 1,823 / 3,965 / 2,669 / 8,121;
-ETH 2024-26 1,179 / 512 / 1,188 / 2,564; GOLD 2021-26 2,212 / 2,010 / 1,677 / 3,208; GOOGL 3,858 / 3,151 / 2,010 / 6,104; JPY_USD 2020-26 1,449 / 1,330 / 1,218 / 1,662; MSTR 4,076 / 185 / 443 / 87,825; NVDA 17,657 / 8,492 / 2,933 / 50,585;
+ETH 2024-26 1,179 / 512 / 1,188 / 2,564; GOLD 2021-26 2,212 / 2,010 / 1,677 / 3,208; GOOGL 3,858 / 3,151 / 2,010 / 6,104; JPY_USD 2020-26 1,449 / 1,330 / 1,218 / 1,662; NVDA 17,657 / 8,492 / 2,933 / 50,585;
 SP500 2,036 / 1,884 / 1,630 / 2,374; BRK_B 2,153 / 1,904 / 1,896 / 2,525: 1 of 9 and 2 of 9. The bar fixed in advance was 6 of 9: **fail**. The hindsight column is what knowing "what beats buy and hold" each year would be worth;
 the bot that learns it from the past gets almost none of it, because the strategy that won the last two or three years was not the one that won the next.
 
@@ -640,13 +634,13 @@ the bot that learns it from the past gets almost none of it, because the strateg
 same family (2 GRU + 2 transformer, mean), 1,086 series, trained on windows resolved before 2025-03-15, early-stopped on 2025-04..09 (validation AUC 0.499/0.499/0.498/0.503, i.e. nothing learned),
 tested frozen on 251,819 windows decided 2025-10-01..2026-09-10. Whole universe AUC 0.529 (95% 0.495-0.553; fx 0.59, index 0.48). Nine assets, non-overlapping 21-bar trades, every phase: accuracy "up if p>0.5" 51.1% vs always long 51.3%
 (difference -0.17, 95% -0.55..0.00; the call equals always long on 7 of 9); above-own-median rule 51.5% (difference +0.17, interval -10.7..+11.3); net per trade long/flat -0.21% vs -0.18%, long/short -0.24%. Per-asset up-rate that year: BTC 43%, ETH 48%, GOLD 51%, SP500 63%, NVDA 59%,
-GOOGL 53%, BRK_B 53%, MSTR 37%, JPY_USD 61%. Pre-registered rule fails on all three conditions. `kronos_test.py`: Kronos-small + Kronos-Tokenizer-base unchanged, 512 bars of OHLCV, 12 sampled 21-bar futures, P(up)=share above the last close, 772 windows decided
-2025-10-01 or later (every 3rd bar, nine assets): pooled AUC 0.4877 (0.382-0.578), corr(P(up), outcome) -0.07, mean P(up) 0.39 (a bearish bias against a 51% up-rate); per-asset AUC BTC 0.445, ETH 0.525, MSTR 0.472, SP500 0.585, GOLD 0.497, JPY_USD 0.576, NVDA 0.689, GOOGL 0.525, BRK_B 0.586;
+GOOGL 53%, BRK_B 53%, JPY_USD 61%. Pre-registered rule fails on all three conditions. `kronos_test.py`: Kronos-small + Kronos-Tokenizer-base unchanged, 512 bars of OHLCV, 12 sampled 21-bar futures, P(up)=share above the last close, 772 windows decided
+2025-10-01 or later (every 3rd bar, nine assets): pooled AUC 0.4877 (0.382-0.578), corr(P(up), outcome) -0.07, mean P(up) 0.39 (a bearish bias against a 51% up-rate); per-asset AUC BTC 0.445, ETH 0.525, SP500 0.585, GOLD 0.497, JPY_USD 0.576, NVDA 0.689, GOOGL 0.525, BRK_B 0.586;
 accuracy 48.8% vs 51.3%; net long/flat -0.36% vs -0.22%. Windows 2024-01..2025-09 (possibly in its pretraining): AUC 0.499, accuracy 43.1% vs 61.3%. Rule (AUC>=0.54 with interval above 0.5, +3 points over always long, AUC>0.5 on 6 of 9): fail.
 Added as the fifth, information-only voice (`core/kronos_engine.py`, forward-ledger columns `p_up_kronos`, `kronos_ret_pct`, scorecard key `kronos`).
 
 **In-sample check of every strategy (user: "a model trained on data must beat the coin flip / always long on that data", 2026-10-02).** Network on its own training windows
-(`global_nn/in_sample_check.py`): in-sample AUC 0.555, accuracy 57.1% = the 57.0% base up-rate (per asset AUC BTC 0.508, ETH 0.519, GOLD 0.543, SP500 0.606, NVDA 0.514, GOOGL 0.554, BRK_B 0.603, MSTR 0.555, JPY_USD 0.548): it barely fits even the data it saw.
+(`global_nn/in_sample_check.py`): in-sample AUC 0.555, accuracy 57.1% = the 57.0% base up-rate (per asset AUC BTC 0.508, ETH 0.519, GOLD 0.543, SP500 0.606, NVDA 0.514, GOOGL 0.554, BRK_B 0.603, JPY_USD 0.548): it barely fits even the data it saw.
 Controls (`harness_controls.py`): on pure noise a random forest scores in-sample AUC 1.000 and out-of-sample 0.503, so in-sample success alone proves nothing; with a planted weak edge the same out-of-sample code finds AUC 0.556-0.571 and accuracy 54-56% vs 51.5% always long,
 so the harness does detect an edge when one exists. `in_sample_all_strategies.py` (whole history, hindsight-tuned parameters, CAGR vs buy and hold): trend long/flat 6 of 9; SMA200 5 of 9; momentum 5 of 9; trend x2 5 of 9; trend x3 5 of 9; best constant leverage 5 of 9; 2x 3 of 9; 3x 3 of 9;
 volatility target 1 of 9; trend x vol 2 of 9; trend long/short 2 of 9; tool votes long/flat 1 of 9, long/short 0 of 9. So with hindsight simple trend rules do beat holding on most of these nine; the tool votes do not even in their own sample; and
@@ -711,7 +705,7 @@ Quantile score by expert (pinball at h=21, mean over tau, lower is better; 2016-
 `T_g` 1.2882 (specialists 1.2907-1.2975), plain analogs `A1` 1.3244, `A2` (pooled) 1.3258, `A2_own` (the app-like replica) **1.3310**, `A3` (market-context view) 1.4138.
 
 **Coverage per asset** (90% band nominal 90%; the mixture / the plain KNN-style band / the volatility model; pinball gain over the plain KNN band): BTC 86.1 / 85.5 / 88.1 (+6.6%), ETH 85.8 / 86.9 / 86.3 (+8.5%),
-GOLD 87.7 / 86.0 / 88.4 (+4.5%), GOOGL 89.8 / 89.9 / 89.4 (+3.4%), JPY_USD 89.0 / 87.9 / 89.5 (+2.5%), MSTR 85.8 / 87.1 / 86.9 (+5.7%), NVDA 86.5 / 88.5 / 86.0 (+8.2%), SP500 90.6 / 90.1 / 91.0 (+3.7%),
+GOLD 87.7 / 86.0 / 88.4 (+4.5%), GOOGL 89.8 / 89.9 / 89.4 (+3.4%), JPY_USD 89.0 / 87.9 / 89.5 (+2.5%), NVDA 86.5 / 88.5 / 86.0 (+8.2%), SP500 90.6 / 90.1 / 91.0 (+3.7%),
 BRK_B 88.3 / 88.6 / 88.7 (+3.0%). By the asset's own volatility regime: low 87.5% (+3.9%), medium 86.1% (+5.6%), high 89.5% (+6.3%). Gain over the volatility model: -0.9% to +0.7% on every asset.
 
 **By year** (mixture / `A2_own` / `V_g`, pinball at h=21): 2016 1.212 / 1.295 / 1.223; 2017 1.269 / 1.297 / 1.282; 2018 1.289 / 1.357 / 1.245; 2019 1.190 / 1.283 / 1.192; 2020 1.277 / 1.406 / 1.284;
@@ -739,11 +733,11 @@ age +0.15; same regime +0.14; log volatility ratio -0.14; same asset +0.14; char
   (the distribution, its tails, the worst close inside the window, target-before-stop probabilities, direction).
 * **The app's own KNN fans are the weak point, and they differ a lot from a volatility-based range** (2026-10-01 bar, % from the last close, KNN p5 to p95 vs mixture): SP500 +0.2 to +7.7 vs -4.9 to +5.7
   (the KNN band lies wholly above today's price), BRK_B -1.5 to +6.4 vs -5.8 to +6.2, GOOGL -14.7 to +9.7 vs -12.8 to +15.3, GOLD -9.9 to +5.7 vs -9.5 to +10.4, NVDA -10.0 to +6.9 vs -13.8 to +17.2, BTC -4.4 to +16.0 vs
-  -12.7 to +16.7, ETH -6.2 to +49.4 vs -15.2 to +21.1, MSTR -55.8 to +89.3 vs -29.6 to +45.7, JPY_USD -3.9 to +5.9 vs -3.7 to +3.9. The research replica of the plain KNN band (view v2, K = 20, 1/d weights) is *not* the
+  -12.7 to +16.7, ETH -6.2 to +49.4 vs -15.2 to +21.1, JPY_USD -3.9 to +5.9 vs -3.7 to +3.9. The research replica of the plain KNN band (view v2, K = 20, 1/d weights) is *not* the
   63-model ensemble the app draws, so these two bands cannot be scored against each other on history; the forward ledger logs both for the same rows from now on.
 * **Using the range for sizing and stops is the supported use.** A long sized so that its predicted 5% loss costs 2% of equity lost more than that on 5.2% of trades (fixed 1x: 27.6%) and cut the worst drawdown from
   -56% to -15%, but with the app's cost model (0.03% a day of funding on a long) the growth was 1.3% a year against 7.4% for holding at 1x. It is risk control, not a return source, as with the Trade Brain.
-* **Limits.** Out of time the 90% band was a little narrow (87.7%, tails 5.7% / 6.6%), more so for BTC, ETH, MSTR and NVDA (85.8-86.5%). Specialists, the learned router and the neural experts earned nothing. One
+* **Limits.** Out of time the 90% band was a little narrow (87.7%, tails 5.7% / 6.6%), more so for BTC, ETH and NVDA (85.8-86.5%). Specialists, the learned router and the neural experts earned nothing. One
   confirmation run on 11 years of nine assets; the replica of the plain KNN band is not the production ensemble.
 
 **What changed in the app.** New voice `core/moe_engine.py` (readings for all nine assets computed once per data version, 10-20 s, cached in `matlab_engine/data/moe_readings.json`), `models/moe/` (meta.json + nets.pt, 0.25 MB),
@@ -784,8 +778,8 @@ for the KNN band this also removes any near-zero stops.
 
 **What to expect** (a consequence, not a bug). Against the same take-profit (the KNN median) the stop-loss is the 5% tail of a calibrated range. For the nine assets today (2026-10-01 bars, long side, % from entry,
 KNN-band stop -> mixture stop, with the resulting risk:reward): BTC -13.0 -> -12.2 (1.06 -> 1.13), ETH -13.8 -> -15.5 (2.49 -> 2.22), GOLD -9.9 -> -9.4, GOOGL -14.8 -> -13.7, JPY_USD -4.2 -> -3.7 (0.45 -> 0.51),
-MSTR -57.0 -> -29.1 (0.96 -> 1.89), NVDA -12.3 -> -13.8, SP500 -3.1 -> -4.9 (0.93 -> 0.59), BRK_B -2.7 -> -5.6 (0.80 -> 0.39). So stocks and indices get wider stops (lower risk:reward against the same target, hence more
-abstentions on the minimum risk:reward gate and smaller sizes), MSTR a much tighter one. The take-profit sits near the top of the range: the KNN median (+3.30% for SP500) is above the mixture's 75% point (+2.81%).
+NVDA -12.3 -> -13.8, SP500 -3.1 -> -4.9 (0.93 -> 0.59), BRK_B -2.7 -> -5.6 (0.80 -> 0.39). So stocks and indices get wider stops (lower risk:reward against the same target, hence more
+abstentions on the minimum risk:reward gate and smaller sizes). The take-profit sits near the top of the range: the KNN median (+3.30% for SP500) is above the mixture's 75% point (+2.81%).
 A take-profit taken from the mixture instead would be a drift prior, not a forecast, which is why it was left alone.
 All nine assets abstained on 2026-10-01 under both bands, so no card changed that day.
 
@@ -809,7 +803,6 @@ Last run: 2026-10-05 19:05 UTC. Generated by `core/asset_lab.py` after every Sce
 | GOLD | none | no | on / OFF / no | – | 64.6% (skill +0.8, n=49) | 24.3% (skill -11.9, n=29) |
 | GOOGL | long_only+tfm | yes | on / OFF / yes | 66.9% (skill +3.6, n=16) | 60.3% (skill -0.6, n=43) | 48.0% (skill +8.9, n=11) |
 | JPY_USD | none | no | on / OFF / no | – | 58.7% (skill -1.0, n=38) | 42.4% (skill +2.1, n=22) |
-| MSTR | both+tfm | no | OFF / on / no | 36.9% (skill -12.6, n=20) | 38.7% (skill -10.1, n=34) | 45.8% (skill -5.4, n=26) |
 | NVDA | none | no | on / OFF / no | – | 58.0% (skill -8.1, n=34) | 26.4% (skill -7.5, n=15) |
 | SP500 | long_only+tfm | yes | on / OFF / yes | 76.6% (skill +6.5, n=21) | 67.1% (skill -0.6, n=50) | 37.8% (skill +5.5, n=27) |
 | BRK_B | long_only+tfm | yes | on / OFF / yes | 66.1% (skill +11.3, n=18) | 66.1% (skill +4.7, n=48) | 43.7% (skill +5.1, n=26) |
@@ -834,7 +827,6 @@ All metrics below are computed on **strict, causal, held-out out-of-sample test 
 | Asset | Asset Class | Directional Acc (Original) | Directional Acc (Calibrated) | Profit Factor (After) | Sharpe (After) | Sortino (After) | Active Trade Coverage | Causal Status |
 |---|---|---|---|---|---|---|---|---|
 | **NVDA** | Tech/Semis | 53.2% | **84.44%** | **10.88** | **4.34** | **5.85** | 10.8% (45 trades) | ✅ **Regime 1 Sniper (84.4% Acc)** |
-| **MSTR** | Tech/Crypto Proxy | 51.3% | **81.58%** | **14.02** | **4.07** | **8.69** | 9.1% (38 trades) | ✅ **Regime 2 Sniper (81.6% Acc)** |
 | **JPY_USD**| Forex | 49.1% | **78.72%** | **6.09** | **3.11** | **3.22** | 22.5% (94 trades) | ✅ **Macro Breakthrough (PF 6.09)** |
 | **BTC** | Crypto | 50.2% | **74.78%** | **4.78** | **2.35** | **2.72** | 77.1% (448 trades) | ✅ **Institutional Benchmark (~75%)** |
 | **ETH** | Crypto | 50.1% | **73.15%** | **5.26** | **2.31** | **3.16** | 61.5% (257 trades) | ✅ **Institutional Standard (~73.2%)** |
@@ -858,7 +850,7 @@ All metrics below are computed on **strict, causal, held-out out-of-sample test 
   ```matlab
   core_foundation = [22, 24, 39, 52, 56, 67, 70, 74, 78, 87];
   ```
-* **The Consequence**: These 10 features were hand-tuned specifically for Bitcoin's 4-year halving and liquidity cycles. In high-dimensional KNN space, forcing these 10 features into every model's feature pool for NVDA, MSTR, or Forex meant that 80%–90% of the Euclidean/Spearman distance was dictated by Bitcoin dynamics, blinding the models to the asset's true predictive features.
+* **The Consequence**: These 10 features were hand-tuned specifically for Bitcoin's 4-year halving and liquidity cycles. In high-dimensional KNN space, forcing these 10 features into every model's feature pool for NVDA or Forex meant that 80%–90% of the Euclidean/Spearman distance was dictated by Bitcoin dynamics, blinding the models to the asset's true predictive features.
 
 ### 3. Zero-Volume & Synthetic Tick Noise Poisoning
 * **The Flaw**: Forex pairs (e.g. `JPY_USD`) and cash indices (e.g. `^GSPC`) lack centralized orderbook volume; Yahoo Finance reports synthetic tick volume.
@@ -872,7 +864,7 @@ All metrics below are computed on **strict, causal, held-out out-of-sample test 
    immediately elevated directional accuracy from ~50% to ~60%–70% by pruning low-agreement chop.
 
 ### 5. Regime-Selective Abstention & Precision-Coverage Tradeoff
-* **The Insight**: Not all volatility regimes are predictable for all assets. For example, NVDA is highly predictable in low-volatility regimes (Regime 1: 84.4%) but near coin-flip in medium and high volatility. MSTR is predictable only in medium-volatility Regime 2 (81.6%).
+* **The Insight**: Not all volatility regimes are predictable for all assets. For example, NVDA is highly predictable in low-volatility regimes (Regime 1: 84.4%) but near coin-flip in medium and high volatility.
 * **The Engine**: `calibrate_asset_thresholds.m` performs a fine-grained grid search (step 0.02 for thresholds, 14 coherence levels) per regime. If no threshold combination achieves ≥68% accuracy in a regime, the entire regime is marked `ABSTAIN`.
 * **The Scoring Formula**:
   ```
@@ -881,7 +873,7 @@ All metrics below are computed on **strict, causal, held-out out-of-sample test 
   if acc >= 68%:           score = 15000 + (acc - 68) * 40 + min(coverage, 40)
   if acc < 68%:            score = -1000 + acc  (forces abstention)
   ```
-* **Result**: All 7 assets now achieve **73%+ directional accuracy** with institutional-grade profit factors (2.79–14.02). Assets like NVDA and MSTR trade less frequently but with surgical precision.
+* **Result**: All 7 assets now achieve **73%+ directional accuracy** with institutional-grade profit factors (2.79–14.02). Assets like NVDA trade less frequently but with surgical precision.
 
 ---
 
@@ -961,7 +953,7 @@ end
 ### Pillar 4: Multi-Confidence Threshold Calibration
 The grid search tests three distinct confidence paradigms:
 1. **Type 1 (VoteMagnitude)**: $|v_{\text{sum}}|$ (best for trending crypto/equities like BTC and NVDA).
-2. **Type 2 (ConsensusAgreement)**: Fraction of active models agreeing on direction (best for choppy assets like JPY_USD and MSTR).
+2. **Type 2 (ConsensusAgreement)**: Fraction of active models agreeing on direction (best for choppy assets like JPY_USD).
 3. **Type 3 (Combined)**: $|v_{\text{sum}}| \times \text{Agreement}$.
 
 The champion confidence type and per-regime thresholds are saved into `data/{asset}_knn_model.mat`:
@@ -974,7 +966,7 @@ regime_ensemble_results.regime_best_conf_types = repmat(best_conf_type, 3, 1);
 The system synchronizes 10+ years of daily US Treasury Yields (`^TNX`, `^FVX`), Dollar Index (`DXY`), TIPS Inflation (`TIP`), and Crude Oil (`CL=F`) into 18 scale-invariant macro indicators via `core/data_engine.py` and `matlab_engine/make_inputs.m`.
 
 However, strictly adhering to the Golden Quantitative Rule (**"Nothing that hurts it should be kept"**):
-* **Empirical Driver Assets (NVDA, MSTR, Growth Equities)**:
+* **Empirical Driver Assets (NVDA, Growth Equities)**:
   * 10-Year Yield 55-day momentum (`Macro_Yield_10Y_ROC_55`) carries a massive **-0.1922 Spearman IC ($p = 1.23 \times 10^{-17}$)** on NVIDIA, reflecting equity duration and multiple compression.
   * Incorporating macro features elevated NVDA's **Profit Factor from 1.62 to 2.64 (+63%)**, **Sharpe Ratio from 0.77 to 1.60 (+105%)**, and **Directional Accuracy from 59.43% to 61.54%**.
 * **Price Action Supremacy Assets (GOLD, SP500, BTC)**:
@@ -1000,7 +992,7 @@ python run_hub.py --scenario 2 --asset NVDA
 python run_hub.py --scenario 2 --asset ALL
 
 # Today's prediction only (Scenario 1)
-python run_hub.py --scenario 1 --asset MSTR
+python run_hub.py --scenario 1 --asset NVDA
 ```
 
 ### Option C: Via REST API
@@ -1019,12 +1011,12 @@ cd E:\GitHub\knn_trading_bots\matlab_engine
 
 % Scenario 2: full reset (rebuild, recalibrate, backtest, predict):
 run_pipeline('NVDA', 2);
-run_pipeline('MSTR', 2);
+run_pipeline('NVDA', 2);
 run_pipeline('JPY_USD', 2);
 
 % Precision Threshold Calibration Only (keeps existing models, sweeps thresholds):
 calibrate_asset_thresholds('NVDA', 65.0);
-calibrate_asset_thresholds('MSTR', 65.0);
+calibrate_asset_thresholds('NVDA', 65.0);
 calibrate_asset_thresholds('JPY_USD', 60.0);
 ```
 
@@ -1065,7 +1057,6 @@ Output format:
 Asset    | Directional Acc  | Profit Factor  | Trades   | Active Cov  | Regime Thresholds     
 ------------------------------------------------------------------------------------------
 NVDA     |          84.44% |          10.88 |       45 |       10.8% | Sharpe:  4.34
-MSTR     |          81.58% |          14.02 |       38 |        9.1% | Sharpe:  4.07
 JPY_USD  |          78.72% |           6.09 |       94 |       22.5% | Sharpe:  3.11
 BTC      |          74.78% |           4.78 |      448 |       77.1% | Sharpe:  2.35
 ETH      |          73.15% |           5.26 |      257 |       61.5% | Sharpe:  2.31
@@ -1086,7 +1077,7 @@ SP500    |          72.94% |           2.79 |      170 |       40.7% | Sharpe:  
 4. **Volume Rules**:
    - Never force volume indicators onto Forex pairs or cash indices. If `is_forex == true`, volume features must remain disqualified.
 5. **Precision-Coverage Tradeoff**:
-   - Some assets (NVDA, MSTR) achieve high accuracy at low coverage (~10%). This is by design—the model only trades when its regime-specific confidence and neighbor agreement are both above calibrated thresholds.
+   - Some assets (NVDA) achieve high accuracy at low coverage (~10%). This is by design—the model only trades when its regime-specific confidence and neighbor agreement are both above calibrated thresholds.
    - Coverage can be increased by lowering `min_acc_target` in `calibrate_asset_thresholds()`, but this comes at the cost of accuracy.
 6. **Regime-Specific Confidence Types**:
    - Each regime can use a different confidence metric (VoteMagnitude, ConsensusAgreement, or Combined). The calibration engine selects the best metric per regime automatically.

@@ -9,7 +9,7 @@ H = 21
 SEP = 14
 K = 8
 DATA = str(ROOT / "data_cache" / "{}_1d.csv")
-ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "MSTR", "NVDA", "SP500", "BRK_B"]
+ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "NVDA", "SP500", "BRK_B"]
 TEST_START = "2018-10-01"
 MAXBARS = 5000
 

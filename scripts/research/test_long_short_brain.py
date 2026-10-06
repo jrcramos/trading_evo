@@ -8,7 +8,7 @@ Question: is there ANY signal that tells the book when to be SHORT and makes mon
 Why oil: WTI (CL=F) has almost no long-run drift in this sample, so "always long" is not a flattering baseline there, and
 any real short skill would show. The other nine assets are also scored; their up-drift makes shorts hard.
 
-Universe: BTC ETH GOLD GOOGL JPY_USD MSTR NVDA SP500 BRK_B WTOIL. One 21-bar trade per query bar, entered at the close,
+Universe: BTC ETH GOLD GOOGL JPY_USD NVDA SP500 BRK_B WTOIL. One 21-bar trade per query bar, entered at the close,
 exited 21 bars later, direction = +1 (long) or -1 (short). Scored over every bar (the mean over all 21 phase offsets of
 non-overlapping trades is the same number). Walk-forward: refit every January on rows whose outcome ended 32 days before.
 

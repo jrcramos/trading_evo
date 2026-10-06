@@ -131,7 +131,7 @@
                 <div class="target-presets-bar">
                   <button type="button" class="preset-pill active" id="preset-all" title="Select all enabled assets">All</button>
                   <button type="button" class="preset-pill" id="preset-crypto" title="Select BTC, ETH, SOL">Crypto</button>
-                  <button type="button" class="preset-pill" id="preset-equities" title="Select NVDA, MSTR, SP500, BRK_B">Equities</button>
+                  <button type="button" class="preset-pill" id="preset-equities" title="Select NVDA, SP500, BRK_B, GOOGL">Equities</button>
                   <button type="button" class="preset-pill" id="preset-active" title="Select only the active asset">Active (<span id="preset-active-ticker">BTC</span>)</button>
                   <button type="button" class="preset-pill" id="preset-clear" title="Deselect all">Clear</button>
                 </div>
@@ -319,7 +319,6 @@
               <option value="BTC">BTC • Bitcoin</option>
               <option value="ETH">ETH • Ethereum</option>
               <option value="NVDA">NVDA • NVIDIA</option>
-              <option value="MSTR">MSTR • Strategy Inc. (Strategy₿)</option>
               <option value="SP500">SP500 • S&P 500 Index</option>
               <option value="GOLD">GOLD • Gold Futures</option>
               <option value="JPY_USD">JPY_USD • JPY / USD</option>
@@ -632,7 +631,6 @@
                 <option value="BTC" selected>BTC • Bitcoin</option>
                 <option value="ETH">ETH • Ethereum</option>
                 <option value="NVDA">NVDA • NVIDIA</option>
-                <option value="MSTR">MSTR • Strategy Inc. (Strategy₿)</option>
                 <option value="SP500">SP500 • S&P 500 Index</option>
                 <option value="GOLD">GOLD • Gold Futures</option>
                 <option value="JPY_USD">JPY_USD • JPY / USD</option>
@@ -997,7 +995,6 @@
               <option value="BTC">BTC • Bitcoin</option>
               <option value="ETH">ETH • Ethereum</option>
               <option value="NVDA">NVDA • NVIDIA</option>
-              <option value="MSTR">MSTR • Strategy Inc. (Strategy₿)</option>
               <option value="SP500">SP500 • S&P 500</option>
               <option value="GOLD">GOLD • Gold Futures</option>
               <option value="JPY_USD">JPY_USD • JPY / USD</option>
@@ -1318,7 +1315,6 @@
                   <option value="ETH">ETH Only</option>
                   <option value="SOL">SOL Only</option>
                   <option value="NVDA">NVDA Only</option>
-                  <option value="MSTR">MSTR Only</option>
                   <option value="SP500">SP500 Only</option>
                   <option value="GOLD">GOLD Only</option>
                   <option value="GOOGL">GOOGL Only</option>
@@ -1358,7 +1354,7 @@
               Compare Benchmarks:
             </span>
             <div class="perf-benchmark-chips" id="perf-benchmark-chips" style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-              <!-- Dynamically populated benchmark chips (BTC, SP500, ETH, NVDA, MSTR, GOLD, SOL, GOOGL, BRK_B, JPY_USD) -->
+              <!-- Dynamically populated benchmark chips (BTC, SP500, ETH, NVDA, GOLD, SOL, GOOGL, BRK_B, JPY_USD) -->
             </div>
             <div style="margin-left: auto; display: flex; gap: 6px;">
               <button type="button" class="btn btn-outline btn-xs" id="btn-perf-bench-defaults" style="font-size: 0.72rem; padding: 2px 8px;" title="Reset to BTC & S&P 500">Default (BTC/SP500)</button>
@@ -1572,7 +1568,7 @@
               <div class="form-group">
                 <label for="cfg-max-open-cluster">Max Open Trades per Correlated Group:</label>
                 <input type="number" id="cfg-max-open-cluster" class="text-input" min="1" max="10" step="1" value="2" style="max-width: 160px;">
-                <small class="form-help">BTC/ETH/MSTR, the US equities, etc. move together. A further signal in the same direction inside a full group is not opened. Each asset also holds one open trade at a time.</small>
+                <small class="form-help">BTC/ETH, the US equities, etc. move together. A further signal in the same direction inside a full group is not opened. Each asset also holds one open trade at a time.</small>
               </div>
 
               <div class="form-group">
@@ -1708,7 +1704,6 @@
                   <option value="BTC">BTC • Bitcoin</option>
                   <option value="ETH">ETH • Ethereum</option>
                   <option value="NVDA">NVDA • NVIDIA</option>
-                  <option value="MSTR">MSTR • Strategy Inc. (Strategy₿)</option>
                   <option value="SP500">SP500 • S&P 500</option>
                   <option value="GOLD">GOLD • Gold Futures</option>
                   <option value="JPY_USD">JPY_USD • JPY / USD</option>
@@ -1760,7 +1755,6 @@
                     <option value="ALL">All Assets</option>
                     <option value="BTC">BTC</option>
                     <option value="ETH">ETH</option>
-                    <option value="MSTR">MSTR</option>
                     <option value="NVDA">NVDA</option>
                     <option value="SP500">SP500</option>
                     <option value="GOLD">GOLD</option>
@@ -2556,7 +2550,6 @@ for analog in data.get('analogs', [])[:3]:
                     <option value="BTC" selected>BTC (Bitcoin)</option>
                     <option value="ETH">ETH (Ethereum)</option>
                     <option value="NVDA">NVDA (NVIDIA)</option>
-                    <option value="MSTR">MSTR (Strategy Inc. / Strategy₿)</option>
                     <option value="SP500">SP500 (S&P 500)</option>
                     <option value="GOLD">GOLD (Gold Futures)</option>
                     <option value="JPY_USD">JPY_USD (JPY/USD)</option>

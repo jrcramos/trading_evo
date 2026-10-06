@@ -86,10 +86,10 @@ def test_data_is_current_catches_stale_and_gapped_history():
     daily = pd.date_range("2020-01-01", "2026-09-28", freq="B", tz="UTC")
     ok = pd.DataFrame({"Close": 1.0}, index=daily)
     assert data_is_current(ok, "NVDA", now=now)[0] is True
-    # History that stopped years ago plus one filler bar for "today" (the MSTR failure mode)
+    # History that stopped years ago plus one filler bar for "today" (a stale-history failure mode)
     gapped = pd.concat([pd.DataFrame({"Close": 1.0}, index=pd.date_range("2015-01-01", "2018-10-18", freq="B", tz="UTC")),
                         pd.DataFrame({"Close": 1.0}, index=[pd.Timestamp("2026-09-29", tz="UTC")])])
-    good, why = data_is_current(gapped, "MSTR", now=now)
+    good, why = data_is_current(gapped, "NVDA", now=now)
     assert good is False and "gap" in why
     stale = pd.DataFrame({"Close": 1.0}, index=pd.date_range("2020-01-01", "2026-09-10", freq="B", tz="UTC"))
     assert data_is_current(stale, "NVDA", now=now)[0] is False

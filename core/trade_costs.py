@@ -32,7 +32,7 @@ DEFAULTS: Dict[str, float] = {"fee_pct_per_side": 0.05, "slippage_pct_per_side":
 
 # Daily funding for non-crypto assets, % of notional per day a LONG is held (the crypto rate is the settings value above).
 NON_CRYPTO_FUNDING_PCT: Dict[str, float] = {
-    "MSTR": 0.02, "NVDA": 0.02, "GOOGL": 0.02, "BRK_B": 0.02, "SP500": 0.02, "GOLD": 0.02, "JPY_USD": 0.01,
+    "NVDA": 0.02, "GOOGL": 0.02, "BRK_B": 0.02, "SP500": 0.02, "GOLD": 0.02, "JPY_USD": 0.01,
     "WTOIL": 0.02,
 }
 

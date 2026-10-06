@@ -334,7 +334,7 @@ def test_moe_bundle_round_trips_through_disk(tmp_path):
     b.har = {"g": mm.HarVol().fit(np.random.default_rng(8).normal(size=(200, 3)), np.exp(np.random.default_rng(9).normal(0, 0.1, 200)),
                                   np.random.default_rng(10).normal(size=(200, 4)))}
     gate = mm.Gate(8, 3)
-    moe = mt.MoEBundle(b, gate, ["T_g", "N_g", "V_g"], {"trained_through": "2026-01-01"})
+    moe = mt.MoEBundle(b, gate, ["T_g", "N_g", "V_g"], {"trained_through": "2026-01-01", "assets": list(md.ASSETS)})
     mt.save_moe(moe, tmp_path)
     back = mt.load_moe(tmp_path)
     assert back is not None and back.gate_experts == ["T_g", "N_g", "V_g"] and back.meta["trained_through"] == "2026-01-01"
@@ -344,6 +344,24 @@ def test_moe_bundle_round_trips_through_disk(tmp_path):
     q = torch.randn(2, 5).to(mm.DEV)
     mask = torch.ones(2, 6, dtype=torch.bool).to(mm.DEV)
     assert torch.allclose(moe.bundle.trust["g"][0].to(mm.DEV)(p, q, mask), back.bundle.trust["g"][0](p, q, mask), atol=1e-6)
+
+
+def test_moe_trained_on_another_asset_list_is_refused_not_misindexed(tmp_path):
+    import json
+    from core import moe_train as mt
+    b = mt.Bundle(n_rows=1)
+    mt.save_moe(mt.MoEBundle(b, mm.Gate(8, 1), ["V_g"], {"trained_through": "2026-01-01", "assets": list(md.ASSETS)}), tmp_path)
+    assert mt.load_moe(tmp_path) is not None
+    meta = json.loads((tmp_path / "meta.json").read_text(encoding="utf-8"))
+    for assets in (None, mt.LEGACY_ASSETS, list(md.ASSETS) + ["XYZ"]):         # None: a model saved before the asset list was recorded
+        if assets is None:
+            meta["meta"].pop("assets", None)
+        else:
+            meta["meta"]["assets"] = assets
+        (tmp_path / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+        with pytest.raises(ValueError, match="retrain"):
+            mt.load_moe(tmp_path)
+    assert me.MoEEngine(tmp_path)._load() is False                           # the app falls back to the KNN band
 
 
 def test_engine_is_absent_without_trained_models(tmp_path):

@@ -1,7 +1,7 @@
 % fast_threshold_analysis.m
 % Analyzes how directional accuracy scales with selective thresholds on NVDA, ETH, SP500, etc.
 
-assets = {'ETH', 'NVDA', 'SP500', 'GOLD', 'MSTR', 'JPY_USD', 'BTC'};
+assets = {'ETH', 'NVDA', 'SP500', 'GOLD', 'JPY_USD', 'BTC'};
 
 for a_idx = 1:length(assets)
     asset_name = assets{a_idx};

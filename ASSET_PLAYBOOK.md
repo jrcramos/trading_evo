@@ -1,0 +1,84 @@
+# Adding or removing an asset
+
+The web app's **+ Add Asset** button (and `DELETE /api/assets/<ID>`) only edits `config/assets.json`. Most of the app reads that registry,
+but a handful of places list assets by hand, and a trained model (the mixture of experts) has the asset list built into it. This page is the
+complete checklist; `scripts/asset_check.py` checks every item of it for you.
+
+```
+python scripts/asset_check.py WTOIL             # is WTOIL fully registered? (lists what is missing)
+python scripts/asset_check.py MSTR --removed    # is MSTR gone everywhere? (lists what is left)
+```
+
+Run it before you start (to see the work) and at the end (it must say `OK`, apart from the MoE retrain if you have not run it yet).
+It only reads files: no network, no MATLAB, nothing posted to Discord.
+
+## What follows the registry by itself
+
+No edit needed: the daily pipeline and the scheduler (every `enabled` asset), the data refresh, the Market Matrix, the Forecast /
+Backtest / Optimization asset dropdowns, the journal filter, the Trade Brain portfolio, the backup manager.
+
+## Hand-maintained places (what the checker looks at)
+
+| Where | What it is for | Needed? |
+|---|---|---|
+| `config/assets.json` | the registry (ID, Yahoo symbol, category, default leverage) | required |
+| `matlab_engine/data/<ID>_1d.csv` | price history (written by the first data refresh) | required |
+| `matlab_engine/data/<ID>_knn_model.mat` | the asset's KNN ensemble (written by Scenario 2) | required |
+| `core/timesfm_backtest.py` `ASSETS` | TimesFM backtest, meta model, regime model, research refresh | required |
+| `core/trade_costs.py` `NON_CRYPTO_FUNDING_PCT` | daily funding for a held LONG (crypto uses the settings rate instead) | required unless crypto |
+| `core/risk_limits.py` `CLUSTERS` | correlated group for the max-2-per-direction rule | recommended |
+| `core/portfolio_analytics.py` `BENCHMARK_CONFIGS` | benchmark chip on the portfolio chart | optional |
+| `core/moe_data.py` `ASSETS` | the mixture-of-experts range card; **changing it requires a MoE retrain** | optional |
+| `web/index.html` static selects `studio-asset-select`, `sb-asset-select`, `cfg-backup-asset`, `perf-asset-filter` | Studio, scoreboard, per-asset backup, performance filter | optional |
+| `web/js/app.js` `tunedAssets`, `equityTickers`, default benchmark set | "Native Tuned" badge, Equities preset, default chips | optional |
+| `matlab_engine/make_inputs.m`, `rebuild_ensemble.m` | asset-specific feature branches (`strcmp(asset_name, '<ID>')`), e.g. the macro-feature rules for GOLD / SP500 | only if the asset needs special features |
+
+The mixture of experts stores the asset list it was trained on (`models/moe/meta.json` → `meta.assets`). If that list differs from
+`core/moe_data.py`, the app refuses the model and shows the KNN band instead of serving shifted numbers, so a list change is safe but the
+range card stays on the KNN band until you retrain.
+
+## Add an asset
+
+1. **Web app → + Add Asset.** ID (short, upper case, e.g. `WTOIL`), Yahoo symbol (`CL=F`), category, default leverage. This writes the
+   registry and starts the background feature screening / threshold calibration.
+2. **Code lists** (one line each): `core/timesfm_backtest.py` `ASSETS`; `core/trade_costs.py` funding (skip for crypto);
+   `core/risk_limits.py` group; optionally `core/portfolio_analytics.py` benchmark, the four static `<select>`s in `web/index.html` and the
+   `app.js` lists above.
+3. **Web app → run Scenario 2 for the asset** (full reset). It fetches the prices, builds `<ID>_knn_model.mat`, the honest validation and the
+   policy. One MATLAB job at a time.
+4. **Next normal run** (Scenario 1, or the daily auto-run) refits the meta and regime models with the new asset (research refresh).
+5. **Optional, the MoE range:** add the ID to `core/moe_data.py` `ASSETS` (append it at the end), then retrain:
+   `python -m core.moe_train` (about 85 minutes on the GPU; `--report-only` rewrites only the evidence report in about 5 minutes).
+6. `python scripts/asset_check.py <ID>` → all REQUIRED lines `yes`. Then `python -m pytest tests -q`.
+7. README: the asset line under *Quick start*.
+
+## Remove an asset
+
+Nothing here should be done while a trade on the asset is open: close it first (journal → manual close).
+
+1. **Back up first.** Zip into `backups/` (git-ignored): `journal/trade_journal.db`, `.json`, `.txt`, `journal/forward_ledger.csv`,
+   `config/assets.json`, `config/jobs_state.json`, `data_cache/_full_refresh.json`, and every `matlab_engine/data/<ID>_*` and
+   `data_cache/<ID>_*` file. Check the zip opens (`zipfile.testzip()`).
+2. **Registry:** web app delete, or `DELETE /api/assets/<ID>`, or remove the entry from `config/assets.json`.
+3. **History (only if you want it gone, it changes your stats and equity curve):** delete the asset's rows from the journal database
+   (`delete from signals where asset_id='<ID>'`), its records in `trade_journal.json` (legacy migration source), its `[LOGGED ...]` card
+   entries in `trade_journal.txt`, and its rows in `forward_ledger.csv`. Other assets' stored readings may name it as a past analog; that
+   is a record of what the model said and stays.
+4. **Files:** `git rm` the tracked `matlab_engine/data/<ID>_*` and `data_cache/<ID>_*` files, delete the untracked ones (`.mat` models,
+   search results). They are in the zip.
+5. **State:** drop the asset's results from `config/jobs_state.json` (`recent_jobs[*].results`) and its key from `data_cache/_full_refresh.json`.
+6. **Code lists:** every row of the table above, plus any asset-specific MATLAB branch
+   (`grep -n "'<ID>'" matlab_engine/*.m`) and tests that use the asset as an example (swap in another asset).
+7. **MoE:** if the asset is in `core/moe_data.py` `ASSETS`, remove it and retrain (`python -m core.moe_train`). Until then the range card
+   shows the KNN band (the old model is refused, by design).
+8. **Docs:** README asset line and lists. Research write-ups keep their numbers; add a one-line note that pooled figures were measured
+   with the asset included (as done for MSTR).
+9. `python scripts/asset_check.py <ID> --removed` → `OK` (or only the MoE retrain left). Then `python -m pytest tests -q`.
+10. **Next normal run** refits the meta and regime models without the asset and rewrites their reports.
+
+## Log
+
+| Date | Change | Notes |
+|---|---|---|
+| 2026-10-05 | WTOIL added | registry, `timesfm_backtest`, `trade_costs`, `risk_limits` (`energy`), benchmarks; not in the MoE or the static web selects |
+| 2026-10-06 | MSTR removed | backup `backups/mstr_removal_20261006_154624.zip`; journal 19 rows, ledger 5 rows; MoE retrain needed afterwards |

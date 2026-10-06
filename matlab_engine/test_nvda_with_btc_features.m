@@ -1,7 +1,7 @@
 % test_nvda_with_btc_features.m
 % Tests NVDA performance using BTC's champion oscillator & momentum feature set
 
-target_assets = {'NVDA', 'MSTR', 'SP500', 'GOLD', 'JPY_USD'};
+target_assets = {'NVDA', 'SP500', 'GOLD', 'JPY_USD'};
 f_btc = [22, 24, 39, 52, 56, 67, 70, 74, 78, 87, 138, 140, 149, 151];
 forecast_len = 21;
 seq_len = 28;

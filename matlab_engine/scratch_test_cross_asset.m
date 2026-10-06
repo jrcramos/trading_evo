@@ -1,8 +1,8 @@
 % scratch_test_cross_asset.m
-% Test JPY_USD with Yield/DXY and MSTR with BTC
+% Test JPY_USD with Yield/DXY
 
 fprintf('\n========================================================================\n');
-fprintf('  TESTING CROSS-ASSET INGESTION: JPY_USD (Macro) & MSTR (BTC)\n');
+fprintf('  TESTING CROSS-ASSET INGESTION: JPY_USD (Macro)\n');
 fprintf('========================================================================\n');
 
 % 1. JPY_USD with Macro Indicators
@@ -130,110 +130,5 @@ else
     acc_75 = nan;
 end
 fprintf('  JPY_USD (Macro + Neighbor Coherence):\n');
-fprintf('    Raw Accuracy:         %.2f%%\n', acc_raw);
-fprintf('    Coherence >= 70%% Acc: %.2f%% (Trades: %d)\n', acc_75, sum(m75));
-
-% 2. MSTR with BTC Features
-fprintf('\n--- Evaluating MSTR with BTC Ingestion ---\n');
-mstr_file = fullfile('data', 'MSTR_1d.csv');
-btc_file = fullfile('data', 'BTCUSDT_1d.csv');
-if ~exist(btc_file, 'file'), btc_file = fullfile('data', 'BTC_1d.csv'); end
-
-mstr_data = readtable(mstr_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
-if height(mstr_data) > 2500, mstr_data = mstr_data(end-2500+1:end, :); end
-btc_data = readtable(btc_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
-
-assignin('base', 'asset_name', 'MSTR');
-[X_mstr_base, ~, ~, ~, ~, ret_mstr, ~] = make_inputs(mstr_data);
-
-% Align BTC returns with MSTR dates
-raw_md = string(mstr_data.Date);
-mstr_dates = datetime(extractBefore(raw_md, 11), 'InputFormat', 'yyyy-MM-dd');
-
-if ismember('OpenTime', btc_data.Properties.VariableNames)
-    raw_bd = string(btc_data.OpenTime);
-else
-    raw_bd = string(btc_data.Date);
-end
-try
-    btc_dates = datetime(raw_bd, 'InputFormat', 'dd-MMM-yyyy');
-catch
-    try
-        btc_dates = datetime(extractBefore(raw_bd, 11), 'InputFormat', 'yyyy-MM-dd');
-    catch
-        btc_dates = datetime(raw_bd);
-    end
-end
-btc_close = btc_data.Close;
-
-btc_aligned = nan(height(mstr_data), 1);
-b_idx = 1;
-for t = 1:height(mstr_data)
-    target_d = mstr_dates(t);
-    while b_idx <= height(btc_data) && btc_dates(b_idx) <= target_d
-        btc_aligned(t) = btc_close(b_idx);
-        b_idx = b_idx + 1;
-    end
-end
-btc_aligned = fillmissing(btc_aligned, 'previous');
-btc_aligned = fillmissing(btc_aligned, 'next');
-
-btc_ret21 = [zeros(21, 1); log(btc_aligned(22:end) ./ btc_aligned(1:end-21))];
-btc_dist55 = (btc_aligned - movmean(btc_aligned, [54 0])) ./ (movmean(btc_aligned, [54 0]) + 1e-6);
-
-valid_len = size(X_mstr_base, 1);
-btc_ret21 = btc_ret21(end-valid_len+1 : end);
-btc_dist55 = btc_dist55(end-valid_len+1 : end);
-
-ic_btc_ret = corr(btc_ret21(train_idx), sign(Y_21(train_idx)), 'type', 'Spearman');
-fprintf('  BTC Return 21 Directional IC with MSTR: %+.4f\n', ic_btc_ret);
-
-% Evaluate MSTR with BTC + Neighbor Agreement
-X_mstr_btc = [X_mstr_base(:, f_top), btc_ret21, btc_dist55];
-nf = size(X_mstr_btc, 2);
-
-X_flat = zeros(valid_len, nf * seq_len);
-for fi = 1:nf
-    col_v = X_mstr_btc(:, fi);
-    col_idx = (fi-1)*seq_len + (1:seq_len);
-    for shift = 0:seq_len-1
-        X_flat(seq_len:end, col_idx(shift+1)) = col_v(shift+1 : end-seq_len+shift+1);
-    end
-end
-X_rank = tiedrank(X_flat')';
-X_zero = X_rank - mean(X_rank, 2);
-X_norm = X_zero ./ (sqrt(sum(X_zero.^2, 2)) + 1e-8);
-
-for ti = 1:num_test
-    t = test_idx(ti) + seq_len - 1;
-    valid_history_end = t - forecast_len;
-    
-    query_n = X_norm(t, :);
-    past_n = X_norm(seq_len : valid_history_end, :);
-    
-    dists = 1 - (past_n * query_n');
-    [~, idx_rel] = mink(dists, K);
-    knn_idx = idx_rel + seq_len - 1;
-    
-    neigh_returns = zeros(K, 1);
-    for j = 1:K
-        n_t = knn_idx(j);
-        neigh_returns(j) = sum(ret_mstr(n_t : n_t+forecast_len-1));
-    end
-    
-    pred_returns(ti) = mean(neigh_returns);
-    actual_returns(ti) = sum(ret_mstr(t : t+forecast_len-1));
-    agreements(ti) = abs(sum(neigh_returns > 0) - sum(neigh_returns < 0)) / K;
-end
-
-valid = actual_returns ~= 0;
-acc_raw = sum(sign(pred_returns(valid)) == sign(actual_returns(valid))) / sum(valid) * 100;
-m75 = agreements >= 0.70 & valid;
-if sum(m75) > 10
-    acc_75 = sum(sign(pred_returns(m75)) == sign(actual_returns(m75))) / sum(m75) * 100;
-else
-    acc_75 = nan;
-end
-fprintf('  MSTR (BTC Ingestion + Neighbor Coherence):\n');
 fprintf('    Raw Accuracy:         %.2f%%\n', acc_raw);
 fprintf('    Coherence >= 70%% Acc: %.2f%% (Trades: %d)\n', acc_75, sum(m75));

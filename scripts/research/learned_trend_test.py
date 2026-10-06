@@ -13,7 +13,7 @@ Data: frozen copies (2026-10-05) of the app's daily files for the nine assets + 
 Menu (9 options): BH (hold spot) and, for L in {20, 50, 100, 200} bars, LF-L (long when close > its L-bar simple average, else flat) and LS-L (long above,
 short below). Decision at the close of day t with data up to t; held from t to t+1.
 Costs (the app's model, core/trade_costs.py): 0.08% per side per unit of position change (0.16% round trip, long->short 0.16%); a derivative LONG pays
-funding per calendar day held (BTC, ETH 0.03%/day; MSTR, NVDA, GOOGL, BRK_B, SP500, GOLD, WTOIL 0.02%; JPY_USD 0.01%); shorts pay and earn no funding;
+funding per calendar day held (BTC, ETH 0.03%/day; NVDA, GOOGL, BRK_B, SP500, GOLD, WTOIL 0.02%; JPY_USD 0.01%); shorts pay and earn no funding;
 BH is spot (no funding, no fees). Flat cash earns 0. Switching between BH and an LF/LS long costs nothing (position unchanged).
 Bot (primary W = 2): every January 1 of year Y, per asset, each option's net daily returns over the previous W full calendar years are compounded; LS-L is
 ELIGIBLE only if its short legs alone (short below the average, flat above, fees, no funding) made money over the same window; the eligible option with
@@ -37,8 +37,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "scripts" / "research" / "_work" / "learned_trend"
 SNAP = WORK / "data"
 FILES = {"BTC": "BTCUSDT_1d.csv", "ETH": "ETH_1d.csv", "GOLD": "GOLD_1d.csv", "GOOGL": "GOOGL_1d.csv", "JPY_USD": "JPY_USD_1d.csv",
-         "MSTR": "MSTR_1d.csv", "NVDA": "NVDA_1d.csv", "SP500": "SP500_1d.csv", "BRK_B": "BRK_B_1d.csv", "WTOIL": "WTOIL_1d.csv"}
-FUND = {"BTC": 0.0003, "ETH": 0.0003, "MSTR": 0.0002, "NVDA": 0.0002, "GOOGL": 0.0002, "BRK_B": 0.0002, "SP500": 0.0002, "GOLD": 0.0002,
+         "NVDA": "NVDA_1d.csv", "SP500": "SP500_1d.csv", "BRK_B": "BRK_B_1d.csv", "WTOIL": "WTOIL_1d.csv"}
+FUND = {"BTC": 0.0003, "ETH": 0.0003, "NVDA": 0.0002, "GOOGL": 0.0002, "BRK_B": 0.0002, "SP500": 0.0002, "GOLD": 0.0002,
         "WTOIL": 0.0002, "JPY_USD": 0.0001}
 SIDE = 0.0008
 END = pd.Timestamp("2026-10-02")

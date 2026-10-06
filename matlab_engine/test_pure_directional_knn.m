@@ -1,7 +1,7 @@
 % test_pure_directional_knn.m
-% Tests NVDA and MSTR using strictly signed, directional features (excluding symmetric volatility features)
+% Tests NVDA using strictly signed, directional features (excluding symmetric volatility features)
 
-target_assets = {'NVDA', 'MSTR', 'JPY_USD', 'SP500', 'GOLD', 'ETH'};
+target_assets = {'NVDA', 'JPY_USD', 'SP500', 'GOLD', 'ETH'};
 
 % Pure Directional Feature Pool:
 % 22: RSI_norm_14

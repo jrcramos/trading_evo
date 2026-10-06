@@ -141,7 +141,7 @@ def test_build_portfolio_equity_series():
     closed_trades = [
         {"date": "2026-01-01", "pnl_pct": 5.0, "dollar_pnl": 500.0, "asset_id": "BTC"},
         {"date": "2026-01-02", "pnl_pct": 10.0, "dollar_pnl": 1000.0, "asset_id": "ETH"},
-        {"date": "2026-01-03", "pnl_pct": -3.0, "dollar_pnl": -300.0, "asset_id": "MSTR"},
+        {"date": "2026-01-03", "pnl_pct": -3.0, "dollar_pnl": -300.0, "asset_id": "NVDA"},
     ]
     res = build_portfolio_equity_series(closed_trades, initial_capital=10000.0, timeframe="ALL")
 

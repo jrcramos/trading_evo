@@ -14,7 +14,7 @@ K = 20
 N_NULL = 20
 H = 21
 RT_COST = 2 * (0.05 + 0.03)                     # % round trip (fee + slippage per side, core/trade_costs.py defaults)
-FUNDING = {"BTC": 0.03, "ETH": 0.03, "MSTR": 0.02, "NVDA": 0.02, "GOOGL": 0.02, "BRK_B": 0.02, "SP500": 0.02,
+FUNDING = {"BTC": 0.03, "ETH": 0.03, "NVDA": 0.02, "GOOGL": 0.02, "BRK_B": 0.02, "SP500": 0.02,
            "GOLD": 0.02, "WTOIL": 0.02, "JPY_USD": 0.01}
 SNAP17 = EXWORK / "data17"
 HH = np.arange(1, H, dtype=np.float64) / H     # bridge weights h/21, h = 1..20
@@ -164,7 +164,7 @@ def nine_asset_rows(years, seed_base=0):
     lib = mp.build_library(panels)                                         # c_idx are pooled-library rows; map them to panel bars
     assert list(lib.assets) == list(md.ASSETS)
     cj = np.maximum(cidx, 0)
-    # The research library was built when some panels (e.g. MSTR) had a different length, so its row offsets per asset differ from a
+    # The research library was built when some panels had a different length, so its row offsets per asset differ from a
     # rebuilt library. Recover each asset's offset by exact path identity on a sample, then assert identity on every used candidate below.
     Zall = d.Zp[idx]
     cbar = np.full(cidx.shape, -1, np.int64)
@@ -188,7 +188,7 @@ def nine_asset_rows(years, seed_base=0):
         if hits[0]:
             print(f"  {a}: research library offset {hits[0]:+d} rows vs rebuilt", flush=True)
     # Process note (before any statistic): the shipped 32-calendar-day rule lets a few candidates whose 21 bars span > 32 days
-    # (data gaps: GOLD / GOOGL / MSTR) finish their outcome on/after the query date. Drop them so the test is strictly causal.
+    # (data gaps and holidays: GOLD / GOOGL) finish their outcome on/after the query date. Drop them so the test is strictly causal.
     end = np.full(cidx.shape, np.datetime64("2262-01-01"), "datetime64[D]")
     for a_i, a in enumerate(md.ASSETS):
         s_ = cmask & (d.c_asset[idx] == a_i)

@@ -10,7 +10,7 @@ Usage:
   python run_hub.py --server      # Launches Web Trading Hub UI
   python run_hub.py --scenario 1  # Today's prediction for all assets
   python run_hub.py --scenario 2  # Full reset & retraining
-  python run_hub.py --asset BTC   # Target single asset (e.g. BTC, MSTR, SP500, GOLD, JPY_USD)
+  python run_hub.py --asset BTC   # Target single asset (e.g. BTC, NVDA, SP500, GOLD, JPY_USD)
 """
 
 import argparse
@@ -213,7 +213,7 @@ def main():
     parser.add_argument("--server", action="store_true", help="Launch FastAPI Web Hub UI (default)")
     parser.add_argument("--scenario", type=int, choices=[1, 2], help="Execute CLI Scenario 1 (today's prediction) or 2 (full reset)")
     parser.add_argument("--optimize", type=str, metavar="ASSET", help="Run the Scenario 2 full reset for specific asset")
-    parser.add_argument("--asset", type=str, default="ALL", help="Asset ticker (BTC, ETH, NVDA, MSTR, SP500, GOLD, JPY_USD, or ALL)")
+    parser.add_argument("--asset", type=str, default="ALL", help="Asset ticker (BTC, ETH, NVDA, SP500, GOLD, JPY_USD, or ALL)")
     parser.add_argument("--discord", action="store_true", help="Broadcast output Trade Cards to Discord webhook")
     parser.add_argument("--port", type=int, default=8000, help="Web server port (default 8000)")
     parser.add_argument("--no-browser", action="store_true", help="Do not automatically launch web browser")

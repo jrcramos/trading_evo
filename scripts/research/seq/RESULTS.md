@@ -1,5 +1,7 @@
 # Sequential study scoreboard (2026-10-04)
 
+*MSTR was removed from the app on 2026-10-06. Its own figures were taken out below; pooled figures, averages and "n of 9" counts were measured while it was one of the assets and were not re-run.*
+
 | # | Idea | Verdict | Key numbers |
 |---|---|---|---|
 | 1 | Confirm Long/Flat + SMA200 on unseen 2000-2015 | **FAIL** (P1 pass, P2 and P3 fail) | Pooled unseen: buy-and-hold Sharpe 0.56 / CAGR 11.1% / MDD 51.5%; trend-only 0.60 / 7.5% / 24.3%; KNN-only 0.26 / 3.1% / 54.3%; adopted rule R (KNN AND trend) 0.27 / 2.4% / 29.7%. Seen 2016-26: BH 1.35 / 64.4% / 65.5%; trend-only 1.56 / 57.5% / 56.5%; R 1.14 / 28.8% / 60.3%. |
@@ -27,8 +29,8 @@
 
 ### Test 2
 * Vol-targeting to 15% (no leverage) lifts Sharpe and slashes drawdown in BOTH periods (V alone: Sharpe +0.06 / +0.31,
-  drawdown 11.9 / 14.1 vs 24.3 / 56.5) but gives up most of the return in the high-vol assets (BTC CAGR 61 -> 19, NVDA 69 -> 26,
-  MSTR 29 -> 3), so it failed the pre-registered CAGR floor. The soft ramp alone (S) is a wash (Sharpe +0.02, drawdown -1.8).
+  drawdown 11.9 / 14.1 vs 24.3 / 56.5) but gives up most of the return in the high-vol assets (BTC CAGR 61 -> 19, NVDA 69 -> 26),
+  so it failed the pre-registered CAGR floor. The soft ramp alone (S) is a wash (Sharpe +0.02, drawdown -1.8).
 * It is a different product (a low-risk one), not a better version of the same one. This is exactly what the Trade Brain tab
   (vol-targeted allocator) already offers, so nothing new is implemented. A higher vol target (e.g. 25-30%) would trade some
   of the drawdown gain back for return, but choosing it now would be tuning on the data just seen: a lead, not a result.
@@ -45,7 +47,7 @@
 ### Test 4
 * The pre-registered MoE study (scripts/research/moe, confirmation P3) already scored calibration on 11,967 unseen windows:
   pooled 21-bar coverage 88.5% for the 90% interval and 49.7% for the 50% interval. By asset the 90% interval covers 85.8%
-  (ETH, MSTR) to 90.6% (SP500); by volatility regime 86.1% (mid) to 89.5% (high); halves 87.1% / 88.2%. Overlapping windows
+  (ETH) to 90.6% (SP500); by volatility regime 86.1% (mid) to 89.5% (high); halves 87.1% / 88.2%. Overlapping windows
   make each cell's uncertainty about +-2 points, so these gaps are mostly noise. A recalibration factor would move stops by
   a few percent of their distance: not worth a change. Honest label: the rule "within 5 points" was written after looking
   at these numbers, so this is a read-out, not a pre-registered test. Nothing implemented.
@@ -66,7 +68,7 @@
   watching in the forward ledger, not adopted by the rules I set.
 
 ### Test 6
-* Inverse-vol weights hand the capital to gold, FX and Berkshire and starve BTC/ETH/NVDA/MSTR, the assets that carried the
+* Inverse-vol weights hand the capital to gold, FX and Berkshire and starve BTC/ETH/NVDA, the assets that carried the
   return. 2000-15 it trades 3 points of CAGR for 8 points less drawdown (a wash on Sharpe); 2016-26 it is clearly worse on
   every measure. Same story as test 2: risk reduction costs return roughly in proportion; no free lunch. Not implemented.
 

@@ -1,8 +1,8 @@
 % scratch_test_target_75.m
 % Exhaustive scan to find thresholds and coherence settings that push
-% SP500, MSTR, JPY_USD, and NVDA to >=72-75%+ directional accuracy.
+% SP500, JPY_USD, and NVDA to >=72-75%+ directional accuracy.
 
-assets = {'SP500', 'MSTR', 'JPY_USD', 'NVDA'};
+assets = {'SP500', 'JPY_USD', 'NVDA'};
 min_target = 72.0;
 
 fprintf('\n========================================================================================\n');

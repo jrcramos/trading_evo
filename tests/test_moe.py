@@ -78,6 +78,104 @@ def test_pooled_candidates_are_at_least_32_days_older_than_the_query():
     assert "fwd" not in " ".join(mp.POOL_PAIR_FEATURES) and "outcome" not in " ".join(mp.POOL_PAIR_FEATURES)
 
 
+def _gap_library(n=300, gap_after=100, gap_days=40):
+    """Two assets on one daily calendar with a gap_days hole after bar gap_after. Rows 80..gap_after are the query's closest analogs and
+    are older than KNOWN_DAYS, but their 21-bar outcomes run across the hole and end on/after the query bar gap_after + 1."""
+    dates = np.datetime64("2010-01-01") + np.r_[np.arange(gap_after + 1), np.arange(gap_after + 1, n) + gap_days].astype("timedelta64[D]")
+    pad = (-n) % md.SEP
+    G = 2 * (n + pad)
+    out_end = np.full(n + pad, mp.NEVER, "datetime64[D]")
+    out_end[:n - md.HORIZON] = dates[md.HORIZON:]                         # by definition: the date of bar t+21
+    close = np.array([1.0, 0.0, 0.0, 0.0]), np.array([0.5, np.sqrt(0.75), 0.0, 0.0])
+    one = np.zeros((n + pad, 4))
+    one[:n] = close[1]
+    one[80:gap_after + 1] = close[0]
+    one[gap_after + 1] = close[0]                                         # the query itself
+    desc = {v: (np.r_[one, one], np.r_[one, one]) for v in mp.VIEWS}
+    real = np.r_[np.ones(n, bool), np.zeros(pad, bool)]
+    seg = lambda k: np.r_[np.full(n, k, np.int8), np.full(pad, -1, np.int8)]
+    f32 = lambda x: np.full(G, x, np.float32)
+    lib = mp.Library(["A", "B"], np.r_[seg(0), seg(1)], np.tile(np.r_[np.arange(n), np.full(pad, -1)], 2).astype(np.int32),
+                     np.r_[dates, np.full(pad, mp.NEVER), dates, np.full(pad, mp.NEVER)].astype("datetime64[D]"), desc,
+                     np.repeat(np.r_[real, real][:, None], 3, 1), np.zeros((G, md.HORIZON), np.float32), f32(1.0), f32(0.5), f32(0.5), f32(0.0),
+                     f32(0.0), {"A": (0, n), "B": (n + pad, 2 * n + pad)}, np.r_[out_end, out_end])
+    return lib, gap_after + 1
+
+
+def test_pooled_candidates_outcome_ends_strictly_before_the_query_date_synthetic():
+    from dataclasses import replace
+    lib, q = _gap_library()
+    rows = np.array([q])
+    c = mp.retrieve_pooled(lib, rows)
+    ok = c.c_row >= 0
+    assert ok.sum() > 10
+    cj = c.c_row[ok]
+    assert (lib.out_end[cj] < lib.date[q]).all(), "a candidate's 21-bar outcome ends on/after its query date"
+    assert ((lib.date[q] - lib.date[cj]).astype(int) >= mp.KNOWN_DAYS).all()
+    assert set(lib.row_asset[cj]) == {0, 1}                              # both the own-asset and the pooled branch were exercised
+    # non-vacuous: with the outcome rule switched off (KNOWN_DAYS only), the closest analogs ARE the leaky rows
+    old = mp.retrieve_pooled(replace(lib, out_end=np.full_like(lib.out_end, np.datetime64("1900-01-01"))), rows)
+    oj = old.c_row[old.c_row >= 0]
+    assert (lib.out_end[oj] >= lib.date[q]).any()
+
+
+@needs_data
+def test_pooled_candidates_outcome_ends_strictly_before_the_query_date():
+    from dataclasses import replace
+    panels = md.build_all(["GOLD", "SP500", "NVDA"])
+    lib = mp.build_library(panels)
+    for a, p in panels.items():                                           # out_end is the date of the row's own bar t+21
+        lo, hi = lib.seg[a]
+        dd = p.dates.values.astype("datetime64[D]")
+        assert (lib.out_end[lo:hi - md.HORIZON] == dd[md.HORIZON:]).all() and (lib.out_end[hi - md.HORIZON:hi] == mp.NEVER).all()
+        assert (lib.out_end[lo:hi][np.isfinite(lib.zpath[lo:hi, -1])] < mp.NEVER).all()
+    # queries where the 32-day rule alone admits rows whose outcome is unfinished: right after each long 21-bar span (data gaps, holidays)
+    real = lib.row_asset >= 0
+    span = (lib.out_end - lib.date).astype("timedelta64[D]").astype(int)
+    rows = []
+    for ai in range(len(lib.assets)):
+        g = np.where(real & (lib.row_asset == ai) & (lib.out_end < mp.NEVER) & (span > mp.KNOWN_DAYS) & lib.valid.all(1))[0]
+        for gi in g[np.linspace(0, len(g) - 1, 8).astype(int)]:
+            lo, hi = lib.seg[lib.assets[ai]]
+            q = lo + int(np.searchsorted(lib.date[lo:hi], lib.date[gi] + np.timedelta64(mp.KNOWN_DAYS, "D")))
+            if q < hi and lib.date[q] <= lib.out_end[gi]:
+                rows.append(q)
+    rows = np.unique(rows)
+    assert len(rows) >= 12
+    leaky_eligible = (lib.date[None, :] <= lib.date[rows][:, None] - np.timedelta64(mp.KNOWN_DAYS, "D")) & (lib.out_end[None, :] >= lib.date[rows][:, None])
+    assert leaky_eligible.any(1).all()                                    # every chosen query really has leaky rows inside the 32-day rule
+    c = mp.retrieve_pooled(lib, rows)
+    ok = c.c_row >= 0
+    cj = np.where(ok, c.c_row, 0)
+    assert ok.sum(1).min() > 30
+    assert (lib.out_end[cj][ok] < np.broadcast_to(lib.date[rows][:, None], ok.shape)[ok]).all(), "a candidate's outcome ends on/after its query date"
+    # non-vacuous: the 32-day rule alone picks at least one such candidate on these queries
+    old = mp.retrieve_pooled(replace(lib, out_end=np.full_like(lib.out_end, np.datetime64("1900-01-01"))), rows)
+    ok0 = old.c_row >= 0
+    late = lib.out_end[np.where(ok0, old.c_row, 0)] >= lib.date[rows][:, None]
+    assert (late & ok0).any()
+    # the dataset carries each query row's own outcome end date (used to embargo training rows)
+    from core.moe_dataset import _assemble
+    a_idx = np.array([md.ASSETS.index(lib.assets[k]) for k in lib.row_asset[rows[:3]]])
+    ds = _assemble(panels, lib, a_idx, lib.row_bar[rows[:3]])
+    assert (ds.y_end == lib.out_end[rows[:3]]).all()
+
+
+def test_training_rows_need_their_outcome_finished_before_the_test_year():
+    from types import SimpleNamespace
+    from core import moe_train as mt
+    d = lambda s: np.datetime64(s)
+    ds = SimpleNamespace(date=np.array([d("2018-11-20"), d("2018-11-28"), d("2018-11-29"), d("2018-12-15")]),
+                         y_end=np.array([d("2018-12-20"), d("2018-12-31"), d("2019-01-02"), mp.NEVER]),
+                         known=np.array([True, True, True, False]))
+    start = d("2019-01-01")
+    # the 32-day embargo alone admits the 2018-11-29 row although its outcome ends inside 2019 (market closed 2018-12-05)
+    assert ((ds.date < start - mt.EMBARGO) & ds.known).tolist() == [True, True, True, False]
+    assert mt.finished_before(ds, start).tolist() == [True, True, False, False]
+    del ds.y_end                                                          # an old dataset without end dates falls back to the embargo
+    assert mt.finished_before(ds, start).tolist() == [True, True, True, False]
+
+
 def test_closed_bar_rule_drops_a_bar_dated_today_or_a_thin_snapshot():
     idx = pd.date_range("2026-01-01", periods=40, freq="D")
     df = pd.DataFrame({"close": 100.0, "volume": 1000.0}, index=idx)

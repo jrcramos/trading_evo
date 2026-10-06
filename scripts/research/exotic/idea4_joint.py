@@ -50,7 +50,7 @@ def stage_build():
     save_candidates(TAG, ds)
     # canary: candidates from the FUTURE (cutoff -30 days), development queries only
     dev_rows = np.where(d.year <= 2015)[0]
-    c2, rho2, _, _ = retrieve_general(lib, views, q_rows[dev_rows], m_own=M_OWN, m_pool=0, known_days=-30)
+    c2, rho2, _, _ = retrieve_general(lib, views, q_rows[dev_rows], m_own=M_OWN, m_pool=0, known_days=-30, require_finished=False)
     ok2 = c2 >= 0
     cj = np.where(ok2, c2, 0)
     Zp = lib.zpath[cj].copy(); Zp[~ok2] = np.nan

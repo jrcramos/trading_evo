@@ -5,8 +5,10 @@ so they are comparable), not only from the query asset's own past.
 Why: the own-asset library is small (5-10 years for most assets, 21-day outcomes overlap), and in the development years the only
 asset whose analog experts beat the volatility model was the S&P 500, which has three times more history than the others.
 
-Causality: a library bar can be a candidate only if it is at least KNOWN_DAYS calendar days older than the query bar, which is more than
-21 trading bars, so its whole 21-bar outcome was known. Every pair feature reads bars <= the query bar only.
+Causality: a library bar can be a candidate only if (1) it is at least KNOWN_DAYS calendar days older than the query bar and (2) its
+21-bar outcome has finished: the date of its own bar t+21 is strictly before the query date. Rule (1) alone is not enough, because 21 bars
+can span more than KNOWN_DAYS calendar days across exchange holidays and data gaps (every non-crypto asset), and most such outcomes end
+exactly on the query date. Every pair feature reads bars <= the query bar only.
 """
 
 from __future__ import annotations
@@ -16,13 +18,14 @@ from typing import Dict, List, Tuple
 
 import numpy as np
 
-from core.moe_data import SEP, Panel, view_descriptors
+from core.moe_data import HORIZON, SEP, Panel, view_descriptors
 from core.moe_views import MERGE_GAP, PAIR_FEATURES, VIEWS, _tercile
 
 M_OWN = 20                # best own-asset candidates per view
 M_POOL = 20               # best other-asset candidates per view
 C_POOL_MAX = 80
 KNOWN_DAYS = 32
+NEVER = np.datetime64("2262-01-01")      # outcome end date of a row whose outcome has not finished (or a padding row)
 POOL_PAIR_FEATURES = PAIR_FEATURES + ["same_asset"]
 
 
@@ -41,11 +44,12 @@ class Library:
     mom21: np.ndarray
     ema200: np.ndarray
     seg: Dict[str, Tuple[int, int]]
+    out_end: np.ndarray            # [G] datetime64[D] date of the row's bar t+HORIZON, where its outcome ends (NEVER if not finished)
 
 
 def build_library(panels: Dict[str, Panel]) -> Library:
     assets = list(panels)
-    blocks = {k: [] for k in ("asset", "bar", "date", "zpath", "s", "apct", "gpct", "mom21", "ema200")}
+    blocks = {k: [] for k in ("asset", "bar", "date", "out_end", "zpath", "s", "apct", "gpct", "mom21", "ema200")}
     descs = {v: ([], []) for v in VIEWS}
     valids = []
     seg = {}
@@ -65,7 +69,11 @@ def build_library(panels: Dict[str, Panel]) -> Library:
 
         blocks["asset"].append(np.r_[np.full(n, ai, np.int8), np.full(pad, -1, np.int8)])
         blocks["bar"].append(np.r_[np.arange(n, dtype=np.int32), np.full(pad, -1, np.int32)])
-        blocks["date"].append(np.r_[p.dates.values.astype("datetime64[D]"), np.full(pad, np.datetime64("2262-01-01"), "datetime64[D]")])
+        dates = p.dates.values.astype("datetime64[D]")
+        blocks["date"].append(np.r_[dates, np.full(pad, NEVER, "datetime64[D]")])
+        out_end = np.full(n + pad, NEVER, "datetime64[D]")
+        out_end[:max(n - HORIZON, 0)] = dates[HORIZON:]
+        blocks["out_end"].append(out_end)
         blocks["zpath"].append(padded(p.zpath.astype(np.float32), np.nan))
         for key, arr in (("s", p.s), ("apct", p.asset_pct), ("gpct", p.global_pct), ("mom21", p.qfeat[:, qn["mom21"]]), ("ema200", p.qfeat[:, qn["ema200"]])):
             blocks[key].append(padded(arr.astype(np.float32), np.nan))
@@ -81,7 +89,7 @@ def build_library(panels: Dict[str, Panel]) -> Library:
     cat = lambda k: np.concatenate(blocks[k])
     desc = {v: (np.concatenate(descs[v][0]), np.concatenate(descs[v][1])) for v in VIEWS}
     return Library(assets, cat("asset"), cat("bar"), cat("date"), desc, np.concatenate(valids), cat("zpath"), cat("s"), cat("apct"), cat("gpct"),
-                   cat("mom21"), cat("ema200"), seg)
+                   cat("mom21"), cat("ema200"), seg, cat("out_end"))
 
 
 def _topk_blocks(S: np.ndarray, m: int, sep: int = SEP) -> Tuple[np.ndarray, np.ndarray]:
@@ -111,7 +119,7 @@ class PoolCandidates:
 
 
 def retrieve_pooled(lib: Library, q_rows: np.ndarray, batch: int = 64) -> PoolCandidates:
-    """Per query: the best own-asset and best other-asset analogs under each view (outcome known), merged and de-duplicated."""
+    """Per query: the best own-asset and best other-asset analogs under each view (outcome finished), merged and de-duplicated."""
     nq = len(q_rows)
     C = C_POOL_MAX
     cand = [[] for _ in range(nq)]
@@ -125,6 +133,7 @@ def retrieve_pooled(lib: Library, q_rows: np.ndarray, batch: int = 64) -> PoolCa
             S = Qm[qb] @ Lm.T                                        # [B, G]
             S[:, ~lib.valid[:, vi]] = -np.inf
             S[lib.date[None, :] > (lib.date[qb][:, None] - cutoff_days)] = -np.inf
+            S[lib.out_end[None, :] >= lib.date[qb][:, None]] = -np.inf             # outcome must end strictly before the query date
             same = lib.row_asset[None, :] == lib.row_asset[qb][:, None]
             for Ssrc, m in ((np.where(same, S, -np.inf), M_OWN), (np.where(same, -np.inf, S), M_POOL)):
                 rows, _ = _topk_blocks(Ssrc, m)

@@ -214,6 +214,7 @@ class DtwView:
         self.Qg = self.Lg if Qm is Lm else torch.as_tensor(Qm, dtype=torch.float32, device=dev)
         self.vg = torch.as_tensor(vv & valid, device=dev)
         self.days = torch.as_tensor(lib.date.astype("datetime64[D]").astype(np.int64), device=dev)
+        self.ends = torch.as_tensor(lib.out_end.astype("datetime64[D]").astype(np.int64), device=dev)
         self.ra = torch.as_tensor(lib.row_asset.astype(np.int64), device=dev)
 
     def rho(self, q_rows, c_row):
@@ -231,12 +232,14 @@ class DtwView:
         r = 1.0 - out / (2.0 * L)
         return np.where(ok & self.valid[cj], r, np.nan).astype(np.float32)
 
-    def topk(self, qb_np, known_days):
+    def topk(self, qb_np, known_days, require_finished=True):
         from exo_common import _topk_blocks_t
         qb = torch.as_tensor(qb_np.astype(np.int64), device=self.dev)
         S = self.Qg[qb] @ self.Lg.T
         S = torch.where(self.vg[None, :], S, torch.full_like(S, float("-inf")))
         S = torch.where(self.days[None, :] > (self.days[qb][:, None] - known_days), torch.full_like(S, float("-inf")), S)
+        if require_finished:
+            S = torch.where(self.ends[None, :] >= self.days[qb][:, None], torch.full_like(S, float("-inf")), S)
         same = self.ra[None, :] == self.ra[qb][:, None]
         res = []
         for Ssrc in (torch.where(same, S, torch.full_like(S, float("-inf"))), torch.where(same, torch.full_like(S, float("-inf")), S)):

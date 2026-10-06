@@ -5,8 +5,9 @@ What the harness does (the same machinery as the mixture-of-experts study, scrip
 
   1. `retrieve_general` is core.moe_pool.retrieve_pooled generalised: any three similarity "views" (a dot-product descriptor per library row,
      given as numpy matrices), an optional candidate gate, own-asset and/or pooled retrieval, GPU matrix products. Causality is enforced the
-     same way (a candidate must be at least KNOWN_DAYS = 32 calendar days older than the query, so its whole 21-bar outcome was known) and
-     asserted numerically afterwards (`assert_causal`). `canary_leaky` loosens the cutoff into the FUTURE on purpose (positive control).
+     same way (a candidate must be at least KNOWN_DAYS = 32 calendar days older than the query AND its 21-bar outcome must end strictly before
+     the query date, Library.out_end) and asserted numerically afterwards (`assert_causal`). The leaky canaries move the cutoff into the
+     FUTURE on purpose (known_days < 0 with require_finished=False, positive control).
   2. `build_dataset` turns candidate lists into a core.moe_dataset.Dataset on the SAME queries as the shipped research dataset (ds_pool.npz).
   3. `run_family` runs the shipped annual walk-forward chain (core.moe_train.run_chain, groups A, T, V) on it: analog experts A1-A3, the
      trust-weighted analog experts T_g/lo/mid/hi and V_an (volatility model that sees the analog statistics) for the new candidate lists.
@@ -93,12 +94,14 @@ def _topk_blocks_t(S, m, sep=md.SEP):
 
 
 def retrieve_general(lib: Library, views, q_rows, m_own=M_OWN, m_pool=M_OWN, known_days=KNOWN_DAYS, allow=None, batch=96, C=mp.C_POOL_MAX,
-                     pair_extra=None, verbose=False):
+                     pair_extra=None, verbose=False, require_finished=True):
     """views: list of three (Qm [G, D], Lm [G, D], valid [G] bool). allow(view_index, qb_rows_tensor) -> bool [B, G] extra candidate gate (optional).
+    require_finished: a candidate's 21-bar outcome must end strictly before the query date (False only for the leaky canaries).
     Returns c_row [nq, C], rho [nq, C, 3], rank, pair [nq, C, F(+extra)]."""
     nq = len(q_rows)
     G = len(lib.date)
     days = torch.as_tensor(lib.date.astype("datetime64[D]").astype(np.int64), device=DEVICE)
+    ends = torch.as_tensor(lib.out_end.astype("datetime64[D]").astype(np.int64), device=DEVICE)
     ra = torch.as_tensor(lib.row_asset.astype(np.int64), device=DEVICE)
     cand = [[] for _ in range(nq)]
     prio = [[] for _ in range(nq)]
@@ -108,7 +111,7 @@ def retrieve_general(lib: Library, views, q_rows, m_own=M_OWN, m_pool=M_OWN, kno
         if hasattr(view, "topk"):                                  # custom view (e.g. shortlist + DTW rerank): view.topk(qb_rows) -> (own [B, m], pool [B, m]) row ids, -1 padded
             for b0 in range(0, nq, batch):
                 qb_np = q_rows[b0:b0 + batch]
-                own_rows, pool_rows = view.topk(qb_np, known_days)
+                own_rows, pool_rows = view.topk(qb_np, known_days, require_finished)
                 for rows in (own_rows, pool_rows):
                     for bi in range(len(qb_np)):
                         i = b0 + bi
@@ -129,6 +132,8 @@ def retrieve_general(lib: Library, views, q_rows, m_own=M_OWN, m_pool=M_OWN, kno
             S = Qg[qb] @ Lg.T
             S = torch.where(vg[None, :], S, torch.full_like(S, float("-inf")))
             S = torch.where(days[None, :] > (days[qb][:, None] - known_days), torch.full_like(S, float("-inf")), S)
+            if require_finished:
+                S = torch.where(ends[None, :] >= days[qb][:, None], torch.full_like(S, float("-inf")), S)
             if allow is not None:
                 al = allow(vi, qb)
                 if al is not None:
@@ -201,13 +206,19 @@ def query_rows(lib: Library, d) -> np.ndarray:
     return np.array([lib.seg[md.ASSETS[a]][0] + int(t) for a, t in zip(d.asset_id, d.t_idx)], dtype=np.int64)
 
 
-def assert_causal(d, lib: Library, c_row, known_days=KNOWN_DAYS):
-    """Numerical proof: every candidate's library date is at least `known_days` calendar days before the query date."""
+def assert_causal(d, lib: Library, c_row, known_days=KNOWN_DAYS, require_finished=True):
+    """Numerical proof: every candidate's library date is at least `known_days` calendar days before the query date and (require_finished)
+    its 21-bar outcome ends strictly before the query date."""
     ok = c_row >= 0
     cj = np.where(ok, c_row, 0)
-    gap = (d.date[:, None].astype("datetime64[D]") - lib.date[cj].astype("datetime64[D]")).astype(int)
+    qd = d.date[:, None].astype("datetime64[D]")
+    gap = (qd - lib.date[cj].astype("datetime64[D]")).astype(int)
     worst = int(np.where(ok, gap, 10 ** 6).min())
     assert worst >= known_days, f"LEAK: candidate only {worst} days older than its query (need >= {known_days})"
+    if require_finished:
+        end_gap = (qd - lib.out_end[cj].astype("datetime64[D]")).astype(np.int64)
+        worst_end = int(np.where(ok, end_gap, 10 ** 6).min())
+        assert worst_end >= 1, f"LEAK: a candidate's outcome ends {-worst_end} days after its query date (must end strictly before)"
     return worst
 
 
@@ -217,7 +228,8 @@ def build_dataset(d, lib: Library, c_row, rho, pair, pair_names):
     Zp = lib.zpath[cj].copy()
     Zp[~ok] = np.nan
     arrays = {k: getattr(d, k) for k in ARRAY_KEYS if hasattr(d, k) and k not in ("c_idx", "pair", "rho", "Zp", "c_asset")}
-    arrays.update(c_idx=c_row, pair=pair, rho=rho, Zp=Zp.astype(np.float16), c_asset=np.where(ok, lib.row_asset[cj], -1).astype(np.int8))
+    arrays.update(c_idx=c_row, pair=pair, rho=rho, Zp=Zp.astype(np.float16), c_asset=np.where(ok, lib.row_asset[cj], -1).astype(np.int8),
+                  y_end=lib.out_end[query_rows(lib, d)])
     return Dataset(arrays, list(d.qnames), list(pair_names))
 
 

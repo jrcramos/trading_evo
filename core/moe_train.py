@@ -144,15 +144,28 @@ def _subset(ds: Dataset, rows: np.ndarray) -> Dataset:
 # ---------------------------------------------------------------------------------------------------
 # Walk-forward chain and gate
 # ---------------------------------------------------------------------------------------------------
+def finished_before(ds: Dataset, start: np.datetime64) -> np.ndarray:
+    """Rows usable for a model that starts predicting at `start`: dated at least EMBARGO before it AND whose 21-bar outcome ended strictly
+    before it. The calendar embargo alone is not enough: 21 bars can span more than 32 calendar days (exchange holidays, data gaps)."""
+    m = ds.known & (ds.date < start - EMBARGO)
+    y_end = getattr(ds, "y_end", None)
+    if y_end is None:                                                     # a dataset saved before y_end existed
+        if not getattr(ds, "_warned_no_y_end", False):
+            logger.warning("dataset has no outcome end dates (y_end): training rows are filtered by the %s-day embargo only", EMBARGO.astype(int))
+            ds._warned_no_y_end = True
+        return m
+    return m & (y_end < start)
+
+
 def run_chain(ds: Dataset, years: Sequence[int], groups: Sequence[str] = "ATNBV", seeds: int = SEEDS,
               progress: Optional[Callable[[str], None]] = None, **kw) -> Tuple[np.ndarray, np.ndarray]:
-    """Each year's experts are fit on rows whose outcome ended before the year (32-day embargo) and predict that year's rows."""
+    """Each year's experts are fit on rows whose outcome ended before the year (finished_before) and predict that year's rows."""
     EQ = np.full((ds.n, len(EXPERTS), len(md.H_GRID), mm.NT), np.nan, dtype=np.float32)
     trust_w = np.full((ds.n, ds.c_idx.shape[1]), np.nan, dtype=np.float32)
     t0 = time.time()
     for k in years:
         cutoff = np.datetime64(f"{k}-01-01") - EMBARGO
-        itr = np.where((ds.date < cutoff) & ds.known)[0]
+        itr = np.where(finished_before(ds, np.datetime64(f"{k}-01-01")))[0]
         ite = np.where(ds.year == k)[0]
         if len(itr) < 1500 or len(ite) == 0:
             continue
@@ -171,8 +184,7 @@ def run_chain(ds: Dataset, years: Sequence[int], groups: Sequence[str] = "ATNBV"
 def gate_training_rows(ds: Dataset, EQ: np.ndarray, names: Sequence[str], before: np.datetime64) -> np.ndarray:
     idx = [EXPERTS.index(n) for n in names]
     finite = np.isfinite(EQ[:, idx]).all((1, 2, 3))
-    cutoff = before - EMBARGO
-    return np.where(finite & ds.known & (ds.year >= FIRST_OOS) & (ds.date < cutoff))[0]
+    return np.where(finite & (ds.year >= FIRST_OOS) & finished_before(ds, before))[0]
 
 
 def fit_gate_at(ds: Dataset, EQ: np.ndarray, names: Sequence[str], before: np.datetime64, l2: float = GATE_L2, seed: int = 0) -> Optional[mm.Gate]:

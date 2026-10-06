@@ -32,7 +32,8 @@ QRY_COLS = ["asset_pct", "global_pct", "vr_21_63", "s_rel", "mom21"]
 HAR_COLS = ["vr_5_21", "vr_21_63", "vr_21_252", "s_rel", "asset_pct", "global_pct", "asset_pct_d21", "mom5", "mom21", "dd233", "skew63", "kurt63",
             "ctx_vix", "ctx_vix_term", "ctx_move", "ctx_skew", "ctx_c10_3m", "ctx_hyg_lqd_m21", "ctx_dxy_r63", "ctx_spx_dd252", "ctx_spx_rv21",
             "ctx_cu_gold_m63", "ctx_oil_r63", "ctx_nfci"]
-ARRAY_KEYS = ["asset_id", "t_idx", "date", "qfeat", "c_idx", "pair", "rho", "Zp", "c_asset", "y", "s", "apct", "gpct", "ypath", "rv21f"]
+ARRAY_KEYS = ["asset_id", "t_idx", "date", "qfeat", "c_idx", "pair", "rho", "Zp", "c_asset", "y", "s", "apct", "gpct", "ypath", "rv21f",
+              "y_end"]          # y_end: date of the row's own bar t+21, where its outcome ends (moe_pool.NEVER if unfinished)
 
 
 class Dataset:
@@ -149,6 +150,7 @@ def _assemble(panels: Dict[str, md.Panel], lib: mp.Library, asset_idx: np.ndarra
         arrays["rv21f"][sel] = rv[t]
     arrays["asset_id"] = np.asarray(asset_idx, dtype=np.int8)
     arrays["t_idx"] = np.asarray(t_idx, dtype=np.int32)
+    arrays["y_end"] = lib.out_end[q_rows]
     return Dataset(arrays, first.qnames, mp.POOL_PAIR_FEATURES)
 
 

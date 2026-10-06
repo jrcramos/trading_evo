@@ -53,7 +53,7 @@ def stage_build():
     ds = build_dataset(d, lib, c_row, rho, pair, POOL_PAIR_FEATURES)
     save_candidates(TAG, ds)
     dev_rows = np.where(d.year <= 2015)[0]
-    c2, rho2, _, _ = retrieve_general(lib, views, q_rows[dev_rows], known_days=-30)
+    c2, rho2, _, _ = retrieve_general(lib, views, q_rows[dev_rows], known_days=-30, require_finished=False)
     ok2 = c2 >= 0
     cj = np.where(ok2, c2, 0)
     Zp = lib.zpath[cj].copy(); Zp[~ok2] = np.nan

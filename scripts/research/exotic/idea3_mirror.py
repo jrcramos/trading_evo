@@ -35,7 +35,7 @@ def build_mirror_library():
     desc = {v: (cat(lib_r.desc[v][0], lib_m.desc[v][0]), cat(lib_r.desc[v][1], lib_m.desc[v][1])) for v in mp.VIEWS}
     lib = Library(lib_r.assets, cat(lib_r.row_asset, lib_m.row_asset), cat(lib_r.row_bar, lib_m.row_bar), cat(lib_r.date, lib_m.date), desc,
                   cat(lib_r.valid, valid_m), cat(lib_r.zpath, lib_m.zpath), cat(lib_r.s, lib_m.s), cat(lib_r.apct, lib_m.apct), cat(lib_r.gpct, lib_m.gpct),
-                  cat(lib_r.mom21, lib_m.mom21), cat(lib_r.ema200, lib_m.ema200), lib_r.seg)
+                  cat(lib_r.mom21, lib_m.mom21), cat(lib_r.ema200, lib_m.ema200), lib_r.seg, cat(lib_r.out_end, lib_m.out_end))
     is_mir = np.r_[np.zeros(len(lib_r.date), bool), np.ones(len(lib_m.date), bool)]
     # outcome symmetry check on real rows
     fin = np.isfinite(lib_r.zpath) & np.isfinite(lib_m.zpath)
@@ -77,7 +77,7 @@ def stage_build():
     save_candidates("mironly", ds)
     # ---- canary: real library but candidates from the FUTURE (cutoff -30 days) on the development queries only
     dev_rows = np.where(d.year <= 2015)[0]
-    c_row, rho, rank, pair = retrieve_general(lib_r, views_r, q_rows[dev_rows], known_days=-30, verbose=True)
+    c_row, rho, rank, pair = retrieve_general(lib_r, views_r, q_rows[dev_rows], known_days=-30, require_finished=False, verbose=True)
     curves = {}
     ok = c_row >= 0
     cj = np.where(ok, c_row, 0)

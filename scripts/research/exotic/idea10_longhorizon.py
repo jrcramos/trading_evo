@@ -142,7 +142,7 @@ def stage_build(h):
     np.savez_compressed(EXWORK / f"cand10_L{h}.npz", c_idx=ds.c_idx, rho=ds.rho, pair=ds.pair, Zp=ds.Zp, c_asset=ds.c_asset, pair_names=np.array(ds.pair_names))
     # candidate canary: candidates from the FUTURE (cutoff -30 days) on the development scoring years 2011-2015
     dev_rows = np.where((d.year >= 2011) & (d.year <= 2015))[0]
-    c2, rho2, _, _ = retrieve_general(lib, views, q_rows[dev_rows], known_days=-30)
+    c2, rho2, _, _ = retrieve_general(lib, views, q_rows[dev_rows], known_days=-30, require_finished=False)
     ok2 = c2 >= 0
     cj2 = np.where(ok2, c2, 0)
     Zl = lib.zpath[cj2][:, :, SLOT].astype(np.float32); Zl[~ok2] = np.nan

@@ -646,6 +646,10 @@ class OmniKNNPipeline:
         if moe:
             signal["moe_forecast"] = moe
 
+        ms = self._multiscale_reading(asset_id.strip().upper(), s)
+        if ms:
+            signal["multiscale_knn"] = ms
+
         regime = self._regime_prediction(asset_id.strip().upper(), s, nn=nn, kronos=kr, moe=moe)
         if regime:
             signal["regime_context"] = regime
@@ -1543,6 +1547,16 @@ class OmniKNNPipeline:
         except (TypeError, ValueError, ZeroDivisionError):
             return None
 
+    def _multiscale_reading(self, clean_id: str, s: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Weekly / monthly KNN that MATLAB wrote into the signal (information only), with its walk-forward evidence."""
+        try:
+            from core.multiscale import reading
+
+            return reading(s, clean_id, MATLAB_DATA_DIR)
+        except Exception as e:
+            logger.warning(f"Multiscale KNN reading unavailable for {clean_id}: {e}")
+            return None
+
     def _moe_prediction(self, clean_id: str, s: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """Mixture-of-experts range (core/moe_engine.py): calibrated 21-bar band from volatility-routed experts. Information only; logged to the forward ledger."""
         try:
@@ -1568,6 +1582,7 @@ class OmniKNNPipeline:
             if ctx:
                 try:  # forward test: log today's reading once per bar; outcomes resolve 21 bars later
                     from core import forward_ledger
+                    from core.multiscale import ledger_extras as multiscale_ledger_extras
 
                     tfm = (s.get("timesfm_forecast") or {}).get("predicted_return_pct")
                     rng = {}
@@ -1578,7 +1593,8 @@ class OmniKNNPipeline:
                         "p_up_nn": (nn or {}).get("p_up"), "nn_trained_through": (nn or {}).get("trained_through"),
                         "tfm_ret_pct": tfm, "knn_conf": s.get("confidence"),
                         "p_up_kronos": (kronos or {}).get("p_up"), "kronos_ret_pct": (kronos or {}).get("median_ret_pct"),
-                        "moe_trained_through": (moe or {}).get("trained_through"), **rng})
+                        "moe_trained_through": (moe or {}).get("trained_through"), **rng,
+                        **multiscale_ledger_extras(s.get("multiscale"))})
                     rep = forward_ledger.report()
                     ctx["live_track"] = {k: rep.get(k) for k in ("logged_rows", "resolved_rows", "first_logged", "first_resolved_expected",
                                                                  "status", "all_rows", "favorable", "range_scorecard")}

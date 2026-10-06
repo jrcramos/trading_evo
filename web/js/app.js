@@ -1829,6 +1829,48 @@ function renderMoeCard(signal) {
   if (legend) legend.style.display = (usedByFan && signal.knn_fan) ? 'inline-flex' : 'none';
 }
 
+// Weekly / monthly KNN (MATLAB multiscale_knn.m): analogs found on Friday / month-end closes, mean and median paths splined to
+// the same 21 bars. Information only; the walk-forward evidence for this asset is shown next to the reading.
+function renderMultiscaleBar(signal) {
+  const bar = document.getElementById('multiscale-info-bar');
+  const ms = signal && signal.multiscale_knn;
+  const scales = { weekly: 'Friday closes', monthly: 'month-end closes' };
+  let shown = false;
+  const f = (x) => (typeof x === 'number' && isFinite(x)) ? `${x >= 0 ? '+' : ''}${x.toFixed(1)}%` : 'n/a';
+  const ev = [];
+  Object.entries(scales).forEach(([scale, what]) => {
+    const r = ms && ms[scale];
+    const lineEl = document.getElementById(`multiscale-${scale}-line`);
+    const legendEl = document.getElementById(`legend-ms-${scale}`);
+    const ok = !!(r && r.available);
+    if (legendEl) legendEl.style.display = ok ? 'inline-flex' : 'none';
+    const name = scale === 'weekly' ? 'Weekly' : 'Monthly';
+    if (lineEl) {
+      if (ok) {
+        const col = (MULTISCALE_STYLES[scale] || {}).color || '#CBD5E1';
+        const knots = (r.knot_dates || []).map((d, i) => `${d} ${Number(r.knot_mean[i]).toLocaleString(undefined, { maximumFractionDigits: 2 })}`).join(', ');
+        lineEl.innerHTML = `<strong style="color:${col}">${name}</strong> (${what}, ${r.k} closest of ${r.library} past ${scale} windows, last bar ${r.last_bar_date}): `
+          + `mean <strong>${f(r.ret_mean_pct)}</strong> / median <strong>${f(r.ret_median_pct)}</strong> over 21 bars, ${Math.round(r.analogs_up_pct)}% of analogs up`
+          + `<span style="color:#94A3B8"> &nbsp;|&nbsp; predicted ${scale} closes (mean): ${knots}</span>`;
+      } else {
+        lineEl.innerHTML = r ? `<strong>${name}</strong>: not available (${r.note || 'too little history'})` : '';
+      }
+    }
+    shown = shown || ok;
+    const e = r && r.evidence && r.evidence.mean;
+    if (e && e.available) {
+      const beats = e.ci95 && e.ci95.low > e.always_long_pct;
+      ev.push(`${name.toLowerCase()} right ${e.accuracy_pct}% of ${e.independent_trades} independent 21-bar trades since ${r.evidence.scored_from || '?'} vs always-long ${e.always_long_pct}% (AUC ${e.auc ?? 'n/a'}; ${beats ? 'beats always-long' : 'no edge over always-long'})`);
+    }
+  });
+  const evEl = document.getElementById('multiscale-evidence-line');
+  if (evEl) {
+    evEl.innerHTML = (ev.length ? `Walk-forward, ${assetLabel(signal)}: ${ev.join(' &nbsp;|&nbsp; ')} &nbsp;|&nbsp; ` : '')
+      + '<em>information only: it does not change the call, the stop or the gates; scored live on the forward ledger</em>';
+  }
+  if (bar) bar.style.display = shown ? 'flex' : 'none';
+}
+
 function assetLabel(signal) {
   return signal && signal.asset_id ? signal.asset_id : 'asset';
 }
@@ -1905,6 +1947,7 @@ function renderForecastSignal(signal) {
   }
 
   renderMoeCard(signal);
+  renderMultiscaleBar(signal);
 
   if (legendTimesfm) {
     legendTimesfm.style.display = (signal.timesfm_forecast && signal.timesfm_forecast.trajectory) ? 'inline-flex' : 'none';

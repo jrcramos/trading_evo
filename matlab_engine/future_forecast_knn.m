@@ -92,6 +92,11 @@ else
     end
 end
 
+% The weekly and monthly KNN (multiscale_knn.m) need the FULL history (a monthly bar library needs decades), so keep a
+% copy before the cap below.
+ms_dn_full = floor(datenum(opentimes));
+ms_close_full = double(real_btc_prices);
+
 % Cap maximum history to 3,500 daily bars (~14 years of modern market history)
 % to guarantee rapid causal ranking pre-computation (<15s) and avoid ancient regime bias.
 if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
@@ -614,6 +619,35 @@ fprintf('Forecast range source: %s (%s)\n', range_info.source, range_info.note);
 if strcmp(range_info.source, 'moe'), range_tag = ' (MoE)'; else, range_tag = ''; end
 
 % =========================================================================
+% Weekly and monthly KNN (information only: they do not change the call, the stop or the gates). Friday closes and
+% month-end closes over the full history; the mean and median analog paths at those bars are splined to the same 21
+% forecast bars. Method and walk-forward evidence: multiscale_knn.m, scripts/research/multiscale/.
+% =========================================================================
+multiscale = struct();
+try
+    ms_anchor = feat_bar + (numel(ms_close_full) - n_bars);
+    if ms_dn_full(ms_anchor) ~= floor(datenum(anchor_date))
+        error('anchor %s not found in the full history', datestr(anchor_date, 'yyyy-mm-dd'));
+    end
+    ms_wd = weekday(ms_dn_full(max(1, ms_anchor - 59):ms_anchor));
+    ms_every_day = any(ms_wd == 1 | ms_wd == 7);            % crypto: a bar for every calendar day
+    ms_fc = trading_days_after(ms_dn_full(ms_anchor), forecast_len, ms_every_day);
+    for ms_scale = {'weekly', 'monthly'}
+        ms_out = multiscale_knn(ms_dn_full, ms_close_full, ms_anchor, ms_scale{1}, ms_fc, struct('every_day', ms_every_day));
+        multiscale.(ms_scale{1}) = ms_out;
+        if ms_out.available
+            fprintf('%s KNN: %+.2f%% mean / %+.2f%% median over %d bars (%d analogs of %d, %.0f%% up; knots %s)\n', ...
+                ms_scale{1}, ms_out.ret_mean_pct, ms_out.ret_median_pct, forecast_len, ms_out.K, ms_out.n_library, ...
+                ms_out.analogs_up_pct, strjoin(ms_out.knot_dates, ', '));
+        else
+            fprintf('%s KNN unavailable: %s\n', ms_scale{1}, ms_out.note);
+        end
+    end
+catch ME_ms
+    fprintf('[Multiscale KNN] Notice: %s\n', ME_ms.message);
+end
+
+% =========================================================================
 % Step 3: Visualization
 % =========================================================================
 fig = figure('Name', 'Multi-Block Future Analog Forecast', 'Position', [100, 100, 950, 520], 'Renderer', 'painters', 'Visible', 'off');
@@ -664,6 +698,19 @@ plot(future_x, predicted_p50_all, 'b-', 'LineWidth', 1.8, 'DisplayName', 'Median
 
 % 4. Plot the Mean Future Forecast Trajectory (Expected Path - Sky Blue, matching Web UI)
 plot(future_x, predicted_prices_all, '-', 'Color', [0.38, 0.65, 0.98], 'LineWidth', 2.2, 'DisplayName', sprintf('%d-Day Mean Path', forecast_len * num_forecasts));
+
+% 4b. Weekly / monthly KNN mean (solid) and median (dotted) paths, information only
+ms_styles = struct('weekly', [0.95, 0.55, 0.10], 'monthly', [0.55, 0.35, 0.20]);
+for ms_scale = {'weekly', 'monthly'}
+    if isfield(multiscale, ms_scale{1}) && multiscale.(ms_scale{1}).available
+        ms_o = multiscale.(ms_scale{1});
+        ms_name = [upper(ms_scale{1}(1)) ms_scale{1}(2:end)];
+        plot(future_x, ms_o.path_mean, '-', 'Color', ms_styles.(ms_scale{1}), 'LineWidth', 1.4, ...
+            'DisplayName', sprintf('%s KNN mean (%+.1f%%)', ms_name, ms_o.ret_mean_pct));
+        plot(future_x, ms_o.path_median, ':', 'Color', ms_styles.(ms_scale{1}), 'LineWidth', 1.6, ...
+            'DisplayName', sprintf('%s KNN median (%+.1f%%)', ms_name, ms_o.ret_median_pct));
+    end
+end
 
 % 5. TimesFM 3.0 Foundation AI & 70/30 Hybrid Trajectory Overlay
 has_tfm_plot = false;
@@ -759,6 +806,7 @@ signal.knn_predicted_p95 = knn_p95_all';
 signal.range_source = range_info.source;                    % 'moe' = predicted_p5/p25/p75/p95 are the mixture-of-experts range; 'knn' = the analog band
 signal.range_note = range_info.note;
 signal.range_trained_through = range_info.trained_through;
+signal.multiscale = multiscale;                             % weekly / monthly KNN readings (information only)
 signal.consensus_str = first_block_consensus;
 if has_ensemble
     signal.num_models = num_models;

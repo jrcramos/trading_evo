@@ -364,6 +364,8 @@
                 <span class="legend-item"><span class="legend-line line-green-solid"></span> <span id="legend-range-50">50% Core (P25 / P75)</span></span>
                 <span class="legend-item"><span class="legend-line line-median"></span> Median (P50)</span>
                 <span class="legend-item" id="legend-moe" style="display: none;"><span style="background-color: #94A3B8; width: 14px; height: 2px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> Previous KNN band (P5 / P95)</span>
+                <span class="legend-item" id="legend-ms-weekly" style="display: none;" title="Weekly KNN (Friday closes), information only: solid = mean of the analogs, dotted = median"><span style="background-color: #FBBF24; width: 14px; height: 2px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> Weekly KNN (mean / median)</span>
+                <span class="legend-item" id="legend-ms-monthly" style="display: none;" title="Monthly KNN (month-end closes), information only: solid = mean of the analogs, dotted = median"><span style="background-color: #F472B6; width: 14px; height: 2px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> Monthly KNN (mean / median)</span>
                 <span class="legend-item" id="legend-timesfm" style="display: none;"><span class="legend-color fan-timesfm" style="background-color: #C084FC; width: 14px; height: 3px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> TimesFM 3.0 AI (70/30 Hybrid)</span>
                 <div class="active-overlays-legend" id="active-overlays-legend" style="display: none;"></div>
               </div>
@@ -419,6 +421,20 @@
             <div class="timesfm-info-bar" id="kronos-info-bar" style="display: none; margin-top: 8px; padding: 10px 14px; background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.25); border-radius: 8px; font-size: 0.82rem; align-items: center; gap: 8px;">
               <span style="font-size: 1.15rem;">🕯️</span>
               <span style="color: #F1F5F9;"><strong>Kronos (candlestick model):</strong> <span id="kronos-status-desc" style="color: #CBD5E1;"></span></span>
+            </div>
+
+            <!-- Weekly / monthly KNN (information only) -->
+            <div class="timesfm-info-bar" id="multiscale-info-bar" style="display: none; margin-top: 8px; padding: 10px 14px; background: rgba(251, 191, 36, 0.07); border: 1px solid rgba(251, 191, 36, 0.25); border-radius: 8px; font-size: 0.82rem; align-items: flex-start; justify-content: space-between; gap: 12px;">
+              <div style="display: flex; align-items: flex-start; gap: 8px;">
+                <span style="font-size: 1.15rem;">🗓️</span>
+                <div style="color: #F1F5F9;">
+                  <strong>Weekly &amp; monthly KNN (21 bars):</strong>
+                  <div id="multiscale-weekly-line" style="color: #CBD5E1; margin-top: 4px;"></div>
+                  <div id="multiscale-monthly-line" style="color: #CBD5E1; margin-top: 4px;"></div>
+                  <div id="multiscale-evidence-line" style="color: #94A3B8; margin-top: 4px;"></div>
+                </div>
+              </div>
+              <a href="#guide-sec-multiscale" onclick="showTab('tab-guide')" style="color: #FBBF24; text-decoration: none; font-weight: 600; white-space: nowrap; font-size: 0.78rem;">How it Works &rarr;</a>
             </div>
 
             <!-- Mixture-of-experts range (information only) -->
@@ -2210,6 +2226,48 @@
             </div>
           </div>
 
+          <div class="guide-card" id="guide-sec-multiscale">
+            <div class="guide-card-header">
+              <div class="guide-card-title-group">
+                <span class="guide-step-number">3c</span>
+                <h3 class="guide-card-title">Weekly &amp; Monthly KNN: the Same 21 Bars Seen From Higher Timescales</h3>
+              </div>
+              <span class="guide-card-tag">Information Only &middot; Forecast Chart</span>
+            </div>
+
+            <p class="guide-text">
+              Two extra analog searches run on every forecast, next to the daily 63-model ensemble. The <strong>weekly KNN</strong> looks only at the close of each week (Friday; crypto uses its Friday bar),
+              the <strong>monthly KNN</strong> only at the close of each month, over the asset's <em>full</em> history (the daily engine keeps the last 2,500 bars; monthly bars need decades).
+              Each finds the past stretches whose price shape best matches the last quarter of weeks (13 weekly returns, 20 analogs) or the last year of months (12 monthly returns, 10 analogs),
+              by correlation, and takes what followed them, scaled to today's volatility. The <strong>mean</strong> (solid) and <strong>median</strong> (dotted) of the analogs at the next weekly / monthly
+              closes are joined to today's close by a smooth curve (a shape-preserving spline in log price, no overshoot), which gives a price for each of the 21 forecast bars: 3 to 5 weekly closes
+              (crypto from a Friday: exactly 3), 1 or 2 monthly closes. The dots on the weekly line are its predicted Friday closes.
+            </p>
+
+            <div class="guide-grid-2">
+              <div class="guide-feature-box box-amber">
+                <h4 class="guide-feature-title">📏 What the walk-forward says (fixed settings, every past day)</h4>
+                <ul class="guide-text" style="margin-left: 18px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
+                  <li>The same MATLAB function was run on the history cut at every past daily bar (about 70,000 forecasts on the nine assets; settings fixed before the test).</li>
+                  <li><strong>Weekly:</strong> right on direction 4.1 points <em>less</em> often than simply calling "up" (95% range -5.4 to -2.4), AUC 0.50: no direction information.</li>
+                  <li><strong>Monthly:</strong> 6.8 points below "always up", AUC 0.48: no direction information.</li>
+                  <li><strong>Agreement with the daily KNN</strong> (weekly and monthly pointing the same way as the daily vote): +0.9 points, not significant (-2.0 to +3.1), and still below "always up" on those days.</li>
+                  <li>The info bar under the chart shows these numbers for the asset you are viewing; a Full Reset (Scenario 2) re-scores them.</li>
+                </ul>
+              </div>
+
+              <div class="guide-feature-box box-cyan">
+                <h4 class="guide-feature-title">🧭 How to read it</h4>
+                <ul class="guide-text" style="margin-left: 18px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
+                  <li>A second and third opinion drawn from slower data: where the weekly and monthly analogs say price went after similar quarters and years.</li>
+                  <li><strong>Information only:</strong> they do not change the LONG / SHORT call, the stop-loss, the take-profit or any gate. The card shows one line for each.</li>
+                  <li>The forward ledger logs both every day (columns <em>wk_ret_pct</em>, <em>mo_ret_pct</em> and their medians) and scores them live next to the other voices, judged after 100 independent windows.</li>
+                  <li>The monthly library is thin for crypto (about 100 past monthly windows for bitcoin); the info bar shows the library size.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
           <div class="guide-card" id="guide-sec-abstention">
             <div class="guide-card-header">
               <div class="guide-card-title-group">
@@ -2814,8 +2872,8 @@ for analog in data.get('analogs', [])[:3]:
   </div>
 
   <!-- Scripts -->
-  <script src="/static/js/charts.js?v=49"></script>
+  <script src="/static/js/charts.js?v=50"></script>
   <script src="/static/js/drawings.js?v=49"></script>
-  <script src="/static/js/app.js?v=51"></script>
+  <script src="/static/js/app.js?v=52"></script>
 </body>
 </html>

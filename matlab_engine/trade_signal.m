@@ -1104,6 +1104,17 @@ if has_tfm
     card_buf{end+1} = '';
 end
 
+% Weekly / monthly KNN (future_forecast_knn.m -> multiscale_knn.m): information only, no walk-forward direction edge.
+if isfield(signal, 'multiscale') && isstruct(signal.multiscale)
+    ms_labels = struct('weekly', 'Weekly KNN (Fridays):  ', 'monthly', 'Monthly KNN (month-end):');
+    for ms_scale = {'weekly', 'monthly'}
+        if isfield(signal.multiscale, ms_scale{1}) && signal.multiscale.(ms_scale{1}).available
+            ms_o = signal.multiscale.(ms_scale{1});
+            card_buf{end+1} = sprintf('  %s %+.1f%% mean / %+.1f%% median, %.0f%% of %d analogs up (information only)', ...
+                ms_labels.(ms_scale{1}), ms_o.ret_mean_pct, ms_o.ret_median_pct, ms_o.analogs_up_pct, ms_o.K); %#ok<SAGROW>
+        end
+    end
+end
 card_buf{end+1} = sprintf('  STATUS:          %s', status);
 card_buf{end+1} = sprintf('  HORIZON:         Exit by %s if neither TP nor SL is hit', exit_date);
 card_buf{end+1} = '========================================================================';

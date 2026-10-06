@@ -84,6 +84,12 @@ function buildAnalogDataset(analog, entryPrice, colorObj) {
 /**
  * Initializes or updates the 21-Day Analog Forecast Fan Chart
  */
+// Weekly / monthly KNN line colours (the legend and the info bar in app.js use the same ones).
+const MULTISCALE_STYLES = {
+  weekly: { color: '#FBBF24', name: 'Weekly KNN' },
+  monthly: { color: '#F472B6', name: 'Monthly KNN' },
+};
+
 function renderForecastChart(signal, activeOverlaysSet = null) {
   const ctx = document.getElementById('forecastChart');
   if (!ctx) return;
@@ -231,6 +237,26 @@ function renderForecastChart(signal, activeOverlaysSet = null) {
     });
     mk('Previous KNN band (P95)', kf.p95);
     mk('Previous KNN band (P5)', kf.p5);
+  }
+
+  // 9. Weekly / monthly KNN (information only): mean (solid) and median (dotted) analog paths at the next Friday / month-end
+  // closes, splined to the 21 forecast bars by MATLAB. Dots mark the predicted weekly / monthly closes inside the window.
+  const ms = signal && signal.multiscale_knn;
+  if (ms) {
+    Object.entries(MULTISCALE_STYLES).forEach(([scale, st]) => {
+      const r = ms[scale];
+      if (!r || !r.available || !Array.isArray(r.path_mean) || r.path_mean.length !== horizon) return;
+      const dates = r.dates || [];
+      const knots = new Set((r.knot_dates || []).map(d => dates.indexOf(d)).filter(i => i >= 0).map(i => i + 1));
+      const radius = Array.from({ length: horizon + 1 }, (_, i) => (knots.has(i) ? 3 : 0));
+      const pct = (x) => (typeof x === 'number' ? `${x >= 0 ? '+' : ''}${x.toFixed(1)}%` : 'n/a');
+      const line = (label, arr, dash) => datasets.push({
+        label, data: [entryPrice, ...arr], borderColor: st.color, borderWidth: 1.6, borderDash: dash,
+        backgroundColor: 'transparent', fill: false, pointRadius: radius, pointBackgroundColor: st.color, tension: 0.2, order: 4,
+      });
+      line(`${st.name} mean (${pct(r.ret_mean_pct)})`, r.path_mean, []);
+      if (Array.isArray(r.path_median) && r.path_median.length === horizon) line(`${st.name} median (${pct(r.ret_median_pct)})`, r.path_median, [2, 3]);
+    });
   }
 
   // Chart.js configuration

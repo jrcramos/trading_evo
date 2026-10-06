@@ -48,9 +48,13 @@ RECORD_COLUMNS = ["as_of", "asset_id", "p_up_context", "threshold", "favorable",
     RANGE_COLUMNS + ["moe_trained_through", "logged_at"]
 EXTRA_KEYS = ("p_up_nn", "nn_trained_through", "tfm_ret_pct", "knn_conf", "p_up_kronos", "kronos_ret_pct") + tuple(RANGE_COLUMNS) + \
     ("moe_trained_through",)      # the other voices, logged for a fair forward comparison
+# Weekly / monthly KNN (core/multiscale.py): predicted 21-bar return in % of the mean and median analog paths. Appended at the
+# end of COLUMNS so the older columns keep their positions.
+MULTISCALE_COLUMNS = ["wk_ret_pct", "wk_med_ret_pct", "mo_ret_pct", "mo_med_ret_pct"]
+EXTRA_KEYS = EXTRA_KEYS + tuple(MULTISCALE_COLUMNS)
 RESULT_COLUMNS = ["resolved", "entry_close", "sigma21", "fwd21", "up"] + \
     [f"{k}_{s}" for k in BRACKETS for s in ("R", "tp_first")] + [f"{src}_{m}" for src in ("moe", "knn") for m in ("in90", "in50", "pinball")]
-COLUMNS = RECORD_COLUMNS + RESULT_COLUMNS
+COLUMNS = RECORD_COLUMNS + RESULT_COLUMNS + MULTISCALE_COLUMNS
 
 
 def _load(path: Path) -> pd.DataFrame:
@@ -225,11 +229,15 @@ def _auc_with_ci(y: np.ndarray, s: np.ndarray, n_indep: float) -> Dict[str, Any]
 
 
 def signal_scorecard(res: pd.DataFrame) -> Dict[str, Any]:
-    """The five voices on the SAME resolved rows: AUC for "rose over 21 bars" (0.5 = no information)."""
+    """Every voice on the SAME resolved rows: AUC for "rose over 21 bars" (0.5 = no information)."""
     res = res.copy()
     res["knn_score"] = res["knn_dir"].astype(float) * res["knn_conf"].astype(float)
     out: Dict[str, Any] = {}
-    for name, col in (("market_context", "p_up_context"), ("pretrained_network", "p_up_nn"), ("timesfm", "tfm_ret_pct"), ("kronos", "p_up_kronos"), ("knn", "knn_score")):
+    for name, col in (("market_context", "p_up_context"), ("pretrained_network", "p_up_nn"), ("timesfm", "tfm_ret_pct"), ("kronos", "p_up_kronos"),
+                      ("knn", "knn_score"), ("knn_weekly", "wk_ret_pct"), ("knn_monthly", "mo_ret_pct")):
+        if col not in res.columns:              # a voice added after these rows were written
+            out[name] = {"rows": 0, "independent_windows": 0.0, "verdict": "waiting for resolved readings"}
+            continue
         d = res.dropna(subset=[col])
         d = d[d[col].map(np.isfinite)] if len(d) else d
         ind = len(d) / HORIZON

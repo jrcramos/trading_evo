@@ -89,7 +89,7 @@ def test_scorecard_scores_every_voice_on_the_same_rows_and_withholds_early():
     up = (rng.random(n) < 0.58).astype(float)
     res = pd.DataFrame({"up": up, "p_up_context": up * 0.2 + rng.random(n) * 0.8,          # informative
                         "p_up_nn": rng.random(n), "tfm_ret_pct": rng.normal(0, 3, n),        # noise
-                        "p_up_kronos": rng.random(n),
+                        "p_up_kronos": rng.random(n), "wk_ret_pct": rng.normal(0, 4, n), "mo_ret_pct": rng.normal(0, 4, n),
                         "knn_dir": np.where(rng.random(n) < 0.5, 1, -1), "knn_conf": rng.random(n)})
     sc = fl.signal_scorecard(res)
     assert sc["market_context"]["auc"] > 0.6 and 0.4 < sc["pretrained_network"]["auc"] < 0.6

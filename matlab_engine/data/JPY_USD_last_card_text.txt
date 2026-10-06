@@ -2,34 +2,34 @@
   TRADE SIGNAL CARD — 2026-10-05
 ========================================================================
   Raw Model Consensus: LONG ▲
-  Confidence:          75.9% (Combined = 0.759, Threshold = 0.270)
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 11.3% (EXPANDING)
-  Model Agreement:     17/21 active models agree (81.0%)
+  Confidence:          97.3% (VoteMagnitude = 0.973, Threshold = 0.380)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 11.4% (EXPANDING)
+  Model Agreement:     19/21 active models agree (90.5%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       RISK GATE: Risk:Reward 1:0.54 is below the minimum 1:1.20.
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.61 is below the minimum 1:1.20.
 
-  Entry Price:     $157.95  (current close)
+  Entry Price:     $157.73  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): +1.25% asset (+5.00% leveraged) over 21 days
-    • OmniKNN Consensus:         +1.46%
-    • TimesFM Forecast:          +0.76% (UP)
+  Expected Move (Blended 70/30): +1.12% asset (+4.48% leveraged) over 21 days
+    • OmniKNN Consensus:         +1.36%
+    • TimesFM Forecast:          +0.55% (UP)
   Forecast Range:  $152 (P5) -> $164 (P95) [mixture-of-experts range]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        +0.76% (UP)
-  Forward Realized Volatility:    11.3% annualized (Trend: EXPANDING)
+  TimesFM 21-Day Forecast:        +0.55% (UP)
+  Forward Realized Volatility:    11.4% annualized (Trend: EXPANDING)
   Consensus Agreement:            AGREE_BULLISH
-  70/30 Blended Return:           +1.25%
+  70/30 Blended Return:           +1.12%
   Conviction Multiplier:          1.15x
 ========================================================================
 
-  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.54 is below the minimum 1:1.20.
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.61 is below the minimum 1:1.20.
   HORIZON:         Exit by 2026-10-26 if neither TP nor SL is hit
 ========================================================================

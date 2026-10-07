@@ -1,0 +1,60 @@
+{
+  "asset": "ETH",
+  "tuned_at": "2026-10-07T14:43:51Z",
+  "window": [
+    "2021-02-01",
+    "2026-09-09"
+  ],
+  "rows": 2047,
+  "leverage": 4,
+  "margin_fraction": 0.5,
+  "trade": true,
+  "params": {
+    "conf_gate_by_regime": [
+      false,
+      true,
+      true
+    ],
+    "min_rr": 0.15,
+    "tp_cap_pct": 0.0,
+    "min_agree": 5,
+    "directions": "short"
+  },
+  "backtest": {
+    "final_from_100": 244.0,
+    "trades": 29,
+    "win_rate_pct": 58.6,
+    "hold_from_100": 196.0
+  },
+  "defaults_backtest": {
+    "final_from_100": 59.0,
+    "trades": 69,
+    "win_rate_pct": 78.3,
+    "hold_from_100": 196.0
+  },
+  "check": {
+    "split_date": "2023-11-21",
+    "first_half_pick": {
+      "conf_gate_by_regime": [
+        false,
+        true,
+        true
+      ],
+      "min_rr": 1.25,
+      "tp_cap_pct": 0.0,
+      "min_agree": 5,
+      "directions": "short"
+    },
+    "pick_on_second_half": {
+      "final_from_100": 118.2,
+      "trades": 10,
+      "win_rate_pct": 60.0
+    },
+    "defaults_on_second_half": {
+      "final_from_100": 233.9,
+      "trades": 30,
+      "win_rate_pct": 86.7
+    }
+  },
+  "note": "Best of 11,520 gate combinations on this asset's walk-forward history (in-sample pick); 'check' shows a pick made on the first half, scored on the second half."
+}

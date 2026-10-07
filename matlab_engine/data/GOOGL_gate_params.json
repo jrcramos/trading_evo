@@ -1,0 +1,60 @@
+{
+  "asset": "GOOGL",
+  "tuned_at": "2026-10-07T14:44:36Z",
+  "window": [
+    "2018-07-10",
+    "2026-08-31"
+  ],
+  "rows": 2047,
+  "leverage": 4,
+  "margin_fraction": 0.5,
+  "trade": true,
+  "params": {
+    "conf_gate_by_regime": [
+      true,
+      true,
+      true
+    ],
+    "min_rr": 0.15,
+    "tp_cap_pct": 10.0,
+    "min_agree": 5,
+    "directions": "long"
+  },
+  "backtest": {
+    "final_from_100": 2038.4,
+    "trades": 70,
+    "win_rate_pct": 61.4,
+    "hold_from_100": 589.6
+  },
+  "defaults_backtest": {
+    "final_from_100": 146.8,
+    "trades": 52,
+    "win_rate_pct": 67.3,
+    "hold_from_100": 589.6
+  },
+  "check": {
+    "split_date": "2022-08-02",
+    "first_half_pick": {
+      "conf_gate_by_regime": [
+        false,
+        true,
+        true
+      ],
+      "min_rr": 0.15,
+      "tp_cap_pct": 10.0,
+      "min_agree": 5,
+      "directions": "both"
+    },
+    "pick_on_second_half": {
+      "final_from_100": 318.9,
+      "trades": 41,
+      "win_rate_pct": 63.4
+    },
+    "defaults_on_second_half": {
+      "final_from_100": 138.2,
+      "trades": 33,
+      "win_rate_pct": 72.7
+    }
+  },
+  "note": "Best of 11,520 gate combinations on this asset's walk-forward history (in-sample pick); 'check' shows a pick made on the first half, scored on the second half."
+}

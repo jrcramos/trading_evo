@@ -1,0 +1,60 @@
+{
+  "asset": "WTOIL",
+  "tuned_at": "2026-10-07T14:44:58Z",
+  "window": [
+    "2018-07-13",
+    "2026-09-02"
+  ],
+  "rows": 2047,
+  "leverage": 4,
+  "margin_fraction": 0.5,
+  "trade": true,
+  "params": {
+    "conf_gate_by_regime": [
+      false,
+      true,
+      false
+    ],
+    "min_rr": 0.5,
+    "tp_cap_pct": 0.0,
+    "min_agree": 6,
+    "directions": "both"
+  },
+  "backtest": {
+    "final_from_100": 350.5,
+    "trades": 75,
+    "win_rate_pct": 64.0,
+    "hold_from_100": 168.3
+  },
+  "defaults_backtest": {
+    "final_from_100": 69.7,
+    "trades": 54,
+    "win_rate_pct": 68.5,
+    "hold_from_100": 168.3
+  },
+  "check": {
+    "split_date": "2022-08-08",
+    "first_half_pick": {
+      "conf_gate_by_regime": [
+        false,
+        true,
+        false
+      ],
+      "min_rr": 0.15,
+      "tp_cap_pct": 0.0,
+      "min_agree": 6,
+      "directions": "both"
+    },
+    "pick_on_second_half": {
+      "final_from_100": 51.3,
+      "trades": 36,
+      "win_rate_pct": 58.3
+    },
+    "defaults_on_second_half": {
+      "final_from_100": 67.0,
+      "trades": 21,
+      "win_rate_pct": 61.9
+    }
+  },
+  "note": "Best of 11,520 gate combinations on this asset's walk-forward history (in-sample pick); 'check' shows a pick made on the first half, scored on the second half."
+}

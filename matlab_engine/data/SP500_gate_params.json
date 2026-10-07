@@ -1,0 +1,60 @@
+{
+  "asset": "SP500",
+  "tuned_at": "2026-10-07T14:43:59Z",
+  "window": [
+    "2018-07-10",
+    "2026-08-31"
+  ],
+  "rows": 2047,
+  "leverage": 4,
+  "margin_fraction": 0.5,
+  "trade": true,
+  "params": {
+    "conf_gate_by_regime": [
+      true,
+      true,
+      true
+    ],
+    "min_rr": 0.4,
+    "tp_cap_pct": 3.0,
+    "min_agree": 5,
+    "directions": "both"
+  },
+  "backtest": {
+    "final_from_100": 376.1,
+    "trades": 81,
+    "win_rate_pct": 72.8,
+    "hold_from_100": 273.9
+  },
+  "defaults_backtest": {
+    "final_from_100": 155.7,
+    "trades": 28,
+    "win_rate_pct": 64.3,
+    "hold_from_100": 273.9
+  },
+  "check": {
+    "split_date": "2022-08-02",
+    "first_half_pick": {
+      "conf_gate_by_regime": [
+        false,
+        true,
+        true
+      ],
+      "min_rr": 0.4,
+      "tp_cap_pct": 3.5,
+      "min_agree": 5,
+      "directions": "long"
+    },
+    "pick_on_second_half": {
+      "final_from_100": 184.3,
+      "trades": 42,
+      "win_rate_pct": 69.0
+    },
+    "defaults_on_second_half": {
+      "final_from_100": 132.9,
+      "trades": 13,
+      "win_rate_pct": 69.2
+    }
+  },
+  "note": "Best of 11,520 gate combinations on this asset's walk-forward history (in-sample pick); 'check' shows a pick made on the first half, scored on the second half."
+}

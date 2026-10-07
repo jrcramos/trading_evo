@@ -1,0 +1,60 @@
+{
+  "asset": "JPY_USD",
+  "tuned_at": "2026-10-07T14:44:14Z",
+  "window": [
+    "2018-10-19",
+    "2026-09-01"
+  ],
+  "rows": 2047,
+  "leverage": 4,
+  "margin_fraction": 0.5,
+  "trade": true,
+  "params": {
+    "conf_gate_by_regime": [
+      false,
+      true,
+      true
+    ],
+    "min_rr": 1.0,
+    "tp_cap_pct": 2.5,
+    "min_agree": 5,
+    "directions": "both"
+  },
+  "backtest": {
+    "final_from_100": 266.9,
+    "trades": 80,
+    "win_rate_pct": 66.2,
+    "hold_from_100": 140.1
+  },
+  "defaults_backtest": {
+    "final_from_100": 97.6,
+    "trades": 28,
+    "win_rate_pct": 57.1,
+    "hold_from_100": 140.1
+  },
+  "check": {
+    "split_date": "2022-09-22",
+    "first_half_pick": {
+      "conf_gate_by_regime": [
+        true,
+        true,
+        false
+      ],
+      "min_rr": 0.75,
+      "tp_cap_pct": 1.5,
+      "min_agree": 5,
+      "directions": "both"
+    },
+    "pick_on_second_half": {
+      "final_from_100": 80.8,
+      "trades": 49,
+      "win_rate_pct": 67.3
+    },
+    "defaults_on_second_half": {
+      "final_from_100": 77.3,
+      "trades": 13,
+      "win_rate_pct": 46.2
+    }
+  },
+  "note": "Best of 11,520 gate combinations on this asset's walk-forward history (in-sample pick); 'check' shows a pick made on the first half, scored on the second half."
+}

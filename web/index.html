@@ -1636,7 +1636,7 @@
                   <input type="checkbox" id="cfg-timescale-fan" checked style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
                   Forecast fan = average of the 7 KNNs (daily, weekly, 2- to 6-bar)
                 </label>
-                <small class="form-help">On: the fan's mean, median (take-profit) and P5 to P95 (stop-loss) are the average of the seven KNNs' own lines. Off: the previous fan (daily KNN median and mean, mixture-of-experts band). Applies from the next run.</small>
+                <small class="form-help">On: the fan's mean, median and P5 to P95 are the average of the seven KNNs' own lines; the take-profit is the fan's P95 (P5 for a short), the stop its P5 (P95), minimum risk:reward 1:1.0. Off: the previous fan (daily KNN median and mean, mixture-of-experts band). Applies from the next run.</small>
               </div>
 
               <div class="form-group">
@@ -2261,7 +2261,9 @@
             </p>
             <p class="guide-text">
               <strong>Since 2026-10-06 the forecast fan is the average of the seven KNNs</strong> (your choice): on every forecast bar the fan's mean is the average of the seven means, its median
-              (the <strong>take-profit</strong>) the average of the seven medians, and each of P5 / P25 / P75 / P95 (and so the <strong>stop-loss</strong>) the average of that line across the seven.
+              the average of the seven medians, and each of P5 / P25 / P75 / P95 the average of that line across the seven. Since 2026-10-07 the <strong>take-profit is the fan's P95</strong> (P5 for a short) and the
+              <strong>stop-loss its P5</strong> (P95), with a minimum risk:reward of 1:1.0: with the median as take-profit no call ever reached 1:1.2. On the app's gated calls since 2018 this earned +0.18% per day
+              (95% range +0.04 to +0.34), slightly less than holding the call 21 bars (+0.23). The wide stops mean small position sizes, and for crypto often a lower maximum safe leverage (the card says which).
               The daily KNN takes part with its own analog band, so the mixture-of-experts range is now shown for comparison only. The grey lines on the chart are the daily KNN alone.
             </p>
             <p class="guide-text">
@@ -2902,6 +2904,6 @@ for analog in data.get('analogs', [])[:3]:
   <!-- Scripts -->
   <script src="/static/js/charts.js?v=51"></script>
   <script src="/static/js/drawings.js?v=49"></script>
-  <script src="/static/js/app.js?v=54"></script>
+  <script src="/static/js/app.js?v=55"></script>
 </body>
 </html>

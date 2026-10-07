@@ -677,7 +677,7 @@ end
 
 % =========================================================================
 % The forecast fan as the average of the KNNs (user decision 2026-10-06). On every forecast bar the fan's mean is the average
-% of the KNNs' mean paths, its median (the take-profit) the average of their medians, and each of P5 / P25 / P75 / P95 (and
+% of the KNNs' mean paths, its median the average of their medians, and each of P5 / P25 / P75 / P95 (take-profit P95 / stop P5
 % so the stop-loss) the average of that line across the KNNs; each analog shapes only its own KNN's lines. The KNNs: the daily
 % ensemble with its OWN analog band (not the mixture-of-experts range), weekly, and 2- to 6-bar. Past check
 % (scripts/research/multiscale, Test 6): the averaged band of the six slower KNNs held 90.5% of 21-bar outcomes in its 90% band.

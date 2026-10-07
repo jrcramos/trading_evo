@@ -45,15 +45,15 @@ p75_end  = signal.predicted_p75(end);
 p95_end  = signal.predicted_p95(end);
 mean_end = signal.predicted_mean(end);
 
-% Where the fan comes from: since 2026-10-06 (range_source 'timescales') its mean, median (the take-profit) and P5 / P25 / P75 / P95 (the stop
-% side) are the bar-by-bar average of the KNNs' own lines (daily, weekly, 2- to 6-bar); with that switched off the band is the mixture-of-experts
+% Where the fan comes from: since 2026-10-06 (range_source 'timescales') its mean, median and P5 / P25 / P75 / P95 are the bar-by-bar
+% average of the KNNs' own lines (take-profit = fan P95 / P5, stop = fan P5 / P95 path, see the bracket rule below) (daily, weekly, 2- to 6-bar); with that switched off the band is the mixture-of-experts
 % range ('moe', 2026-10-02) or the daily KNN's own band ('knn'). The direction is always the daily vote. The daily KNN's own lines are in
 % signal.knn_predicted_*.
 range_tag = '';
 if isfield(signal, 'range_source') && strcmp(signal.range_source, 'moe')
     range_tag = ' [mixture-of-experts range]';
 elseif isfield(signal, 'range_source') && strcmp(signal.range_source, 'timescales')
-    range_tag = sprintf(' [average of %d KNNs]', numel(signal.fan_knns));   % the take-profit (median) is that average too
+    range_tag = sprintf(' [average of %d KNNs]', numel(signal.fan_knns));   % take-profit and stop come from that average too
 end
 
 % Worst-case price along the ENTIRE path (not just endpoint)
@@ -264,6 +264,19 @@ if evalin('base', "exist('app_daily_funding_rate', 'var')")
     daily_funding = evalin('base', 'app_daily_funding_rate');
 end
 
+% Bracket rule (2026-10-07, user decision; Test 9 in scripts/research/multiscale): while the fan is the average of the 7 KNNs
+% (range_source 'timescales') the take-profit is the fan's P95 for a LONG (P5 for a SHORT), the stop stays the fan's P5 path (P95),
+% and the minimum risk:reward is 1.0. With TP = median the averaged fan let 0% of calls through; this rule earned +0.18% per day on
+% the gated calls since 2018 (95% +0.04 to +0.34), a little less than holding the call 21 bars (+0.23). The 1:0.5 skip and the
+% "median path leans the wrong way" skip below were not part of the tested rule and do not apply in this mode.
+fan_bracket = isfield(signal, 'range_source') && strcmp(signal.range_source, 'timescales');
+if fan_bracket
+    min_rr_gate = 1.0;
+    tp_tag = '  [fan P95: average of the KNNs]';
+else
+    tp_tag = '';
+end
+
 max_leveraged_risk = 15.0;   % Maximum tolerated loss in % on leveraged position
 mmr                = 0.005;  % Maintenance Margin Ratio (0.5% for BTC)
 
@@ -272,7 +285,7 @@ mmr                = 0.005;  % Maintenance Margin Ratio (0.5% for BTC)
 % Compute Price Targets and Risk/Reward (Unleveraged and Leveraged)
 % =========================================================================
 if direction == 1  % LONG
-    tp_price = max(p50_end, entry_price * 1.01);         % Median forecast = TP, min 1% above entry
+    tp_price = max(ternary(fan_bracket, p95_end, p50_end), entry_price * 1.01);   % TP = median (fan P95 in the averaged-fan mode), min 1% above entry
     sl_price = min(p5_worst, entry_price * 0.99);        % Worst-case downside along entire path, max 1% below entry
     reward   = tp_price - entry_price;
     risk     = entry_price - sl_price;
@@ -300,7 +313,7 @@ if direction == 1  % LONG
     liq_hazard = (sl_price <= liq_price);
     
 elseif direction == -1  % SHORT
-    tp_price = min(p50_end, entry_price * 0.99);         % Median forecast = TP, max 1% below entry
+    tp_price = min(ternary(fan_bracket, p5_end, p50_end), entry_price * 0.99);    % TP = median (fan P5 in the averaged-fan mode), max 1% below entry
     sl_price = max(p95_worst, entry_price * 1.01);       % Worst-case upside along entire path, min 1% above entry
     reward   = entry_price - tp_price;
     risk     = sl_price - entry_price;
@@ -478,7 +491,7 @@ if direction == 1 % Raw model says LONG
     % No direction flips. A trade always has the direction the validated ensemble vote gave it: a path-shape heuristic
     % that reversed the vote (the old "tactical override") was never validated, so the walk-forward accuracy does not
     % describe it. A vote that the 21-day path strongly contradicts is skipped instead (next rule).
-    if rr_ratio < 0.5 || average_path_p50 < -0.5
+    if ~fan_bracket && (rr_ratio < 0.5 || average_path_p50 < -0.5)
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
         direction = 0; % Operational override to ABSTAIN
@@ -501,7 +514,7 @@ elseif direction == -1 % Raw model says SHORT
     % No direction flips. A trade always has the direction the validated ensemble vote gave it: a path-shape heuristic
     % that reversed the vote (the old "tactical override") was never validated, so the walk-forward accuracy does not
     % describe it. A vote that the 21-day path strongly contradicts is skipped instead (next rule).
-    elseif rr_ratio < 0.5 || average_path_p50 > 0.5
+    elseif ~fan_bracket && (rr_ratio < 0.5 || average_path_p50 > 0.5)
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
         direction = 0; % Operational override to ABSTAIN
@@ -995,8 +1008,8 @@ end
 card_buf{end+1} = '';
 card_buf{end+1} = sprintf('  Entry Price:     %s  (current close)', format_usd(entry_price));
 if direction ~= 0
-    card_buf{end+1} = sprintf('  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged)', ...
-        format_usd(tp_price), tp_pct, leveraged_tp);
+    card_buf{end+1} = sprintf('  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged)%s', ...
+        format_usd(tp_price), tp_pct, leveraged_tp, tp_tag);
     card_buf{end+1} = sprintf('  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged)', ...
         format_usd(sl_price), sl_pct, leveraged_sl);
     card_buf{end+1} = sprintf('  Risk:Reward:     1 : %.2f', rr_ratio);
@@ -1692,6 +1705,8 @@ end
 
 % The levels the card, the risk gate and the journal must all use (Python reads these instead of re-deriving them)
 signal.tp_price = tp_price;
+signal.min_rr_gate = min_rr_gate;                           % the minimum risk:reward this card was judged by (1.0 in the averaged-fan mode)
+signal.bracket_rule = ternary(fan_bracket, 'fan_p95_p5', 'median_p5');
 signal.sl_price = sl_price;
 signal.risk_reward = min(rr_ratio, 999);
 

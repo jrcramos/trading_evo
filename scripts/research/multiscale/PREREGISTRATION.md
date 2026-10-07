@@ -194,3 +194,73 @@ calls with and without G, the share of active calls G keeps, and always long on 
 only if accuracy on G's trades minus accuracy on all active calls > 0 with the interval above 0, AND net % per trade on G's
 trades > net % per trade of all active calls (point estimate). Whatever the result, the gate is built as the user asked, with a
 switch; the result decides what I recommend for its default.
+
+---
+
+# Test 8: per-KNN weights for the fan's mean / median / band, learned per asset (written 2026-10-07, before it was run)
+
+User question: does weighting the KNNs differently (instead of the equal-weight average the app uses) change per-asset trade
+success and accuracy? Weights picked from a results table would be in-sample, so every asset learns its weights WALK-FORWARD:
+on day t only rows whose 21-bar outcome was known before t count (expanding window, 252 resolved rows burn-in, equal weights
+before; every scheme is scored on the same post-burn-in rows). Script `knn_weights_test.py`; rows as Test 5 (2018+, crypto 2019).
+
+KNNs: mean and median from 7 (daily ensemble, weekly, 2- to 6-bar); the daily ensemble saved only its mean, so its mean stands in
+for its median; the band P5 / P25 / P75 / P95 from the 6 slower KNNs (the daily band was never saved). All at day 21, in %.
+Schemes, fixed now:
+- **EQ** equal weights (the app today);
+- **INV** weight of each KNN = 1 / its past mean absolute error (mean and median lines) and 1 / its past mean pinball loss over
+  5 / 25 / 50 / 75 / 95% (band lines), normalised;
+- **BEST** 100% on the KNN with the lowest past error (separately for the centre lines and the band).
+
+Measures per asset: direction accuracy of the combined mean; 90% band coverage and mean pinball loss of the combined band; and
+**trade success** of the app's active calls (`active_dir` != 0): take-profit = combined median, stop = combined P5 (long) /
+P95 (short), trade only if both are on the right side of the entry and risk:reward >= 1.2 (the app's minimum), then walk the
+real daily closes for 21 bars (take-profit / stop on the first close beyond it, else exit at bar 21), net of the app's 21-bar
+costs; also the same for the gated calls (all seven agree).
+
+**Primary (H8)**: INV vs EQ, net % per row (flat rows = 0) on the active calls, asset average: > 0 with the 95% paired block
+interval (63 rows) above 0, positive in both halves, better on at least 6 of 9 assets. Same rule reported for BEST vs EQ, and
+for accuracy, pinball and win rate (no separate verdicts). If neither passes, equal weights stay.
+
+---
+
+# Test 9: take-profit / stop rules built on the averaged fan, so that trades can happen (written 2026-10-07, before it was run)
+
+User decision: keep the averaged fan (mean and percentiles of the 7 KNNs) and rethink the gates so trades are possible. Test 8 showed
+the blocker is the take-profit / stop rule (take-profit = fan median, at least 1%; stop = fan P5; minimum risk:reward 1:1.2):
+0.0% of the app's active calls pass it. TimesFM is not a general gate (its contrarian veto is off; it only matters through the
+per-asset policy of SP500 / GOOGL / BRK_B, not simulated here: its walk-forward readings exist only every 2-3 bars) and the mixture
+of experts is not in the fan. Script `bracket_rules_test.py`; rows as Test 5; levels from the averaged fan at day 21 (median: 7 KNNs,
+the daily one's mean standing in for its median; band: the 6 slower KNNs, the daily band was never saved).
+
+Trades: the app's active calls (`active_dir` != 0) that pass the all-7 agreement gate (the configured default; the same rules without
+the gate are reported too). Walk the real daily closes for 21 bars: exit at the first close beyond the take-profit or the stop,
+else at bar 21; net of the app's 21-bar costs. Take-profit and stop keep the app's 1% minimum distance. Rules fixed now:
+- **A** today: TP = P50, SL = P5 (long; mirror for short), trade only if risk:reward >= 1.2
+- **B** TP = P75, SL = P25, trade only if risk:reward >= 1.0
+- **C** TP = P75, SL = P25, no risk:reward minimum, but the fan median must lie on the trade's side (direction consistency)
+- **D** TP = P95, SL = P5, trade only if risk:reward >= 1.0
+- **E** TP = P75, SL = P5, no risk:reward minimum (frequent small wins, rare large losses)
+- **F** reference: no take-profit / stop, hold 21 bars (and always long on the same days)
+
+Choice: among B-E, the rule with the highest asset-average net % per active day (no trade = 0) is recommended ONLY if that
+number is > 0 with the 95% paired block interval (63 rows) above 0 and positive in both halves; otherwise none is recommended
+and I say so. Reported next to it: trades per asset, win rate, net % per trade, F and always long on the same days.
+
+---
+
+# Test 10: let the averaged fan's percentiles choose the entry (long / short / none) and the stop (written 2026-10-07, before it was run)
+
+User question: do the other percentiles (P25, P50, P75, P90) help choose when to enter long or short and where the stop goes?
+Script `percentile_entry_test.py`, rows and averaged levels as Test 9 (P10 / P90 are not stored historically; they are
+interpolated linearly between P5 and P25, and P75 and P95, and labelled as such). Every walk-forward day is a candidate (not only
+the app's calls). Entry rules, fixed now:
+- **E50**: long if the fan's P50 > 0, short if P50 < 0 (the median's direction)
+- **E25**: long only if P25 > 0 (at least 75% of the averaged fan above the entry), short only if P75 < 0; otherwise no trade
+- **E10**: long only if P10 > 0, short only if P90 < 0 (90% of the fan on one side)
+- **APP**: the app's active calls through the all-7 gate (today's setting), for comparison
+Exits for each: **D** (take-profit P95 / stop P5 for longs, mirrored for shorts, risk:reward >= 1.0; Test 9's pick), **S10** (take-profit
+P75 / stop P10 for longs, mirror for shorts, no minimum), and **H** hold 21 bars. Costs and 1% floors as Test 9.
+
+Pass rule: an entry rule "helps" only if its net % per day (no trade = 0), asset average, beats APP with the same exit by more
+than 0 with the 95% paired block interval above 0 and positive in both halves; reported next to always long.

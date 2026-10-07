@@ -1881,7 +1881,7 @@ function renderMultiscaleBar(signal) {
   }
   const gateOn = !(HubState.settings && HubState.settings.timescale_agreement_gate === false);
   const fanTxt = (signal.range_source === 'timescales'
-    ? ` &nbsp;|&nbsp; <strong>The fan's mean, median (take-profit) and P5 to P95 (stop-loss) are the average of ${(signal.fan_knns || []).length} KNNs' lines</strong>`
+    ? ` &nbsp;|&nbsp; <strong>The fan is the average of ${(signal.fan_knns || []).length} KNNs' lines; take-profit = its P95 (P5 for a short), stop = its P5 (P95), minimum risk:reward 1:1.0</strong>`
     : ` &nbsp;|&nbsp; the fan does not use them this run${signal.range_note ? ` (${signal.range_note})` : ''}`)
     + (gateOn ? ' &nbsp;|&nbsp; <strong>agreement gate on</strong>: the daily vote becomes a trade only when all 7 point its way'
       : ' &nbsp;|&nbsp; agreement gate off: the daily vote decides alone');

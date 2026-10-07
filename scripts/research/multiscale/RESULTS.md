@@ -282,3 +282,67 @@ Script `agreement_gate_test.py`. The app's ACTIVE calls (after its confidence / 
 Verdict by the pre-registered rule: **PASS** (accuracy interval above 0, net point estimate above 0), so the gate is on by default. It
 removes almost every short, keeps 11-37% of the calls, makes BTC (-8.0 pts, -1.1% per trade) and ETH (-4.4, -2.1%) worse, and on the days
 it trades does about as well as holding. Built as the user asked, with the Settings switch *Trade only when all 7 KNNs agree*.
+
+---
+
+# Test 8: per-KNN weights learned per asset (run once, 2026-10-07)
+
+Rules: [PREREGISTRATION.md](PREREGISTRATION.md) Test 8; script `knn_weights_test.py`; weights learned walk-forward per asset (252
+resolved rows burn-in; scored 2019-08+ for stocks, 2022 for crypto).
+
+| Scheme vs equal weights (asset average, 95% block bootstrap) | direction accuracy of the mean | band 90% held | quantile loss |
+|---|---|---|---|
+| **INV** (1 / past error per KNN) | +0.01 pts (-0.21 to +0.20), 3 of 9 better | -0.01 pts | unchanged (to 3 decimals) |
+| **BEST** (100% on the lowest past error) | **-2.6 pts** (-4.1 to -1.1), 0 of 9 better | **-3.5 pts** (86-90% instead of 90-93.5%) | higher on 9 of 9 |
+
+The learned INV weights end almost equal (each KNN 0.11-0.15; the daily KNN a little lower on every asset), so INV is equal
+weighting in practice; picking one "best" KNN is worse on every asset. **Trade success could not be compared: under every
+weighting essentially no active call passes the app's risk:reward minimum of 1:1.2** (EQ / INV 0.0% of active days, BEST
+<= 0.5%). Primary H8: **FAIL** (no difference); equal weights stay.
+
+**Side finding that matters more** (`rr_check` in the session notes, same rows): with the averaged fan the take-profit (averaged
+median at day 21, median size 0.3-2.8% across assets) is far smaller than the stop distance (averaged P5, -6% to -34%), so on
+the walk-forward days **0.0% of the app's active calls reach risk:reward 1:1.2 and 0-0.9% reach 1:0.5** (the card's own skip
+rule). With the previous fan's ingredients (daily KNN mean as take-profit, a volatility band as stop) 0-3.2% reach 1:1.2 and
+14-42% reach 1:0.5. Averaging seven noisy medians shrinks the take-profit toward zero while the averaged band stays wide, so
+with `timescale_fan_enabled` on the app will practically never trade.
+
+---
+
+# Test 9: take-profit / stop rules on the averaged fan (run once, 2026-10-07)
+
+Script `bracket_rules_test.py`; the app's active calls through the all-7 gate, replayed on the real daily closes, net of costs.
+Net % per day (no trade = 0), asset average [95% block interval], halves:
+
+| Rule | with the all-7 gate | without the gate |
+|---|---|---|
+| A today: TP P50 / SL P5, R:R >= 1.2 | +0.00 (no trade at all) | +0.00 (no trade at all) |
+| B TP P75 / SL P25, R:R >= 1.0 | +0.07 [-0.00, +0.16] | +0.11 [-0.04, +0.27] |
+| C TP P75 / SL P25, median on the trade's side | +0.08 [+0.00, +0.16], halves +0.14 / +0.01 | +0.12 [-0.05, +0.30] |
+| **D TP P95 / SL P5, R:R >= 1.0** | **+0.18 [+0.04, +0.34], halves +0.20 / +0.17, 6 of 9** | +0.30 [+0.08, +0.60] |
+| E TP P75 / SL P5, no minimum | +0.09 [-0.03, +0.21] | -0.01 [-0.29, +0.27] |
+| F no TP / SL, hold 21 bars | +0.23 [+0.07, +0.41] | +0.58 [+0.18, +1.04], 9 of 9 |
+| always long on the same days | +0.21 [+0.05, +0.37] | +0.56 [+0.08, +1.04] |
+
+By the pre-registered rule **D is recommended** (best of B-E, interval above 0, both halves positive): it trades almost every
+gated call (BTC 293 of 317, NVDA 306 of 340, SP500 only 75 of 233), wins 42-76% of trades, and earns per trade NVDA +7.0%,
+WTOIL +4.6%, GOLD +2.4%, GOOGL +2.8%, BRK_B +0.75%, BTC -0.02%, SP500 -0.44%, ETH -2.5%. But D is 0.05 per day below simply holding
+the call for 21 bars (-0.09 to -0.00) and level with always long on the same days. Also visible: the all-7 gate cuts total return
+(holding every active call earns +0.58 per day, the gated ones +0.23), because it removes most trades.
+
+# Test 10: percentiles choosing the entry (run once, 2026-10-07)
+
+Script `percentile_entry_test.py`; every walk-forward day a candidate; P10 / P90 interpolated. Net % per day [95% interval]:
+
+| Entry | exit D (TP P95 / SL P5) | exit S10 (TP P75 / SL P10) | hold 21 bars | trades (shorts), 9 assets |
+|---|---|---|---|---|
+| E50: long if P50 > 0, short if < 0 | +0.04 [-0.31, +0.44] | -0.39 [-0.73, -0.02] | +0.11 [-0.35, +0.66] | 17,870 (6,374) |
+| E25: long if P25 > 0, short if P75 < 0 | +0.00 | +0.01 | +0.01 | 49 (6) |
+| E10: long if P10 > 0, short if P90 < 0 | 0 | 0 | 0 | 0 |
+| APP: the app's gated calls | +0.18 [+0.04, +0.34] | +0.09 [-0.03, +0.21] | +0.23 [+0.06, +0.41] | 1,949 (129) |
+| always long every day | | | +0.90 [+0.17, +1.55] | |
+
+**All three entry rules FAIL** against the app's calls with every exit. P25 / P10-sided entries almost never trigger: the averaged
+band is honestly wide (it holds 90% of outcomes), so it is almost never 75% or 90% on one side of today's price. Trading the
+median's direction every day loses on BTC, ETH, SP500, GOLD and JPY_USD (its 6,374 shorts are the main drag). A stop at P10 / P90
+(S10) is worse than the wide P5 / P95 stop and than no stop.

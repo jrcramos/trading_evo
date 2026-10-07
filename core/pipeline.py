@@ -503,6 +503,9 @@ class OmniKNNPipeline:
             min_rr = float(self.settings.get("min_risk_reward", 1.2))
         except (TypeError, ValueError):
             min_rr = 1.2
+        if s.get("bracket_rule") == "fan_p95_p5" and _to_float_or_none(s.get("min_rr_gate")) is not None:
+            # Averaged-fan mode (2026-10-07, Test 9): take-profit = fan P95 / P5, stop = fan P5 / P95, judged at the card's own minimum (1.0).
+            min_rr = float(s["min_rr_gate"])
         risk_gate_note = ""
         if direction_str in ("LONG", "SHORT"):
             if not levels_ok:

@@ -188,9 +188,24 @@ min_path_p50     = min(path_p50_returns);
 max_path_p50     = max(path_p50_returns);
 
 % =========================================================================
+% Per-asset tuned gates (2026-10-07, user decision; core/gate_tuner.py, refreshed by every Scenario 2): the confidence check per
+% regime, the fan's minimum R:R, the take-profit cap, how many of the 7 KNNs must agree and the directions traded, picked as the
+% best combination on this asset's walk-forward history. Used only in the averaged-fan mode and while the app setting
+% tuned_gates_enabled is on (fan_settings.json tuned_gates); otherwise the global settings apply.
+% =========================================================================
+tuned = [];
+if isfield(signal, 'range_source') && strcmp(signal.range_source, 'timescales')
+    tuned = read_tuned_gates(asset_name);
+end
+conf_check_on = true;
+if ~isempty(tuned) && tuned.trade && regime >= 1 && regime <= 3
+    conf_check_on = logical(tuned.params.conf_gate_by_regime(regime));
+end
+
+% =========================================================================
 % Determine Trade Direction
 % =========================================================================
-if confidence < threshold || analog_coherence < coherence_threshold
+if conf_check_on && (confidence < threshold || analog_coherence < coherence_threshold)
     direction = 0;       % ABSTAIN
     dir_str   = 'ABSTAIN';
     dir_icon  = '⊘';
@@ -271,6 +286,9 @@ end
 fan_bracket = isfield(signal, 'range_source') && strcmp(signal.range_source, 'timescales');
 if fan_bracket
     min_rr_gate = read_fan_min_rr();
+    if ~isempty(tuned) && tuned.trade
+        min_rr_gate = tuned.params.min_rr;
+    end
     tp_tag = '  [fan P95: average of the KNNs]';
 else
     tp_tag = '';
@@ -406,6 +424,9 @@ tp_fan_price = tp_price;
 rr_trade = rr_ratio;
 if fan_bracket && direction ~= 0
     tp_cap_pct = read_fan_tp_cap();
+    if ~isempty(tuned) && tuned.trade
+        tp_cap_pct = tuned.params.tp_cap_pct;
+    end
     if tp_cap_pct > 0 && abs(tp_pct) > tp_cap_pct
         tp_capped = true;
         tp_price = entry_price * (1 + direction * tp_cap_pct / 100);
@@ -603,23 +624,48 @@ end
 % Timescale agreement gate: a LONG / SHORT is taken only when all seven KNNs (daily vote, weekly, 2- to 6-bar) point the same way
 % as the call. Switch: data/fan_settings.json agreement_gate (timescale_agreement_gate in the app settings; missing file = on).
 agreement_gate_hit = false;
+min_agree = 7;
+if ~isempty(tuned) && tuned.trade
+    min_agree = tuned.params.min_agree;
+end
 if direction ~= 0 && ~contains(upper(actionable_recommendation), 'ABSTAIN') && ~contains(upper(actionable_recommendation), 'SKIP') ...
-        && read_gate_setting()
+        && (read_gate_setting() || ~isempty(tuned))
     gate_ok = false;
     gate_txt = 'the timescale KNN readings are missing';
     if isfield(signal, 'multiscale') && isstruct(signal.multiscale) && isfield(signal.multiscale, 'agreement')
         gate_ag = signal.multiscale.agreement;
         gate_with = sum(gate_ag.votes == direction);
-        gate_ok = gate_ag.n_voices == 7 && gate_with == 7;
+        gate_ok = gate_ag.n_voices == 7 && gate_with >= min_agree;
         gate_txt = sprintf('%d of %d KNNs point %s', gate_with, gate_ag.n_voices, ternary(direction == 1, 'UP with the LONG call', 'DOWN with the SHORT call'));
     end
     if ~gate_ok
         agreement_gate_hit = true;
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
-        actionable_reason = sprintf('TIMESCALE GATE: only %s; a trade needs all 7 (daily, weekly, 2- to 6-bar) to agree.', gate_txt);
+        actionable_reason = sprintf('TIMESCALE GATE: only %s; a trade needs %d of 7 (daily, weekly, 2- to 6-bar) to agree%s.', ...
+            gate_txt, min_agree, ternary(isempty(tuned), '', ' (tuned for this asset)'));
     end
 end
+
+% Tuned directions / no-trade (per asset, from core/gate_tuner.py)
+tuned_gate_hit = false;
+if ~isempty(tuned) && direction ~= 0 && ~contains(upper(actionable_recommendation), 'ABSTAIN') && ~contains(upper(actionable_recommendation), 'SKIP')
+    if ~tuned.trade
+        tuned_gate_hit = true;
+        actionable_reason = 'TUNED GATE: no gate setting made money on this asset''s walk-forward history, so it is set to not trade (Scenario 2 re-tunes it).';
+    elseif strcmp(tuned.params.directions, 'long') && direction == -1
+        tuned_gate_hit = true;
+        actionable_reason = 'TUNED GATE: this asset is tuned to trade LONG only (SHORT calls lost on its walk-forward history).';
+    elseif strcmp(tuned.params.directions, 'short') && direction == 1
+        tuned_gate_hit = true;
+        actionable_reason = 'TUNED GATE: this asset is tuned to trade SHORT only (LONG calls lost on its walk-forward history).';
+    end
+    if tuned_gate_hit
+        actionable_recommendation = 'ABSTAIN / SKIP';
+        actionable_icon = '⊘';
+    end
+end
+agreement_gate_hit = agreement_gate_hit || tuned_gate_hit;
 
 % Universal Guard: Any ABSTAIN, SKIP, or NO_TRADE advice strictly zeroes out active direction
 if contains(upper(actionable_recommendation), 'ABSTAIN') || contains(upper(actionable_recommendation), 'SKIP') || contains(upper(actionable_recommendation), 'NO TRADE') || contains(upper(actionable_recommendation), 'NO_TRADE')
@@ -1046,6 +1092,9 @@ else
 end
 card_buf{end+1} = sprintf('  Model Agreement:     %d/%d active models agree (%.1f%%)', ...
     num_agree, num_active, num_agree / max(num_active, 1) * 100);
+if ~isempty(tuned)
+    card_buf{end+1} = tuned_card_line(tuned, regime, conf_check_on);
+end
 card_buf{end+1} = '';
 card_buf{end+1} = sprintf('  ACTIONABLE ADVICE:   %s %s', actionable_recommendation, actionable_icon);
 if ~strcmp(actionable_recommendation, dir_str) || ~isempty(actionable_reason)
@@ -1226,7 +1275,9 @@ if isfield(signal, 'multiscale') && isstruct(signal.multiscale)
         ag = ms.agreement;
         ag_txt = '';
         if ag.all_agree, ag_txt = ', all agree'; end
-        if read_gate_setting()
+        if ~isempty(tuned) && tuned.trade
+            ag_use = sprintf('tuned gate: a LONG / SHORT needs %d of 7', tuned.params.min_agree);
+        elseif read_gate_setting()
             ag_use = 'gate on: a LONG / SHORT needs all 7';
         else
             ag_use = 'information only: the agreement gate is off';
@@ -1775,6 +1826,8 @@ signal.sl_price = sl_price;
 signal.risk_reward = min(rr_ratio, 999);                     % the fan's reward:risk: what the R:R gate judges
 signal.risk_reward_trade = min(rr_trade, 999);               % reward:risk of the exit actually used (capped take-profit)
 signal.tp_capped = tp_capped;
+signal.tuned_gates = tuned;                                   % per-asset tuned gates used for this card (empty = global settings)
+signal.conf_check_on = conf_check_on;                        % false when the tuned gates switch the confidence check off in this regime
 signal.tp_cap_pct = tp_cap_pct;
 signal.tp_fan_price = tp_fan_price;                          % the uncapped fan take-profit (P95 LONG / P5 SHORT)
 
@@ -1897,6 +1950,55 @@ if isfile(f)
     catch
     end
 end
+end
+
+function t = read_tuned_gates(asset_name)
+% data/<ASSET>_gate_params.json (core/gate_tuner.py), used while fan_settings.json tuned_gates is on (missing = on).
+t = [];
+on = true;
+f = fullfile('data', 'fan_settings.json');
+if isfile(f)
+    try
+        st = jsondecode(fileread(f));
+        if isfield(st, 'tuned_gates'), on = logical(st.tuned_gates); end
+    catch
+    end
+end
+g = fullfile('data', [asset_name '_gate_params.json']);
+if ~on || ~isfile(g), return; end
+try
+    t = jsondecode(fileread(g));
+    if ~isfield(t, 'trade'), t = []; return; end
+    if t.trade
+        p = t.params;
+        if ~isstruct(p) || ~all(isfield(p, {'conf_gate_by_regime', 'min_rr', 'tp_cap_pct', 'min_agree', 'directions'})) ...
+                || numel(p.conf_gate_by_regime) ~= 3
+            t = [];
+        end
+    end
+catch
+    t = [];
+end
+end
+
+function line = tuned_card_line(t, regime, conf_on)
+% One card line naming the tuned gates and their backtest on this asset's history.
+if ~t.trade
+    line = '  Tuned Gates:         no setting made money on this asset''s history: not traded (Scenario 2 re-tunes)';
+    return;
+end
+p = t.params;
+onoff = {'off', 'on'};
+cap = 'none';
+if p.tp_cap_pct > 0, cap = sprintf('%g%%', p.tp_cap_pct); end
+bt = '';
+if isfield(t, 'backtest') && isstruct(t.backtest)
+    bt = sprintf(' | backtest $100 -> $%.0f (hold $%.0f), %d trades, %.0f%% won', t.backtest.final_from_100, ...
+        t.backtest.hold_from_100, t.backtest.trades, t.backtest.win_rate_pct);
+end
+line = sprintf('  Tuned Gates:         confidence check R1 %s / R2 %s / R3 %s (now regime %d: %s) | min R:R %.2f | TP cap %s | %d of 7 agree | %s%s', ...
+    onoff{1 + p.conf_gate_by_regime(1)}, onoff{1 + p.conf_gate_by_regime(2)}, onoff{1 + p.conf_gate_by_regime(3)}, ...
+    regime, onoff{1 + conf_on}, p.min_rr, cap, p.min_agree, p.directions, bt);
 end
 
 function v = read_fan_tp_cap()

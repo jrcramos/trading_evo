@@ -11,6 +11,7 @@ Steps (no MATLAB, no parpool; TimesFM uses the GPU and only forecasts dates it h
   4. meta_model.json + report         pooled meta-model walk-forward and live fit
   5. regime_model.json + report       market-context regime model (needs network for the context panel; falls
                                       back to the cached panel)
+  6. <ASSET>_gate_params.json         per-asset tuned gates (core/gate_tuner.py), used by trade_signal.m on every card
 """
 
 from __future__ import annotations
@@ -48,6 +49,11 @@ def main(argv: List[str]) -> None:
 
     # All assets every time: cheap, and it rewrites the playbook's auto-generated section as a whole.
     asset_lab.run_all()
+
+    from core import gate_tuner
+
+    # Per-asset tuned gates for the refreshed assets (about 10 s each).
+    gate_tuner.run_all(assets)
 
     from core import meta_model
 

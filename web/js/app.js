@@ -1484,6 +1484,48 @@ function updateHeaderStats() {
   if (avgAccSub) avgAccSub.textContent = countAcc > 0 ? `${provenCount} of ${countAcc} assets beat their baseline with confidence` : 'Out-of-sample; compare with always-long';
 }
 
+
+// Per-asset tuned gates (core/gate_tuner.py, picked by every Scenario 2): settings + backtest + the unseen-half check.
+function tunedGatesStrip(t) {
+  if (!t) return '';
+  if (!t.trade || !t.params) {
+    return `<div class="asset-tuned-strip" title="No gate setting made money on this asset's walk-forward history, so it is set to not trade until the next Scenario 2.">
+      <div class="acc-badge"><span class="acc-icon">⚙️</span><span class="acc-title">Tuned gates</span><strong class="acc-value text-slate">not traded</strong></div></div>`;
+  }
+  const p = t.params, b = t.backtest || {}, ck = t.check || {};
+  const onoff = (v) => (v ? 'on' : 'off');
+  const g = (p.conf_gate_by_regime || []).map(onoff).join('/');
+  const cap = p.tp_cap_pct > 0 ? `TP ${p.tp_cap_pct}%` : 'TP fan';
+  const dirs = p.directions === 'both' ? 'long+short' : `${p.directions} only`;
+  const pick = ck.pick_on_second_half || {}, dflt = ck.defaults_on_second_half || {};
+  const unseen = (pick.final_from_100 != null && dflt.final_from_100 != null)
+    ? `<span class="acc-detail ${pick.final_from_100 >= dflt.final_from_100 ? 'text-emerald' : 'text-rose'}">unseen half $${Math.round(pick.final_from_100)} vs $${Math.round(dflt.final_from_100)} default</span>` : '';
+  const tip = `Picked by Scenario 2 (${(t.tuned_at || '').slice(0, 10)}) as the best of the gate combinations on this asset's walk-forward history `
+    + `${(t.window || []).join(' to ')}. Confidence check per regime (calm/medium/volatile): ${g}; min R:R ${p.min_rr}; ${cap}; `
+    + `${p.min_agree} of 7 KNNs agree; ${dirs}. Backtest $100 -> $${b.final_from_100} (holding $${b.hold_from_100}), ${b.trades} trades, ${b.win_rate_pct}% won. `
+    + `The unseen-half check picks on the first half and trades the second: the realistic preview.`;
+  return `
+    <div class="asset-tuned-strip" title="${tip}">
+      <div class="acc-badge">
+        <span class="acc-icon">⚙️</span>
+        <span class="acc-title">Tuned gates</span>
+        <strong class="acc-value ${b.final_from_100 >= b.hold_from_100 ? 'text-emerald' : 'text-amber'}">$100 → $${Math.round(b.final_from_100)}</strong>
+        <span class="acc-detail">hold $${Math.round(b.hold_from_100)}</span>
+      </div>
+      <div class="acc-meta">
+        <span class="acc-detail">conf ${g}</span><span class="acc-sep">•</span>
+        <span class="acc-detail">R:R ≥ ${p.min_rr}</span><span class="acc-sep">•</span>
+        <span class="acc-detail">${cap}</span><span class="acc-sep">•</span>
+        <span class="acc-detail">${p.min_agree}/7 agree</span><span class="acc-sep">•</span>
+        <span class="acc-detail">${dirs}</span>
+      </div>
+      <div class="acc-meta">
+        <span class="acc-detail">${b.trades} trades, ${b.win_rate_pct}% won</span>
+        ${unseen ? `<span class="acc-sep">•</span>${unseen}` : ''}
+      </div>
+    </div>`;
+}
+
 function renderAssetsGrid() {
   const container = document.getElementById('assets-grid');
   if (!container) return;
@@ -1553,21 +1595,19 @@ function renderAssetsGrid() {
       const base = acc.walk_forward_baseline_pct;
       // green only when the edge is statistically proven; amber when merely above the blind-guess baseline
       const accColor = wf == null ? 'text-slate' : (acc.edge_proven ? 'text-emerald' : (base != null && wf > base ? 'text-amber' : 'text-rose'));
-      const tuned = acc.directional_accuracy_pct > 0 ? `Tuned backtest ${acc.directional_accuracy_pct.toFixed(1)}% (optimistic)` : '';
       accHtml = `
-        <div class="asset-accuracy-strip" title="Walk-forward: thresholds are re-tuned only on data before each cutoff and scored on non-overlapping 21-day trades. The tuned backtest figure is measured on the same block that chose the thresholds, so it overstates skill.">
+        <div class="asset-accuracy-strip" title="Walk-forward: the daily KNN's direction calls, thresholds re-tuned only on data before each cutoff, scored on non-overlapping 21-day trades. Changes only after a Scenario 2.">
           <div class="acc-badge">
             <span class="acc-icon">🎯</span>
-            <span class="acc-title">Walk-forward accuracy:</span>
+            <span class="acc-title">Walk-forward accuracy</span>
             <strong class="acc-value ${accColor}">${wf != null ? Number(wf).toFixed(1) + '%' : 'n/a'}</strong>
           </div>
           <div class="acc-meta">
-            <span class="acc-detail">${acc.walk_forward_independent_trades != null ? acc.walk_forward_independent_trades + ' independent trades' : ''}</span>
-            <span class="acc-sep">•</span>
-            <span class="acc-detail">blind guess: ${base != null ? base + '%' : '--'}</span>
-            ${tuned ? `<span class="acc-sep">•</span><span class="acc-detail">${tuned}</span>` : ''}
+            ${acc.walk_forward_independent_trades != null ? `<span class="acc-detail">${acc.walk_forward_independent_trades} trades</span><span class="acc-sep">•</span>` : ''}
+            <span class="acc-detail">blind guess ${base != null ? base + '%' : '--'}</span>
           </div>
         </div>
+        ${tunedGatesStrip(acc.tuned_gates)}
       `;
     } else {
       accHtml = `
@@ -4281,6 +4321,8 @@ async function loadSettings() {
     if (cfgTsGate) cfgTsGate.checked = HubState.settings.timescale_agreement_gate !== false;
     const cfgFanRr = document.getElementById('cfg-fan-min-rr');
     if (cfgFanRr && HubState.settings.fan_min_risk_reward != null) cfgFanRr.value = HubState.settings.fan_min_risk_reward;
+    const cfgTuned = document.getElementById('cfg-tuned-gates');
+    if (cfgTuned) cfgTuned.checked = HubState.settings.tuned_gates_enabled !== false;
     const cfgTpCap = document.getElementById('cfg-tp-cap');
     if (cfgTpCap && HubState.settings.take_profit_cap_pct != null) cfgTpCap.value = HubState.settings.take_profit_cap_pct;
 
@@ -4308,6 +4350,7 @@ async function savePortfolioSettings(e) {
   const timescaleFan = document.getElementById('cfg-timescale-fan')?.checked ?? true;
   const timescaleGate = document.getElementById('cfg-timescale-gate')?.checked ?? true;
   const fanMinRr = Math.min(Math.max(parseFloat(document.getElementById('cfg-fan-min-rr')?.value || '1'), 0.1), 5);
+  const tunedGates = document.getElementById('cfg-tuned-gates')?.checked ?? true;
   const tpCapRaw = parseFloat(document.getElementById('cfg-tp-cap')?.value ?? '5');
   const tpCap = Number.isFinite(tpCapRaw) ? Math.min(Math.max(tpCapRaw, 0), 100) : 5;
 
@@ -4330,6 +4373,7 @@ async function savePortfolioSettings(e) {
         timescale_agreement_gate: timescaleGate,
         fan_min_risk_reward: fanMinRr,
         take_profit_cap_pct: tpCap,
+        tuned_gates_enabled: tunedGates,
       }),
     });
     const data = await res.json();

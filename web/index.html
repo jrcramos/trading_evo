@@ -1659,6 +1659,14 @@
                 <small class="form-help">A LONG closes at the fan's P95 (a SHORT at its P5) but never further than this from the entry; the minimum risk:reward above is still judged on the fan's own levels. Default 5. Applies from the next run.</small>
               </div>
 
+              <div class="form-group">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;">
+                  <input type="checkbox" id="cfg-tuned-gates" checked style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
+                  Use per-asset tuned gates (picked by every Scenario 2)
+                </label>
+                <small class="form-help">On: each asset trades with the gate settings that made the most money on its own walk-forward history (confidence check per volatility regime, minimum R:R, take-profit cap, how many of the 7 KNNs must agree, directions); they override the three settings above for that asset, and the card's "Tuned Gates" line names them with their backtest. The pick is the best on the past, so it is not a promise. Off: the settings above apply to every asset. Applies from the next run.</small>
+              </div>
+
               <button type="submit" class="btn btn-primary">Save System &amp; Risk Settings</button>
             </form>
           </div>

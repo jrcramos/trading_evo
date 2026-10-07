@@ -162,6 +162,8 @@ class OmniKNNPipeline:
             "fan_min_risk_reward": 1.0,
             # Take-profit cap of a fan-bracket trade in % from the entry (0 = off); written to fan_settings.json as tp_cap_pct.
             "take_profit_cap_pct": 5.0,
+            # Per-asset tuned gates (core/gate_tuner.py, refreshed by every Scenario 2); written to fan_settings.json as tuned_gates.
+            "tuned_gates_enabled": True,
         }
         for k, v in defaults.items():
             if k not in data:
@@ -263,8 +265,14 @@ class OmniKNNPipeline:
                 }
             except Exception:
                 pass
+            tuned = None
+            if self.settings.get("tuned_gates_enabled", True):
+                from core.gate_tuner import load_params
+
+                tuned = load_params(clean_id)
             return {
                 **honest,
+                "tuned_gates": tuned,
                 "available": True,
                 "directional_accuracy_pct": float(bt.get("directional_accuracy_pct", 0.0)),
                 "win_rate_pct": float(bt.get("win_rate_pct", 0.0)),
@@ -529,7 +537,9 @@ class OmniKNNPipeline:
                 risk_gate_note = f"RISK GATE: Risk:Reward 1:{gate_rr:.2f} is below the minimum 1:{min_rr:.2f}."
         gate_badge = "ABSTAIN (Risk Gate)"
         asset_policy = load_policy(asset_id)
-        if not risk_gate_note:
+        tuned = s.get("tuned_gates") if isinstance(s.get("tuned_gates"), dict) else None
+        if not risk_gate_note and not tuned:
+            # (With per-asset tuned gates the card already applied the tuned directions; the policy lab does not veto on top.)
             # Per-asset policy from core/asset_lab.py: switches off directions that lose in walk-forward and,
             # where confirmed on unseen data, requires TimesFM agreement.
             tfm_dir = (s.get("timesfm_forecast") or {}).get("predicted_direction")
@@ -606,7 +616,8 @@ class OmniKNNPipeline:
             "tp_capped": bool(s.get("tp_capped", False)),               # take-profit capped at take_profit_cap_pct from the entry
             "tp_cap_pct": _to_float_or_none(s.get("tp_cap_pct")),
             "tp_fan_price": _to_float_or_none(s.get("tp_fan_price")),   # the uncapped fan take-profit
-            "risk_reward_fan": gate_rr,                                 # what the R:R gate judged   # fan_p95_p5: take-profit = fan P95 (LONG) / P5 (SHORT), not the median
+            "risk_reward_fan": gate_rr,                                 # what the R:R gate judged
+            "tuned_gates": tuned,                                       # per-asset tuned gates used by this card (None = global settings)   # fan_p95_p5: take-profit = fan P95 (LONG) / P5 (SHORT), not the median
             "range_note": s.get("range_note", ""),
             "knn_fan": ({k: [float(x) for x in s.get(f"knn_predicted_{k}", [])] for k in ("p5", "p25", "p75", "p95")}
                         if s.get("range_source") in ("moe", "timescales") and s.get("knn_predicted_p5") else None),
@@ -1562,7 +1573,8 @@ class OmniKNNPipeline:
                 write_fan_settings(bool(settings.get("timescale_fan_enabled", True)),
                                    agreement_gate=bool(settings.get("timescale_agreement_gate", True)),
                                    min_rr=float(settings.get("fan_min_risk_reward", 1.0)),
-                                   tp_cap_pct=float(settings.get("take_profit_cap_pct", 5.0)))
+                                   tp_cap_pct=float(settings.get("take_profit_cap_pct", 5.0)),
+                                   tuned_gates=bool(settings.get("tuned_gates_enabled", True)))
             except Exception as e:
                 logger.warning(f"Fan setting could not be written: {e}")
             logger.info(f"Forecast range for {clean_id}: {'mixture of experts' if path else 'KNN analog band (no override)'}")

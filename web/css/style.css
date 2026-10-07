@@ -1021,21 +1021,37 @@ body {
   gap: 5px;
 }
 
-.asset-accuracy-strip {
+.asset-accuracy-strip,
+.asset-tuned-strip {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
   padding: 7px 10px;
   background: rgba(16, 185, 129, 0.06);
   border: 1px solid rgba(16, 185, 129, 0.2);
   border-radius: 6px;
   font-size: 11px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.asset-tuned-strip {
+  background: rgba(56, 189, 248, 0.06);
+  border-color: rgba(56, 189, 248, 0.22);
+  margin-top: 6px;
 }
 
 .acc-badge {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
+}
+
+.acc-badge .acc-value {
+  margin-left: auto;
 }
 
 .acc-title {
@@ -1055,10 +1071,16 @@ body {
 .acc-meta {
   display: flex;
   align-items: center;
-  gap: 5px;
+  flex-wrap: wrap;
+  gap: 2px 5px;
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--text-dim);
+  min-width: 0;
+}
+
+.acc-detail {
+  white-space: nowrap;
 }
 
 .acc-sep {
@@ -3052,6 +3074,11 @@ html[data-theme="studio-white"] .asset-card-signal-row {
 html[data-theme="studio-white"] .asset-accuracy-strip {
   background: rgba(4, 120, 87, 0.08) !important;
   border: 1px solid rgba(4, 120, 87, 0.25) !important;
+}
+
+html[data-theme="studio-white"] .asset-tuned-strip {
+  background: rgba(2, 132, 199, 0.07) !important;
+  border: 1px solid rgba(2, 132, 199, 0.25) !important;
 }
 
 /* ASCII & Signal Cards */

@@ -211,16 +211,17 @@ def fan_settings_path(data_dir: Optional[Path] = None) -> Path:
 
 
 def write_fan_settings(enabled: bool, data_dir: Optional[Path] = None, agreement_gate: bool = True, min_rr: float = 1.0,
-                       tp_cap_pct: float = 5.0) -> Path:
+                       tp_cap_pct: float = 5.0, tuned_gates: bool = True) -> Path:
     """Tell MATLAB whether the fan is the average of the KNNs (future_forecast_knn.m, `timescale_fan_enabled`) and whether a LONG / SHORT needs
     all seven KNNs to agree (trade_signal.m, `timescale_agreement_gate`); both default on, and a missing file means on. `min_rr` is the
     minimum risk:reward of a fan-bracket trade (`fan_min_risk_reward`, default 1.0), `tp_cap_pct` its take-profit cap in % from
-    the entry (`take_profit_cap_pct`, default 5, 0 = off)."""
+    the entry (`take_profit_cap_pct`, default 5, 0 = off), `tuned_gates` whether the per-asset tuned gates of core/gate_tuner.py are
+    used (`tuned_gates_enabled`, default on)."""
     import json
     from datetime import datetime, timezone
 
     path = fan_settings_path(data_dir)
-    payload = {"timescale_fan": bool(enabled), "agreement_gate": bool(agreement_gate), "min_rr": float(min_rr), "tp_cap_pct": float(tp_cap_pct),
+    payload = {"timescale_fan": bool(enabled), "agreement_gate": bool(agreement_gate), "min_rr": float(min_rr), "tp_cap_pct": float(tp_cap_pct), "tuned_gates": bool(tuned_gates),
                "written": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(payload), encoding="utf-8")

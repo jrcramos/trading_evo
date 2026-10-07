@@ -288,7 +288,7 @@ H2, on a +1.0 / -0.5 sigma bracket they have a higher mean R-multiple (a lead, n
 to nine months with nine assets; **the first outcomes arrive around 2026-10-31**. That is the "then onwards" test of every voice, on the same rows.
 
 **What a Full Reset (Scenario 2) rebuilds**, per asset: re-screens the candidate indicators, rebuilds the 63 models, recalibrates the per-regime thresholds, runs the causal walk-forward backtest, then refreshes the research files
-(walk-forward scores and sizing inputs, the TimesFM check, the per-asset policies, the market-context model, the forward ledger) and predicts today. Feature screening is by *directional* Spearman information coefficient (the 26 symmetric
+(walk-forward scores and sizing inputs, the TimesFM check, the per-asset policies, the market-context model, the forward ledger, the **per-asset tuned gates** of `core/gate_tuner.py`: per asset the confidence check per volatility regime, minimum R:R, take-profit cap, KNN agreement and directions that made the most money on its walk-forward history, used by every card while Settings → "Use per-asset tuned gates" is on, with their backtest on the card) and predicts today. Feature screening is by *directional* Spearman information coefficient (the 26 symmetric
 volatility / dispersion indicators that only look predictive are excluded); volume indicators are skipped for assets with synthetic volume (FX, cash indices); BTC keeps its proven 10-feature foundation while other assets seed each regime from their own
 best orthogonal candidates; macro series (10-year yield, dollar index, TIPS, oil) join an asset's pool only where they lift the tuning score. It is *not* a daily job.
 

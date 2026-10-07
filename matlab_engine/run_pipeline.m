@@ -126,6 +126,20 @@ else % Scenario 2: full reset
         fprintf('[Timescale KNN walk-forward] Notice: %s\n', ME_ms.message);
     end
 
+    % Per-asset tuned gates (core/gate_tuner.py) from the walk-forward files written above, BEFORE the card, so this run's
+    % card already uses the new tuning (the Python research refresh afterwards re-tunes from the same files: same result).
+    try
+        [st_gt, out_gt] = system(sprintf('cd .. && python -m core.gate_tuner %s', asset_name));
+        gt_lines = strsplit(strtrim(out_gt), newline);
+        if st_gt == 0
+            fprintf('[Tuned gates] %s\n', strtrim(gt_lines{end}));
+        else
+            fprintf('[Tuned gates] Notice: tuning failed, the card uses the previous tuning (%s)\n', strtrim(gt_lines{end}));
+        end
+    catch ME_gt
+        fprintf('[Tuned gates] Notice: %s\n', ME_gt.message);
+    end
+
     fprintf('\n--- Step 5/6: Generating live 21-day future forecast ---\n');
     run_isolated('future_forecast_knn', asset_name, 2);
     

@@ -114,7 +114,8 @@ Scripts:
 * `swing_target_test.py`
 * `swing_21d_4x_test.py`
 * `knn_quick_tp_test.py`
-* `min_rr_test.py`
+* `min_rr_test.py` (`--tp-cap 5` for the +5% take-profit cap)
+* `rr_gate_grid_test.py`
 
 Notes
 * Alignment: `make_inputs` feature row `r` describes bar `valid_idx(r)` (the last bar `N` never gets a row). The scripts

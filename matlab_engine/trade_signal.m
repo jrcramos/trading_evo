@@ -396,6 +396,29 @@ else
     rr_ratio = Inf;
 end
 
+% Take-profit cap (2026-10-07, user decision; scripts/research/rr_gate_grid_test.py): in the averaged-fan mode the trade closes
+% at the fan's P95 (P5 for a SHORT) but never further than tp_cap_pct from the entry (app setting take_profit_cap_pct, default 5,
+% 0 = off, written to data/fan_settings.json as tp_cap_pct). rr_ratio stays the fan's own reward:risk, so the R:R gate, the
+% quality label and the Kelly sizing judge the setup as before; rr_trade is the reward:risk of the capped exit.
+tp_cap_pct = 0;
+tp_capped = false;
+tp_fan_price = tp_price;
+rr_trade = rr_ratio;
+if fan_bracket && direction ~= 0
+    tp_cap_pct = read_fan_tp_cap();
+    if tp_cap_pct > 0 && abs(tp_pct) > tp_cap_pct
+        tp_capped = true;
+        tp_price = entry_price * (1 + direction * tp_cap_pct / 100);
+        tp_pct = (tp_price - entry_price) / entry_price * 100;
+        unleveraged_tp = direction * tp_pct;
+        leveraged_tp = unleveraged_tp * leverage;
+        if risk > 0
+            rr_trade = abs(tp_price - entry_price) / risk;
+        end
+        tp_tag = sprintf('  [capped at %+.0f%%; fan %s %s]', direction * tp_cap_pct, ternary(direction == 1, 'P95', 'P5'), format_usd(tp_fan_price));
+    end
+end
+
 % =========================================================================
 % Google TimesFM 3.0 Foundation Model & Forward Volatility Bridge
 % =========================================================================
@@ -1035,7 +1058,11 @@ if direction ~= 0
         format_usd(tp_price), tp_pct, leveraged_tp, tp_tag);
     card_buf{end+1} = sprintf('  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged)', ...
         format_usd(sl_price), sl_pct, leveraged_sl);
-    card_buf{end+1} = sprintf('  Risk:Reward:     1 : %.2f', rr_ratio);
+    if tp_capped
+        card_buf{end+1} = sprintf('  Risk:Reward:     1 : %.2f at the capped take-profit  (gate judged on the fan: 1 : %.2f)', rr_trade, rr_ratio);
+    else
+        card_buf{end+1} = sprintf('  Risk:Reward:     1 : %.2f', rr_ratio);
+    end
     
     card_buf{end+1} = '';
     card_buf{end+1} = sprintf('  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):', forecast_len, daily_funding);
@@ -1416,7 +1443,11 @@ if direction ~= 0
         format_usd(tp_price), tp_pct, leveraged_tp);
     fprintf(fid, '  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged)\n', ...
         format_usd(sl_price), sl_pct, leveraged_sl);
-    fprintf(fid, '  Risk:Reward:     1 : %.2f\n', rr_ratio);
+    if tp_capped
+        fprintf(fid, '  Risk:Reward:     1 : %.2f at the capped take-profit  (gate judged on the fan: 1 : %.2f)\n', rr_trade, rr_ratio);
+    else
+        fprintf(fid, '  Risk:Reward:     1 : %.2f\n', rr_ratio);
+    end
     
     % Print funding discounting metrics to journal
     fprintf(fid, '\n  FUNDING DISCOUNT ANALYSIS (%d-Day Horizon at %.4f%% daily):\n', forecast_len, daily_funding);
@@ -1741,7 +1772,11 @@ signal.tp_price = tp_price;
 signal.min_rr_gate = min_rr_gate;                           % the minimum risk:reward this card was judged by (1.0 in the averaged-fan mode)
 signal.bracket_rule = ternary(fan_bracket, 'fan_p95_p5', 'median_p5');
 signal.sl_price = sl_price;
-signal.risk_reward = min(rr_ratio, 999);
+signal.risk_reward = min(rr_ratio, 999);                     % the fan's reward:risk: what the R:R gate judges
+signal.risk_reward_trade = min(rr_trade, 999);               % reward:risk of the exit actually used (capped take-profit)
+signal.tp_capped = tp_capped;
+signal.tp_cap_pct = tp_cap_pct;
+signal.tp_fan_price = tp_fan_price;                          % the uncapped fan take-profit (P95 LONG / P5 SHORT)
 
 % Save optional setup details for tracking/UI if needed
 signal.dip_direction = dip_direction;
@@ -1859,6 +1894,19 @@ if isfile(f)
     try
         st = jsondecode(fileread(f));
         if isfield(st, 'agreement_gate'), on = logical(st.agreement_gate); end
+    catch
+    end
+end
+end
+
+function v = read_fan_tp_cap()
+% data/fan_settings.json tp_cap_pct, written by Python before every run from take_profit_cap_pct; missing or unreadable = 5; 0 = off.
+v = 5;
+f = fullfile('data', 'fan_settings.json');
+if isfile(f)
+    try
+        st = jsondecode(fileread(f));
+        if isfield(st, 'tp_cap_pct') && isnumeric(st.tp_cap_pct) && isfinite(st.tp_cap_pct) && st.tp_cap_pct >= 0, v = double(st.tp_cap_pct); end
     catch
     end
 end

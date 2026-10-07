@@ -1653,6 +1653,12 @@
                 <small class="form-help">A LONG / SHORT is skipped when its reward:risk is below this (e.g. 0.75 means the take-profit may be 75% of the stop distance). Default 1.0. When the stop lies beyond the liquidation price at your default leverage, the card now uses the highest safe leverage instead of skipping. Applies from the next run.</small>
               </div>
 
+              <div class="form-group">
+                <label for="cfg-tp-cap">Take-Profit Cap (% from entry, 0 = off):</label>
+                <input type="number" id="cfg-tp-cap" class="text-input" min="0" max="100" step="0.5" value="5" style="max-width: 160px;">
+                <small class="form-help">A LONG closes at the fan's P95 (a SHORT at its P5) but never further than this from the entry; the minimum risk:reward above is still judged on the fan's own levels. Default 5. Applies from the next run.</small>
+              </div>
+
               <button type="submit" class="btn btn-primary">Save System &amp; Risk Settings</button>
             </form>
           </div>
@@ -2099,7 +2105,7 @@
                   By projecting the historical 21-day forward paths of all top analogs, OmniKNN constructs a multi-layer probability cone:
                 </p>
                 <ul class="guide-text" style="margin-left: 18px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
-                  <li><strong>Median (P50)</strong>: The primary expected directional trajectory. Used as the actionable Take-Profit target.</li>
+                  <li><strong>Median (P50)</strong>: The middle of the fan. With the fan as the average of the 7 KNNs, the take-profit is the fan's outer line instead: P95 for a LONG, P5 for a SHORT, capped at 5% from the entry (the card labels it TP (+5% cap), or TP (P95) / TP (P5) when the fan line is closer).</li>
                   <li><strong>Core Corridor (P25 to P75)</strong>: The 50% interquartile probability zone where consensus analogs concentrated.</li>
                   <li><strong>Confidence Envelope (P5 to P95)</strong>: The 90% boundary capturing tail volatility and defining structural Stop-Loss points.</li>
                 </ul>
@@ -2256,8 +2262,8 @@
             </p>
             <p class="guide-text">
               <strong>The forecast fan is the average of the seven KNNs</strong>: on every forecast bar the fan's mean is the average of the seven means, its median
-              the average of the seven medians, and each of P5 / P25 / P75 / P95 the average of that line across the seven. The <strong>take-profit is the fan's P95</strong> (P5 for a short) and the
-              <strong>stop-loss its P5</strong> (P95), with the minimum risk:reward set on the Settings page (default 1:1.0). The wide stops mean small position sizes, and for crypto often a lower leverage: when the
+              the average of the seven medians, and each of P5 / P25 / P75 / P95 the average of that line across the seven. The <strong>take-profit is the fan's P95</strong> (P5 for a short), <strong>capped at 5% from the entry</strong> (Settings: Take-Profit Cap), and the
+              <strong>stop-loss its P5</strong> (P95). The minimum risk:reward (Settings, default 1:1.0) is judged on the fan's own P95 / P5 levels, not on the capped exit. The wide stops mean small position sizes, and for crypto often a lower leverage: when the
               stop lies beyond the liquidation price at your default leverage, the card uses the highest safe leverage instead and says so.
               The daily KNN takes part with its own analog band, so the mixture-of-experts range is now shown for comparison only. The grey lines on the chart are the daily KNN alone.
             </p>

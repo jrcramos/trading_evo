@@ -148,6 +148,13 @@ class SignalNotifier:
         entry = float(signal_data.get("entry_price", 0.0))
         tp = float(signal_data.get("take_profit", 0.0))
         sl = float(signal_data.get("stop_loss", 0.0))
+        # Which fan line the take-profit is: fan P95 / P5 in the averaged-fan bracket, otherwise the median.
+        if signal_data.get("tp_capped") and signal_data.get("tp_cap_pct"):
+            tp_tag = f"TP ({'-' if 'SHORT' in str(signal_data.get('direction', '')).upper() else '+'}{float(signal_data['tp_cap_pct']):g}% cap)"
+        elif signal_data.get("bracket_rule") == "fan_p95_p5":
+            tp_tag = "TP (P5)" if "SHORT" in str(signal_data.get("direction", "")).upper() else "TP (P95)"
+        else:
+            tp_tag = "TP (P50)"
 
         # Percentage moves with rock-solid mathematical calculation
         tp_pct = float(signal_data.get("tp_pct", 0.0))
@@ -223,10 +230,10 @@ class SignalNotifier:
         consensus_field_val = f"`{models_agree}`" if "(" in models_agree else f"`{models_agree}` ({models_pct:.1f}%)"
 
         if "ABSTAIN" in raw_dir:
-            exec_levels_val = f"**Entry:** `${entry:,.2f}`\n**TP (P50):** `N/A (Abstaining)`\n**SL (Tail):** `N/A (Abstaining)`"
+            exec_levels_val = f"**Entry:** `${entry:,.2f}`\n**{tp_tag}:** `N/A (Abstaining)`\n**SL (Tail):** `N/A (Abstaining)`"
             rr_field_val = f"**Ratio:** `N/A`\n**Consensus:** {consensus_field_val}\n**Horizon:** `{horizon_str}`"
         else:
-            exec_levels_val = f"**Entry:** `${entry:,.2f}`\n**TP (P50):** `${tp:,.2f}` *(+{tp_pct:.1f}%)*\n**SL (Tail):** `${sl:,.2f}` *(-{sl_pct:.1f}%)*"
+            exec_levels_val = f"**Entry:** `${entry:,.2f}`\n**{tp_tag}:** `${tp:,.2f}` *(+{tp_pct:.1f}%)*\n**SL (Tail):** `${sl:,.2f}` *(-{sl_pct:.1f}%)*"
             rr_field_val = f"**Ratio:** `1 : {rr:.2f}`\n**Consensus:** {consensus_field_val}\n**Horizon:** `{horizon_str}`"
 
         # Construct embed fields

@@ -1,5 +1,7 @@
 """
 Minimum risk:reward for the fan bracket (2026-10-07), before committing the gate change.
+Also (same day, user: "5% profit is already nice for auto close"): --tp-cap 5 closes at min(fan P95, +5%) with the R:R gate judged on the
+fan's own take-profit (variant B, same trades as A) or with no R:R gate (variant C).
 
 Pre-registered (fixed before results, run once):
   Trades    the app's walk-forward calls (stride window) with the all-7 agreement gate; LONG and SHORT as called.
@@ -31,7 +33,7 @@ sys.path.insert(0, str(HERE.parents[1]))
 import stride_test as st  # noqa: E402
 
 DATA = HERE.parents[1] / "matlab_engine" / "data"
-OUT = HERE / "_work" / "min_rr"
+OUT = HERE / "_work" / ("tp_cap" if "--tp-cap" in sys.argv else "min_rr")
 OUT.mkdir(parents=True, exist_ok=True)
 ASSETS = ["BTC", "ETH", "SP500", "GOLD", "JPY_USD", "NVDA", "GOOGL", "BRK_B", "WTOIL"]
 SLOW = ["wk", "s2", "s3", "s4", "s5", "s6"]
@@ -39,6 +41,7 @@ H, LEV, MMR, MARGIN = 21, 4, 0.005, 0.5
 SIDE = (0.045 + 0.01) / 100 * 100      # in %
 FUND = {"BTC": 0.03, "ETH": 0.03, "JPY_USD": 0.01}
 MINS = [0.5, 0.75, 0.85, 1.0]
+TP_CAP = float(sys.argv[sys.argv.index("--tp-cap") + 1]) if "--tp-cap" in sys.argv else None
 RNG = np.random.default_rng(20261007)
 
 
@@ -88,6 +91,8 @@ for asset in ASSETS:
     j0, j1 = int(np.nanmin(jj)), int(np.nanmax(jj))
     hold = c[min(j1 + H, len(c) - 1)] / c[j0]
     variants = [(mn, "auto") for mn in MINS] + [(1.0, "skip")]
+    if TP_CAP:
+        variants = [(1.0, "auto"), (1.0, "capB"), (0.0, "capC")]
     for mn, levrule in variants:
         busy, nets, accs, levs = -1, [], [], []
         for i in np.where(gate & (rr >= mn))[0]:
@@ -97,7 +102,10 @@ for asset in ASSETS:
             L = max_safe(sl[i] / 100, d)
             if levrule == "skip" and L < LEV:
                 continue
-            x, move = walk(o, h, l, c, j, d, tp[i], sl[i])
+            tp_i = tp[i]
+            if levrule in ("capB", "capC"):
+                tp_i = d * min(abs(tp[i]), TP_CAP)
+            x, move = walk(o, h, l, c, j, d, tp_i, sl[i])
             net = move - 2 * SIDE - (fund * (x - j) if d > 0 else 0.0)
             nets.append(net)
             accs.append(MARGIN * L * net / 100)

@@ -160,6 +160,8 @@ class OmniKNNPipeline:
             "timescale_agreement_gate": True,
             # Minimum risk:reward of a fan-bracket trade (take-profit fan P95 / stop fan P5); written to fan_settings.json as min_rr.
             "fan_min_risk_reward": 1.0,
+            # Take-profit cap of a fan-bracket trade in % from the entry (0 = off); written to fan_settings.json as tp_cap_pct.
+            "take_profit_cap_pct": 5.0,
         }
         for k, v in defaults.items():
             if k not in data:
@@ -489,6 +491,11 @@ class OmniKNNPipeline:
             rr_ratio = round(abs(tp_val - entry_pr) / abs(entry_pr - sl_val), 2)
         elif direction_str == "SHORT" and abs(sl_val - entry_pr) > 1e-4:
             rr_ratio = round(abs(entry_pr - tp_val) / abs(sl_val - entry_pr), 2)
+        # With the take-profit cap (averaged-fan mode) the exit sits closer than the fan's P95 / P5; the gate still judges the
+        # fan's own reward:risk, which MATLAB exports as risk_reward. rr_ratio stays the reward:risk of the exit actually used.
+        gate_rr = rr_ratio
+        if s.get("tp_capped") and _to_float_or_none(s.get("risk_reward")) is not None:
+            gate_rr = round(float(s["risk_reward"]), 2)
 
         # A trade's target must lie on the profit side of its entry and its stop on the loss side. Anything else (for
         # example a LONG whose median forecast sits below the entry) would be booked as an instant "win" at a loss.
@@ -518,8 +525,8 @@ class OmniKNNPipeline:
                     f"RISK GATE: Stop-Loss lies beyond the liquidation price at {lev}x leverage"
                     + (f" (max safe leverage {max_safe_lev}x)." if max_safe_lev else ".")
                 )
-            elif rr_ratio < min_rr:
-                risk_gate_note = f"RISK GATE: Risk:Reward 1:{rr_ratio:.2f} is below the minimum 1:{min_rr:.2f}."
+            elif gate_rr < min_rr:
+                risk_gate_note = f"RISK GATE: Risk:Reward 1:{gate_rr:.2f} is below the minimum 1:{min_rr:.2f}."
         gate_badge = "ABSTAIN (Risk Gate)"
         asset_policy = load_policy(asset_id)
         if not risk_gate_note:
@@ -595,6 +602,11 @@ class OmniKNNPipeline:
             "engine": "MATLAB R2025b (Native)",
             "dates": fc_dates,
             "range_source": s.get("range_source", "knn"),
+            "bracket_rule": s.get("bracket_rule", ""),
+            "tp_capped": bool(s.get("tp_capped", False)),               # take-profit capped at take_profit_cap_pct from the entry
+            "tp_cap_pct": _to_float_or_none(s.get("tp_cap_pct")),
+            "tp_fan_price": _to_float_or_none(s.get("tp_fan_price")),   # the uncapped fan take-profit
+            "risk_reward_fan": gate_rr,                                 # what the R:R gate judged   # fan_p95_p5: take-profit = fan P95 (LONG) / P5 (SHORT), not the median
             "range_note": s.get("range_note", ""),
             "knn_fan": ({k: [float(x) for x in s.get(f"knn_predicted_{k}", [])] for k in ("p5", "p25", "p75", "p95")}
                         if s.get("range_source") in ("moe", "timescales") and s.get("knn_predicted_p5") else None),
@@ -1549,7 +1561,8 @@ class OmniKNNPipeline:
 
                 write_fan_settings(bool(settings.get("timescale_fan_enabled", True)),
                                    agreement_gate=bool(settings.get("timescale_agreement_gate", True)),
-                                   min_rr=float(settings.get("fan_min_risk_reward", 1.0)))
+                                   min_rr=float(settings.get("fan_min_risk_reward", 1.0)),
+                                   tp_cap_pct=float(settings.get("take_profit_cap_pct", 5.0)))
             except Exception as e:
                 logger.warning(f"Fan setting could not be written: {e}")
             logger.info(f"Forecast range for {clean_id}: {'mixture of experts' if path else 'KNN analog band (no override)'}")

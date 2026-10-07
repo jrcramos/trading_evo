@@ -1529,6 +1529,12 @@ function renderAssetsGrid() {
       ? (entryVal > 1000 ? `$${entryVal.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : `$${entryVal.toFixed(entryVal < 1 ? 3 : 2)}`)
       : '--';
 
+    // The averaged-fan bracket takes profit at the fan's P95 (P5 for a short), not at the median.
+    const fanTp = sig && sig.bracket_rule === 'fan_p95_p5';
+    const capTp = fanTp && sig.tp_capped;
+    const tpLbl = capTp ? `TP (${dir === 'SHORT' ? '-' : '+'}${sig.tp_cap_pct}% cap)` : (fanTp ? (dir === 'SHORT' ? 'TP (P5)' : 'TP (P95)') : 'TP (P50)');
+    const tpTitle = capTp ? `21-day take-profit capped at ${sig.tp_cap_pct}% from the entry (fan ${dir === 'SHORT' ? 'P5' : 'P95'}: ${sig.tp_fan_price})`
+      : (fanTp ? '21-day take-profit: outer line of the averaged fan (P95 long / P5 short)' : '21-Day Median Target (P50)');
     const tpStr = (sig && sig.take_profit && dir !== 'ABSTAIN')
       ? (sig.take_profit > 1000 ? `$${Number(sig.take_profit).toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : `$${Number(sig.take_profit).toFixed(2)}`)
       : '--';
@@ -1617,8 +1623,8 @@ function renderAssetsGrid() {
           <span class="lvl-lbl">ENTRY</span>
           <span class="lvl-val text-slate">${entryStr}</span>
         </div>
-        <div class="level-col" title="21-Day Median Target (P50)">
-          <span class="lvl-lbl">TP (P50)</span>
+        <div class="level-col" title="${tpTitle}">
+          <span class="lvl-lbl">${tpLbl}</span>
           <span class="lvl-val text-emerald">${tpStr}</span>
         </div>
         <div class="level-col" title="Adverse Tail Stop-Loss">
@@ -4275,6 +4281,8 @@ async function loadSettings() {
     if (cfgTsGate) cfgTsGate.checked = HubState.settings.timescale_agreement_gate !== false;
     const cfgFanRr = document.getElementById('cfg-fan-min-rr');
     if (cfgFanRr && HubState.settings.fan_min_risk_reward != null) cfgFanRr.value = HubState.settings.fan_min_risk_reward;
+    const cfgTpCap = document.getElementById('cfg-tp-cap');
+    if (cfgTpCap && HubState.settings.take_profit_cap_pct != null) cfgTpCap.value = HubState.settings.take_profit_cap_pct;
 
     const cfgKey = document.getElementById('cfg-api-key');
     if (cfgKey) {
@@ -4300,6 +4308,8 @@ async function savePortfolioSettings(e) {
   const timescaleFan = document.getElementById('cfg-timescale-fan')?.checked ?? true;
   const timescaleGate = document.getElementById('cfg-timescale-gate')?.checked ?? true;
   const fanMinRr = Math.min(Math.max(parseFloat(document.getElementById('cfg-fan-min-rr')?.value || '1'), 0.1), 5);
+  const tpCapRaw = parseFloat(document.getElementById('cfg-tp-cap')?.value ?? '5');
+  const tpCap = Number.isFinite(tpCapRaw) ? Math.min(Math.max(tpCapRaw, 0), 100) : 5;
 
   try {
     const res = await fetch('/api/settings', {
@@ -4319,6 +4329,7 @@ async function savePortfolioSettings(e) {
         timescale_fan_enabled: timescaleFan,
         timescale_agreement_gate: timescaleGate,
         fan_min_risk_reward: fanMinRr,
+        take_profit_cap_pct: tpCap,
       }),
     });
     const data = await res.json();

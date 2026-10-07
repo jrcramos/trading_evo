@@ -1,6 +1,7 @@
 {
   "asset": "NVDA",
-  "tuned_at": "2026-10-07T15:48:28Z",
+  "mode": "directions",
+  "tuned_at": "2026-10-07T19:52:21Z",
   "window": [
     "2018-07-16",
     "2026-09-04"
@@ -10,20 +11,23 @@
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
+    "directions": "long"
+  },
+  "global_gates": {
     "conf_gate_by_regime": [
       true,
       true,
-      false
+      true
     ],
-    "min_rr": 0.15,
-    "tp_cap_pct": 0.0,
+    "min_rr": 1.0,
+    "tp_cap_pct": 5.0,
     "min_agree": 7,
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 37677.7,
-    "trades": 76,
-    "win_rate_pct": 71.1,
+    "final_from_100": 2262.6,
+    "trades": 87,
+    "win_rate_pct": 83.9,
     "hold_from_100": 3855.6
   },
   "defaults_backtest": {
@@ -35,20 +39,12 @@
   "check": {
     "split_date": "2022-08-08",
     "first_half_pick": {
-      "conf_gate_by_regime": [
-        true,
-        true,
-        true
-      ],
-      "min_rr": 1.25,
-      "tp_cap_pct": 9.0,
-      "min_agree": 5,
       "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 312.3,
-      "trades": 47,
-      "win_rate_pct": 70.2
+      "final_from_100": 349.3,
+      "trades": 56,
+      "win_rate_pct": 80.4
     },
     "defaults_on_second_half": {
       "final_from_100": 349.3,
@@ -56,5 +52,5 @@
       "win_rate_pct": 80.4
     }
   },
-  "note": "Best of 11,520 gate combinations on this asset's walk-forward history (in-sample pick); 'check' shows a pick made on the first half, scored on the second half."
+  "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half."
 }

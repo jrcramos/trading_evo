@@ -87,8 +87,19 @@ function buildAnalogDataset(analog, entryPrice, colorObj) {
 // Weekly / monthly KNN line colours (the legend and the info bar in app.js use the same ones).
 const MULTISCALE_STYLES = {
   weekly: { color: '#FBBF24', name: 'Weekly KNN' },
-  monthly: { color: '#F472B6', name: 'Monthly KNN' },
+  strides: { color: '#F472B6', name: '2-6 bar KNNs (avg)' },
 };
+
+// The five stride KNNs (2- to 6-bar) drawn as one line: the bar-by-bar average of their mean paths and of their median paths.
+function multiscaleStrideAverage(ms, horizon) {
+  const rs = [2, 3, 4, 5, 6].map(k => ms[`s${k}`])
+    .filter(r => r && r.available && Array.isArray(r.path_mean) && r.path_mean.length === horizon && Array.isArray(r.path_median));
+  if (!rs.length) return null;
+  const avg = (key) => Array.from({ length: horizon }, (_, i) => rs.reduce((s, r) => s + r[key][i], 0) / rs.length);
+  const ret = (key) => rs.reduce((s, r) => s + r[key], 0) / rs.length;
+  return { available: true, n: rs.length, path_mean: avg('path_mean'), path_median: avg('path_median'),
+    ret_mean_pct: ret('ret_mean_pct'), ret_median_pct: ret('ret_median_pct') };
+}
 
 function renderForecastChart(signal, activeOverlaysSet = null) {
   const ctx = document.getElementById('forecastChart');
@@ -116,6 +127,8 @@ function renderForecastChart(signal, activeOverlaysSet = null) {
   const p95Data = [entryPrice, ...fp.p95];
   const meanData = [entryPrice, ...(fp.mean || fp.p50)];
 
+  const avgFan = signal.range_source === 'timescales';
+  const avgTag = avgFan ? ` (avg of ${(signal.fan_knns || []).length} KNNs)` : '';
   const isLong = signal.direction === 'LONG';
   const isShort = signal.direction === 'SHORT';
   const mainColor = isLong ? '#00E676' : (isShort ? '#FF1744' : '#94A3B8');
@@ -147,7 +160,7 @@ function renderForecastChart(signal, activeOverlaysSet = null) {
     },
     // 3. P50 Median Forecast Line
     {
-      label: 'P50 Median Forecast',
+      label: `P50 Median Forecast${avgTag}`,
       data: p50Data,
       borderColor: mainColor,
       borderWidth: 2.5,
@@ -183,7 +196,7 @@ function renderForecastChart(signal, activeOverlaysSet = null) {
     },
     // 6. Mean Analog Path
     {
-      label: 'Analog Mean Path',
+      label: `Analog Mean Path${avgTag}`,
       data: meanData,
       borderColor: '#60A5FA',
       borderWidth: 1.5,
@@ -227,24 +240,32 @@ function renderForecastChart(signal, activeOverlaysSet = null) {
     });
   }
 
-  // 8. When the fan's P5 / P25 / P75 / P95 are the mixture-of-experts range (signal.range_source === 'moe'), the KNN analogs' own, previous band
-  // stays visible as two thin grey dotted lines so the two can be compared at a glance.
-  if (signal && signal.range_source === 'moe' && signal.knn_fan && Array.isArray(signal.knn_fan.p5) && signal.knn_fan.p5.length) {
+  // 8. When the fan's P5 / P25 / P75 / P95 are the mixture-of-experts range (signal.range_source === 'moe') or the average of the KNNs
+  // ('timescales'), the daily KNN analogs' own band stays visible as two thin grey dotted lines so the two can be compared at a glance.
+  if (signal && (signal.range_source === 'moe' || avgFan) && signal.knn_fan && Array.isArray(signal.knn_fan.p5) && signal.knn_fan.p5.length) {
     const kf = signal.knn_fan;
     const mk = (label, arr) => datasets.push({
       label, data: [entryPrice, ...arr], borderColor: '#94A3B8', borderWidth: 1.2, borderDash: [1, 4],
       backgroundColor: 'transparent', fill: false, pointRadius: 0, tension: 0.3, order: 5,
     });
-    mk('Previous KNN band (P95)', kf.p95);
-    mk('Previous KNN band (P5)', kf.p5);
+    const who = avgFan ? 'Daily KNN alone' : 'Previous KNN band';
+    mk(`${who} (P95)`, kf.p95);
+    mk(`${who} (P5)`, kf.p5);
+    // When the fan is the KNN average, the daily KNN's own median stays visible as a thin grey dashed line.
+    const kd = signal.knn_daily_paths;
+    if (avgFan && kd && Array.isArray(kd.p50) && kd.p50.length === horizon) {
+      datasets.push({ label: 'Daily KNN alone (median)', data: [entryPrice, ...kd.p50], borderColor: '#94A3B8', borderWidth: 1.4,
+        borderDash: [6, 3], backgroundColor: 'transparent', fill: false, pointRadius: 0, tension: 0.3, order: 5 });
+    }
   }
 
-  // 9. Weekly / monthly KNN (information only): mean (solid) and median (dotted) analog paths at the next Friday / month-end
-  // closes, splined to the 21 forecast bars by MATLAB. Dots mark the predicted weekly / monthly closes inside the window.
+  // 9. Timescale KNNs (information only): the weekly KNN's mean (solid) and median (dotted) analog paths, splined from the
+  // next Friday closes (dots), and one line for the 2- to 6-bar stride KNNs: the average of their five means / medians.
   const ms = signal && signal.multiscale_knn;
   if (ms) {
+    const strides = multiscaleStrideAverage(ms, horizon);
     Object.entries(MULTISCALE_STYLES).forEach(([scale, st]) => {
-      const r = ms[scale];
+      const r = scale === 'strides' ? strides : ms[scale];
       if (!r || !r.available || !Array.isArray(r.path_mean) || r.path_mean.length !== horizon) return;
       const dates = r.dates || [];
       const knots = new Set((r.knot_dates || []).map(d => dates.indexOf(d)).filter(i => i >= 0).map(i => i + 1));

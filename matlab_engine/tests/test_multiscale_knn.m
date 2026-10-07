@@ -84,6 +84,21 @@ verifyLessThanOrEqual(tc, datenum(m.last_bar_date, 'yyyy-mm-dd'), last_month_end
 verifyGreaterThanOrEqual(tc, datenum(m.knot_dates{end}, 'yyyy-mm-dd'), fc(end));
 end
 
+function test_band_is_ordered_around_the_median(tc)
+for kind = {'c', 'e'}
+    dn = tc.TestData.(['dn_' kind{1}]);
+    c = tc.TestData.(['c_' kind{1}]);
+    a = numel(c) - 250;
+    for s = {'weekly', 'monthly'}
+        o = multiscale_knn(dn, c, a, s{1}, dn(a + 1:a + 21), struct('every_day', strcmp(kind{1}, 'c')));
+        B = [o.path_p5; o.path_p25; o.path_median; o.path_p75; o.path_p95];
+        verifyTrue(tc, all(diff(B, 1, 1) >= 0, 'all'));
+        verifyTrue(tc, all(diff([o.knot_p5; o.knot_p25; o.knot_median; o.knot_p75; o.knot_p95], 1, 1) >= 0, 'all'));
+        verifyLessThan(tc, o.ret_p5_pct, o.ret_p95_pct);
+    end
+end
+end
+
 function test_too_little_history_is_reported_not_guessed(tc)
 dn = tc.TestData.dn_c;
 c = tc.TestData.c_c;

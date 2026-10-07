@@ -45,11 +45,15 @@ p75_end  = signal.predicted_p75(end);
 p95_end  = signal.predicted_p95(end);
 mean_end = signal.predicted_mean(end);
 
-% Where the band comes from: since 2026-10-02 predicted_p5/p25/p75/p95 are the mixture-of-experts range (range_source 'moe'); the KNN median and
-% mean paths (direction, take-profit) are unchanged. The old KNN band is in signal.knn_predicted_p*.
+% Where the fan comes from: since 2026-10-06 (range_source 'timescales') its mean, median (the take-profit) and P5 / P25 / P75 / P95 (the stop
+% side) are the bar-by-bar average of the KNNs' own lines (daily, weekly, 2- to 6-bar); with that switched off the band is the mixture-of-experts
+% range ('moe', 2026-10-02) or the daily KNN's own band ('knn'). The direction is always the daily vote. The daily KNN's own lines are in
+% signal.knn_predicted_*.
 range_tag = '';
 if isfield(signal, 'range_source') && strcmp(signal.range_source, 'moe')
     range_tag = ' [mixture-of-experts range]';
+elseif isfield(signal, 'range_source') && strcmp(signal.range_source, 'timescales')
+    range_tag = sprintf(' [average of %d KNNs]', numel(signal.fan_knns));   % the take-profit (median) is that average too
 end
 
 % Worst-case price along the ENTIRE path (not just endpoint)
@@ -539,6 +543,30 @@ if direction ~= 0 && ~contains(upper(actionable_recommendation), 'ABSTAIN') && ~
     end
 end
 
+% Timescale agreement gate (2026-10-06, user decision; Test 7 in scripts/research/multiscale): a LONG / SHORT is taken only when
+% all seven KNNs (daily vote, weekly, 2- to 6-bar) point the same way as the call. Walk-forward on the app's active calls
+% 2018-2026: accuracy +4.8 points (95% +0.3 to +8.4), net +0.80% per trade (-0.5 to +2.2), but worse on BTC (-8.0 points) and
+% ETH (-4.4) whose shorts it removes; it keeps 11-37% of the calls. Switch: data/fan_settings.json agreement_gate
+% (timescale_agreement_gate in the app settings; missing file = on).
+agreement_gate_hit = false;
+if direction ~= 0 && ~contains(upper(actionable_recommendation), 'ABSTAIN') && ~contains(upper(actionable_recommendation), 'SKIP') ...
+        && read_gate_setting()
+    gate_ok = false;
+    gate_txt = 'the timescale KNN readings are missing';
+    if isfield(signal, 'multiscale') && isstruct(signal.multiscale) && isfield(signal.multiscale, 'agreement')
+        gate_ag = signal.multiscale.agreement;
+        gate_with = sum(gate_ag.votes == direction);
+        gate_ok = gate_ag.n_voices == 7 && gate_with == 7;
+        gate_txt = sprintf('%d of %d KNNs point %s', gate_with, gate_ag.n_voices, ternary(direction == 1, 'UP with the LONG call', 'DOWN with the SHORT call'));
+    end
+    if ~gate_ok
+        agreement_gate_hit = true;
+        actionable_recommendation = 'ABSTAIN / SKIP';
+        actionable_icon = '⊘';
+        actionable_reason = sprintf('TIMESCALE GATE: only %s; a trade needs all 7 (daily, weekly, 2- to 6-bar) to agree.', gate_txt);
+    end
+end
+
 % Universal Guard: Any ABSTAIN, SKIP, or NO_TRADE advice strictly zeroes out active direction
 if contains(upper(actionable_recommendation), 'ABSTAIN') || contains(upper(actionable_recommendation), 'SKIP') || contains(upper(actionable_recommendation), 'NO TRADE') || contains(upper(actionable_recommendation), 'NO_TRADE')
     direction = 0;
@@ -546,7 +574,7 @@ end
 
 % Trade quality assessment (Leverage-Aware status overrides)
 if direction == 0
-    if risk_gate_hit
+    if risk_gate_hit || agreement_gate_hit
         status = ['NO TRADE — ', actionable_reason];
     elseif has_tfm && filter_contrarian_short && tfm_veto_enabled
         status = sprintf('NO TRADE — Contrarian Short Trap Guarded (OmniKNN %+.1f%% vs TimesFM %+.2f%%)', mean_pct, tfm_return_pct);
@@ -1104,15 +1132,39 @@ if has_tfm
     card_buf{end+1} = '';
 end
 
-% Weekly / monthly KNN (future_forecast_knn.m -> multiscale_knn.m): information only, no walk-forward direction edge.
+% Timescale KNNs (future_forecast_knn.m -> multiscale_knn.m / stride_knn.m): their readings, their role this run (the fan is their average when
+% range_source is 'timescales') and their agreement (the agreement gate above uses it).
 if isfield(signal, 'multiscale') && isstruct(signal.multiscale)
-    ms_labels = struct('weekly', 'Weekly KNN (Fridays):  ', 'monthly', 'Monthly KNN (month-end):');
-    for ms_scale = {'weekly', 'monthly'}
-        if isfield(signal.multiscale, ms_scale{1}) && signal.multiscale.(ms_scale{1}).available
-            ms_o = signal.multiscale.(ms_scale{1});
-            card_buf{end+1} = sprintf('  %s %+.1f%% mean / %+.1f%% median, %.0f%% of %d analogs up (information only)', ...
-                ms_labels.(ms_scale{1}), ms_o.ret_mean_pct, ms_o.ret_median_pct, ms_o.analogs_up_pct, ms_o.K); %#ok<SAGROW>
+    ms = signal.multiscale;
+    if isfield(signal, 'range_source') && strcmp(signal.range_source, 'timescales')
+        ms_role = 'part of the fan average';
+    else
+        ms_role = 'information only';
+    end
+    if isfield(ms, 'weekly') && ms.weekly.available
+        card_buf{end+1} = sprintf('  Weekly KNN (Fridays):    %+.1f%% mean / %+.1f%% median, %.0f%% of %d analogs up (%s)', ...
+            ms.weekly.ret_mean_pct, ms.weekly.ret_median_pct, ms.weekly.analogs_up_pct, ms.weekly.K, ms_role); %#ok<SAGROW>
+    end
+    ms_parts = {};
+    for ms_k = 2:6
+        ms_f = sprintf('s%d', ms_k);
+        if isfield(ms, ms_f) && ms.(ms_f).available
+            ms_parts{end+1} = sprintf('%d-bar %+.1f%%', ms_k, ms.(ms_f).ret_mean_pct); %#ok<SAGROW>
         end
+    end
+    if ~isempty(ms_parts)
+        card_buf{end+1} = sprintf('  2-6 bar KNNs (means):    %s (%s)', strjoin(ms_parts, ', '), ms_role); %#ok<SAGROW>
+    end
+    if isfield(ms, 'agreement')
+        ag = ms.agreement;
+        ag_txt = '';
+        if ag.all_agree, ag_txt = ', all agree'; end
+        if read_gate_setting()
+            ag_use = 'gate on: a LONG / SHORT needs all 7';
+        else
+            ag_use = 'information only: the agreement gate is off';
+        end
+        card_buf{end+1} = sprintf('  Timescale agreement:     %d of %d KNNs point up%s (%s)', ag.n_up, ag.n_voices, ag_txt, ag_use); %#ok<SAGROW>
     end
 end
 card_buf{end+1} = sprintf('  STATUS:          %s', status);
@@ -1751,6 +1803,19 @@ end
 % =========================================================================
 % Helpers
 % =========================================================================
+function on = read_gate_setting()
+% data/fan_settings.json, written by Python before every run from timescale_agreement_gate; missing or unreadable = on.
+on = true;
+f = fullfile('data', 'fan_settings.json');
+if isfile(f)
+    try
+        st = jsondecode(fileread(f));
+        if isfield(st, 'agreement_gate'), on = logical(st.agreement_gate); end
+    catch
+    end
+end
+end
+
 function out = ternary(cond, a, b)
     if cond, out = a; else, out = b; end
 end

@@ -13,7 +13,7 @@
 %         * Screens all features by Information Coefficient, searches seq_len / K, selects feature subsets per regime.
 %         * Fits the regime volatility cut-offs (terciles of the causal 21-bar volatility) on the training history.
 %       - Calibrates the per-regime confidence / coherence thresholds and runs the causal walk-forward backtest.
-%       - Re-scores the weekly / monthly KNN walk-forward (multiscale_walkforward: data/<ASSET>_multiscale_oos.csv).
+%       - Re-scores the weekly and 2- to 6-bar KNN walk-forwards (data/<ASSET>_multiscale_oos.csv, _stride_oos.csv).
 %       - Then runs today's prediction exactly as in Scenario 1.
 %
 % Usage:
@@ -117,11 +117,13 @@ else % Scenario 2: full reset
     fprintf('\n--- Step 4/6: Calibrating 5-Pillar Selective Thresholds & Backtesting ---\n');
     calibrate_asset_thresholds(asset_name, 72.0);
 
-    % Evidence for the weekly / monthly KNN (information only); 10 s to 2 min per asset, no parallel pool.
+    % Evidence for the weekly and 2- to 6-bar KNNs (information only), no parallel pool: weekly 10 s to 2.5 min per asset;
+    % the stride file only gains the days added since it was written (a full rebuild takes up to ~8 min, SP500).
     try
         multiscale_walkforward(asset_name);
+        stride_walkforward(asset_name, true, [], true);
     catch ME_ms
-        fprintf('[Multiscale walk-forward] Notice: %s\n', ME_ms.message);
+        fprintf('[Timescale KNN walk-forward] Notice: %s\n', ME_ms.message);
     end
 
     fprintf('\n--- Step 5/6: Generating live 21-day future forecast ---\n');

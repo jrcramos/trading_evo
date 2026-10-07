@@ -1770,21 +1770,17 @@ function renderMoeCard(signal) {
   const legend = document.getElementById('legend-moe');
   const moe = signal && signal.moe_forecast;
   if (!card) return;
+  renderRangeLegend(signal);
   if (!moe || !moe.terminal_pct) {
     card.style.display = 'none';
-    if (legend) legend.style.display = 'none';
-    const l90 = document.getElementById('legend-range-90'); if (l90) l90.textContent = '90% Limits (P5 / P95)';
-    const l50 = document.getElementById('legend-range-50'); if (l50) l50.textContent = '50% Core (P25 / P75)';
     return;
   }
   const f = (x, d = 1) => (typeof x === 'number' && isFinite(x)) ? `${x >= 0 ? '+' : ''}${x.toFixed(d)}%` : 'n/a';
   const usedByFan = signal.range_source === 'moe';
+  const avgFan = signal.range_source === 'timescales';
   const srcTag = document.getElementById('moe-source-tag');
-  if (srcTag) srcTag.textContent = usedByFan ? 'mixture of experts: the range the fan, the stop-loss and the card use' : 'mixture of experts (shown for comparison: this run kept the KNN band)';
-  const l90 = document.getElementById('legend-range-90');
-  const l50 = document.getElementById('legend-range-50');
-  if (l90) l90.textContent = usedByFan ? '90% Limits (P5 / P95), mixture of experts' : '90% Limits (P5 / P95)';
-  if (l50) l50.textContent = usedByFan ? '50% Core (P25 / P75), mixture of experts' : '50% Core (P25 / P75)';
+  if (srcTag) srcTag.textContent = usedByFan ? 'mixture of experts: the range the fan, the stop-loss and the card use'
+    : (avgFan ? 'mixture of experts (shown for comparison: the fan and the stop-loss use the average of the KNNs)' : 'mixture of experts (shown for comparison: this run kept the KNN band)');
   const t = moe.terminal_pct;
   const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
   set('moe-range-line', `5%: <strong>${f(t.p5)}</strong> &nbsp;|&nbsp; 25%: ${f(t.p25)} &nbsp;|&nbsp; median <strong>${f(t.p50)}</strong> &nbsp;|&nbsp; 75%: ${f(t.p75)} &nbsp;|&nbsp; 95%: <strong>${f(t.p95)}</strong> &nbsp;<span style="color:#94A3B8">(from the last closed bar ${moe.as_of}; a 90% range, not a forecast of direction)</span>`);
@@ -1792,8 +1788,8 @@ function renderMoeCard(signal) {
   if (k && typeof k.p5_pct === 'number') {
     const ratio = (moe.width_vs_knn != null) ? ` The KNN fan is ${moe.width_vs_knn >= 1 ? 'narrower' : 'wider'} by a factor of ${(moe.width_vs_knn >= 1 ? moe.width_vs_knn : 1 / moe.width_vs_knn).toFixed(2)}.` : '';
     const above = k.p5_pct > 0 ? ' <strong style="color:#FBBF24">Its 5% line was above today\'s price: it claimed a 95% chance of a rise.</strong>' : '';
-    const why = usedByFan ? '' : ` <strong style="color:#FBBF24">This run kept the KNN band${signal.range_note ? ` (${signal.range_note})` : ''}.</strong>`;
-    set('moe-vs-knn-line', `${usedByFan ? 'Previous KNN band' : 'KNN band'} (p5 to p95): ${f(k.p5_pct)} to ${f(k.p95_pct)}.${ratio}${above}${why}`);
+    const why = (usedByFan || avgFan) ? '' : ` <strong style="color:#FBBF24">This run kept the KNN band${signal.range_note ? ` (${signal.range_note})` : ''}.</strong>`;
+    set('moe-vs-knn-line', `${usedByFan ? 'Previous KNN band' : (avgFan ? 'Daily KNN&#39;s own band' : 'KNN band')} (p5 to p95): ${f(k.p5_pct)} to ${f(k.p95_pct)}.${ratio}${above}${why}`);
   } else {
     set('moe-vs-knn-line', '');
   }
@@ -1818,7 +1814,8 @@ function renderMoeCard(signal) {
   } else {
     parts.push('live record: nothing resolved yet (the first outcomes arrive about 2026-10-31)');
   }
-  parts.push('<em>a range, not a direction: no direction skill; the KNN still makes the call and sets the take-profit</em>');
+  parts.push(avgFan ? '<em>a range, not a direction; this run the fan, take-profit and stop-loss come from the average of the KNNs</em>'
+    : '<em>a range, not a direction: no direction skill; the KNN still makes the call and sets the take-profit</em>');
   set('moe-evidence-line', parts.join(' &nbsp;|&nbsp; '));
   const body = document.getElementById('moe-analogs-body');
   if (body) {
@@ -1826,49 +1823,82 @@ function renderMoeCard(signal) {
     body.innerHTML = (moe.analogs || []).map(a => `<tr style="border-top: 1px solid rgba(255,255,255,0.06);"><td style="padding: 3px 6px;">${a.asset}</td><td style="padding: 3px 6px;">${a.date}</td><td style="padding: 3px 6px;">${a.trust_pct}%</td><td style="padding: 3px 6px;">${sim(a.sim_shape)}</td><td style="padding: 3px 6px;">${sim(a.sim_indicators)}</td><td style="padding: 3px 6px;">${sim(a.sim_context)}</td><td style="padding: 3px 6px;">${f(a.fwd21_pct)}</td></tr>`).join('');
   }
   card.style.display = 'block';
-  if (legend) legend.style.display = (usedByFan && signal.knn_fan) ? 'inline-flex' : 'none';
 }
 
-// Weekly / monthly KNN (MATLAB multiscale_knn.m): analogs found on Friday / month-end closes, mean and median paths splined to
-// the same 21 bars. Information only; the walk-forward evidence for this asset is shown next to the reading.
+// Legend for the fan's lines: where the band comes from this run (the KNN average, the mixture of experts or the daily KNN's own band).
+function renderRangeLegend(signal) {
+  const src = signal && signal.range_source;
+  const n = (signal && signal.fan_knns && signal.fan_knns.length) || 0;
+  const tag = src === 'timescales' ? `, average of ${n} KNNs` : (src === 'moe' ? ', mixture of experts' : '');
+  const l90 = document.getElementById('legend-range-90');
+  const l50 = document.getElementById('legend-range-50');
+  const lmed = document.getElementById('legend-median');
+  if (l90) l90.textContent = `90% Limits (P5 / P95)${tag}`;
+  if (l50) l50.textContent = `50% Core (P25 / P75)${tag}`;
+  if (lmed) lmed.textContent = src === 'timescales' ? `Median (P50), average of ${n} KNNs` : 'Median (P50)';
+  const legend = document.getElementById('legend-moe');
+  const lbl = document.getElementById('legend-moe-label');
+  if (legend) legend.style.display = (src === 'moe' || src === 'timescales') && signal.knn_fan ? 'inline-flex' : 'none';
+  if (lbl) lbl.textContent = src === 'timescales' ? 'Daily KNN alone (median, P5 / P95)' : 'Previous KNN band (P5 / P95)';
+}
+
+// Timescale KNNs (MATLAB multiscale_knn.m / stride_knn.m): weekly (Friday closes) and 2- to 6-bar (every k-th daily close), their
+// agreement, and each one's walk-forward record for this asset. When signal.range_source === 'timescales' the fan is their average.
 function renderMultiscaleBar(signal) {
   const bar = document.getElementById('multiscale-info-bar');
   const ms = signal && signal.multiscale_knn;
-  const scales = { weekly: 'Friday closes', monthly: 'month-end closes' };
-  let shown = false;
   const f = (x) => (typeof x === 'number' && isFinite(x)) ? `${x >= 0 ? '+' : ''}${x.toFixed(1)}%` : 'n/a';
+  const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? 'inline-flex' : 'none'; };
+  if (!ms) { if (bar) bar.style.display = 'none'; show('legend-ms-weekly', false); show('legend-ms-strides', false); return; }
+
+  const w = ms.weekly;
+  const wOk = !!(w && w.available);
+  show('legend-ms-weekly', wOk);
+  if (wOk) {
+    const knots = (w.knot_dates || []).map((d, i) => `${d} ${Number(w.knot_mean[i]).toLocaleString(undefined, { maximumFractionDigits: 2 })}`).join(', ');
+    set('multiscale-weekly-line', `<strong style="color:${MULTISCALE_STYLES.weekly.color}">Weekly</strong> (Friday closes, ${w.k} closest of ${w.library} past windows): `
+      + `mean <strong>${f(w.ret_mean_pct)}</strong> / median <strong>${f(w.ret_median_pct)}</strong>, 90% band ${f(w.ret_p5_pct)} to ${f(w.ret_p95_pct)}, ${Math.round(w.analogs_up_pct)}% of analogs up`
+      + `<span style="color:#94A3B8"> &nbsp;|&nbsp; predicted Friday closes (mean): ${knots}</span>`);
+  } else {
+    set('multiscale-weekly-line', w ? `<strong>Weekly</strong>: not available (${w.note || 'too little history'})` : '');
+  }
+
+  const strides = [2, 3, 4, 5, 6].map(k => [k, ms[`s${k}`]]).filter(([, r]) => r);
+  const sOk = strides.filter(([, r]) => r.available);
+  show('legend-ms-strides', sOk.length > 0);
+  set('multiscale-strides-line', sOk.length
+    ? `<strong style="color:${MULTISCALE_STYLES.strides.color}">2- to 6-bar</strong> (every k-th daily close, 20 analogs each, at least 21 bars apart): `
+      + sOk.map(([k, r]) => `${k}-bar <strong>${f(r.ret_mean_pct)}</strong> <span style="color:#94A3B8">(median ${f(r.ret_median_pct)}, 90% ${f(r.ret_p5_pct)} to ${f(r.ret_p95_pct)})</span>`).join(' &nbsp;·&nbsp; ')
+    : (strides.length ? `<strong>2- to 6-bar</strong>: not available (${strides[0][1].note || 'too little history'})` : ''));
+
+  const ag = ms.agreement;
+  const names = { daily: 'daily', weekly: 'weekly', s2: '2-bar', s3: '3-bar', s4: '4-bar', s5: '5-bar', s6: '6-bar' };
+  let agTxt = '';
+  if (ag && ag.n_voices) {
+    const votes = (ag.voices || []).map((v, i) => `${names[v] || v} ${ag.votes[i] > 0 ? '▲' : (ag.votes[i] < 0 ? '▼' : '–')}`).join(', ');
+    agTxt = `Agreement: <strong>${ag.n_up} of ${ag.n_voices}</strong> KNNs point up${ag.all_agree ? ' (all agree)' : ''} <span style="color:#94A3B8">(${votes})</span>`;
+  }
+  const gateOn = !(HubState.settings && HubState.settings.timescale_agreement_gate === false);
+  const fanTxt = (signal.range_source === 'timescales'
+    ? ` &nbsp;|&nbsp; <strong>The fan's mean, median (take-profit) and P5 to P95 (stop-loss) are the average of ${(signal.fan_knns || []).length} KNNs' lines</strong>`
+    : ` &nbsp;|&nbsp; the fan does not use them this run${signal.range_note ? ` (${signal.range_note})` : ''}`)
+    + (gateOn ? ' &nbsp;|&nbsp; <strong>agreement gate on</strong>: the daily vote becomes a trade only when all 7 point its way'
+      : ' &nbsp;|&nbsp; agreement gate off: the daily vote decides alone');
+  set('multiscale-agreement-line', agTxt + fanTxt);
+
   const ev = [];
-  Object.entries(scales).forEach(([scale, what]) => {
-    const r = ms && ms[scale];
-    const lineEl = document.getElementById(`multiscale-${scale}-line`);
-    const legendEl = document.getElementById(`legend-ms-${scale}`);
-    const ok = !!(r && r.available);
-    if (legendEl) legendEl.style.display = ok ? 'inline-flex' : 'none';
-    const name = scale === 'weekly' ? 'Weekly' : 'Monthly';
-    if (lineEl) {
-      if (ok) {
-        const col = (MULTISCALE_STYLES[scale] || {}).color || '#CBD5E1';
-        const knots = (r.knot_dates || []).map((d, i) => `${d} ${Number(r.knot_mean[i]).toLocaleString(undefined, { maximumFractionDigits: 2 })}`).join(', ');
-        lineEl.innerHTML = `<strong style="color:${col}">${name}</strong> (${what}, ${r.k} closest of ${r.library} past ${scale} windows, last bar ${r.last_bar_date}): `
-          + `mean <strong>${f(r.ret_mean_pct)}</strong> / median <strong>${f(r.ret_median_pct)}</strong> over 21 bars, ${Math.round(r.analogs_up_pct)}% of analogs up`
-          + `<span style="color:#94A3B8"> &nbsp;|&nbsp; predicted ${scale} closes (mean): ${knots}</span>`;
-      } else {
-        lineEl.innerHTML = r ? `<strong>${name}</strong>: not available (${r.note || 'too little history'})` : '';
-      }
-    }
-    shown = shown || ok;
-    const e = r && r.evidence && r.evidence.mean;
-    if (e && e.available) {
-      const beats = e.ci95 && e.ci95.low > e.always_long_pct;
-      ev.push(`${name.toLowerCase()} right ${e.accuracy_pct}% of ${e.independent_trades} independent 21-bar trades since ${r.evidence.scored_from || '?'} vs always-long ${e.always_long_pct}% (AUC ${e.auc ?? 'n/a'}; ${beats ? 'beats always-long' : 'no edge over always-long'})`);
+  [['weekly', 'weekly'], ...[2, 3, 4, 5, 6].map(k => [`s${k}`, `${k}-bar`])].forEach(([key, label]) => {
+    const e = ms[key] && ms[key].evidence;
+    const m = e && e.mean;
+    if (m && m.available) {
+      const band = (typeof e.band90_held_pct === 'number') ? `, 90% band held ${e.band90_held_pct}%` : '';
+      ev.push(`${label} ${m.accuracy_pct}% vs ${m.always_long_pct}%${band}`);
     }
   });
-  const evEl = document.getElementById('multiscale-evidence-line');
-  if (evEl) {
-    evEl.innerHTML = (ev.length ? `Walk-forward, ${assetLabel(signal)}: ${ev.join(' &nbsp;|&nbsp; ')} &nbsp;|&nbsp; ` : '')
-      + '<em>information only: it does not change the call, the stop or the gates; scored live on the forward ledger</em>';
-  }
-  if (bar) bar.style.display = shown ? 'flex' : 'none';
+  set('multiscale-evidence-line', (ev.length ? `Walk-forward, ${assetLabel(signal)} (right on direction vs always long): ${ev.join(' &nbsp;·&nbsp; ')} &nbsp;|&nbsp; ` : '')
+    + '<em>alone none beats always long on direction; requiring all seven to agree lifted the app&#39;s call accuracy by 4.8 points (worse on BTC and ETH, and on those days about as good as holding); scored live on the forward ledger</em>');
+  if (bar) bar.style.display = (wOk || sOk.length) ? 'flex' : 'none';
 }
 
 function assetLabel(signal) {
@@ -4239,6 +4269,10 @@ async function loadSettings() {
     if (cfgAutoTime && HubState.settings.auto_run_time) cfgAutoTime.value = HubState.settings.auto_run_time;
     if (cfgTradeMonEnabled) cfgTradeMonEnabled.checked = HubState.settings.trade_monitor_enabled !== false;
     if (cfgTradeMonInterval && HubState.settings.trade_monitor_interval_minutes) cfgTradeMonInterval.value = HubState.settings.trade_monitor_interval_minutes;
+    const cfgTsFan = document.getElementById('cfg-timescale-fan');
+    const cfgTsGate = document.getElementById('cfg-timescale-gate');
+    if (cfgTsFan) cfgTsFan.checked = HubState.settings.timescale_fan_enabled !== false;
+    if (cfgTsGate) cfgTsGate.checked = HubState.settings.timescale_agreement_gate !== false;
 
     const cfgKey = document.getElementById('cfg-api-key');
     if (cfgKey) {
@@ -4261,6 +4295,8 @@ async function savePortfolioSettings(e) {
   const maxOpenCluster = parseInt(document.getElementById('cfg-max-open-cluster')?.value || '2', 10);
   const shortsMode = document.getElementById('cfg-shorts-mode')?.value || 'probe';
   const shortProbeScale = Math.min(Math.max(parseFloat(document.getElementById('cfg-short-probe-scale')?.value || '50'), 5), 100) / 100;
+  const timescaleFan = document.getElementById('cfg-timescale-fan')?.checked ?? true;
+  const timescaleGate = document.getElementById('cfg-timescale-gate')?.checked ?? true;
 
   try {
     const res = await fetch('/api/settings', {
@@ -4277,6 +4313,8 @@ async function savePortfolioSettings(e) {
         max_open_per_cluster: maxOpenCluster,
         shorts_mode: shortsMode,
         short_probe_scale: shortProbeScale,
+        timescale_fan_enabled: timescaleFan,
+        timescale_agreement_gate: timescaleGate,
       }),
     });
     const data = await res.json();

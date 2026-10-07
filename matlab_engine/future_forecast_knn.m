@@ -92,7 +92,7 @@ else
     end
 end
 
-% The weekly and monthly KNN (multiscale_knn.m) need the FULL history (a monthly bar library needs decades), so keep a
+% The weekly KNN (multiscale_knn.m) and the 2- to 6-bar stride KNNs (stride_knn.m) search the FULL history, so keep a
 % copy before the cap below.
 ms_dn_full = floor(datenum(opentimes));
 ms_close_full = double(real_btc_prices);
@@ -619,9 +619,12 @@ fprintf('Forecast range source: %s (%s)\n', range_info.source, range_info.note);
 if strcmp(range_info.source, 'moe'), range_tag = ' (MoE)'; else, range_tag = ''; end
 
 % =========================================================================
-% Weekly and monthly KNN (information only: they do not change the call, the stop or the gates). Friday closes and
-% month-end closes over the full history; the mean and median analog paths at those bars are splined to the same 21
-% forecast bars. Method and walk-forward evidence: multiscale_knn.m, scripts/research/multiscale/.
+% Timescale KNNs (information only: they do not change the call, the stop or the gates), all over the full history:
+%   weekly      Friday closes; mean / median analog closes at the next Fridays splined to the 21 forecast bars
+%   s2 ... s6   every 2nd ... 6th daily close; the analogs' next 21 daily bars directly
+%   agreement   how many of the 7 voices (daily vote, weekly, 2- to 6-bar) point up
+% The monthly KNN was dropped on 2026-10-06 (no direction information, its 90% band held 78%).
+% Method and walk-forward evidence: multiscale_knn.m, stride_knn.m, scripts/research/multiscale/.
 % =========================================================================
 multiscale = struct();
 try
@@ -632,7 +635,7 @@ try
     ms_wd = weekday(ms_dn_full(max(1, ms_anchor - 59):ms_anchor));
     ms_every_day = any(ms_wd == 1 | ms_wd == 7);            % crypto: a bar for every calendar day
     ms_fc = trading_days_after(ms_dn_full(ms_anchor), forecast_len, ms_every_day);
-    for ms_scale = {'weekly', 'monthly'}
+    for ms_scale = {'weekly'}
         ms_out = multiscale_knn(ms_dn_full, ms_close_full, ms_anchor, ms_scale{1}, ms_fc, struct('every_day', ms_every_day));
         multiscale.(ms_scale{1}) = ms_out;
         if ms_out.available
@@ -643,9 +646,84 @@ try
             fprintf('%s KNN unavailable: %s\n', ms_scale{1}, ms_out.note);
         end
     end
+    for ms_k = 2:6
+        ms_out = stride_knn(ms_close_full, ms_anchor, ms_k, struct('dn', ms_dn_full));
+        multiscale.(sprintf('s%d', ms_k)) = ms_out;
+        if ms_out.available
+            fprintf('%d-bar KNN: %+.2f%% mean / %+.2f%% median, 90%% band %+.1f%% to %+.1f%% (%d analogs of %d, %.0f%% up)\n', ...
+                ms_k, ms_out.ret_mean_pct, ms_out.ret_median_pct, ms_out.ret_p5_pct, ms_out.ret_p95_pct, ms_out.K, ...
+                ms_out.n_library, ms_out.analogs_up_pct);
+        else
+            fprintf('%d-bar KNN unavailable: %s\n', ms_k, ms_out.note);
+        end
+    end
+    ms_names = {'daily', 'weekly', 's2', 's3', 's4', 's5', 's6'};
+    ms_votes = nan(1, numel(ms_names));
+    ms_votes(1) = sign(v_sum);
+    for ms_i = 2:numel(ms_names)
+        if isfield(multiscale, ms_names{ms_i}) && multiscale.(ms_names{ms_i}).available
+            ms_votes(ms_i) = sign(multiscale.(ms_names{ms_i}).ret_mean_pct);
+        end
+    end
+    ms_have = isfinite(ms_votes);
+    multiscale.agreement = struct('voices', {ms_names(ms_have)}, 'votes', ms_votes(ms_have), 'n_voices', sum(ms_have), ...
+        'n_up', sum(ms_votes(ms_have) > 0), 'n_down', sum(ms_votes(ms_have) < 0), ...
+        'all_agree', sum(ms_have) == numel(ms_names) && all(ms_votes == ms_votes(1)) && ms_votes(1) ~= 0);
+    fprintf('Timescale KNNs: %d of %d point up%s\n', multiscale.agreement.n_up, multiscale.agreement.n_voices, ...
+        repmat(' (all agree)', 1, multiscale.agreement.all_agree));
 catch ME_ms
     fprintf('[Multiscale KNN] Notice: %s\n', ME_ms.message);
 end
+
+% =========================================================================
+% The forecast fan as the average of the KNNs (user decision 2026-10-06). On every forecast bar the fan's mean is the average
+% of the KNNs' mean paths, its median (the take-profit) the average of their medians, and each of P5 / P25 / P75 / P95 (and
+% so the stop-loss) the average of that line across the KNNs; each analog shapes only its own KNN's lines. The KNNs: the daily
+% ensemble with its OWN analog band (not the mixture-of-experts range), weekly, and 2- to 6-bar. Past check
+% (scripts/research/multiscale, Test 6): the averaged band of the six slower KNNs held 90.5% of 21-bar outcomes in its 90% band.
+% Off (data/fan_settings.json timescale_fan = false, written by Python from timescale_fan_enabled) or fewer than two KNNs:
+% the fan stays as before (KNN mean / median, mixture-of-experts or KNN band). The LONG / SHORT call is not affected.
+% =========================================================================
+knn_mean_all = predicted_prices_all;
+knn_p50_all = predicted_p50_all;
+fan_knns = {};
+if read_fan_setting()
+    try
+        fan_lv = {'mean', 'p5', 'p25', 'median', 'p75', 'p95'};
+        F = struct('mean', knn_mean_all(:)', 'p5', knn_p5_all(:)', 'p25', knn_p25_all(:)', 'median', knn_p50_all(:)', ...
+            'p75', knn_p75_all(:)', 'p95', knn_p95_all(:)');
+        fan_knns = {'daily'};
+        n_fc = numel(knn_mean_all);
+        for fan_name = {'weekly', 's2', 's3', 's4', 's5', 's6'}
+            if isfield(multiscale, fan_name{1}) && multiscale.(fan_name{1}).available && numel(multiscale.(fan_name{1}).path_mean) == n_fc
+                fan_o = multiscale.(fan_name{1});
+                for li = 1:numel(fan_lv)
+                    F.(fan_lv{li}) = [F.(fan_lv{li}); fan_o.(['path_' fan_lv{li}])(:)'];
+                end
+                fan_knns{end+1} = fan_name{1}; %#ok<SAGROW>
+            end
+        end
+        if numel(fan_knns) >= 2
+            predicted_prices_all = mean(F.mean, 1)';
+            predicted_p50_all = mean(F.median, 1)';
+            predicted_p5_all = mean(F.p5, 1)';
+            predicted_p25_all = mean(F.p25, 1)';
+            predicted_p75_all = mean(F.p75, 1)';
+            predicted_p95_all = mean(F.p95, 1)';
+            range_info.source = 'timescales';
+            range_info.note = sprintf('average of %d KNNs (%s)', numel(fan_knns), strjoin(fan_knns, ', '));
+            range_info.trained_through = '';
+            range_tag = sprintf(' (avg of %d KNNs)', numel(fan_knns));
+        else
+            fan_knns = {};
+        end
+    catch ME_fan
+        fprintf('[Timescale fan] Notice: %s\n', ME_fan.message);
+        fan_knns = {};
+    end
+end
+if strcmp(range_info.source, 'timescales'), mid_tag = range_tag; else, mid_tag = ''; end
+fprintf('Forecast fan: %s\n', range_info.note);
 
 % =========================================================================
 % Step 3: Visualization
@@ -694,14 +772,14 @@ plot(future_x, predicted_p75_all, '-',  'Color', [0.10, 0.75, 0.35], 'LineWidth'
 plot(future_x, predicted_p25_all, '-',  'Color', [0.10, 0.75, 0.35], 'LineWidth', 1.8, 'DisplayName', ['50% Core Lower (P25)' range_tag]);
 
 % 3. Plot the Median Future Forecast Trajectory (Typical Path)
-plot(future_x, predicted_p50_all, 'b-', 'LineWidth', 1.8, 'DisplayName', 'Median Path (P50)');
+plot(future_x, predicted_p50_all, 'b-', 'LineWidth', 1.8, 'DisplayName', ['Median Path (P50)' mid_tag]);
 
 % 4. Plot the Mean Future Forecast Trajectory (Expected Path - Sky Blue, matching Web UI)
-plot(future_x, predicted_prices_all, '-', 'Color', [0.38, 0.65, 0.98], 'LineWidth', 2.2, 'DisplayName', sprintf('%d-Day Mean Path', forecast_len * num_forecasts));
+plot(future_x, predicted_prices_all, '-', 'Color', [0.38, 0.65, 0.98], 'LineWidth', 2.2, 'DisplayName', sprintf('%d-Day Mean Path%s', forecast_len * num_forecasts, mid_tag));
 
 % 4b. Weekly / monthly KNN mean (solid) and median (dotted) paths, information only
-ms_styles = struct('weekly', [0.95, 0.55, 0.10], 'monthly', [0.55, 0.35, 0.20]);
-for ms_scale = {'weekly', 'monthly'}
+ms_styles = struct('weekly', [0.95, 0.55, 0.10]);
+for ms_scale = {'weekly'}
     if isfield(multiscale, ms_scale{1}) && multiscale.(ms_scale{1}).available
         ms_o = multiscale.(ms_scale{1});
         ms_name = [upper(ms_scale{1}(1)) ms_scale{1}(2:end)];
@@ -710,6 +788,18 @@ for ms_scale = {'weekly', 'monthly'}
         plot(future_x, ms_o.path_median, ':', 'Color', ms_styles.(ms_scale{1}), 'LineWidth', 1.6, ...
             'DisplayName', sprintf('%s KNN median (%+.1f%%)', ms_name, ms_o.ret_median_pct));
     end
+end
+ms_paths = [];
+for ms_k = 2:6
+    ms_f = sprintf('s%d', ms_k);
+    if isfield(multiscale, ms_f) && multiscale.(ms_f).available
+        ms_paths = [ms_paths; multiscale.(ms_f).path_mean]; %#ok<AGROW>
+    end
+end
+if ~isempty(ms_paths)
+    ms_avg = mean(ms_paths, 1);
+    plot(future_x, ms_avg, '-', 'Color', [0.85, 0.30, 0.65], 'LineWidth', 1.4, 'DisplayName', ...
+        sprintf('2-6 bar KNNs, avg of %d means (%+.1f%%)', size(ms_paths, 1), (ms_avg(end) / real_btc_prices(feat_bar) - 1) * 100));
 end
 
 % 5. TimesFM 3.0 Foundation AI & 70/30 Hybrid Trajectory Overlay
@@ -799,14 +889,17 @@ signal.predicted_p25 = predicted_p25_all';
 signal.predicted_p50 = predicted_p50_all';
 signal.predicted_p75 = predicted_p75_all';
 signal.predicted_p95 = predicted_p95_all';
-signal.knn_predicted_p5 = knn_p5_all';                     % the KNN analogs' own band (replaced above when the mixture-of-experts range is used)
+signal.knn_predicted_mean = knn_mean_all';                 % the daily KNN's own mean / median paths (the fan's are the KNN average when range_source = 'timescales')
+signal.knn_predicted_p50 = knn_p50_all';
+signal.knn_predicted_p5 = knn_p5_all';                     % the daily KNN analogs' own band (replaced in the fan by the mixture-of-experts range or the KNN average)
 signal.knn_predicted_p25 = knn_p25_all';
 signal.knn_predicted_p75 = knn_p75_all';
 signal.knn_predicted_p95 = knn_p95_all';
-signal.range_source = range_info.source;                    % 'moe' = predicted_p5/p25/p75/p95 are the mixture-of-experts range; 'knn' = the analog band
+signal.range_source = range_info.source;                    % 'timescales' = mean, median and band are the average of the KNNs; 'moe' = band is the mixture-of-experts range; 'knn' = the daily analog band
+signal.fan_knns = fan_knns;                                 % the KNNs averaged into the fan (empty when the fan is not the average)
 signal.range_note = range_info.note;
 signal.range_trained_through = range_info.trained_through;
-signal.multiscale = multiscale;                             % weekly / monthly KNN readings (information only)
+signal.multiscale = multiscale;                             % weekly + 2- to 6-bar KNN readings and their agreement (information only)
 signal.consensus_str = first_block_consensus;
 if has_ensemble
     signal.num_models = num_models;
@@ -864,6 +957,19 @@ close_pool();   % leave no parallel pool open after this asset
 % =========================================================================
 % Local Helper Functions
 % =========================================================================
+function on = read_fan_setting()
+% data/fan_settings.json, written by Python before every run from timescale_fan_enabled; missing or unreadable = on.
+on = true;
+f = fullfile('data', 'fan_settings.json');
+if isfile(f)
+    try
+        st = jsondecode(fileread(f));
+        if isfield(st, 'timescale_fan'), on = logical(st.timescale_fan); end
+    catch
+    end
+end
+end
+
 function val = weighted_prctile(Y, W, p)
     [Y_sorted, idx] = sort(Y);
     W_sorted = W(idx);

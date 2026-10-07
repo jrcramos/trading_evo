@@ -21,7 +21,8 @@ function out = multiscale_knn(dn, closes, anchor_idx, scale, fc_dn, opts)
 %      finished too, so no candidate's outcome reaches past the anchor.
 %   3. Outcome of each of the K nearest: its next H coarse log returns, scaled by sigma(query window) / sigma(analog window)
 %      clipped to [0.2, 5] (the daily engine's rule). H = number of coarse bars needed to reach the last forecast bar.
-%   4. Weighted (1 / distance) MEAN and weighted MEDIAN analog price at each future coarse bar ("knots").
+%   4. Weighted (1 / distance) MEAN and weighted MEDIAN analog price at each future coarse bar ("knots"), plus the weighted
+%      5 / 25 / 75 / 95% points of the analog prices there (the band; kept on the right side of the median).
 %   5. A shape-preserving cubic spline (PCHIP, no overshoot) in log price through the last finished coarse closes, the
 %      anchor's actual close and the predicted knots gives a price for every forecast bar.
 
@@ -57,7 +58,10 @@ out = struct('scale', scale, 'available', false, 'note', '', 'L', L, 'K', 0, 'H'
     'n_coarse_bars', 0, 'anchor_date', '', 'anchor_price', anchor_price, ...
     'last_bar_date', '', 'last_bar_close', NaN, 'knot_dates', {{}}, 'knot_mean', [], 'knot_median', [], ...
     'dates', {{}}, 'path_mean', [], 'path_median', [], 'ret_mean_pct', NaN, 'ret_median_pct', NaN, ...
-    'direction', 'n/a', 'analogs_up_pct', NaN, 'vol_scale_median', NaN, 'top', {{}});
+    'direction', 'n/a', 'analogs_up_pct', NaN, 'vol_scale_median', NaN, 'top', {{}}, ...
+    'knot_p5', [], 'knot_p25', [], 'knot_p75', [], 'knot_p95', [], ...
+    'path_p5', [], 'path_p25', [], 'path_p75', [], 'path_p95', [], ...
+    'ret_p5_pct', NaN, 'ret_p25_pct', NaN, 'ret_p75_pct', NaN, 'ret_p95_pct', NaN);
 
 if ~opts.light, out.anchor_date = datestr(anchor_dn, 'yyyy-mm-dd'); end
 if ~isfinite(anchor_price) || anchor_price <= 0 || isempty(fc_dn) || any(fc_dn <= anchor_dn)
@@ -160,12 +164,16 @@ vs = min(max(sig_q ./ (sig_a + 1e-12), 0.2), 5.0);
 R = cumsum(reshape(r(ia + (0:H-1)), k_use, H), 2) .* vs;   % k_use x H cumulative log returns
 P = C(end) * exp(R);
 
-% ---- 4. Mean and median knots ---------------------------------------------------------------------------------------------
+% ---- 4. Mean, median and band knots ---------------------------------------------------------------------------------------
 knot_mean = sum(w .* P, 1);
-knot_med = zeros(1, H);
+q_levels = [5 25 50 75 95];
+knot_q = zeros(numel(q_levels), H);
 for k = 1:H
-    knot_med(k) = weighted_median(P(:, k), w);
+    for qi = 1:numel(q_levels)
+        knot_q(qi, k) = weighted_prctile(P(:, k), w, q_levels(qi));
+    end
 end
+knot_med = knot_q(3, :);
 
 % ---- 5. Spline to the daily forecast bars -------------------------------------------------------------------------------
 n_past = min(3, n_c);
@@ -178,6 +186,16 @@ end
 xk = [x knots];
 path_mean = exp(pchip(xk, [y log(knot_mean)], fc_dn));
 path_med = exp(pchip(xk, [y log(knot_med)], fc_dn));
+path_q = zeros(numel(q_levels), numel(fc_dn));
+for qi = 1:numel(q_levels)
+    path_q(qi, :) = exp(pchip(xk, [y log(knot_q(qi, :))], fc_dn));
+end
+% The knots are ordered; keep the splined band ordered around the median on every bar too (the median path is not touched).
+path_q(3, :) = path_med;
+path_q(2, :) = min(path_q(2, :), path_q(3, :));
+path_q(1, :) = min(path_q(1, :), path_q(2, :));
+path_q(4, :) = max(path_q(4, :), path_q(3, :));
+path_q(5, :) = max(path_q(5, :), path_q(4, :));
 end_a = zeros(k_use, 1);
 for j = 1:k_use
     end_a(j) = exp(pchip(xk, [y log(P(j, :))], fc_dn(end)));
@@ -191,6 +209,12 @@ out.path_mean = path_mean;
 out.path_median = path_med;
 out.ret_mean_pct = (path_mean(end) / anchor_price - 1) * 100;
 out.ret_median_pct = (path_med(end) / anchor_price - 1) * 100;
+band_names = {'p5', 'p25', '', 'p75', 'p95'};
+for qi = [1 2 4 5]
+    out.(['knot_' band_names{qi}]) = knot_q(qi, :);
+    out.(['path_' band_names{qi}]) = path_q(qi, :);
+    out.(['ret_' band_names{qi} '_pct']) = (path_q(qi, end) / anchor_price - 1) * 100;
+end
 if out.ret_mean_pct > 0
     out.direction = 'UP';
 elseif out.ret_mean_pct < 0
@@ -209,11 +233,11 @@ end
 out.top = top;
 end
 
-function val = weighted_median(Y, W)
-% Same interpolated weighted percentile as future_forecast_knn.m (p = 50).
+function val = weighted_prctile(Y, W, p)
+% Same interpolated weighted percentile as future_forecast_knn.m.
 [Y_sorted, idx] = sort(Y(:));
 W_sorted = W(idx);
 c = cumsum(W_sorted(:));
 c = c / c(end);
-val = interp1([0; c], [Y_sorted(1); Y_sorted], 0.5, 'linear');
+val = interp1([0; c], [Y_sorted(1); Y_sorted], p / 100, 'linear');
 end

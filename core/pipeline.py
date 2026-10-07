@@ -154,6 +154,10 @@ class OmniKNNPipeline:
             # "normal" leaves the sizing untouched.
             "shorts_mode": "probe",
             "short_probe_scale": 0.5,
+            # The 7 KNNs (daily, weekly, 2- to 6-bar; scripts/research/multiscale): the fan's mean, median and P5-P95 are their average, and a
+            # LONG / SHORT needs all seven to agree. Both are written to matlab_engine/data/fan_settings.json before every MATLAB run.
+            "timescale_fan_enabled": True,
+            "timescale_agreement_gate": True,
         }
         for k, v in defaults.items():
             if k not in data:
@@ -588,7 +592,11 @@ class OmniKNNPipeline:
             "range_source": s.get("range_source", "knn"),
             "range_note": s.get("range_note", ""),
             "knn_fan": ({k: [float(x) for x in s.get(f"knn_predicted_{k}", [])] for k in ("p5", "p25", "p75", "p95")}
-                        if s.get("range_source") == "moe" and s.get("knn_predicted_p5") else None),
+                        if s.get("range_source") in ("moe", "timescales") and s.get("knn_predicted_p5") else None),
+            # The fan is the average of these KNNs when range_source == 'timescales'; the daily KNN's own mean / median stay visible for comparison.
+            "fan_knns": [str(x) for x in (s.get("fan_knns") or [])] if isinstance(s.get("fan_knns"), list) else ([str(s["fan_knns"])] if s.get("fan_knns") else []),
+            "knn_daily_paths": ({"mean": [float(x) for x in s.get("knn_predicted_mean", [])], "p50": [float(x) for x in s.get("knn_predicted_p50", [])]}
+                                if s.get("range_source") == "timescales" and s.get("knn_predicted_p50") else None),
             "forecast_prices": {
                 "p5": p5,
                 "p25": p25,
@@ -1519,14 +1527,25 @@ class OmniKNNPipeline:
     def _prepare_range_override(self, clean_id: str, step_callback: Optional[Callable[[str, float, Optional[str]], None]] = None) -> None:
         """Write (or delete) matlab_engine/data/<ASSET>_range_override.json: the mixture-of-experts range that MATLAB's future_forecast_knn.m swaps
         into the fan's P5 / P25 / P75 / P95, and with it the card's stop-loss, scalp levels and "Forecast Range". Never fails a run: without models, data
-        or a matching bar MATLAB keeps the KNN band. Switch off with `moe_range_enabled: false` in config/app_settings.json."""
+        or a matching bar MATLAB keeps the KNN band. Switch off with `moe_range_enabled: false` in config/app_settings.json. Also writes
+        matlab_engine/data/fan_settings.json: with `timescale_fan_enabled` (default true) the fan's mean, median and band are the average of the
+        KNNs (daily, weekly, 2- to 6-bar) and the mixture's range is shown for comparison only; with `timescale_agreement_gate` (default true)
+        a LONG / SHORT needs all seven KNNs to point the same way."""
         try:
             from core.moe_engine import write_range_override
 
             if step_callback:
                 step_callback("Step 2/5: Preparing the forecast range", 0.33, f"Computing the volatility-routed range for {clean_id}...")
-            enabled = bool((getattr(self, "settings", None) or {}).get("moe_range_enabled", True))
+            settings = getattr(self, "settings", None) or {}
+            enabled = bool(settings.get("moe_range_enabled", True))
             path = write_range_override(clean_id, enabled=enabled)
+            try:  # the fan as the average of the KNNs (MATLAB reads this; on unless timescale_fan_enabled is false)
+                from core.multiscale import write_fan_settings
+
+                write_fan_settings(bool(settings.get("timescale_fan_enabled", True)),
+                                   agreement_gate=bool(settings.get("timescale_agreement_gate", True)))
+            except Exception as e:
+                logger.warning(f"Fan setting could not be written: {e}")
             logger.info(f"Forecast range for {clean_id}: {'mixture of experts' if path else 'KNN analog band (no override)'}")
         except Exception as e:
             logger.warning(f"Range override for {clean_id} could not be prepared: {e}")
@@ -1548,7 +1567,7 @@ class OmniKNNPipeline:
             return None
 
     def _multiscale_reading(self, clean_id: str, s: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        """Weekly / monthly KNN that MATLAB wrote into the signal (information only), with its walk-forward evidence."""
+        """Weekly and 2- to 6-bar KNNs that MATLAB wrote into the signal, their agreement, and their walk-forward evidence."""
         try:
             from core.multiscale import reading
 
@@ -1582,7 +1601,7 @@ class OmniKNNPipeline:
             if ctx:
                 try:  # forward test: log today's reading once per bar; outcomes resolve 21 bars later
                     from core import forward_ledger
-                    from core.multiscale import ledger_extras as multiscale_ledger_extras
+                    from core.multiscale import fan_terminal_pct, ledger_extras as multiscale_ledger_extras
 
                     tfm = (s.get("timesfm_forecast") or {}).get("predicted_return_pct")
                     rng = {}
@@ -1594,7 +1613,7 @@ class OmniKNNPipeline:
                         "tfm_ret_pct": tfm, "knn_conf": s.get("confidence"),
                         "p_up_kronos": (kronos or {}).get("p_up"), "kronos_ret_pct": (kronos or {}).get("median_ret_pct"),
                         "moe_trained_through": (moe or {}).get("trained_through"), **rng,
-                        **multiscale_ledger_extras(s.get("multiscale"))})
+                        **multiscale_ledger_extras(s.get("multiscale")), **fan_terminal_pct(s)})
                     rep = forward_ledger.report()
                     ctx["live_track"] = {k: rep.get(k) for k in ("logged_rows", "resolved_rows", "first_logged", "first_resolved_expected",
                                                                  "status", "all_rows", "favorable", "range_scorecard")}

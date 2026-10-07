@@ -36,6 +36,8 @@ class SettingsUpdateRequest(BaseModel):
     max_open_per_cluster: Optional[int] = Field(None, ge=1, le=10)
     shorts_mode: Optional[Literal["probe", "off", "normal"]] = None
     short_probe_scale: Optional[float] = Field(None, ge=0.05, le=1.0)
+    timescale_fan_enabled: Optional[bool] = None        # fan = average of the 7 KNNs (else mixture-of-experts band + daily KNN median)
+    timescale_agreement_gate: Optional[bool] = None     # a LONG / SHORT needs all 7 KNNs to point the same way
     discord_channels: Optional[List[DiscordChannel]] = None
     discord_webhook_url: Optional[str] = None
     discord_active_signals_webhook_url: Optional[str] = None

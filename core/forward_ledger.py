@@ -48,13 +48,18 @@ RECORD_COLUMNS = ["as_of", "asset_id", "p_up_context", "threshold", "favorable",
     RANGE_COLUMNS + ["moe_trained_through", "logged_at"]
 EXTRA_KEYS = ("p_up_nn", "nn_trained_through", "tfm_ret_pct", "knn_conf", "p_up_kronos", "kronos_ret_pct") + tuple(RANGE_COLUMNS) + \
     ("moe_trained_through",)      # the other voices, logged for a fair forward comparison
-# Weekly / monthly KNN (core/multiscale.py): predicted 21-bar return in % of the mean and median analog paths. Appended at the
-# end of COLUMNS so the older columns keep their positions.
-MULTISCALE_COLUMNS = ["wk_ret_pct", "wk_med_ret_pct", "mo_ret_pct", "mo_med_ret_pct"]
-EXTRA_KEYS = EXTRA_KEYS + tuple(MULTISCALE_COLUMNS)
+# Timescale KNNs (core/multiscale.py): predicted 21-bar return in % of the weekly mean / median and of each 2- to 6-bar stride
+# KNN's mean, and the share of the seven KNN voices pointing up. Appended at the end of COLUMNS so the older columns keep
+# their positions.
+MULTISCALE_COLUMNS = ["wk_ret_pct", "wk_med_ret_pct"] + [f"s{k}_ret_pct" for k in (2, 3, 4, 5, 6)] + ["knn_up_share"]
+# The forecast fan as the average of the KNNs (range_source 'timescales', 2026-10-06): its 21-bar quantiles, scored like the other two bands.
+AVG_RANGE_COLUMNS = [f"avg_{lv}_pct" for lv in RANGE_LEVELS]
+AVG_RESULT_COLUMNS = [f"avg_{m}" for m in ("in90", "in50", "pinball")]
+RANGE_SOURCES = ("moe", "knn", "avg")
+EXTRA_KEYS = EXTRA_KEYS + tuple(MULTISCALE_COLUMNS) + tuple(AVG_RANGE_COLUMNS)
 RESULT_COLUMNS = ["resolved", "entry_close", "sigma21", "fwd21", "up"] + \
     [f"{k}_{s}" for k in BRACKETS for s in ("R", "tp_first")] + [f"{src}_{m}" for src in ("moe", "knn") for m in ("in90", "in50", "pinball")]
-COLUMNS = RECORD_COLUMNS + RESULT_COLUMNS + MULTISCALE_COLUMNS
+COLUMNS = RECORD_COLUMNS + RESULT_COLUMNS + MULTISCALE_COLUMNS + AVG_RANGE_COLUMNS + AVG_RESULT_COLUMNS
 
 
 def _load(path: Path) -> pd.DataFrame:
@@ -132,8 +137,11 @@ PIN_TAUS = {"p05": 0.05, "p25": 0.25, "p50": 0.50, "p75": 0.75, "p95": 0.95}
 
 
 def _score_ranges(df: pd.DataFrame, i: Any, realised_pct: float) -> None:
-    """Coverage of the logged 90% / 50% bands and the mean pinball loss over the five logged quantiles, for the mixture of experts and the app KNN."""
-    for src in ("moe", "knn"):
+    """Coverage of the logged 90% / 50% bands and the mean pinball loss over the five logged quantiles, for the mixture of experts, the daily KNN's
+    own band and the averaged fan of the KNNs."""
+    for src in RANGE_SOURCES:
+        if any(f"{src}_{lv}_pct" not in df.columns for lv in RANGE_LEVELS):
+            continue
         q = {lv: df.at[i, f"{src}_{lv}_pct"] for lv in RANGE_LEVELS}
         if any(pd.isna(v) for v in q.values()):
             continue
@@ -144,23 +152,32 @@ def _score_ranges(df: pd.DataFrame, i: Any, realised_pct: float) -> None:
 
 
 def range_scorecard(res: pd.DataFrame) -> Dict[str, Any]:
-    """The mixture-of-experts band against the app's KNN band on the SAME resolved rows: how often the 21-bar return landed inside the 90% and
-    50% bands (nominal 0.90 / 0.50) and the mean pinball loss (lower is better). Verdict withheld until MIN_INDEPENDENT_SCORECARD windows."""
-    d = res.dropna(subset=["moe_in90"])
+    """The mixture-of-experts band, the daily KNN's own band and the averaged fan of the KNNs ('avg') on the resolved rows: how often the 21-bar
+    return landed inside the 90% and 50% bands (nominal 0.90 / 0.50) and the mean pinball loss (lower is better); the pairwise pinball gains use
+    only rows that have both bands. Verdict withheld until MIN_INDEPENDENT_SCORECARD windows."""
+    have = [f"{src}_in90" for src in RANGE_SOURCES if f"{src}_in90" in res.columns]
+    d = res[res[have].notna().any(axis=1)] if have else res.iloc[0:0]
     out: Dict[str, Any] = {"rows": int(len(d)), "independent_windows": round(len(d) / HORIZON, 1)}
     if d.empty:
         out["verdict"] = "waiting for resolved readings"
         return out
-    ni = max(int(round(len(d) / HORIZON)), 1)
-    for src in ("moe", "knn"):
+    for src in RANGE_SOURCES:
+        if f"{src}_in90" not in d.columns:
+            continue
         e = d.dropna(subset=[f"{src}_in90"])
         if e.empty:
             continue
+        ni = max(int(round(len(e) / HORIZON)), 1)
         c90, c50 = float(e[f"{src}_in90"].mean()), float(e[f"{src}_in50"].mean())
-        out[src] = {"coverage90_pct": round(c90 * 100, 1), "ci95": wilson_interval(round(c90 * ni), ni), "coverage50_pct": round(c50 * 100, 1),
-                    "mean_pinball_pct": round(float(e[f"{src}_pinball"].mean()), 3)}
-    if "moe" in out and "knn" in out and out["knn"]["mean_pinball_pct"] > 0:
-        out["pinball_gain_vs_knn_pct"] = round((1 - out["moe"]["mean_pinball_pct"] / out["knn"]["mean_pinball_pct"]) * 100, 1)
+        out[src] = {"rows": int(len(e)), "coverage90_pct": round(c90 * 100, 1), "ci95": wilson_interval(round(c90 * ni), ni),
+                    "coverage50_pct": round(c50 * 100, 1), "mean_pinball_pct": round(float(e[f"{src}_pinball"].mean()), 3)}
+    for a, b, key in (("moe", "knn", "pinball_gain_vs_knn_pct"), ("avg", "knn", "avg_pinball_gain_vs_knn_pct"),
+                      ("avg", "moe", "avg_pinball_gain_vs_moe_pct")):
+        if f"{a}_pinball" not in d.columns or f"{b}_pinball" not in d.columns:
+            continue
+        both = d.dropna(subset=[f"{a}_pinball", f"{b}_pinball"])
+        if len(both) and float(both[f"{b}_pinball"].mean()) > 0:
+            out[key] = round((1 - float(both[f"{a}_pinball"].mean()) / float(both[f"{b}_pinball"].mean())) * 100, 1)
     out["verdict"] = ("withheld: fewer than %d independent windows" % MIN_INDEPENDENT_SCORECARD if len(d) / HORIZON < MIN_INDEPENDENT_SCORECARD
                       else "judge on coverage near 90% and a lower pinball than the KNN band")
     return out
@@ -234,7 +251,8 @@ def signal_scorecard(res: pd.DataFrame) -> Dict[str, Any]:
     res["knn_score"] = res["knn_dir"].astype(float) * res["knn_conf"].astype(float)
     out: Dict[str, Any] = {}
     for name, col in (("market_context", "p_up_context"), ("pretrained_network", "p_up_nn"), ("timesfm", "tfm_ret_pct"), ("kronos", "p_up_kronos"),
-                      ("knn", "knn_score"), ("knn_weekly", "wk_ret_pct"), ("knn_monthly", "mo_ret_pct")):
+                      ("knn", "knn_score"), ("knn_weekly", "wk_ret_pct"),
+                      *((f"knn_{k}bar", f"s{k}_ret_pct") for k in (2, 3, 4, 5, 6)), ("knn_timescales_up_share", "knn_up_share")):
         if col not in res.columns:              # a voice added after these rows were written
             out[name] = {"rows": 0, "independent_windows": 0.0, "verdict": "waiting for resolved readings"}
             continue

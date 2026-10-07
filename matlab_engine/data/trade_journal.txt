@@ -16907,3 +16907,598 @@
 ========================================================================
 
 
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-10-07
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.530)
+  Regime:              MEDIUM VOLATILITY (Regime 2)
+  Model Agreement:     21/21 active models agree (100.0%)
+
+  ACTIONABLE ADVICE:   LONG ▲
+
+  Entry Price:     $83,469.35  (current close)
+  Take-Profit:     $114,356.27  (+37.0% asset, +111.0% leveraged)
+  Stop-Loss:       $61,774.97  (-26.0% asset, -78.0% leveraged)
+  Risk:Reward:     1 : 1.42
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  -0.63% asset (-1.89% leveraged at 3x)
+  Net Take-Profit PnL:  +109.1% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -79.9% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $8.98       | Notional: $26.93      | Size: 0.0003 BTC
+  - Half Kelly (50%):    Margin: $8.98       | Notional: $26.93      | Size: 0.0003 BTC
+  - Full Kelly (100%):   Margin: $8.98       | Notional: $26.93      | Size: 0.0003 BTC
+
+  Liquidation:     $55,925.86  (-33.0% from entry, at 3x leverage with 0.5% MMR)
+
+  Expected Move:   +8.9% asset (+26.8% leveraged) over 21 days
+  Forecast Range:  $62,522 (P5) -> $114,356 (P95) [average of 7 KNNs]
+  STATUS:          MARGINAL — Risk/reward is acceptable but not ideal (Drawdown Advisory: Consider ≤3x leverage for capital protection)
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +74.0%        -52.0%            $41,944.40      -49.7%      +23.8%  ⚠️ HIGH DRAWDOWN (52% loss)
+     3x               +111.0%        -78.0%            $55,925.86      -33.0%       +7.0%  ⚠️ HIGH DRAWDOWN (78% loss) (Active)
+     4x               +148.0%       -104.0%            $62,916.60      -24.6%       -1.4%  💀 LIQ HAZARD (Liquidates before SL!)
+     5x               +185.0%       -130.0%            $67,111.04      -19.6%       -6.4%  💀 LIQ HAZARD (Liquidates before SL!)
+     6x               +222.0%       -155.9%            $69,907.33      -16.2%       -9.7%  💀 LIQ HAZARD (Liquidates before SL!)
+     7x               +259.0%       -181.9%            $71,904.68      -13.9%      -12.1%  💀 LIQ HAZARD (Liquidates before SL!)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $61,774.97  (-26.0% asset move)
+     Maximum Safe Leverage: 3x  (At >3x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Leverage Used:         3x  (auto-reduced from 4x: at 4x the liquidation price lies before the Stop-Loss)
+     Recommended Leverage:  3x  (Wide volatility stop restricts viable leverage to 3x)
+========================================================================
+
+  HORIZON:         Exit by 2026-10-28
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-10-06
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          100.0% (VoteMagnitude = 1.000, Threshold = 0.500)
+  Regime:              LOW VOLATILITY (Regime 1)
+  Model Agreement:     19/21 active models agree (90.5%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.94 is below the minimum 1:1.00.
+
+  Entry Price:     $7,818.93  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.5% asset (+2.1% leveraged) over 21 days
+  Forecast Range:  $7,453 (P5) -> $8,188 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.94 is below the minimum 1:1.00.
+========================================================================
+  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP
+  (For active traders wishing to trade the range despite ABSTAIN status)
+========================================================================
+  Scalp Direction: LONG ▲
+  Take-Profit:     $8,022.04  (+2.6% asset, +10.4% leveraged at 4x)
+  Stop-Loss:       $7,679.15  (-1.8% asset, -7.2% leveraged at 4x)
+  Risk:Reward:     1 : 1.45
+  Liquidation:     $5,893.67  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +8.7% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -8.8% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 50.0%, unvalidated probe size):
+  - Quarter Kelly (25%): Margin: $38.97      | Notional: $155.90     | Size: 0.0199 BTC
+  - Half Kelly (50%):    Margin: $69.92      | Notional: $279.69     | Size: 0.0358 BTC
+  - Full Kelly (100%):   Margin: $69.92      | Notional: $279.69     | Size: 0.0358 BTC
+
+  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable
+     to random noise hunt. Trade with reduced size and high caution!
+========================================================================
+
+========================================================================
+  💡 OPTIONAL LIMIT-ENTRY DIP-BUYING SETUP (Buy-The-Dip)
+========================================================================
+  Limit Entry:     $7,453.33  (P5 Forecast support / expected drop level)
+  Take-Profit:     $7,853.26  (+5.4% asset, +21.5% leveraged at 4x)
+  Stop-Loss:       $7,378.80  (-1.0% asset, -4.0% leveraged at 4x)
+  Risk:Reward:     1 : 5.37  (Premium high-yield setup!)
+  Liquidation:     $5,618.09  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +19.8% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -5.7% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 65.0%):
+  - Quarter Kelly (25%): Margin: $87.50      | Notional: $350.00     | Size: 0.0470 BTC
+  - Half Kelly (50%):    Margin: $87.50      | Notional: $350.00     | Size: 0.0470 BTC
+  - Full Kelly (100%):   Margin: $87.50      | Notional: $350.00     | Size: 0.0470 BTC
+========================================================================
+
+  HORIZON:         Exit by 2026-10-27
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-10-07
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          76.3% (Agreement = 0.763, Threshold = 0.500)
+  Regime:              MEDIUM VOLATILITY (Regime 2)
+  Model Agreement:     16/21 active models agree (76.2%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.52 is below the minimum 1:1.00.
+
+  Entry Price:     $4,107.20  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +3.2% asset (-12.9% leveraged) over 21 days
+  Forecast Range:  $3,810 (P5) -> $4,640 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.52 is below the minimum 1:1.00.
+========================================================================
+  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP
+  (For active traders wishing to trade the range despite ABSTAIN status)
+========================================================================
+  Scalp Direction: SHORT ▼
+  Take-Profit:     $4,069.76  (+0.9% asset, +3.6% leveraged at 4x)
+  Stop-Loss:       $4,345.20  (-5.8% asset, -23.2% leveraged at 4x)
+  Risk:Reward:     1 : 0.16
+  Liquidation:     $5,108.46  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  +0.42% asset (+1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +5.3% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -21.5% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 50.0%, unvalidated probe size):
+  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.
+
+  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable
+     to random noise hunt. Trade with reduced size and high caution!
+========================================================================
+
+========================================================================
+  💡 OPTIONAL LIMIT-ENTRY RALLY-SELLING SETUP (Short-The-Rally)
+========================================================================
+  Limit Entry:     $4,640.18  (P95 Forecast resistance / expected spike level)
+  Take-Profit:     $4,184.53  (+9.8% asset, +39.3% leveraged at 4x)
+  Stop-Loss:       $4,686.58  (-1.0% asset, -4.0% leveraged at 4x)
+  Risk:Reward:     1 : 9.82  (Premium high-yield setup!)
+  Liquidation:     $5,771.37  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  +0.42% asset (+1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +41.0% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -2.3% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 36.9%):
+  - Quarter Kelly (25%): Margin: $76.19      | Notional: $304.74     | Size: 0.0657 BTC
+  - Half Kelly (50%):    Margin: $87.50      | Notional: $350.00     | Size: 0.0754 BTC
+  - Full Kelly (100%):   Margin: $87.50      | Notional: $350.00     | Size: 0.0754 BTC
+========================================================================
+
+  HORIZON:         Exit by 2026-10-28
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-10-06
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          18.3% (VoteMagnitude = 0.183, Threshold = 1.010)
+  Regime:              LOW VOLATILITY (Regime 1)
+  Model Agreement:     8/21 active models agree (38.1%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $157.96  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -1.0% asset (-4.0% leveraged) over 21 days
+  Forecast Range:  $146 (P5) -> $162 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — Model abstains (low confidence)
+========================================================================
+  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP
+  (For active traders wishing to trade the range despite ABSTAIN status)
+========================================================================
+  Scalp Direction: SHORT ▼
+  Take-Profit:     $153.77  (+2.7% asset, +10.6% leveraged at 4x)
+  Stop-Loss:       $159.31  (-0.9% asset, -3.4% leveraged at 4x)
+  Risk:Reward:     1 : 3.11
+  Liquidation:     $196.47  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0100% daily):
+  Accumulated Funding:  +0.21% asset (+0.84% leveraged at 4x)
+  Net Take-Profit PnL:  +11.5% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -2.6% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 50.0%, unvalidated probe size):
+  - Quarter Kelly (25%): Margin: $84.84      | Notional: $339.35     | Size: 2.1483 BTC
+  - Half Kelly (50%):    Margin: $146.40     | Notional: $585.62     | Size: 3.7073 BTC
+  - Full Kelly (100%):   Margin: $146.40     | Notional: $585.62     | Size: 3.7073 BTC
+
+  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable
+     to random noise hunt. Trade with reduced size and high caution!
+========================================================================
+
+========================================================================
+  💡 OPTIONAL LIMIT-ENTRY RALLY-SELLING SETUP (Short-The-Rally)
+========================================================================
+  Limit Entry:     $162.36  (P95 Forecast resistance / expected spike level)
+  Take-Profit:     $156.17  (+3.8% asset, +15.3% leveraged at 4x)
+  Stop-Loss:       $163.99  (-1.0% asset, -4.0% leveraged at 4x)
+  Risk:Reward:     1 : 3.82  (Premium high-yield setup!)
+  Liquidation:     $201.94  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0100% daily):
+  Accumulated Funding:  +0.21% asset (+0.84% leveraged at 4x)
+  Net Take-Profit PnL:  +16.1% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -3.2% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 42.7%):
+  - Quarter Kelly (25%): Margin: $69.33      | Notional: $277.34     | Size: 1.7081 BTC
+  - Half Kelly (50%):    Margin: $87.50      | Notional: $350.00     | Size: 2.1557 BTC
+  - Full Kelly (100%):   Margin: $87.50      | Notional: $350.00     | Size: 2.1557 BTC
+========================================================================
+
+  HORIZON:         Exit by 2026-10-27
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-10-07
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          100.0% (VoteMagnitude = 1.000, Threshold = 1.010)
+  Regime:              LOW VOLATILITY (Regime 1)
+  Model Agreement:     21/21 active models agree (100.0%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $2,567.23  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +12.9% asset (+51.6% leveraged) over 21 days
+  Forecast Range:  $2,113 (P5) -> $3,779 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — Model abstains (low confidence)
+========================================================================
+  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP
+  (For active traders wishing to trade the range despite ABSTAIN status)
+========================================================================
+  Scalp Direction: LONG ▲
+  Take-Profit:     $3,023.26  (+17.8% asset, +71.1% leveraged at 4x)
+  Stop-Loss:       $2,554.39  (-0.5% asset, -2.0% leveraged at 4x)
+  Risk:Reward:     1 : 35.53
+  Liquidation:     $1,935.10  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  -0.63% asset (-2.52% leveraged at 4x)
+  Net Take-Profit PnL:  +68.5% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -4.5% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 50.0%, unvalidated probe size):
+  - Quarter Kelly (25%): Margin: $121.48     | Notional: $485.93     | Size: 0.1893 BTC
+  - Half Kelly (50%):    Margin: $242.96     | Notional: $971.85     | Size: 0.3786 BTC
+  - Full Kelly (100%):   Margin: $250.00     | Notional: $1,000.00   | Size: 0.3895 BTC
+
+  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable
+     to random noise hunt. Trade with reduced size and high caution!
+========================================================================
+
+========================================================================
+  💡 OPTIONAL LIMIT-ENTRY DIP-BUYING SETUP (Buy-The-Dip)
+========================================================================
+  Limit Entry:     $2,113.37  (P5 Forecast support / expected drop level)
+  Take-Profit:     $2,821.34  (+33.5% asset, +134.0% leveraged at 4x)
+  Stop-Loss:       $2,079.04  (-1.6% asset, -6.5% leveraged at 4x)
+  Risk:Reward:     1 : 20.62  (Premium high-yield setup!)
+  Liquidation:     $1,592.99  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  -0.63% asset (-2.52% leveraged at 4x)
+  Net Take-Profit PnL:  +131.5% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -9.0% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 50.5%):
+  - Quarter Kelly (25%): Margin: $53.86      | Notional: $215.44     | Size: 0.1019 BTC
+  - Half Kelly (50%):    Margin: $53.86      | Notional: $215.44     | Size: 0.1019 BTC
+  - Full Kelly (100%):   Margin: $53.86      | Notional: $215.44     | Size: 0.1019 BTC
+========================================================================
+
+  HORIZON:         Exit by 2026-10-28
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-10-06
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          54.4% (VoteMagnitude = 0.544, Threshold = 0.830)
+  Regime:              LOW VOLATILITY (Regime 1)
+  Model Agreement:     14/21 active models agree (66.7%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $239.24  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +3.9% asset (+15.7% leveraged) over 21 days
+  Forecast Range:  $186 (P5) -> $295 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — Model abstains (low confidence)
+========================================================================
+  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP
+  (For active traders wishing to trade the range despite ABSTAIN status)
+========================================================================
+  Scalp Direction: LONG ▲
+  Take-Profit:     $263.23  (+10.0% asset, +40.1% leveraged at 4x)
+  Stop-Loss:       $229.66  (-4.0% asset, -16.0% leveraged at 4x)
+  Risk:Reward:     1 : 2.50
+  Liquidation:     $180.33  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +38.4% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -17.7% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 50.0%, unvalidated probe size):
+  - Quarter Kelly (25%): Margin: $31.22      | Notional: $124.90     | Size: 0.5221 BTC
+  - Half Kelly (50%):    Margin: $31.22      | Notional: $124.90     | Size: 0.5221 BTC
+  - Full Kelly (100%):   Margin: $31.22      | Notional: $124.90     | Size: 0.5221 BTC
+
+  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable
+     to random noise hunt. Trade with reduced size and high caution!
+========================================================================
+
+========================================================================
+  💡 OPTIONAL LIMIT-ENTRY DIP-BUYING SETUP (Buy-The-Dip)
+========================================================================
+  Limit Entry:     $185.85  (P5 Forecast support / expected drop level)
+  Take-Profit:     $248.09  (+33.5% asset, +134.0% leveraged at 4x)
+  Stop-Loss:       $182.13  (-2.0% asset, -8.0% leveraged at 4x)
+  Risk:Reward:     1 : 16.75  (Premium high-yield setup!)
+  Liquidation:     $140.08  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +132.3% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -9.7% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 62.7%):
+  - Quarter Kelly (25%): Margin: $43.76      | Notional: $175.02     | Size: 0.9418 BTC
+  - Half Kelly (50%):    Margin: $43.76      | Notional: $175.02     | Size: 0.9418 BTC
+  - Full Kelly (100%):   Margin: $43.76      | Notional: $175.02     | Size: 0.9418 BTC
+========================================================================
+
+  HORIZON:         Exit by 2026-10-27
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-10-06
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          52.5% (Agreement = 0.525, Threshold = 0.500)
+  Regime:              MEDIUM VOLATILITY (Regime 2)
+  Model Agreement:     10/21 active models agree (47.6%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.90 is below the minimum 1:1.00.
+
+  Entry Price:     $347.68  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +1.3% asset (-5.1% leveraged) over 21 days
+  Forecast Range:  $299 (P5) -> $402 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.90 is below the minimum 1:1.00.
+========================================================================
+  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP
+  (For active traders wishing to trade the range despite ABSTAIN status)
+========================================================================
+  Scalp Direction: SHORT ▼
+  Take-Profit:     $326.23  (+6.2% asset, +24.7% leveraged at 4x)
+  Stop-Loss:       $368.61  (-6.0% asset, -24.1% leveraged at 4x)
+  Risk:Reward:     1 : 1.03
+  Liquidation:     $432.44  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  +0.42% asset (+1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +26.4% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -22.4% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 50.0%, unvalidated probe size):
+  - Quarter Kelly (25%): Margin: $3.05       | Notional: $12.21      | Size: 0.0351 BTC
+  - Half Kelly (50%):    Margin: $6.10       | Notional: $24.41      | Size: 0.0702 BTC
+  - Full Kelly (100%):   Margin: $12.21      | Notional: $48.83      | Size: 0.1404 BTC
+
+  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable
+     to random noise hunt. Trade with reduced size and high caution!
+========================================================================
+
+========================================================================
+  💡 OPTIONAL LIMIT-ENTRY RALLY-SELLING SETUP (Short-The-Rally)
+========================================================================
+  Limit Entry:     $401.63  (P95 Forecast resistance / expected spike level)
+  Take-Profit:     $349.76  (+12.9% asset, +51.7% leveraged at 4x)
+  Stop-Loss:       $405.65  (-1.0% asset, -4.0% leveraged at 4x)
+  Risk:Reward:     1 : 12.92  (Premium high-yield setup!)
+  Liquidation:     $499.55  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  +0.42% asset (+1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +53.3% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -2.3% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 39.5%):
+  - Quarter Kelly (25%): Margin: $87.09      | Notional: $348.38     | Size: 0.8674 BTC
+  - Half Kelly (50%):    Margin: $87.50      | Notional: $350.00     | Size: 0.8714 BTC
+  - Full Kelly (100%):   Margin: $87.50      | Notional: $350.00     | Size: 0.8714 BTC
+========================================================================
+
+  HORIZON:         Exit by 2026-10-27
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-10-06
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          19.3% (Combined = 0.193, Threshold = 0.330)
+  Regime:              LOW VOLATILITY (Regime 1)
+  Model Agreement:     15/21 active models agree (71.4%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $505.54  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +1.5% asset (+6.1% leveraged) over 21 days
+  Forecast Range:  $476 (P5) -> $536 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — Model abstains (low confidence)
+========================================================================
+  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP
+  (For active traders wishing to trade the range despite ABSTAIN status)
+========================================================================
+  Scalp Direction: LONG ▲
+  Take-Profit:     $522.74  (+3.4% asset, +13.6% leveraged at 4x)
+  Stop-Loss:       $499.09  (-1.3% asset, -5.1% leveraged at 4x)
+  Risk:Reward:     1 : 2.67
+  Liquidation:     $381.06  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +11.9% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -6.8% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 50.0%, unvalidated probe size):
+  - Quarter Kelly (25%): Margin: $78.14      | Notional: $312.57     | Size: 0.6183 BTC
+  - Half Kelly (50%):    Margin: $98.02      | Notional: $392.08     | Size: 0.7756 BTC
+  - Full Kelly (100%):   Margin: $98.02      | Notional: $392.08     | Size: 0.7756 BTC
+
+  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable
+     to random noise hunt. Trade with reduced size and high caution!
+========================================================================
+
+========================================================================
+  💡 OPTIONAL LIMIT-ENTRY DIP-BUYING SETUP (Buy-The-Dip)
+========================================================================
+  Limit Entry:     $475.66  (P5 Forecast support / expected drop level)
+  Take-Profit:     $512.67  (+7.8% asset, +31.1% leveraged at 4x)
+  Stop-Loss:       $470.21  (-1.1% asset, -4.6% leveraged at 4x)
+  Risk:Reward:     1 : 6.80  (Premium high-yield setup!)
+  Liquidation:     $358.54  (estimated at 4x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +29.4% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -6.3% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 62.5%):
+  - Quarter Kelly (25%): Margin: $76.42      | Notional: $305.67     | Size: 0.6426 BTC
+  - Half Kelly (50%):    Margin: $76.42      | Notional: $305.67     | Size: 0.6426 BTC
+  - Full Kelly (100%):   Margin: $76.42      | Notional: $305.67     | Size: 0.6426 BTC
+========================================================================
+
+  HORIZON:         Exit by 2026-10-27
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-10-07
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          100.0% (VoteMagnitude = 1.000, Threshold = 0.920)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     21/21 active models agree (100.0%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       TIMESCALE GATE: only 4 of 7 KNNs point DOWN with the SHORT call; a trade needs all 7 (daily, weekly, 2- to 6-bar) to agree.
+
+  Entry Price:     $89.82  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -1.2% asset (+3.5% leveraged) over 21 days
+  Forecast Range:  $61 (P5) -> $117 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — TIMESCALE GATE: only 4 of 7 KNNs point DOWN with the SHORT call; a trade needs all 7 (daily, weekly, 2- to 6-bar) to agree.
+========================================================================
+  💡 OPTIONAL RANGE-BOUND MICRO-SCALP SETUP
+  (For active traders wishing to trade the range despite ABSTAIN status)
+========================================================================
+  Scalp Direction: SHORT ▼
+  Take-Profit:     $73.38  (+18.3% asset, +54.9% leveraged at 3x)
+  Stop-Loss:       $100.05  (-11.4% asset, -34.2% leveraged at 3x)
+  Risk:Reward:     1 : 1.61
+  Liquidation:     $119.16  (estimated at 3x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  +0.42% asset (+1.26% leveraged at 3x)
+  Net Take-Profit PnL:  +56.2% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -32.9% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 50.0%, unvalidated probe size):
+  - Quarter Kelly (25%): Margin: $14.64      | Notional: $43.91      | Size: 0.4889 BTC
+  - Half Kelly (50%):    Margin: $14.64      | Notional: $43.91      | Size: 0.4889 BTC
+  - Full Kelly (100%):   Margin: $14.64      | Notional: $43.91      | Size: 0.4889 BTC
+
+  ⚠️  WARNING: In a sideways chop, tight stop-losses are highly vulnerable
+     to random noise hunt. Trade with reduced size and high caution!
+========================================================================
+
+========================================================================
+  💡 OPTIONAL LIMIT-ENTRY RALLY-SELLING SETUP (Short-The-Rally)
+========================================================================
+  Limit Entry:     $116.69  (P95 Forecast resistance / expected spike level)
+  Take-Profit:     $85.52  (+26.7% asset, +80.1% leveraged at 3x)
+  Stop-Loss:       $117.86  (-1.0% asset, -3.0% leveraged at 3x)
+  Risk:Reward:     1 : 26.71  (Premium high-yield setup!)
+  Liquidation:     $154.81  (estimated at 3x leverage)
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  +0.42% asset (+1.26% leveraged at 3x)
+  Net Take-Profit PnL:  +81.4% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -1.7% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 51.3%):
+  - Quarter Kelly (25%): Margin: $116.67     | Notional: $350.00     | Size: 2.9994 BTC
+  - Half Kelly (50%):    Margin: $116.67     | Notional: $350.00     | Size: 2.9994 BTC
+  - Full Kelly (100%):   Margin: $116.67     | Notional: $350.00     | Size: 2.9994 BTC
+========================================================================
+
+  HORIZON:         Exit by 2026-10-28
+========================================================================
+
+

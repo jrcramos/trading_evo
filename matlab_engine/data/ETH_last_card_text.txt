@@ -3,30 +3,30 @@
 ========================================================================
   Raw Model Consensus: ABSTAIN ⊘
   Confidence:          100.0% (VoteMagnitude = 1.000, Threshold = 1.010)
-  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 30.0% (EXPANDING)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 33.9% (EXPANDING)
   Model Agreement:     21/21 active models agree (100.0%)
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
   Advice Reason:       Low model consensus / confidence below trading threshold.
 
-  Entry Price:     $2,605.83  (current close)
+  Entry Price:     $2,567.23  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): +7.27% asset (+29.07% leveraged) over 21 days
-    • OmniKNN Consensus:         +11.22%
-    • TimesFM Forecast:          -1.95% (DOWN)
+  Expected Move (Blended 70/30): +8.48% asset (+33.90% leveraged) over 21 days
+    • OmniKNN Consensus:         +12.89%
+    • TimesFM Forecast:          -1.82% (DOWN)
   Forecast Range:  $2,113 (P5) -> $3,779 (P95) [average of 7 KNNs]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        -1.95% (DOWN)
-  Forward Realized Volatility:    30.0% annualized (Trend: EXPANDING)
+  TimesFM 21-Day Forecast:        -1.82% (DOWN)
+  Forward Realized Volatility:    33.9% annualized (Trend: EXPANDING)
   Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
-  70/30 Blended Return:           +7.27%
+  70/30 Blended Return:           +8.48%
   Conviction Multiplier:          0.70x
 ========================================================================
 

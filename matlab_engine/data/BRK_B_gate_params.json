@@ -1,9 +1,9 @@
 {
   "asset": "BRK_B",
-  "tuned_at": "2026-10-07T14:44:47Z",
+  "tuned_at": "2026-10-07T15:58:34Z",
   "window": [
-    "2018-07-10",
-    "2026-08-31"
+    "2018-07-16",
+    "2026-09-04"
   ],
   "rows": 2047,
   "leverage": 4,
@@ -16,44 +16,44 @@
       true
     ],
     "min_rr": 1.25,
-    "tp_cap_pct": 9.0,
-    "min_agree": 7,
+    "tp_cap_pct": 3.0,
+    "min_agree": 5,
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 479.9,
-    "trades": 48,
-    "win_rate_pct": 66.7,
-    "hold_from_100": 262.2
+    "final_from_100": 409.4,
+    "trades": 73,
+    "win_rate_pct": 78.1,
+    "hold_from_100": 263.3
   },
   "defaults_backtest": {
-    "final_from_100": 188.8,
-    "trades": 52,
-    "win_rate_pct": 69.2,
-    "hold_from_100": 262.2
+    "final_from_100": 129.9,
+    "trades": 55,
+    "win_rate_pct": 58.2,
+    "hold_from_100": 263.3
   },
   "check": {
-    "split_date": "2022-08-02",
+    "split_date": "2022-08-08",
     "first_half_pick": {
       "conf_gate_by_regime": [
         false,
         false,
         true
       ],
-      "min_rr": 0.15,
-      "tp_cap_pct": 8.0,
-      "min_agree": 7,
+      "min_rr": 0.75,
+      "tp_cap_pct": 9.0,
+      "min_agree": 5,
       "directions": "both"
     },
     "pick_on_second_half": {
-      "final_from_100": 104.1,
-      "trades": 31,
-      "win_rate_pct": 61.3
+      "final_from_100": 91.4,
+      "trades": 37,
+      "win_rate_pct": 51.4
     },
     "defaults_on_second_half": {
-      "final_from_100": 124.0,
-      "trades": 25,
-      "win_rate_pct": 76.0
+      "final_from_100": 101.2,
+      "trades": 28,
+      "win_rate_pct": 60.7
     }
   },
   "note": "Best of 11,520 gate combinations on this asset's walk-forward history (in-sample pick); 'check' shows a pick made on the first half, scored on the second half."

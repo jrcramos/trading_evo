@@ -1,59 +1,59 @@
 {
   "asset": "BTC",
-  "tuned_at": "2026-10-07T14:43:36Z",
+  "tuned_at": "2026-10-07T15:23:41Z",
   "window": [
     "2019-04-11",
-    "2026-09-09"
+    "2026-09-15"
   ],
-  "rows": 2709,
+  "rows": 2715,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
     "conf_gate_by_regime": [
-      false,
+      true,
       true,
       false
     ],
-    "min_rr": 0.75,
-    "tp_cap_pct": 5.0,
-    "min_agree": 7,
+    "min_rr": 1.25,
+    "tp_cap_pct": 0.0,
+    "min_agree": 5,
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 350.5,
-    "trades": 158,
-    "win_rate_pct": 76.6,
-    "hold_from_100": 1666.7
+    "final_from_100": 529.0,
+    "trades": 79,
+    "win_rate_pct": 58.2,
+    "hold_from_100": 1705.1
   },
   "defaults_backtest": {
-    "final_from_100": 164.2,
-    "trades": 98,
-    "win_rate_pct": 75.5,
-    "hold_from_100": 1666.7
+    "final_from_100": 28.4,
+    "trades": 46,
+    "win_rate_pct": 65.2,
+    "hold_from_100": 1705.1
   },
   "check": {
-    "split_date": "2022-12-25",
+    "split_date": "2022-12-28",
     "first_half_pick": {
       "conf_gate_by_regime": [
-        false,
         true,
+        false,
         false
       ],
-      "min_rr": 1.25,
-      "tp_cap_pct": 0.0,
+      "min_rr": 1.5,
+      "tp_cap_pct": 3.0,
       "min_agree": 5,
-      "directions": "long"
+      "directions": "short"
     },
     "pick_on_second_half": {
-      "final_from_100": 95.1,
-      "trades": 43,
-      "win_rate_pct": 51.2
+      "final_from_100": 85.6,
+      "trades": 19,
+      "win_rate_pct": 78.9
     },
     "defaults_on_second_half": {
-      "final_from_100": 268.2,
-      "trades": 52,
-      "win_rate_pct": 71.2
+      "final_from_100": 157.7,
+      "trades": 30,
+      "win_rate_pct": 70.0
     }
   },
   "note": "Best of 11,520 gate combinations on this asset's walk-forward history (in-sample pick); 'check' shows a pick made on the first half, scored on the second half."

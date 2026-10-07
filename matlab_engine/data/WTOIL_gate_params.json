@@ -1,9 +1,9 @@
 {
   "asset": "WTOIL",
-  "tuned_at": "2026-10-07T14:44:58Z",
+  "tuned_at": "2026-10-07T17:34:05Z",
   "window": [
-    "2018-07-13",
-    "2026-09-02"
+    "2018-07-17",
+    "2026-09-04"
   ],
   "rows": 2047,
   "leverage": 4,
@@ -11,49 +11,49 @@
   "trade": true,
   "params": {
     "conf_gate_by_regime": [
-      false,
+      true,
       true,
       false
     ],
-    "min_rr": 0.5,
+    "min_rr": 0.15,
     "tp_cap_pct": 0.0,
-    "min_agree": 6,
-    "directions": "both"
+    "min_agree": 7,
+    "directions": "long"
   },
   "backtest": {
-    "final_from_100": 350.5,
-    "trades": 75,
-    "win_rate_pct": 64.0,
-    "hold_from_100": 168.3
+    "final_from_100": 298.0,
+    "trades": 32,
+    "win_rate_pct": 50.0,
+    "hold_from_100": 172.3
   },
   "defaults_backtest": {
-    "final_from_100": 69.7,
-    "trades": 54,
-    "win_rate_pct": 68.5,
-    "hold_from_100": 168.3
+    "final_from_100": 102.9,
+    "trades": 59,
+    "win_rate_pct": 71.2,
+    "hold_from_100": 172.3
   },
   "check": {
-    "split_date": "2022-08-08",
+    "split_date": "2022-08-10",
     "first_half_pick": {
       "conf_gate_by_regime": [
-        false,
+        true,
         true,
         false
       ],
       "min_rr": 0.15,
       "tp_cap_pct": 0.0,
-      "min_agree": 6,
+      "min_agree": 7,
       "directions": "both"
     },
     "pick_on_second_half": {
-      "final_from_100": 51.3,
-      "trades": 36,
-      "win_rate_pct": 58.3
+      "final_from_100": 26.0,
+      "trades": 28,
+      "win_rate_pct": 42.9
     },
     "defaults_on_second_half": {
-      "final_from_100": 67.0,
-      "trades": 21,
-      "win_rate_pct": 61.9
+      "final_from_100": 137.0,
+      "trades": 29,
+      "win_rate_pct": 72.4
     }
   },
   "note": "Best of 11,520 gate combinations on this asset's walk-forward history (in-sample pick); 'check' shows a pick made on the first half, scored on the second half."

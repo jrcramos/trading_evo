@@ -1,1 +1,1 @@
-{"timescale_fan": true, "agreement_gate": true, "min_rr": 1.0, "written": "2026-10-07T13:05:16Z"}
+{"timescale_fan": true, "agreement_gate": true, "min_rr": 1.0, "tp_cap_pct": 5.0, "tuned_gates": true, "written": "2026-10-07T15:59:14Z"}

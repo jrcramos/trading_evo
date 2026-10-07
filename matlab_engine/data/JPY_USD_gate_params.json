@@ -1,9 +1,9 @@
 {
   "asset": "JPY_USD",
-  "tuned_at": "2026-10-07T14:44:14Z",
+  "tuned_at": "2026-10-07T15:39:25Z",
   "window": [
-    "2018-10-19",
-    "2026-09-01"
+    "2018-10-24",
+    "2026-09-04"
   ],
   "rows": 2047,
   "leverage": 4,
@@ -11,49 +11,49 @@
   "trade": true,
   "params": {
     "conf_gate_by_regime": [
-      false,
       true,
-      true
+      true,
+      false
     ],
-    "min_rr": 1.0,
-    "tp_cap_pct": 2.5,
+    "min_rr": 0.5,
+    "tp_cap_pct": 8.0,
     "min_agree": 5,
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 266.9,
-    "trades": 80,
-    "win_rate_pct": 66.2,
-    "hold_from_100": 140.1
+    "final_from_100": 198.0,
+    "trades": 67,
+    "win_rate_pct": 61.2,
+    "hold_from_100": 141.0
   },
   "defaults_backtest": {
-    "final_from_100": 97.6,
-    "trades": 28,
-    "win_rate_pct": 57.1,
-    "hold_from_100": 140.1
+    "final_from_100": 109.1,
+    "trades": 31,
+    "win_rate_pct": 58.1,
+    "hold_from_100": 141.0
   },
   "check": {
-    "split_date": "2022-09-22",
+    "split_date": "2022-09-27",
     "first_half_pick": {
       "conf_gate_by_regime": [
         true,
-        true,
+        false,
         false
       ],
-      "min_rr": 0.75,
-      "tp_cap_pct": 1.5,
+      "min_rr": 0.15,
+      "tp_cap_pct": 6.0,
       "min_agree": 5,
       "directions": "both"
     },
     "pick_on_second_half": {
-      "final_from_100": 80.8,
-      "trades": 49,
-      "win_rate_pct": 67.3
+      "final_from_100": 91.9,
+      "trades": 36,
+      "win_rate_pct": 55.6
     },
     "defaults_on_second_half": {
-      "final_from_100": 77.3,
-      "trades": 13,
-      "win_rate_pct": 46.2
+      "final_from_100": 86.9,
+      "trades": 14,
+      "win_rate_pct": 42.9
     }
   },
   "note": "Best of 11,520 gate combinations on this asset's walk-forward history (in-sample pick); 'check' shows a pick made on the first half, scored on the second half."

@@ -1,9 +1,9 @@
 {
   "asset": "GOLD",
-  "tuned_at": "2026-10-07T14:44:06Z",
+  "tuned_at": "2026-10-07T15:34:58Z",
   "window": [
-    "2018-07-13",
-    "2026-08-31"
+    "2018-07-19",
+    "2026-09-04"
   ],
   "rows": 2047,
   "leverage": 4,
@@ -11,49 +11,49 @@
   "trade": true,
   "params": {
     "conf_gate_by_regime": [
-      false,
       true,
-      false
+      true,
+      true
     ],
-    "min_rr": 1.0,
-    "tp_cap_pct": 7.0,
+    "min_rr": 1.25,
+    "tp_cap_pct": 10.0,
     "min_agree": 5,
-    "directions": "both"
+    "directions": "long"
   },
   "backtest": {
-    "final_from_100": 840.7,
-    "trades": 85,
-    "win_rate_pct": 62.4,
-    "hold_from_100": 337.7
+    "final_from_100": 422.7,
+    "trades": 30,
+    "win_rate_pct": 60.0,
+    "hold_from_100": 342.5
   },
   "defaults_backtest": {
-    "final_from_100": 217.3,
-    "trades": 23,
-    "win_rate_pct": 73.9,
-    "hold_from_100": 337.7
+    "final_from_100": 248.4,
+    "trades": 40,
+    "win_rate_pct": 65.0,
+    "hold_from_100": 342.5
   },
   "check": {
-    "split_date": "2022-08-05",
+    "split_date": "2022-08-11",
     "first_half_pick": {
       "conf_gate_by_regime": [
-        false,
+        true,
         true,
         false
       ],
-      "min_rr": 1.0,
-      "tp_cap_pct": 8.0,
-      "min_agree": 5,
+      "min_rr": 1.25,
+      "tp_cap_pct": 0.0,
+      "min_agree": 6,
       "directions": "both"
     },
     "pick_on_second_half": {
-      "final_from_100": 159.4,
-      "trades": 44,
-      "win_rate_pct": 59.1
+      "final_from_100": 91.2,
+      "trades": 35,
+      "win_rate_pct": 57.1
     },
     "defaults_on_second_half": {
-      "final_from_100": 178.0,
-      "trades": 10,
-      "win_rate_pct": 80.0
+      "final_from_100": 177.3,
+      "trades": 24,
+      "win_rate_pct": 58.3
     }
   },
   "note": "Best of 11,520 gate combinations on this asset's walk-forward history (in-sample pick); 'check' shows a pick made on the first half, scored on the second half."

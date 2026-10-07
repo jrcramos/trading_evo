@@ -29,7 +29,6 @@ SKIP_GREP = ("journal/", "backups/", "scripts/research/_work/", "data_cache/", "
 SKIP_EXT = (".csv", ".mat", ".png", ".db", ".zip", ".pt", ".npz", ".pyc")
 # Deliberate mentions that must survive a removal (they describe the past, e.g. how to read old saved models).
 KEEP = {"core/moe_train.py": "LEGACY_ASSETS", "README.md": "was removed from the app", "ASSET_OPTIMIZATION_PLAYBOOK.md": "was removed from the app",
-        "scripts/research/exotic/RESULTS.md": "was removed from the app", "scripts/research/seq/RESULTS.md": "was removed from the app",
         "ASSET_PLAYBOOK.md": None}
 
 

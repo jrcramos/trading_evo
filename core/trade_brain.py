@@ -1,9 +1,7 @@
 """
 Trade Brain: a risk-managed, long-only portfolio of the assets in the hub.
 
-It does not predict anything. Every honest test in this project found no price-based signal that predicts 21-day direction
-better than holding, in any era or asset class (see ASSET_OPTIMIZATION_PLAYBOOK.md). What does hold up is collecting the long-run
-premium of risky assets while controlling risk:
+It does not predict anything. It collects the long-run premium of risky assets while controlling risk:
 
   1. Hold every stock, index, crypto and commodity asset. FX has no long-run premium and is not held; continuous futures series
      (symbols ending "=F") carry roll costs that the price does not show, so they are not held either. Both can be switched on.

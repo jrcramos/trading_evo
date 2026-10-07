@@ -3,8 +3,7 @@ Kronos-small (https://github.com/shiyu-coder/Kronos, MIT): a decoder-only model 
 
 It is the fourth voice next to the KNN, TimesFM and the pretrained network and is INFORMATIONAL ONLY: it never vetoes, sizes or selects
 a trade. Each day's reading is logged to the forward ledger, which is the only leak-free place to judge it (its pretraining data covers
-45 exchanges and almost certainly our assets, so a backtest on old data cannot be trusted; scripts/research/kronos_test.py only
-uses windows decided after the model was published).
+45 exchanges and almost certainly our assets, so a backtest on old data cannot be trusted).
 
 P(up over 21 bars) = share of N sampled 21-bar futures whose last close is above the last real close.
 

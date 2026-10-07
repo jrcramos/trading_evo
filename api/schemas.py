@@ -38,6 +38,7 @@ class SettingsUpdateRequest(BaseModel):
     short_probe_scale: Optional[float] = Field(None, ge=0.05, le=1.0)
     timescale_fan_enabled: Optional[bool] = None        # fan = average of the 7 KNNs (else mixture-of-experts band + daily KNN median)
     timescale_agreement_gate: Optional[bool] = None     # a LONG / SHORT needs all 7 KNNs to point the same way
+    fan_min_risk_reward: Optional[float] = Field(None, ge=0.1, le=5.0)  # minimum risk:reward of a fan-bracket trade
     discord_channels: Optional[List[DiscordChannel]] = None
     discord_webhook_url: Optional[str] = None
     discord_active_signals_webhook_url: Optional[str] = None

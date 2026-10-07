@@ -7,7 +7,7 @@ function T = multiscale_walkforward(asset_name, write_file)
 % (the shipped function itself; it discards everything after a before doing anything) with the real dates of the next
 % 21 bars. One row per query: the predicted 21-bar return of the mean and median paths for each scale (NaN when that
 % scale has too little history yet), the 5 / 25 / 75 / 95% band at day 21, and the realised return. The newest bar of the file is never used as an outcome
-% (it may still be forming). Scoring and the pre-registered tests: scripts/research/multiscale/.
+% (it may still be forming).
 if nargin < 2, write_file = true; end
 asset_name = upper(char(asset_name));
 [dn, closes] = load_daily_closes(asset_name);

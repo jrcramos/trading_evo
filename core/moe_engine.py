@@ -3,8 +3,7 @@ Live reading of the mixture-of-experts analog forecaster: a calibrated 5-95% ran
 plus the analogs the trust network relied on. Built once per data version for every asset (the pooled analog library needs every
 asset's history anyway), cached in memory and on disk.
 
-What it is: a RANGE engine. Out of time (2016-2026, see matlab_engine/data/moe_report.json and the playbook) its 90% band covered what
-it should and its quantile score beats the plain KNN band, but it did not show direction skill. Since 2026-10-02 it IS the range of the
+What it is: a RANGE engine (out-of-time scores in matlab_engine/data/moe_report.json, rewritten by every retrain). It can be the range of the
 forecast fan: before every MATLAB run `write_range_override` writes `matlab_engine/data/<ASSET>_range_override.json`, MATLAB's
 future_forecast_knn.m swaps the fan's P5 / P25 / P75 / P95 for it (the KNN's own median and mean paths, i.e. the direction call and the
 take-profit, are untouched), and trade_signal.m then derives the stop-loss, the scalp levels and the "Forecast Range" line from it.
@@ -206,8 +205,7 @@ class MoEEngine:
                 "trained_through": trained or None,
                 "stale": stale,
                 "evidence": _evidence_for(rep, aid),
-                "note": "Range engine: the fan's P5 / P25 / P75 / P95 and the card's stop-loss. Out of time its 5-95% band covers about what it says and scores better "
-                        "than the plain KNN band; it has shown no direction skill.",
+                "note": "Range engine: the fan's P5 / P25 / P75 / P95 and the card's stop-loss; it does not call direction.",
             }
         return out
 

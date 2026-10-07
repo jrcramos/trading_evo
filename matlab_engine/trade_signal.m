@@ -264,14 +264,13 @@ if evalin('base', "exist('app_daily_funding_rate', 'var')")
     daily_funding = evalin('base', 'app_daily_funding_rate');
 end
 
-% Bracket rule (2026-10-07, user decision; Test 9 in scripts/research/multiscale): while the fan is the average of the 7 KNNs
-% (range_source 'timescales') the take-profit is the fan's P95 for a LONG (P5 for a SHORT), the stop stays the fan's P5 path (P95),
-% and the minimum risk:reward is 1.0. With TP = median the averaged fan let 0% of calls through; this rule earned +0.18% per day on
-% the gated calls since 2018 (95% +0.04 to +0.34), a little less than holding the call 21 bars (+0.23). The 1:0.5 skip and the
-% "median path leans the wrong way" skip below were not part of the tested rule and do not apply in this mode.
+% Bracket rule: while the fan is the average of the 7 KNNs (range_source 'timescales') the take-profit is the fan's P95 for a
+% LONG (P5 for a SHORT) and the stop the fan's P5 path (P95). The minimum risk:reward in this mode is the app setting
+% fan_min_risk_reward (default 1.0, written to data/fan_settings.json as min_rr). The 1:0.5 skip and the "median path leans the
+% wrong way" skip below do not apply in this mode.
 fan_bracket = isfield(signal, 'range_source') && strcmp(signal.range_source, 'timescales');
 if fan_bracket
-    min_rr_gate = 1.0;
+    min_rr_gate = read_fan_min_rr();
     tp_tag = '  [fan P95: average of the KNNs]';
 else
     tp_tag = '';
@@ -357,6 +356,28 @@ else  % ABSTAIN / NEUTRAL
     liq_hazard = false;
     
     % Micro-scalp setup calculations are now deferred to the consolidated block below.
+end
+
+% Leverage auto-reduction: when the stop sits beyond the liquidation price at the configured
+% leverage, the trade is no longer skipped; it is taken at the highest leverage whose liquidation lies beyond the stop
+% (max_safe_lev, at least 1x). Every leveraged figure below (card, sizing, setups) then uses that leverage.
+leverage_requested = leverage;
+leverage_auto_reduced = false;
+if direction ~= 0 && liq_hazard && max_safe_lev >= 1 && max_safe_lev < leverage
+    leverage = max_safe_lev;
+    leverage_auto_reduced = true;
+    if direction == 1
+        liq_price = entry_price * (1 - 1/leverage) / (1 - mmr);
+        sl_cushion_pct = (sl_price - liq_price) / entry_price * 100;
+        safe_sl_price = entry_price * (1 - (max_leveraged_risk / 100) / leverage);
+        liq_hazard = (sl_price <= liq_price);
+    else
+        liq_price = entry_price * (1 + 1/leverage) / (1 + mmr);
+        sl_cushion_pct = (liq_price - sl_price) / entry_price * 100;
+        safe_sl_price = entry_price * (1 + (max_leveraged_risk / 100) / leverage);
+        liq_hazard = (sl_price >= liq_price);
+    end
+    liq_dist_pct = (liq_price - entry_price) / entry_price * 100;
 end
 
 mean_pct = (mean_end - entry_price) / entry_price * 100;
@@ -556,11 +577,8 @@ if direction ~= 0 && ~contains(upper(actionable_recommendation), 'ABSTAIN') && ~
     end
 end
 
-% Timescale agreement gate (2026-10-06, user decision; Test 7 in scripts/research/multiscale): a LONG / SHORT is taken only when
-% all seven KNNs (daily vote, weekly, 2- to 6-bar) point the same way as the call. Walk-forward on the app's active calls
-% 2018-2026: accuracy +4.8 points (95% +0.3 to +8.4), net +0.80% per trade (-0.5 to +2.2), but worse on BTC (-8.0 points) and
-% ETH (-4.4) whose shorts it removes; it keeps 11-37% of the calls. Switch: data/fan_settings.json agreement_gate
-% (timescale_agreement_gate in the app settings; missing file = on).
+% Timescale agreement gate: a LONG / SHORT is taken only when all seven KNNs (daily vote, weekly, 2- to 6-bar) point the same way
+% as the call. Switch: data/fan_settings.json agreement_gate (timescale_agreement_gate in the app settings; missing file = on).
 agreement_gate_hit = false;
 if direction ~= 0 && ~contains(upper(actionable_recommendation), 'ABSTAIN') && ~contains(upper(actionable_recommendation), 'SKIP') ...
         && read_gate_setting()
@@ -583,6 +601,11 @@ end
 % Universal Guard: Any ABSTAIN, SKIP, or NO_TRADE advice strictly zeroes out active direction
 if contains(upper(actionable_recommendation), 'ABSTAIN') || contains(upper(actionable_recommendation), 'SKIP') || contains(upper(actionable_recommendation), 'NO TRADE') || contains(upper(actionable_recommendation), 'NO_TRADE')
     direction = 0;
+end
+
+if direction ~= 0 && leverage_auto_reduced
+    actionable_reason = sprintf('%s Leverage auto-reduced from %dx to %dx: at %dx the liquidation price lies before the Stop-Loss.', ...
+        actionable_reason, leverage_requested, leverage, leverage_requested);
 end
 
 % Trade quality assessment (Leverage-Aware status overrides)
@@ -1109,6 +1132,10 @@ if direction ~= 0
         format_usd(sl_price), ternary(direction == 1, sl_pct, -sl_pct));
     card_buf{end+1} = sprintf('     Maximum Safe Leverage: %dx  (At >%dx leverage, liquidation occurs BEFORE Stop-Loss!)', ...
         max_safe_lev, max_safe_lev);
+    if leverage_auto_reduced
+        card_buf{end+1} = sprintf('     Leverage Used:         %dx  (auto-reduced from %dx: at %dx the liquidation price lies before the Stop-Loss)', ...
+            leverage, leverage_requested, leverage_requested);
+    end
     
     if max_safe_lev < leverage
         card_buf{end+1} = sprintf('     🚨 HAZARD ALERT:       Active leverage (%dx) exceeds max safe leverage (%dx)!', ...
@@ -1477,6 +1504,10 @@ if direction ~= 0
         format_usd(sl_price), ternary(direction == 1, sl_pct, -sl_pct));
     fprintf(fid, '     Maximum Safe Leverage: %dx  (At >%dx leverage, liquidation occurs BEFORE Stop-Loss!)\n', ...
         max_safe_lev, max_safe_lev);
+    if leverage_auto_reduced
+        fprintf(fid, '     Leverage Used:         %dx  (auto-reduced from %dx: at %dx the liquidation price lies before the Stop-Loss)\n', ...
+            leverage, leverage_requested, leverage_requested);
+    end
     
     if max_safe_lev < leverage
         fprintf(fid, '     🚨 HAZARD ALERT:       Active leverage (%dx) exceeds max safe leverage (%dx)!\n', ...
@@ -1653,7 +1684,9 @@ fprintf('Signal appended to %s\n', journal_file);
 % Update & Save Signal Struct with sizing & funding metrics for App
 % =========================================================================
 signal.capital = capital;
-signal.leverage = leverage;
+signal.leverage = leverage;                                   % leverage actually used (auto-reduced when the stop lies beyond liquidation)
+signal.leverage_requested = leverage_requested;               % the configured default leverage
+signal.leverage_auto_reduced = leverage_auto_reduced;
 signal.max_safe_leverage = max_safe_lev;
 signal.leverage_hazard = liq_hazard;
 signal.risk_gate_hit = risk_gate_hit;
@@ -1826,6 +1859,19 @@ if isfile(f)
     try
         st = jsondecode(fileread(f));
         if isfield(st, 'agreement_gate'), on = logical(st.agreement_gate); end
+    catch
+    end
+end
+end
+
+function v = read_fan_min_rr()
+% data/fan_settings.json min_rr, written by Python before every run from fan_min_risk_reward; missing or unreadable = 1.0.
+v = 1.0;
+f = fullfile('data', 'fan_settings.json');
+if isfile(f)
+    try
+        st = jsondecode(fileread(f));
+        if isfield(st, 'min_rr') && isnumeric(st.min_rr) && isfinite(st.min_rr) && st.min_rr > 0, v = double(st.min_rr); end
     catch
     end
 end

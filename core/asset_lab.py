@@ -12,8 +12,7 @@ Two different questions, both measured:
   * skill = accuracy minus what a direction-blind caller with the same long/short mix scores in the SAME
     period: does the KNN add information? (Market drift never counts as skill.)
   * edge  = accuracy minus the break-even win rate at the minimum reward:risk (1 / (1 + min_rr), 45.5% at
-    1.2): would these trades make money? A direction can show skill and still lose (GOLD shorts: 44.9%
-    hit rate, better than random shorting at 37%, but below break-even).
+    1.2): would these trades make money? A direction can show skill and still lose (better than random, but below break-even).
 
 Honesty rules (fixed before looking at results)
   * The policy is CHOSEN on the first half of the walk-forward period (highest edge among policies with

@@ -1644,7 +1644,13 @@
                   <input type="checkbox" id="cfg-timescale-gate" checked style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
                   Trade only when all 7 KNNs agree on the direction
                 </label>
-                <small class="form-help">On: a LONG / SHORT is taken only when the daily vote, the weekly and the 2- to 6-bar KNNs all point the same way; otherwise the card abstains and says why. Walk-forward 2018-2026: +4.8 points accuracy on the app's calls, but worse on BTC and ETH, and far fewer trades. Applies from the next run.</small>
+                <small class="form-help">On: a LONG / SHORT is taken only when the daily vote, the weekly and the 2- to 6-bar KNNs all point the same way; otherwise the card abstains and says why. Fewer trades. Applies from the next run.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-fan-min-rr">Minimum Risk:Reward (take-profit fan P95 / stop fan P5):</label>
+                <input type="number" id="cfg-fan-min-rr" class="text-input" min="0.1" max="5" step="0.05" value="1" style="max-width: 160px;">
+                <small class="form-help">A LONG / SHORT is skipped when its reward:risk is below this (e.g. 0.75 means the take-profit may be 75% of the stop distance). Default 1.0. When the stop lies beyond the liquidation price at your default leverage, the card now uses the highest safe leverage instead of skipping. Applies from the next run.</small>
               </div>
 
               <button type="submit" class="btn btn-primary">Save System &amp; Risk Settings</button>
@@ -2149,8 +2155,7 @@
                   <h4 class="guide-feature-name">Contrarian Short Flag (information only)</h4>
                 </div>
                 <p class="guide-feature-desc">
-                  The flag is set when KNN says SHORT while TimesFM forecasts a rise. It was back-tested on all nine assets: the shorts it
-                  flags hit 39.1% against 39.6% for the shorts it does not, so it adds nothing measurable. It is shown on the card as a
+                  The flag is set when KNN says SHORT while TimesFM forecasts a rise. It is shown on the card as a
                   warning only and <strong>never overrides a signal</strong>.
                 </p>
               </div>
@@ -2216,23 +2221,13 @@
                 </ul>
               </div>
 
-              <div class="guide-feature-box box-amber">
-                <h4 class="guide-feature-title">📏 What the evidence says (2016-2026, one frozen run)</h4>
-                <ul class="guide-text" style="margin-left: 18px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
-                  <li><strong>Better than the plain KNN band:</strong> 5.2% lower quantile loss (95% 3.9 to 6.4), every year, all nine assets.</li>
-                  <li><strong>Not better than a plain volatility model</strong> (-0.2%): the analogs add nothing about the next 21 days beyond the volatility regime they sit in.</li>
-                  <li><strong>Calibration:</strong> the 90% band held 87.7% of outcomes (50% band: 50.0%): about right, a little narrow in the tails.</li>
-                  <li><strong>What the trust network learned:</strong> analogs from a <em>similar volatility regime</em>, the same asset, are trusted; chart-shape similarity earns almost no weight.</li>
-                  <li><strong>No direction skill</strong> (AUC 0.49). Analog "chance of reaching the target before the stop" was worse than quoting the base rate: do not read it at face value.</li>
-                </ul>
-              </div>
             </div>
 
             <div class="guide-feature-box box-emerald" style="margin-top: 12px;">
               <h4 class="guide-feature-title">How to use it</h4>
               <p class="guide-feature-desc">
                 Read it as <strong>how much could go against me</strong>, not as a call. If a trade's stop sits inside the 25% to 75% band it is likely to be touched by ordinary movement; a position sized so that the
-                P5 loss costs 1-2% of your capital lost more than that on about 5% of 21-day trades in the tests (holding the asset at 1x lost more than 2% of equity on 27% of them). When the card says the KNN fan is
+                P5 loss costs 1-2% of your capital loses more than that only when the P5 is breached. When the card says the KNN fan is
                 much narrower or wider than the grey KNN band, or lies wholly above today's price, trust the volatility-based range, which is the one the card uses. It supplies the stop-loss (so wider stops mean fewer trades pass the minimum risk:reward and smaller sizes, by design); it does not decide direction. Its coverage is scored on the forward ledger
                 (the card shows the live count; <code>GET /api/forward-ledger</code>, field <em>range_scorecard</em>) next to the KNN fan's own, and judged after 100 independent windows.
               </p>
@@ -2260,32 +2255,19 @@
               Each KNN computes its <strong>own</strong> mean, median and P5 / P25 / P75 / P95 from its own analogs only.
             </p>
             <p class="guide-text">
-              <strong>Since 2026-10-06 the forecast fan is the average of the seven KNNs</strong> (your choice): on every forecast bar the fan's mean is the average of the seven means, its median
-              the average of the seven medians, and each of P5 / P25 / P75 / P95 the average of that line across the seven. Since 2026-10-07 the <strong>take-profit is the fan's P95</strong> (P5 for a short) and the
-              <strong>stop-loss its P5</strong> (P95), with a minimum risk:reward of 1:1.0: with the median as take-profit no call ever reached 1:1.2. On the app's gated calls since 2018 this earned +0.18% per day
-              (95% range +0.04 to +0.34), slightly less than holding the call 21 bars (+0.23). The wide stops mean small position sizes, and for crypto often a lower maximum safe leverage (the card says which).
+              <strong>The forecast fan is the average of the seven KNNs</strong>: on every forecast bar the fan's mean is the average of the seven means, its median
+              the average of the seven medians, and each of P5 / P25 / P75 / P95 the average of that line across the seven. The <strong>take-profit is the fan's P95</strong> (P5 for a short) and the
+              <strong>stop-loss its P5</strong> (P95), with the minimum risk:reward set on the Settings page (default 1:1.0). The wide stops mean small position sizes, and for crypto often a lower leverage: when the
+              stop lies beyond the liquidation price at your default leverage, the card uses the highest safe leverage instead and says so.
               The daily KNN takes part with its own analog band, so the mixture-of-experts range is now shown for comparison only. The grey lines on the chart are the daily KNN alone.
             </p>
             <p class="guide-text">
-              <strong>The agreement gate</strong> (also your choice): the LONG / SHORT direction still comes from the daily vote, but it becomes a trade only when <strong>all seven KNNs point the same way</strong>;
-              otherwise the card says <em>ABSTAIN</em> and names how many agreed. On the app's own calls since 2018 this lifted accuracy by 4.8 points (95% range +0.3 to +8.4) and net return by 0.8% per
-              trade (not significant), kept only 11-37% of the calls, and was <strong>worse on BTC (-8 points) and ETH (-4)</strong>, whose profitable shorts it removes; on the days it trades it does about as
-              well as simply holding. Both are switches on the <strong>Settings</strong> page (<em>Forecast fan = average of the 7 KNNs</em>, <em>Trade only when all 7 KNNs agree</em>); turning the fan off brings
+              <strong>The agreement gate</strong>: the LONG / SHORT direction still comes from the daily vote, but it becomes a trade only when <strong>all seven KNNs point the same way</strong>;
+              otherwise the card says <em>ABSTAIN</em> and names how many agreed. Both are switches on the <strong>Settings</strong> page (<em>Forecast fan = average of the 7 KNNs</em>, <em>Trade only when all 7 KNNs agree</em>); turning the fan off brings
               back the previous fan (mixture-of-experts band, daily median and mean).
             </p>
 
             <div class="guide-grid-2">
-              <div class="guide-feature-box box-amber">
-                <h4 class="guide-feature-title">📏 What the walk-forward says (settings fixed before each test, every past day)</h4>
-                <ul class="guide-text" style="margin-left: 18px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
-                  <li><strong>Direction:</strong> the weekly and each 2- to 6-bar KNN tie the daily vote and are 3.5 to 4.7 points below simply calling "up"; none carries direction information on its own.</li>
-                  <li><strong>All seven agreeing:</strong> right 4.8 points more often than the daily vote, but on those days always long was just as right (on stocks they are almost all "up" days); a majority of the seven: +1.8 points, not significant.</li>
-                  <li><strong>The averaged band</strong> (the six slower KNNs, where history exists): its 90% band held <strong>90.5%</strong> of 21-bar outcomes and its 50% band 53%, better calibrated than any single KNN and than a plain volatility band (87.8%), with a 4% higher quantile loss than that volatility band.</li>
-                  <li><strong>The averaged mean</strong> was right 55.6% of the time against 53.9% for the daily mean alone (always long 58.1%) and was off by 7.3 points on average against 8.7.</li>
-                  <li>The monthly KNN was removed: right 6.8 points less often than "always up", and its 90% band held only 78%.</li>
-                </ul>
-              </div>
-
               <div class="guide-feature-box box-cyan">
                 <h4 class="guide-feature-title">🧭 How to read it</h4>
                 <ul class="guide-text" style="margin-left: 18px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
@@ -2440,16 +2422,12 @@
             </div>
 
             <p class="guide-text">
-              Every test here says that nothing predicts the next 21 days better than holding, so this page does not forecast. It holds the hub's stocks, indices and crypto
+              This page does not forecast. It holds the hub's stocks, indices and crypto
               long-only, gives each a weight of 1 / its 63-day volatility, scales the whole book to a 10% annual volatility target (never above 100% invested, the rest is cash)
               and rebalances once a week. <strong>Defensive mode</strong> (the default) also holds an asset only while it is above its 200-day average and up over 12 months; otherwise its share sits in cash. FX and continuous futures series such as gold (GC=F) are left out by default.
             </p>
 
             <div class="guide-grid-2">
-              <div class="guide-feature-box box-emerald">
-                <h4 class="guide-feature-title">What the survivor-free check found</h4>
-                <p class="guide-feature-desc">On 49 US industry portfolios, 1927-2026: defensive mode had a Sharpe ratio of 0.77 against 0.46 for the market and half its worst drawdown (-41% against -84%). In crashes it lost far less (2008-09: -13% against -45%; 2000-02: +5% against -37%) and over the 99 years it grew about as fast as the market (10.5% against 10.2% a year). The price is a lag in strong bull markets (2010-2026: 7.5% against 14.3% a year). On 31 world indices it kept the protection and gave up return. It is a risk product, not a return product.</p>
-              </div>
               <div class="guide-feature-box box-amber">
                 <h4 class="guide-feature-title">How to read the page</h4>
                 <p class="guide-feature-desc">The hub's own assets are survivors (they are here because they did well), so compare the backtest with "same assets, no risk control", not with the market. Performance since go-live (2026-10-01) is the one true forward test. It never touches the trade journal and ignores the KNN, TimesFM and the pretrained network.</p>

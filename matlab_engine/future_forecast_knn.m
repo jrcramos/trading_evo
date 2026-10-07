@@ -623,8 +623,7 @@ if strcmp(range_info.source, 'moe'), range_tag = ' (MoE)'; else, range_tag = '';
 %   weekly      Friday closes; mean / median analog closes at the next Fridays splined to the 21 forecast bars
 %   s2 ... s6   every 2nd ... 6th daily close; the analogs' next 21 daily bars directly
 %   agreement   how many of the 7 voices (daily vote, weekly, 2- to 6-bar) point up
-% The monthly KNN was dropped on 2026-10-06 (no direction information, its 90% band held 78%).
-% Method and walk-forward evidence: multiscale_knn.m, stride_knn.m, scripts/research/multiscale/.
+% Method: multiscale_knn.m, stride_knn.m.
 % =========================================================================
 multiscale = struct();
 try
@@ -676,11 +675,10 @@ catch ME_ms
 end
 
 % =========================================================================
-% The forecast fan as the average of the KNNs (user decision 2026-10-06). On every forecast bar the fan's mean is the average
+% The forecast fan as the average of the KNNs. On every forecast bar the fan's mean is the average
 % of the KNNs' mean paths, its median the average of their medians, and each of P5 / P25 / P75 / P95 (take-profit P95 / stop P5
 % so the stop-loss) the average of that line across the KNNs; each analog shapes only its own KNN's lines. The KNNs: the daily
-% ensemble with its OWN analog band (not the mixture-of-experts range), weekly, and 2- to 6-bar. Past check
-% (scripts/research/multiscale, Test 6): the averaged band of the six slower KNNs held 90.5% of 21-bar outcomes in its 90% band.
+% ensemble with its OWN analog band (not the mixture-of-experts range), weekly, and 2- to 6-bar.
 % Off (data/fan_settings.json timescale_fan = false, written by Python from timescale_fan_enabled) or fewer than two KNNs:
 % the fan stays as before (KNN mean / median, mixture-of-experts or KNN band). The LONG / SHORT call is not affected.
 % =========================================================================

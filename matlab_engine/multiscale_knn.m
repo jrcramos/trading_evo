@@ -13,7 +13,7 @@ function out = multiscale_knn(dn, closes, anchor_idx, scale, fc_dn, opts)
 %   opts        optional struct: every_day (true when the asset has a bar for every calendar day, i.e. crypto), L, K, min_lib,
 %               max_h, n_top, light (true: skip the date strings and the analog list; every number is the same)
 %
-% Method (fixed in scripts/research/multiscale/PREREGISTRATION.md before any result was seen):
+% Method:
 %   1. Resample to weekly / monthly closes. The bar that contains the anchor counts only if none of its trading days is
 %      left after the anchor (a week finishes on Friday, a month on its last weekday; crypto on the calendar day).
 %   2. Analog search: 1 - Pearson correlation between the z-normalised log closes of the last L+1 coarse closes and every

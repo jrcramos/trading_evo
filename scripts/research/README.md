@@ -1,107 +1,120 @@
-# Accuracy study scripts (2026-09-30)
+# Research scripts
 
-These scripts produced the numbers in the "Update (2026-09-30)" section of `ASSET_OPTIMIZATION_PLAYBOOK.md`. They are
-research tools, not part of the app. All outputs go to `scripts/research/_work/` (git-ignored).
+Research tools, not part of the app. All outputs go to `scripts/research/_work/` (git-ignored).
+
+Earlier results were reset on 2026-10-07: they no longer apply to the current app (gates, fan, leverage rule). Rerun a script to
+get its numbers on today's code and data.
 
 Protocol, shared by all of them: causal features only; feature selection uses data before the test period; each analog
 search only sees bars whose 21-day outcome was already known; accuracy is scored on non-overlapping 21-day trades and always
 compared with "always long" (and, where relevant, a direction-blind caller).
 
-| Order | Script | Question it answers |
-|---|---|---|
-| 1 | `lb_sweep.py [ASSET...]` | Does any lookback (14-256d) make raw price-shape analogs beat a coin flip? (No.) |
-| 2 | `export_features.m` (MATLAB, no parpool) | Exports the 214 `make_inputs` indicators per asset to `_work/feat/`. |
-| 3 | `feat_sweep.py [ASSET...]` | Indicator-window analogs: does a longer window (e.g. 128d, sparsely sampled) or more indicators help? (No.) |
-| 4 | `ens_pred.py`, then `gate.py` | 30-member KNN ensemble: does agreement between members predict accuracy? (Mostly not.) |
-| 5 | `gbm2.py` | Pooled gradient boosting on price indicators vs market context (AUC 0.50 vs 0.54). Needs `core/market_context.py`'s cache: `python -m core.market_context`. |
-| 6 | `extra_panel.py`, then `extra_test.py` | Asset-specific data (funding, real yields, rate differentials, relative strength), paired A/B against the shipped `core/regime_model.py` with block-bootstrap CIs. (No reliable gain.) |
+Scripts:
 
-| 7 | `improve_test.py` | Three ideas paired against the shipped model: vol-scaled time-series momentum, asset-class-specific reactions, logistic+GBM average. (All neutral or worse.) |
-| 8 | `outcomes.py` | Does the market-context filter improve Sharpe / drawdown vs buy-and-hold? (Sharpe no better; drawdown falls only in proportion to lower exposure.) |
-
-| 9 | `knn_grid.py`, then `grid_eval.py` | Broad KNN grid (input x Pearson/Spearman x mean/median/weighted/vote x K x gating) with design/holdout split, plus a leaky positive control. (No honest config beats always-long; the leaky control shows 77-97%.) |
-| 10 | `oracle_test.py` | How much does choosing indicators on the scored history inflate accuracy, and does the BTC 10-feature foundation reach the claimed ~80%? (Inflates the top tier by ~9 points; foundation scores 51%.) |
-
-| 11 | `exp_common.py` | Shared harness for ideas 1-6: walk-forward with any feature list, paired AUC test with block bootstrap, and the fixed acceptance rule (dAUC >= +0.004, CI excludes 0, positive in both halves). |
-| 12 | `idea1_panel.py`, `idea1_test.py` | Idea 1: full-history credit spread, Fed liquidity, claims, stress, policy uncertainty, CFTC positioning. (Rejected.) |
-| 13 | `idea2_test.py` | Idea 2: fitted stack of KNN statistics + context. (Rejected.) |
-| 14 | `idea3_test.py` | Idea 3: cross-sectional ranking of the 9 assets. (Rejected: hit-rate lift negative.) |
-| 15 | `idea4_test.py`, `idea4b_test.py` | Idea 4: volatility-sized take-profit/stop brackets; direct bracket-outcome model. (Not adopted; asymmetric bracket is a lead for the forward ledger.) |
-| 16 | `idea5_test.py` | Idea 5: multi-horizon training. (Rejected.) |
-| 17 | `idea6_test.py` | Idea 6: predicted move size as a filter. (Rejected.) |
-| 18 | `drift_prior_test.py` | Drift-aware decision rule on the shipped KNN's per-bar exports (predict UP unless the vote is below -b, b tuned walk-forward), AUC of the KNN scores, and the AUC a 70% hit rate would need. (Rule is 3.5 points worse than always-long; AUC about 0.5.) |
-| 19 | `pooled_analog_test.py` | Analog library pooled across all nine assets vs each asset's own history (24 configs, causal). (AUC 0.48-0.52; never beats always-long.) |
-| 20 | `adaptive_trust_test.py` | Re-weight the 63 ensemble models by their own trailing record (hit rate, skill beyond drift, top-5). Needs per-model votes from a research build of `backtest_knn.m` (one line: `Model_votes(i,:) = model_dirs'`). (No gain.) |
-| 21 | `selectivity_curve.py` | Win rate vs how selective the market-context model is. (Lift peaks at +3 points, then falls.) |
-| 22 | `bracket_winrate_test.py` | How high a win rate an unskilled always-long reaches by choosing take-profit/stop distances, with expectancy net of costs. (72% win rate, negative expectancy.) |
-| 23 | `global_nn/build_universe.py` | Downloads the largest free daily-price universe (French industry portfolios from 1926, Yahoo stocks/indices/ETFs/FX/crypto/futures); `--refresh` re-downloads. |
-| 24 | `global_nn/train_eval.py` | Pretrain a TimesFM-style GRU / patch-transformer on all of it (train < 2009-10, early-stop 2009-12, test 2013+ frozen); `--smoke` is the pipeline check, `--train-from` / `--series-frac` the data-scaling tests. (Pooled AUC 0.525, within-asset 0.50.) |
-| 25 | `global_nn/stack_eval.py` | The network vs market context, TimesFM and KNN on the same rows: standalone, within-asset, incremental AUC with the acceptance rule, selective win rate. (No gain.) |
-| 26 | `global_nn/explain_nn.py` | Is the network just trend or volatility? A 5-feature logistic baseline and single-feature AUCs. (It is the between-asset volatility effect.) |
-| 27 | `global_nn/train_final.py` | Trains the four-model production ensemble on all history up to today into `models/global_nn/`. |
-| 28 | `trade_brain_method_check.py` | Does the Trade Brain's risk rule help on SURVIVOR-FREE data? 49 French industry portfolios 1927-2026, standard and defensive (trend filter) mode, vs no risk control and vs the market; idle cash earns the risk-free rate, Sharpe excess of it, annualised by the calendar (rebuilt 2026-10-01 evening: the first version annualised by 252 bars a year and let cash earn nothing). Writes `matlab_engine/data/trade_brain_method_check.json` for the Portfolio tab. (Defensive: Sharpe 0.77 vs the market's 0.46, worst drawdown -41% vs -84%, CAGR 10.5% vs 10.2%; it lags in 2010-2026.) |
-| 29 | `better_brain_test.py` | "Can a rule beat buy-and-hold in crashes?" PRE-REGISTERED: 12 textbook rules (trend, volatility targeting, a 15% stop-loss rule, Trade Brain with and without the trend filter), no tuning, on the French US market 1927-2026 and 31 world indices, plus post-hoc checks on the world indices as one portfolio and on the hub's assets. Result: every rule cuts the worst drawdown (97-100% of the 31 indices); none reliably beats buy-and-hold on return; only the Trade Brain with the trend filter passes the pre-registered rule. Writes `_work/better_brain.json`. |
-| 30 | `knn_danger_test.py` | Can the KNN's own saved outputs warn of danger (next-21-day volatility, a sharp drop) better than trailing volatility? PRE-REGISTERED, fit before 2022, scored after. Volatility R2 0.758 -> 0.763 (interval includes 0), event AUC 0.555 -> 0.557: no. Writes `_work/knn_danger.json`. |
-| 31 | `hub_assets_rules_test.py` | POST-HOC look: the same fixed rules on each of the hub's nine assets, one at a time, against holding that asset. Drawdown smaller in 89-100% of the assets, Sharpe higher in 33-78%, median CAGR change -0.4 to -3.4 points; bitcoin and NVIDIA gained on all three measures with the trend rules, Berkshire and gold lost ground. |
-| 32 | `leverage_test.py` | "A 2x long beats buy-and-hold in every asset; long/short with 2-5x is safe." Built to favour the claim (risk-free + 0.5% financing, perfect daily rebalancing, no intraday liquidation in the headline test). 1,082 series: 2x beats holding in 23% (81% of stock indices), loses money in 33%; 3x loses money in 71%, 5x in 96%. The nine assets: 2x wins in 3 (gold, Alphabet, Berkshire) = exactly those with growth-optimal leverage above 1.5. Fixed-margin windows with intraday liquidation (bitcoin 2x/3x/5x liquidated in 31/45/60% of 3-year windows). 200-day trend long/short on 40 series loses money in 45/85/98% at 2/3/5x. Writes `_work/leverage.json`. |
-| 33 | `all_tools_longshort_test.py` | PRE-REGISTERED: every tool (KNN, TimesFM, pretrained network, market context) votes long/short weekly; the combined vote is traded with costs and compared with buy-and-hold on the nine assets and with 300 random-vote strategies of the same long/short mix. Pooled since 2021-02: holding 28.1% / Sharpe 1.02; combined long/short 0.3% / 0.04; long/flat 9.7% / 0.75; beats 11% / 16% of random votes: fail. Writes `_work/all_tools.json`. |
-| 34 | `bracket_longshort_test.py` | "Long/short trades have an expiry date and volatility lets them hit targets often." Both a long and a short on every bar of the nine assets since 2012 (coin-flip direction), volatility-sized target/stop on daily highs/lows, 21-bar expiry, app costs; then a fixed 3% bracket by volatility tercile, leverage-and-ruin bootstrap, and the tools' direction against 500 random re-assignments. A 0.25/2.0 bracket hits its target 76% of the time and loses 0.66% per trade; volatility raises target AND stop hits; the tools' direction does not beat random (53-73% of nulls) and always-long beats it in every bracket. Writes `_work/bracket_longshort.json`. |
-| 35 | `verify_tools_brackets.py` | Independent trade-by-trade re-computation of the tools' 0.25/2.0 bracket result (reproduces 2,414 trades, 79.0% winners, -0.37% per trade), split by the tools' LONG / SHORT calls and by asset, and the post-hoc 'stand aside instead of short' variant (+381% summed vs +24% always long; beats 93% of random week choices: a lead, not a result). Writes every trade to `_work/tools_trades_0.25_2.0.csv`. |
-| 36 | `per_asset_learner_test.py` | PRE-REGISTERED, the nine assets only, $1,000 compounded at 1x with small-investor costs: buy and hold vs holding only on the tools' LONG weeks vs the 'right long' bracket trades one at a time vs always-long brackets vs tools long/short (holding wins 8 of 9; Ethereum is the exception), and a walk-forward bot that re-picks per asset every January the strategy that compounded best over the past 2-3 years (beats holding in 1 of 9 with the classic menu, 1-2 of 9 with every tool; bar 6 of 9). Draws `_work/right_longs_compounding.png`, writes `_work/per_asset_learner.json`. |
-| 37 | `global_nn/last_year_test.py` | PRE-REGISTERED: the pretrained-network recipe retrained to 2025-03 (early-stopped 2025-04..09) and tested frozen on windows decided 2025-10 onward: 9-asset direction accuracy 51.1% vs 51.3% always long, universe AUC 0.529 (0.495-0.553): FAIL. `--reuse` re-evaluates saved predictions. Writes `_work/last_year_test.json`. |
-| 38 | `kronos_test.py` | PRE-REGISTERED: Kronos-small unchanged, 12 sampled 21-bar futures, nine assets, windows decided 2025-10 onward (772): AUC 0.488 (0.38-0.58), accuracy 48.8% vs 51.3% always long: FAIL; earlier windows (possibly in its pretraining) AUC 0.499. Caches `_work/kronos_windows.csv`. |
-| 39 | `global_nn/in_sample_check.py` | The shipped network measured on its OWN training windows: in-sample AUC 0.555 (accuracy 57.1% = the base up-rate), per asset 0.51-0.61; i.e. it barely fits even the data it saw. |
-| 40 | `harness_controls.py` | Controls for the test harness: (A) on pure noise a random forest scores in-sample AUC 1.000 and out-of-sample 0.503; (B) with a planted weak edge the same out-of-sample code finds AUC 0.556-0.571 and accuracy 54-56% vs 51.5% always long. |
-| 41 | `in_sample_all_strategies.py` | Every strategy family on each of the nine assets over the whole history with hindsight-tuned parameters (trend length, leverage): beats buy-and-hold in-sample on 6/9 (trend long/flat), 5/9 (SMA200, momentum, trend x2/x3), 3/9 (2x or 3x constant), 2/9 (trend long/short), 1/9 (tool votes long/flat), 0/9 (tool votes long/short). Writes `_work/in_sample_all.json`. |
-| 42 | `global_nn/input_lab.py` | PRE-REGISTERED 'try and try again' lab, round 1 (14 input recipes: causal Gaussian smoothing, PCA 8-64, hand-made multi-scale features, pretrained denoising autoencoder, combinations) trained 1926-2022-09, scored on validation 2022-10..2024-09, each also on a shuffled null universe. No recipe passed. Gaussian smoothing gave a real but small ranking signal (validation AUC 0.532-0.539, interval above 0.5, best null 0.506; in-sample 0.57-0.59) that did NOT turn into a better long/flat strategy on the nine assets (-1.4 to -1.9 points per trade vs always long; random-like skipping on the null universe: +0.05 to -1.1). Holdout untouched. |
-| 43 | `global_nn/liquidity.py` + `input_lab.py --round 2 --liquid 300` | Round 2 on the liquid universe only (the nine assets + 22 commodity futures + the 300 most-traded stocks/ETFs/crypto by 2020-22 dollar volume; 324 series, 2.2M training windows), exposure-matched strategy baseline, 'relative to own trend' targets, 13 recipes: no recipe passed. Best validation AUC 0.544 (smooth s=20) against a best-null 0.510, but the long/skip-bottom-30% strategy beats the exposure-matched baseline by -1.6 to +0.34 points with every interval containing 0 or below. Holdout untouched. Needs `dollar_volume_daily.parquet` from `liquidity.py` (Yahoo download). |
-| 44 | `global_nn/input_lab.py --round 3..8` | Rounds 3-8 of the input lab (market context, sequence networks GRU/transformer on causally smoothed or Haar-wavelet-denoised windows, seed replication, ensembles, an earlier-era replication, then the user's five assets BTC/GOOGL/ETH/GOLD/SP500 on the 100 most-traded series). 59 recipes on the 324-series universe + 9 on the 100-series universe, each also on a shuffled null universe. NO recipe passed in both eras; the unseen year (2025-10..2026-09) was never touched. A real, replicated RANKING signal exists (ensemble of sequence nets: AUC 0.556 in 2022-24 and 0.563 in 2020-22, best null 0.508-0.511; per asset SP500 0.62/0.62, GOOGL 0.53/0.53, ETH 0.52/0.54, BTC 0.47/0.61, GOLD 0.42/0.45) but the 'skip the bottom 30%' strategy it feeds earns about zero or negative (+0.20 in 2022-24, -0.81 in 2020-22, intervals include 0). Single-era strategy 'passes' (round 4 +1.2, round 5 wavelet +0.61) flipped sign in the earlier era. |
-| 45 | `global_nn/signal_use_test.py` (after `input_lab.py --round 9 --save`, both eras) | PRE-REGISTERED use of the sequence-network ranking on BTC/GOOGL/ETH/GOLD/SP500: (A) size by the causal percentile of p (mean 50% invested) vs a constant 50%: +0.24% a trade (-0.06..+0.53) in 2022-24, -0.49% (-1.87..+0.68) in 2020-22; (B) hold the top 2 of 5 vs all 5: -0.39% (-1.72..+0.86) and -0.70% (-2.93..+1.51); the bottom 2 did better than the top 2 in both eras. Verdict: the ranking is real but not tradeable with either use. |
-| 46 | `moe/PREREGISTRATION.md` | The mixture-of-experts study's pre-registration, with every amendment dated and made before the years it could influence were scored. Development years 2008-2015, confirmation 2016-2026 (one frozen run). |
-| 47 | `moe/build_dataset.py`, `moe/build_dataset_pool.py` | The query / analog-candidate dataset for the nine assets (every 2nd bar from 2001; own-asset library, then the pooled library where an analog may come from any asset). Built with `core/moe_data.py`, `moe_views.py`, `moe_pool.py`; causality is proved by truncation tests in `tests/test_moe.py`. |
-| 48 | `moe/walk_forward.py` | Annual walk-forward of every expert (A plain analogs, T trust-weighted analogs, N neural, B empirical shape, V volatility model; generalist + three volatility-regime specialists), `--groups`, `--ds ds_pool`. `core/moe_train.run_chain` is the same code and reproduces it to 0.0. |
-| 49 | `moe/evaluate.py`, `moe/confirm_report.py` | The gate fit walk-forward on out-of-sample expert curves; development scoring and the single confirmation scoring (P1-P3, P5). Writes `_work/moe/confirmation.json`. |
-| 50 | `moe/barrier_eval.py`, `moe/barrier_stack.py`, `moe/extremes_eval.py` | P4 and its extensions: P(take-profit before stop) from analog paths vs a volatility model vs a constant; walk-forward logistic stacking (do analog probabilities add anything to the volatility model's?); the worst / best close inside the 21 bars. |
-| 51 | `moe/risk_sizing_eval.py` | P6: using the range to size a long (risk budget 2% of equity, cap 3x), does the promised risk match the realised risk? Mixture vs plain KNN band vs volatility-only band vs fixed notional, costs included. |
-| 52 | `moe/train_final.py` | Turns the confirmation run into the shipped model (`models/moe/`) and the evidence file (`matlab_engine/data/moe_report.json`). The yearly retrain is `python -m core.moe_train`. |
-| 53 | `test_idea1_regime_bins.py` | Volatility-regime binned KNN (Idea 1). Hard tercile bins vs soft vol penalty vs baseline, 2016-present walk-forward. (Hard bins 52.5% vs always-long 59.0%: FAIL.) |
-| 54 | `test_idea2_shape_archetypes.py` | Pre-made shape archetypes via K-Means centroids (Idea 2). K=8 scale-free 28d paths. (57.6% vs always-long 59.2%: FAIL.) |
-| 55 | `test_idea3_sax_bins.py` | Symbolic Aggregate ApproXimation (SAX) shape words (Idea 3). 4 weekly segments, 3 tercile bins. (Gated 56.8% vs always-long 59.2%: FAIL.) |
-| 56 | `test_idea4_dtw.py` | Dynamic Time Warping (DTW) elastic warping KNN (Idea 4). Sakoe-Chiba band r=3 via Numba. (54.0% vs always-long 59.2%: FAIL.) |
-| 57 | `test_idea5_expectancy_brackets.py` | Asymmetric volatility brackets TP=+1.0s / SL=-0.5s (Idea 5). KNN consensus gating vs unconditional. (Uncond +0.234 R vs KNN +0.149 R: FAIL as directional filter.) |
-| 58 | `test_idea6_long_flat_policy.py` | Long/Flat vs. Long/Short policy benchmark (Idea 6). Cash 0% on bearish signals. (Sharpe +0.57 vs +0.14, CAGR +16.2% vs -10.0%, MDD 45.3% vs 66.0%: **ADOPTED**). |
-| 59 | `test_idea7_market_context_gating.py` | Market Context Macro Gating on Long/Flat (Idea 7). Favorable Only vs. Skip Worst 30% vs. Base. (Sharpe +0.53 vs +0.56: REJECTED as blanket gate). |
-| 60 | `test_idea8_dynamic_range_stops.py` | Dynamic Analog Range Stops vs. Fixed 6%/3% & Volatility Brackets (Idea 8). (Analog Range Sharpe +0.46 / CAGR +9.8% vs Fixed +0.26 / +2.6%: **ADOPTED**). |
-| 61 | `test_idea9_trend_filter.py` | Macro Trend Filter Circuit Breaker (Close > SMA200) on Long/Flat (Idea 9). (Cuts MDD from 45.3% to 34.0% with +15.8% CAGR: **ADOPTED**). |
-| 62 | `test_idea10_breakeven_ratchet.py` | Break-Even Trailing Ratchet (+0.8R / +1.0R) benchmark (Idea 10). (Expectancy drops to +0.196 R vs +0.223 R: REJECTED). |
-| 63 | `test_idea11_timesfm_governance.py` | TimesFM 3.0 AI Consensus Confirmation (Idea 11). (Sharpe +0.45 vs +0.55 Base: REJECTED as blanket gate). |
-| 64 | `test_idea12_relative_strength_ranking.py` | Cross-Sectional Relative Strength (RS) Ranking (Idea 12). (Top-2 RS Sharpe +0.09 / CAGR -1.7% vs Equal-Weight +0.31 / +4.4%: REJECTED). |
-| 65 | `test_idea13_path_signatures.py` | Path Signatures (Iterated Integrals / Rough Paths) on (Price, Vol) (Idea 13). (Sig KNN 52.2% / Sig Ridge 57.0% vs Always-Long 59.2%: FAIL). |
-| 66 | `test_idea14_gadf_mtf.py` | 2D Computer Vision Fields (GADF & MTF) (Idea 14). (GADF 53.1% / MTF 55.6% vs Always-Long 59.2%: FAIL). |
-| 67 | `test_idea15_directional_changes.py` | Intrinsic Event-Time / Directional Changes (DC) Shape Profiling (Idea 15). (DC KNN 51.7% / DC State 49.8% vs Always-Long 59.1%: FAIL). |
-| 68 | `test_idea16_phase_space_rqa.py` | Phase-Space Attractor Reconstruction & Recurrence Quantification (RQA) (Idea 16). (PS KNN 53.4% / RQA Gated 53.4% vs Always-Long 59.2%: FAIL). |
-| 69 | `test_idea17_forward_envelope_gating.py` | Forward Path Envelope Asymmetry Gating (Idea 17). (Cuts MDD from 46.9% to 29.0%, but Sharpe drops to 0.35 vs 0.46 due to low exposure: REJECTED as blanket gate). |
-| 70 | `test_idea18_volatility_targeting.py` | Continuous Volatility-Targeted Sizing (Idea 18). (CAGR +9.7% vs +8.6%, Sharpe +0.43 vs +0.42: INCONCLUSIVE/NEUTRAL). |
-| 71 | `test_idea19_time_decay_expiry.py` | Time-Decay & Progress Expiry at Bar 7 (Idea 19). (Early exit cuts winners prematurely: Sharpe drops to 0.33 vs 0.42: FAIL). |
-| 72 | `test_idea20_pullback_in_trend.py` | Multi-Timeframe Pullback Entries inside Macro Trend (Idea 20). (Waiting for dips reduces exposure to ~14%, CAGR collapses: FAIL). |
-| 73 | `test_idea21_risk_parity_portfolio.py` | Cross-Asset Risk Parity & Rebalancing Allocation (Idea 21). (Sharpe surges from 0.42 to 1.22–1.54, MDD slashed to 14.6%: **ADOPTED**). |
-| 74 | `test_idea22_risk_parity_with_analog_stops.py` | Risk Parity Portfolio with Dynamic Analog Stops (Idea 22). (Portfolio-level stops vs single-asset stops benchmark). |
-| 75 | `test_idea23_composite_distance_knn.py` | Composite Distance KNN (Rank Correlation + Volatility & Trend Penalties) (Idea 23). (Comp KNN lifts accuracy to 53.9% vs Base 52.8% (+1.0%), but still trails Always-Long 59.3%: FAIL). |
-| 76 | `test_idea24_quality_gate_softmax.py` | Quality-Floor Gate (rho >= 0.65) & Softmax Analog Weighting (Idea 24). (Softmax beta=4.0 lifts accuracy to 53.9% (+1.0%), but Quality Gate trails Always-Long 59.2%: FAIL). |
-| 77 | `test_idea25_orthogonal_feature_knn.py` | Low-Dimensional Orthogonal Feature Space KNN (Idea 25). (5D State Vector lifts accuracy to 54.3% vs Base 28D 53.0% (+1.3%), but still trails Always-Long 59.1%: FAIL as alpha engine). |
-| 78 | `test_idea26_pca_cluster_knn.py` | PCA Dimensionality Reduction + Unsupervised Macro Clustering KNN (Idea 26). (PCA Blend surges accuracy from 53.0% to 56.4% (+3.5%) and lifts Long/Flat strategy CAGR from 16.6% to 26.0% (+9.4%/yr), Sharpe from 0.63 to 0.78 (+24%), beating Buy & Hold on NVDA, BRK_B, and ETH: **ADOPTED as upgraded KNN Analog Engine**). |
-| 79 | `test_idea27_full_input_pca.py` | PCA on ALL 214 Features vs 12 Optimal Features (Idea 27). (PCA on all 214 features + cluster blend reaches 56.1% vs 53.6% Base (+2.5%), surging on NVDA 64.9% and BRK_B 59.8%, proving PCA macro clustering is robust across both full raw feature spaces and curated orthogonal state spaces). |
-| 80 | `learned_trend_test.py` | PRE-REGISTERED (2026-10-05), nine assets + WTOIL, walk-forward: each January a per-asset bot picks from {hold, long/flat or long/short vs the 20/50/100/200-day average} by the last 2 years' net return, shorts allowed only where the short legs paid; app costs (0.16% round trip, long funding). **FAIL**: BTC $1 -> 0.60 vs hold 6.19 (2018-26; it shorted in 2019-20 and 2023-24 after bear years), ETH 2.06 vs 3.65 (2021-26), worst drawdowns no better; SP500 learned to hold every year (2.862 vs 2.865, short only by the 0.08% entry fee), BRK_B / mostly GOLD too; NVDA 2.10 vs 46.9, WTOIL 0.35 vs 1.51. W=3 and spot variants also fail. In-sample a fixed 50-day long/short made BTC 243x; chosen from the past it lost money. Results `_work/learned_trend/`. |
-| 81 | `multiscale/eval_multiscale.py` (+ `matlab_engine/multiscale_walkforward.m`) | PRE-REGISTERED (2026-10-06, `multiscale/PREREGISTRATION.md`): weekly KNN (Friday closes, 13-week shape, K=20) and monthly KNN (month-end closes, 12-month shape, K=10), Pearson price-shape analogs, mean / median analog closes splined to the 21 daily bars; the shipped MATLAB function run on the history cut at every past daily bar (~70,000 forecasts). **FAIL** all three: weekly -4.1 pts vs always long (95% -5.4 to -2.4), AUC 0.504; monthly -6.8 pts (-8.8 to -4.9), AUC 0.484; daily vote when weekly + monthly agree +0.85 pts (-2.0 to +3.1) and still below always long on those days. Shipped information only (chart lines, info bar, card lines, ledger columns). Results `multiscale/RESULTS.md`, `_work/multiscale/`. |
-| 82 | `multiscale/blend_test.py` | PRE-REGISTERED (2026-10-06, Test 2): blend the weekly / monthly mean into the daily KNN mean like the card's TimesFM line (0.70 daily + 0.15 weekly + 0.15 monthly) and trade on it, net of app costs. **FAIL** all four: long/short -0.45% per trade vs the daily mean alone (95% -0.73 to -0.18), long/flat -0.24%, B1 as confirmation of the app's active calls -0.16%, TimesFM-style 1.15x / 0.70x sizing -0.07% per unit. The card's real TimesFM 70/30 blend: -0.28% per trade vs the daily mean. Results `multiscale/RESULTS.md`. |
-| 83 | `multiscale/accuracy_vs_daily.py` | PRE-REGISTERED (2026-10-06, Test 3): head-to-head on the same days (2018-26) at day 21. Direction: weekly mean -0.5 pts vs the daily vote (95% -2.9 to +1.6, a tie), monthly -5.8 pts (worse), always long +3.9 pts vs the daily vote. Size of the move: weekly error 0.76 pts below the daily mean's, monthly 2.3 above, but predicting 0% beats all of them (1.7 pts below the daily mean). Results `multiscale/RESULTS.md`. |
-| 85 | `multiscale/stride_test.py` (+ `matlab_engine/stride_walkforward.m`) | PRE-REGISTERED (2026-10-06, Test 5): 2- to 6-bar stride KNNs (14 closes every k bars, 20 analogs at least 21 bars apart, next 21 daily bars). Alone each ties the daily vote and is 3.5-4.7 pts below always long. All seven (daily, weekly, 2-6 bar) agreeing: +4.75 pts vs the daily raw vote (95% +1.4 to +8.1) but equal to always long on those days: **FAIL** by its rule; majority of seven +1.8 pts (n.s.): **FAIL**. Stride 90% bands hold 85-89.5%. |
-| 86 | `multiscale/fan_average_test.py` | Test 6 (2026-10-06): the fan as the bar-by-bar average of the KNNs' lines. Averaged band of the six slower KNNs held 90.5% of outcomes in its 90% band (50%: 53.2%), quantile loss +4.2% vs a plain volatility band (87.8% coverage), -2.8% vs the best single KNN band; recommendation rule (switch back if coverage < 85% or loss > +10%) not triggered. Averaged mean right 55.6% vs daily mean 53.9% (always long 58.1%). Built as the user asked. |
-| 87 | `multiscale/agreement_gate_test.py` | PRE-REGISTERED (2026-10-06, Test 7): the app's ACTIVE calls taken only when all seven KNNs agree. **PASS**: accuracy +4.8 pts (95% +0.3 to +8.4), net +0.80% per trade (-0.5 to +2.2), 6 of 9 assets better; worse on BTC (-8.0 pts, -1.1%) and ETH (-4.4, -2.1%); keeps 11-37% of calls; on those days -1.1 pts vs always long (n.s.). Adopted as the default gate (Settings switch). |
-| 88 | `multiscale/knn_weights_test.py` | PRE-REGISTERED (2026-10-07, Test 8): per-KNN weights learned per asset walk-forward. Inverse-error weights end ~equal (0.11-0.15 each): no change (+0.01 pts accuracy); 100% on the past-best KNN: -2.6 pts accuracy, -3.5 pts band coverage: **FAIL**, equal weights stay. Side finding: with the averaged fan 0.0% of the app's active calls reach risk:reward 1:1.2 (averaged median TP 0.3-2.8% vs averaged P5 stop -6 to -34%): the app would practically never trade. |
-| 89 | `multiscale/bracket_rules_test.py` | PRE-REGISTERED (2026-10-07, Test 9): TP / SL rules on the averaged fan. Today's TP P50 / SL P5 / R:R 1.2 trades nothing; **TP P95 / SL P5 / R:R >= 1.0 recommended** (+0.18% per day with the gate, 95% +0.04 to +0.34, both halves), but holding the call 21 bars earns +0.23 and always long +0.21 on those days; the all-7 gate cuts total return (+0.23 vs +0.58 per day without it). |
-| 90 | `multiscale/percentile_entry_test.py` | PRE-REGISTERED (2026-10-07, Test 10): entries from fan percentiles (median direction; P25 > 0 / P75 < 0; P10 / P90): **FAIL**. Percentile-sided entries almost never trigger (49 trades / 0); median direction every day loses vs the app's calls, worst with a P10 stop. |
-| 84 | `multiscale/timescale_select_test.py` | PRE-REGISTERED (2026-10-06, Test 4): each asset relies (100%, or accuracy-weighted) on the timescale with the best PAST accuracy, chosen each day from outcomes already known. **FAIL**: 100% -0.5 pts vs the daily vote (95% -2.5 to +1.1), +0.04% per trade; weighted -0.3 pts; NVDA +5.2 (weekly) offset by JPY_USD -4.2, BRK_B -2.1, ETH -1.9. Weekly / monthly P5-P95 bands: the 90% band held 85.0% / 78.2% (too narrow, mostly on the upside) and scored 17% / 50% worse than a plain volatility band: **FAIL** as a stop source. Results `multiscale/RESULTS.md`. |
+* `lb_sweep.py`
+* `export_features.m`
+* `feat_sweep.py`
+* `ens_pred.py`
+* `gate.py`
+* `gbm2.py`
+* `extra_panel.py`
+* `extra_test.py`
+* `improve_test.py`
+* `outcomes.py`
+* `knn_grid.py`
+* `grid_eval.py`
+* `oracle_test.py`
+* `exp_common.py`
+* `idea1_panel.py`
+* `idea1_test.py`
+* `idea2_test.py`
+* `idea3_test.py`
+* `idea4_test.py`
+* `idea4b_test.py`
+* `idea5_test.py`
+* `idea6_test.py`
+* `drift_prior_test.py`
+* `pooled_analog_test.py`
+* `adaptive_trust_test.py`
+* `selectivity_curve.py`
+* `bracket_winrate_test.py`
+* `global_nn/build_universe.py`
+* `global_nn/train_eval.py`
+* `global_nn/stack_eval.py`
+* `global_nn/explain_nn.py`
+* `global_nn/train_final.py`
+* `trade_brain_method_check.py`
+* `better_brain_test.py`
+* `knn_danger_test.py`
+* `hub_assets_rules_test.py`
+* `leverage_test.py`
+* `all_tools_longshort_test.py`
+* `bracket_longshort_test.py`
+* `verify_tools_brackets.py`
+* `per_asset_learner_test.py`
+* `global_nn/last_year_test.py`
+* `kronos_test.py`
+* `global_nn/in_sample_check.py`
+* `harness_controls.py`
+* `in_sample_all_strategies.py`
+* `global_nn/input_lab.py`
+* `global_nn/liquidity.py`
+* `input_lab.py`
+* `global_nn/signal_use_test.py`
+* `moe/build_dataset.py`
+* `moe/build_dataset_pool.py`
+* `moe/walk_forward.py`
+* `moe/evaluate.py`
+* `moe/confirm_report.py`
+* `moe/barrier_eval.py`
+* `moe/barrier_stack.py`
+* `moe/extremes_eval.py`
+* `moe/risk_sizing_eval.py`
+* `moe/train_final.py`
+* `test_idea1_regime_bins.py`
+* `test_idea2_shape_archetypes.py`
+* `test_idea3_sax_bins.py`
+* `test_idea4_dtw.py`
+* `test_idea5_expectancy_brackets.py`
+* `test_idea6_long_flat_policy.py`
+* `test_idea7_market_context_gating.py`
+* `test_idea8_dynamic_range_stops.py`
+* `test_idea9_trend_filter.py`
+* `test_idea10_breakeven_ratchet.py`
+* `test_idea11_timesfm_governance.py`
+* `test_idea12_relative_strength_ranking.py`
+* `test_idea13_path_signatures.py`
+* `test_idea14_gadf_mtf.py`
+* `test_idea15_directional_changes.py`
+* `test_idea16_phase_space_rqa.py`
+* `test_idea17_forward_envelope_gating.py`
+* `test_idea18_volatility_targeting.py`
+* `test_idea19_time_decay_expiry.py`
+* `test_idea20_pullback_in_trend.py`
+* `test_idea21_risk_parity_portfolio.py`
+* `test_idea22_risk_parity_with_analog_stops.py`
+* `test_idea23_composite_distance_knn.py`
+* `test_idea24_quality_gate_softmax.py`
+* `test_idea25_orthogonal_feature_knn.py`
+* `test_idea26_pca_cluster_knn.py`
+* `test_idea27_full_input_pca.py`
+* `learned_trend_test.py`
+* `multiscale/eval_multiscale.py`
+* `matlab_engine/multiscale_walkforward.m`
+* `multiscale/blend_test.py`
+* `multiscale/accuracy_vs_daily.py`
+* `multiscale/stride_test.py`
+* `matlab_engine/stride_walkforward.m`
+* `multiscale/fan_average_test.py`
+* `multiscale/agreement_gate_test.py`
+* `multiscale/knn_weights_test.py`
+* `multiscale/bracket_rules_test.py`
+* `multiscale/percentile_entry_test.py`
+* `multiscale/timescale_select_test.py`
+* `swing_target_test.py`
+* `swing_21d_4x_test.py`
+* `knn_quick_tp_test.py`
+* `min_rr_test.py`
 
 Notes
 * Alignment: `make_inputs` feature row `r` describes bar `valid_idx(r)` (the last bar `N` never gets a row). The scripts

@@ -149,15 +149,17 @@ class OmniKNNPipeline:
             "risk_per_trade_pct": 2.0,
             # Stacking limits (core/risk_limits.py): correlated assets count as one bet.
             "max_open_per_cluster": 2,
-            # Shorts have shown no measured edge (0 of 9 assets, pooled 39% vs a 42% base rate): "probe" sizes every
+            # Shorts: "probe" sizes every
             # SHORT whose walk-forward edge is unproven at `short_probe_scale` of its normal size, "off" abstains, and
             # "normal" leaves the sizing untouched.
             "shorts_mode": "probe",
             "short_probe_scale": 0.5,
-            # The 7 KNNs (daily, weekly, 2- to 6-bar; scripts/research/multiscale): the fan's mean, median and P5-P95 are their average, and a
+            # The 7 KNNs (daily, weekly, 2- to 6-bar): the fan's mean, median and P5-P95 are their average, and a
             # LONG / SHORT needs all seven to agree. Both are written to matlab_engine/data/fan_settings.json before every MATLAB run.
             "timescale_fan_enabled": True,
             "timescale_agreement_gate": True,
+            # Minimum risk:reward of a fan-bracket trade (take-profit fan P95 / stop fan P5); written to fan_settings.json as min_rr.
+            "fan_min_risk_reward": 1.0,
         }
         for k, v in defaults.items():
             if k not in data:
@@ -504,7 +506,7 @@ class OmniKNNPipeline:
         except (TypeError, ValueError):
             min_rr = 1.2
         if s.get("bracket_rule") == "fan_p95_p5" and _to_float_or_none(s.get("min_rr_gate")) is not None:
-            # Averaged-fan mode (2026-10-07, Test 9): take-profit = fan P95 / P5, stop = fan P5 / P95, judged at the card's own minimum (1.0).
+            # Averaged-fan mode: take-profit = fan P95 / P5, stop = fan P5 / P95, judged at the card's own minimum (fan_min_risk_reward).
             min_rr = float(s["min_rr_gate"])
         risk_gate_note = ""
         if direction_str in ("LONG", "SHORT"):
@@ -1546,7 +1548,8 @@ class OmniKNNPipeline:
                 from core.multiscale import write_fan_settings
 
                 write_fan_settings(bool(settings.get("timescale_fan_enabled", True)),
-                                   agreement_gate=bool(settings.get("timescale_agreement_gate", True)))
+                                   agreement_gate=bool(settings.get("timescale_agreement_gate", True)),
+                                   min_rr=float(settings.get("fan_min_risk_reward", 1.0)))
             except Exception as e:
                 logger.warning(f"Fan setting could not be written: {e}")
             logger.info(f"Forecast range for {clean_id}: {'mixture of experts' if path else 'KNN analog band (no override)'}")

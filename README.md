@@ -13,15 +13,12 @@ journal as a forward trade and judged against what simply holding the asset woul
 portfolio page** that forecasts nothing.
 
 > [!IMPORTANT]
-> **What the advice is worth.** In walk-forward tests (the model is re-tuned only on the past and scored on the block after it) **no asset's calls beat simply
-> holding it with any statistical confidence**: two of nine beat it on the point estimate, seven do not. No signal tried here (the KNN, a market-context
-> model, Google's TimesFM, a network pretrained on 9.4 million daily returns) comes near the AUC of about 0.75 that 70% accuracy would need; the best honest
-> figure is 0.54. So a LONG or SHORT card is a **small, stop-protected tilt, not a prediction**, and on most days most assets say ABSTAIN. What did hold up in
-> every study is *risk control*: the Risk-Managed Portfolio tab (its defensive mode) cut crash losses by roughly 60-75% in the tests, without beating buy-and-hold on return. The hub places no orders and nothing here is financial advice.
-> Details: [What the evidence says](#-what-the-evidence-says) and [`ASSET_OPTIMIZATION_PLAYBOOK.md`](ASSET_OPTIMIZATION_PLAYBOOK.md).
+> **Track record.** Every backtest number this README used to quote was reset on 2026-10-07: the gates, the fan and the leverage rule have changed
+> since, so those results no longer apply. From here on the record is the live one: the trade journal, the Performance tab's scoreboard and the forward ledger.
+> The hub places no orders and nothing here is financial advice.
 
 **Contents:** [Quick start](#-quick-start) · [Run it every day](#-run-it-every-day-for-advice) · [Reading the advice](#-reading-the-advice) · [How it works](#-how-it-works) ·
-[Evidence](#-what-the-evidence-says) · [Risk-managed portfolio](#-risk-managed-portfolio-the-trade-brain) · [Guard rails](#-guard-rails) · [Settings](#-settings-reference) ·
+[Track record](#-track-record) · [Risk-managed portfolio](#-risk-managed-portfolio-the-trade-brain) · [Guard rails](#-guard-rails) · [Settings](#-settings-reference) ·
 [Discord](#-discord) · [Backups](#-backups) · [REST API](#-rest-api) · [Repository](#-repository-structure) · [Maintenance](#-maintenance--troubleshooting)
 
 ---
@@ -249,16 +246,16 @@ The call stands only if it clears that regime's confidence threshold *and* its a
 
 **The voices next to the KNN** (what each one is, and what it is allowed to do):
 
-| Voice | What it is | Allowed to | Honest out-of-time AUC for "rose over 21 bars" (pooled / within each asset; 0.5 = nothing) |
-|---|---|---|---|
-| **KNN analog vote** (MATLAB) | The 63-model ensemble above | **Make the LONG / SHORT call** | 0.524 / 0.515 (every per-asset interval contains 0.5) |
-| **Market-context model** (`core/regime_model.py`) | One small logistic model on cross-asset context (volatility indices, yield curve, credit, dollar, copper/gold, rotation; every input lagged one day; refit yearly) | Tag a day *Favorable* (long-only); shown with its track record; does not gate | **0.540 / 0.531**, above 0.5 in 14 of 14 test years: a real but modest lift |
-| **TimesFM 3.0** (`core/timesfm_engine.py`) | Google's 200M-parameter zero-shot forecaster, 512-bar context | Information, plus the per-asset policy below. Its own switch to veto or size trades (`timesfm.govern_signals` and `governance_validated`) is **off** | 0.488 / 0.468: **no skill** on these assets |
-| **Pretrained network** (`core/nn_engine.py`) | GRU + patch-transformer, four models, trained on 1,086 public series (9.4 million daily returns, from 1926), frozen and applied onward | Information only; its reading is logged for the forward test | 0.530 / 0.504: a between-asset effect, no timing skill |
-| **Kronos-small** (`core/kronos_engine.py`, [shiyu-coder/Kronos](https://github.com/shiyu-coder/Kronos), MIT) | A 25M-parameter model pretrained on candlestick data from 45 exchanges; reads the last 512 daily OHLCV bars and samples 20 futures of 21 bars (P(up) = share ending higher). Fetch the files with `python -m core.kronos_engine --download` (about 110 MB); without them the voice is simply absent | Information only; logged to the forward ledger (columns `p_up_kronos`, `kronos_ret_pct`) | Out of time on the nine assets since 2025-10: AUC 0.488 (95% 0.38-0.58), direction 48.8% vs 51.3% for always long: no skill |
-| **Weekly + 2- to 6-bar KNNs** (`matlab_engine/multiscale_knn.m`, `stride_knn.m`, `core/multiscale.py`) | Six more analog KNNs over the full history, Pearson correlation of the price shape, volatility-scaled outcomes: weekly (13 Friday closes, 20 analogs, splined to the 21 bars) and every 2nd ... 6th daily close (14 closes, 20 analogs at least 21 bars apart, their next 21 daily bars). The monthly KNN was removed (6.8 points below always long; its 90% band held 78%) | **The fan is the average of the seven KNNs' lines** (take-profit = fan P95 / P5, stop-loss = fan P5 / P95, min risk:reward 1:1.0), and **a trade needs all seven to agree** (two Settings switches, both on); the ledger logs each KNN, the share pointing up and the averaged band | Alone each ties the daily vote and is 3.5-4.7 points below always long. All seven agreeing: +4.8 points on the app's calls (95% +0.3 to +8.4), worse on BTC / ETH, about as good as holding on those days. The averaged band held 90.5% of outcomes in its 90% band |
-| **Mixture-of-experts range** (`core/moe_engine.py`) | 21 experts (below) that each give a quantile curve of the next 21-day return; a gate mixes them. Trained on the nine assets since 2001 with analogs pooled across assets | Shown for comparison while the fan is the KNN average; **the fan's range** (P5 / P25 / P75 / P95, hence the stop-loss) when that switch is off; logged to the forward ledger next to the KNN band and the averaged band. Does **not** make the LONG / SHORT call and does not set the take-profit | Not a direction voice (AUC 0.487, calls up whenever it is asked). As a range: 5.2% better quantile score than the plain KNN band, no better than a volatility model |
-| **Per-asset policy lab** (`core/asset_lab.py`) | For each asset, picks on the first half of the walk-forward period which directions to trade and whether to require TimesFM agreement, then confirms on the unseen second half | **Can block a call** (reason printed). After the latest Full Reset: SP500, GOOGL and BRK_B long only and only when TimesFM also leans up; GOLD, JPY_USD and NVDA long only; BTC and ETH both ways | Chosen on one half, confirmed on the other; small samples |
+| Voice | What it is | Allowed to |
+|---|---|---|
+| **KNN analog vote** (MATLAB) | The 63-model ensemble above | **Make the LONG / SHORT call** |
+| **Market-context model** (`core/regime_model.py`) | One small logistic model on cross-asset context (volatility indices, yield curve, credit, dollar, copper/gold, rotation; every input lagged one day; refit yearly) | Tag a day *Favorable* (long-only); shown with its track record; does not gate |
+| **TimesFM 3.0** (`core/timesfm_engine.py`) | Google's 200M-parameter zero-shot forecaster, 512-bar context | Information, plus the per-asset policy below. Its own switch to veto or size trades (`timesfm.govern_signals` and `governance_validated`) is **off** |
+| **Pretrained network** (`core/nn_engine.py`) | GRU + patch-transformer, four models, trained on 1,086 public series (9.4 million daily returns, from 1926), frozen and applied onward | Information only; its reading is logged for the forward test |
+| **Kronos-small** (`core/kronos_engine.py`, [shiyu-coder/Kronos](https://github.com/shiyu-coder/Kronos), MIT) | A 25M-parameter model pretrained on candlestick data from 45 exchanges; reads the last 512 daily OHLCV bars and samples 20 futures of 21 bars (P(up) = share ending higher). Fetch the files with `python -m core.kronos_engine --download` (about 110 MB); without them the voice is simply absent | Information only; logged to the forward ledger (columns `p_up_kronos`, `kronos_ret_pct`) |
+| **Weekly + 2- to 6-bar KNNs** (`matlab_engine/multiscale_knn.m`, `stride_knn.m`, `core/multiscale.py`) | Six more analog KNNs over the full history, Pearson correlation of the price shape, volatility-scaled outcomes: weekly (13 Friday closes, 20 analogs, splined to the 21 bars) and every 2nd ... 6th daily close (14 closes, 20 analogs at least 21 bars apart, their next 21 daily bars). | **The fan is the average of the seven KNNs' lines** (take-profit = fan P95 / P5, stop-loss = fan P5 / P95, minimum risk:reward from Settings, default 1:1.0; leverage drops to the safe level when the stop lies beyond liquidation), and **a trade needs all seven to agree** (two Settings switches, both on); the ledger logs each KNN, the share pointing up and the averaged band |
+| **Mixture-of-experts range** (`core/moe_engine.py`) | 21 experts (below) that each give a quantile curve of the next 21-day return; a gate mixes them. Trained on the nine assets since 2001 with analogs pooled across assets | Shown for comparison while the fan is the KNN average; **the fan's range** (P5 / P25 / P75 / P95, hence the stop-loss) when that switch is off; logged to the forward ledger next to the KNN band and the averaged band. Does **not** make the LONG / SHORT call and does not set the take-profit |
+| **Per-asset policy lab** (`core/asset_lab.py`) | For each asset, picks on the first half of the walk-forward period which directions to trade and whether to require TimesFM agreement, then confirms on the unseen second half | **Can block a call** (reason printed). After the latest Full Reset: SP500, GOOGL and BRK_B long only and only when TimesFM also leans up; GOLD, JPY_USD and NVDA long only; BTC and ETH both ways |
 
 A sixth, research-only layer, the pooled meta-model (`core/meta_model.py`: one logistic regression over the KNN vote, TimesFM and trend / volatility features), is attached to the API signal as `meta_model`; the web page does not show it and nothing uses it.
 
@@ -272,8 +269,6 @@ A sixth, research-only layer, the pooled meta-model (`core/meta_model.py`: one l
 | **Empirical shape** (B) and **volatility model** (V) | The distribution of past outcomes in volatility units, and a ridge regression that predicts the next month's volatility from the volatility state and the global market context (V also gets the analogs' statistics, to test whether they add anything) |
 
 Each family exists as a generalist and as three volatility-regime specialists (low / medium / high, the app's tercile rule), and a **gate** (a softmax on the asset's and the market's volatility percentile) mixes the curves, fitted only on earlier out-of-sample predictions. Pooled across assets the analog library is 73,000 bars: an analog may come from any of the nine markets, because outcomes are measured in volatility units. Every step is causal (truncation tests in `tests/test_moe.py`); a candidate analog's whole 21-bar outcome must be known on the day it is used.
-
-**What the trust network learned** (average within-query rank correlation with its weights): prefer analogs from a **similar volatility percentile** (-0.19 with the gap), the **same regime** (+0.14), the **same asset** (+0.14), and older ones (+0.15); chart-shape and indicator similarity earn almost nothing (+0.04 and +0.03). In its own words: *the market a chart came from matters; how much the chart looks like today's barely does.* It uses about 44 effective analogs where the plain 1/distance weights use about 20.
 
 **Position sizing.** `p_win` is the asset's *walk-forward* hit rate for that side, shrunk toward how often the market moved that way anyway and clamped to 30-65%; Kelly uses the card's risk:reward; the margin is capped so that a stop-out
 costs at most the per-trade risk limit (35% of it when the edge is unproven). Shorts are probe-sized (default 50%) until an asset's short calls beat their own base rate with 95% confidence.
@@ -299,222 +294,20 @@ best orthogonal candidates; macro series (10-year yield, dollar index, TIPS, oil
 
 ---
 
-## 📊 What the evidence says
+## 📊 Track record
 
-*The studies below were run in September-October 2026, when MSTR was one of the nine assets. MSTR was removed from the app on 2026-10-06: its own rows and names were taken out, but pooled figures, averages and "n of 9" counts were measured with it and were not re-run.*
+Earlier backtest results were reset on 2026-10-07 and are no longer quoted here. The record that counts:
 
-### Walk-forward accuracy of the KNN calls, per asset (post-reset, 2026-10-01)
-
-Thresholds are re-tuned on data *before* each cutoff (21-bar embargo, expanding window) and scored only on the later block, one trade per 21-day horizon. **Compare with the last two columns, not with 50%.**
-
-| Asset | Walk-forward accuracy (95% CI) | Independent trades | Always long | Direction-blind caller | Verdict |
-|---|---|---|---|---|---|
-| BRK_B | 58.1% (40.9-71.3) | 37 | 60.5% | 53.1% | No edge |
-| BTC | 54.5% (41.9-65.4) | 65 | 54.1% | 50.3% | Unproven |
-| ETH | 56.3% (39.3-71.8) | 32 | 47.2% | 50.1% | Unproven |
-| GOLD | 49.7% (32.1-67.9) | 26 | 63.7% | 53.5% | No edge |
-| GOOGL | 57.5% (40.7-75.5) | 27 | 60.3% | 56.2% | No edge |
-| JPY_USD | 52.7% (34.4-68.6) | 29 | 58.8% | 52.6% | No edge |
-| NVDA | 47.9% (30.0-66.5) | 25 | 66.4% | 56.0% | No edge |
-| SP500 | 57.6% (41.0-70.7) | 39 | 68.0% | 55.5% | No edge |
-
-Average 52.9%; every 95% interval contains the baselines. These files are rewritten by every Full Reset (`matlab_engine/data/*_honest_validation.json`), so re-check them rather than trust this snapshot.
-Pooled over the nine assets the **long calls hit 59.1% (190 independent trades) against 58.8% for always-long over the same windows, and the short calls 44.0% (118 trades) against a 42.9% rate of the market simply falling**: no measurable edge on either side, and only 5-35 independent trades per asset and side. That is why shorts are probe-sized by default.
-The "tuned backtest" numbers (for example BTC's 61.9%) come from the block used to *choose* the thresholds and are optimistic; the figures once quoted as "~78-85%" and "profit factor 6.52" were of that kind and are withdrawn.
-
-### Why not 70%?
-
-* **Arithmetic.** With a base rate of 50-62%, reaching 70% accuracy takes a score with AUC about 0.74-0.77 (0.68 for SP500, whose always-long rate is 68%). The best honest AUC anywhere in this project is **0.54**, and 0.54 moves accuracy by about 3 points, not 12.
-* **Tested and rejected** (all causal, with the pass/fail rule fixed in advance): more ensembling and tuning, longer windows, gradient boosting on 213 features, pooling the nine assets' analog libraries (72k windows), asymmetric trust in analogs because "always long works", per-asset extra data (funding rates,
-  real yields, rate differentials, …), a pretrained network on 9.4 million returns, TimesFM zero-shot. Details, tables and controls: [`ASSET_OPTIMIZATION_PLAYBOOK.md`](ASSET_OPTIMIZATION_PLAYBOOK.md) and [`scripts/research/`](scripts/research/README.md).
-* **Win rates are gameable.** On a long-only test with the app's costs, a take-profit of 0.25 sigma against a stop of 2 sigma wins 72.1% of the time and *loses* 0.68% per trade; the brackets that make money win about half the time. Funding alone (0.63% per 21 days at 0.03% a day) turns a 58% directional hit rate into a ~50% net win rate on a plain hold.
-* **Honest ceiling with free daily data: about 61-64%** on selective long-only calls (market context *Favorable*: 61.2%; *Favorable* and the KNN long: 63.8% on 103 independent trades), against a 58% base rate.
-
-### Can a rule beat buy-and-hold? (tested 2026-10-01)
-
-The objection is fair: buy-and-hold is fully exposed in a crash. So the question was put to a test whose rules were fixed before any result ([`scripts/research/better_brain_test.py`](scripts/research/better_brain_test.py)): twelve textbook rules, **no tuning** (trend filters, volatility targeting, a 15% "stop-loss" rule, and the Trade Brain with and without the trend filter), run on the US market 1927-2026 (cash earns the risk-free rate, costs charged) and on 31 world stock indices.
-
-| Whole history, US market | CAGR | Sharpe (excess of cash) | Worst drawdown | 2008-09 |
-|---|---|---|---|---|
-| Buy and hold | 10.2% | 0.46 | -84.1% | -44.6% |
-| Hold above the 200-day average, otherwise cash | 9.8% | 0.58 | -37.3% | -9.2% |
-| Trend flags x volatility target (15%) | 9.2% | 0.61 | -32.1% | -4.9% |
-| Trade Brain on 49 industries, standard | 9.0% | 0.58 | -54.5% | -16.5% |
-| Trade Brain on 49 industries, **defensive** | 10.5% | 0.77 | -41.3% | -13.3% |
-
-* **In crashes: yes, by a wide margin.** Every rule cut the worst drawdown, and on the 31 world indices the rules cut it in 97-100% of them (the median index kept 51-70% of buy-and-hold's drawdown). In 2008-09 the market lost 44.6% and the rules lost 5-25%.
-* **On raw return: no.** On the US market the best rules matched buy-and-hold (9.2-10.5% against 10.2% a year). On the world indices the median rule gave up 1.0-2.4 points a year and raised the Sharpe ratio in only 39-61% of them; in the 2010-2026 bull market buy-and-hold had the better Sharpe ratio (0.77 against 0.56-0.71).
-* **The pre-registered pass rule** (better Sharpe over the whole history and in 3 of 4 eras, drawdown at most 60% of the market's, CAGR within 1.5 points, and a better Sharpe in 70% of the world indices for the single-series rules) was met only by the **Trade Brain with the trend filter**, which is why that is now the default. Caution: it was the best of twelve looked at on the same data. Checked afterwards on the 31 world indices as one portfolio (1990-2026) it kept its edge in protection and gave up return: 8.2% a year, Sharpe 0.69, worst drawdown -21.7%, against 10.7% / 0.51 / -55.5% for the S&P 500 and 10.9% / 0.65 / -51.5% for equal-weighted indices.
-* **The only lever for more return is leverage.** Scaled up to the market's own volatility (about 1.9x, borrowing at the risk-free rate plus 0.5%), the defensive Trade Brain would have earned 16.0% a year with a -66% worst drawdown over the 99 years. That needs margin, financing and gap risk the hub does not take; it is shown only to size the trade-off.
-* **On your own nine assets, one at a time** (a look after the verdict, [`hub_assets_rules_test.py`](scripts/research/hub_assets_rules_test.py)): the rules shrank the worst drawdown in 89-100% of them (the median kept 41-91% of buy-and-hold's), raised the Sharpe ratio in 33-78% of them, and cost a median 0.4-3.4 points of yearly return. The high-flyers differ: bitcoin (only eight years, two crashes) with the 12-month rule earned 52.9% a year, Sharpe 1.05, worst drawdown -53%, against 38.6%, 0.80 and -77% for holding; NVIDIA with the 200-day rule 34.0%, 0.86 and -57% against 30.2%, 0.72 and -90%; Berkshire and gold lost ground. Treat the crypto rows as an illustration, not as evidence.
-* **The KNN as a danger gauge: no.** Next-21-day volatility is predictable (R² 0.76 from trailing volatility alone), but adding every KNN output (confidence, analog coherence, predicted move, regime, vote) adds +0.5 points of R² (95% interval -0.01 to +0.95 points) and +0.002 AUC for spotting a sharp drop (`scripts/research/knn_danger_test.py`). Pointing the KNN at risk instead of direction does not help; a three-line volatility formula already says it.
-
-So a rule *can* beat buy-and-hold where you feel it, in the crash, and the defensive Trade Brain does. No rule tested beats it on return in every period and market, and none can be expected to: the protection is paid for in the bull markets.
-
-### Does leverage, or going long and short, fix it? (tested 2026-10-01)
-
-The claim, as put to this project: *"a 2x long beats buy-and-hold in every asset, and long/short with a 2-5x multiplier is a safe way to profit from knowing when to buy and sell."*
-The test was built to favour it (borrowing at the risk-free rate plus 0.5%, perfect rebalancing to exactly Lx at every close with no intraday liquidation, survivors in the sample): [`leverage_test.py`](scripts/research/leverage_test.py) and [`all_tools_longshort_test.py`](scripts/research/all_tools_longshort_test.py).
-
-| Constant leverage against buy-and-hold, every series with 5+ years | Series | 2x beats holding | 2x lost money | 3x lost money | 5x lost money |
-|---|---|---|---|---|---|
-| All | 1,082 | 23% | 33% | 71% | 96% |
-| Stock indices | 31 | **81%** | 0% | 10% | 74% |
-| ETFs | 66 | 42% | 20% | 48% | 76% |
-| US industries 1926- | 50 | 50% | 16% | 38% | 90% |
-| Stocks (today's S&P 500 members) | 491 | 25% | 23% | 68% | 99% |
-| Commodities | 22 | 14% | 64% | 86% | 95% |
-| Crypto | 17 | 0% | 82% | 100% | 100% |
-
-* **Not "every asset".** On the eight assets since each one's first bar, 2x beat holding in **three** (gold 16.6% against 11.0% a year, Alphabet 38.7% against 24.8%, Berkshire 13.4% against 10.6%) and lost to it in five (bitcoin, Ethereum, NVIDIA, the S&P 500, the yen). 3x ended near zero in bitcoin, Ethereum and NVIDIA; 5x ended near zero in four of the eight (those three and the S&P 500) and fell about 99% or more from a peak in all eight.
-* **Why, in one line.** Growth at leverage L is about `L(mu - f) + f - L²sigma²/2`, so 2x beats 1x only when an asset's excess return is above 1.5 times its variance, i.e. when its growth-optimal ("Kelly") leverage is above 1.5. The eight assets' Kelly leverage: gold 3.2, Alphabet 2.7, Berkshire 2.1, bitcoin 1.45, S&P 500 1.35, NVIDIA 1.33, Ethereum 0.8, yen -0.4. The three above 1.5 are exactly the three where 2x won.
-* **"Safe" multiplier.** The largest leverage that would have survived each asset's worst fall from a peak is 1 / that fall: bitcoin 1.2x, Ethereum 1.1x, NVIDIA 1.1x, S&P 500 1.2x, Alphabet 1.5x, Berkshire 1.9x, yen 2.1x, gold 2.3x. Not 5x for any of them.
-* **Real margin, not the best case.** Opening a 2x / 3x / 5x position at 143-1,170 start dates per asset and holding up to 3 years, with liquidation on the intraday low at 0.5% maintenance margin, it was liquidated in 31% / 45% / 60% of bitcoin's windows, 48% / 71% / 83% of Ethereum's and 29% / 42% / 56% of NVIDIA's. Even where 2x beat holding most of the time (Alphabet 89% of windows, gold 83%, Berkshire 83%) it was not every time.
-* **Long/short with a "when to buy and sell" rule.** The 200-day trend rule on 40 series (the nine assets and 31 world indices): long/short at 1x beat buy-and-hold in 0 of 40; at 2x, 3x and 5x it **lost money in 45%, 85% and 98%** of them. Long/flat at 2x beat the return of holding in 70% of them (median 10.6% against 10.1% a year) but with a deeper worst drawdown than holding in 57% (median -68% against -60%); at 3x the drawdown was worse in all of them.
-* **Every tool together.** The KNN, TimesFM, the pretrained network and the market-context model each voted long or short per asset per week (all out of time), the combined vote was traded with costs, borrow fees and financing, and compared with buying and holding the same nine assets (pooled, since 2021-02): holding 28.1% a year, Sharpe 1.02, worst drawdown -42%; long/flat 9.7%, 0.75, -17%; long/short 0.3%, 0.04, -33%; long/short only when all agree 3.2%, 0.42, -9%; long/short at 2x -5.1%. Against 300 random-vote strategies with the same long/short mix, the combined vote's Sharpe beat only 11% (long/short) and 16% (long/flat): no better than chance. No tool alone came close either (long/short a year: market context -1.8%, network +1.2%, TimesFM -3.3%, KNN +2.6%). The pre-registered pass rule failed.
-
-So it is not *mathematically* impossible to improve on buy-and-hold with the right longs and shorts: someone who knew them in advance would crush it. What the tests show is that none of these tools knows them, and that leverage multiplies a wrong guess exactly as faithfully as a right one. Where leverage did help (indices, gold, Alphabet, Berkshire) it was because those assets had a high growth-optimal leverage, a property of the asset and the period, not of the multiplier.
-
-### "But long/short trades have an expiry date and volatility lets them hit their targets often" (tested 2026-10-01)
-
-True, and measured ([`bracket_longshort_test.py`](scripts/research/bracket_longshort_test.py)): a long **and** a short on every bar of the nine assets since 2012 (so the direction is a coin flip), each closed at the first of a take-profit, a stop (both sized in the asset's own 21-day volatility, judged on daily highs and lows, the stop first when both are touched in one bar) or the 21st close, with the app's costs.
-
-| Target / stop (21-day sigmas) | Target hit | Stop hit | Expired | Average win | Average loss | Result per trade |
-|---|---|---|---|---|---|---|
-| 0.25 / 2.0 | **76%** | 5% | 19% | +2.2% | -9.6% | **-0.66%** |
-| 0.5 / 0.5 | 47% | 47% | 6% | +4.4% | -4.8% | -0.31% |
-| 1.0 / 1.0 | 28% | 28% | 44% | +6.7% | -6.7% | -0.46% |
-| 2.0 / 1.0 | 7% | 29% | 64% | +7.8% | -6.5% | -0.32% |
-
-* **The hit rate is set by how close you put the target, not by skill.** Put the target near and the stop far and three trades in four hit their target; each loss then costs about four wins. Every bracket lost money per trade for a coin-flip direction (-0.1% to -0.7%).
-* **Volatility raises both.** A fixed +3% / -3% bracket was hit at the target 32% of the time in the calmest third of entries and 48% in the most volatile third, but the stop was hit 32% and 52% of the time; the result per trade was -0.45%, -0.29% and -0.34%. More movement means more touches of *both* sides.
-* **The expiry date is not neutral.** 19% to 64% of trades ran to the 21st bar, where the result is a coin flip minus costs.
-* **Which side makes money.** In this sample (survivors that mostly rose) the long side earned between -0.06% and +0.86% per trade and the short side **lost 0.7% to 1.6% per trade** in every bracket: the money leaks out of the shorts.
-* **Leverage on the 76%-hit bracket**, trades taken one after another with all the equity, 100 trades, 20,000 simulated runs: at 1x the median run ended at 0.40 of the start and 28% fell below 20% of it; at 2x 80% of runs fell below 20%, at 3x 94%, at 5x 99%. A high hit rate with a fat loss does not survive multiplication.
-* **With the tools choosing the direction** (the combined vote of the KNN, TimesFM, the network and market context; 2,414 weekly trades 2018-2026): on the 76%-style bracket (0.25 / 2.0) 79% of the trades won and the result was still **-0.37% per trade**, against +0.01% for always-long, -1.31% for always-short and -0.65% for a coin flip; against 500 random re-assignments of the same long/short mix the tools beat 53% (95% would be needed), and over the six brackets 53% to 73%. Always-long beat the tools' direction in every bracket.
-
-A target that is hit often is half of a trade. What counts is what the stop, the expiry, the costs and the leverage do on the other side.
-
-*Checked a second way* ([`verify_tools_brackets.py`](scripts/research/verify_tools_brackets.py), a plain trade-by-trade loop that writes every trade to `scripts/research/_work/tools_trades_0.25_2.0.csv`): the same 2,414 trades, 79.0% winners, -0.37% per trade. When the tools said LONG (1,700 trades) they made +0.22% per trade, exactly what any long made in those weeks; when they said SHORT (714) they lost **-1.80% per trade**, while simply staying long in those same weeks lost only -0.50%. The ten worst trades were all shorts. Summed over the period (one trade per asset per week): always long +24%, the tools long/short **-903%**, the tools used only to *stand aside* on their SHORT weeks +381%. Standing aside beat always-long in bitcoin, gold, Ethereum and the S&P 500 and lost to it in NVIDIA, Alphabet, the yen and Berkshire; against random choices of the same number of weeks it beat 93% (95% would be needed), and it was looked at after the fact on one bracket, so it is a lead, not a result. In the portfolio test above (holding, not brackets) standing aside earned 9.7% a year against 28.1% for holding.
-
-
-### "The right longs with compounding, for a small account" and "a bot that learns, per asset, what beats buy and hold" (tested 2026-10-01)
-
-[`per_asset_learner_test.py`](scripts/research/per_asset_learner_test.py), on the nine assets only: $1,000 at 1x, a small investor's costs (0.16% a round trip, no funding, no leverage), idle cash earning the risk-free rate, everything **compounded**, one position at a time per asset, from the first week all the tools vote (2017-2021 depending on the asset).
-
-| Asset | Buy and hold | Hold only while the tools say LONG | "Right long" trades (tools LONG, 0.25 sigma target, 2 sigma stop) |
-|---|---|---|---|
-| BTC | **$8,384** | $2,032 | $1,470 |
-| ETH | $1,932 | **$3,237** | $1,944 |
-| GOLD | **$3,308** | $2,414 | $2,266 |
-| GOOGL | **$5,783** | $1,797 | $2,088 |
-| JPY_USD | **$1,457** | $1,174 | $856 |
-| NVDA | **$36,743** | $4,120 | $3,722 |
-| SP500 | **$2,776** | $1,937 | $1,459 |
-| BRK_B | **$2,642** | $1,261 | $954 |
-
-* **Compounding does not change who wins.** It multiplies whatever the trades earn, and buying and holding compounds the large up-moves that the timing sits out (NVIDIA $36,743 against $4,120). Holding ended highest in eight of the nine; the exception is Ethereum, where holding only on the tools' LONG weeks ended at $3,237 against $1,932 with a smaller worst drawdown (-55% against -79%). The size of the account changes none of the percentages; a small account only pays relatively more in fixed fees and minimum order sizes.
-* **The "stand aside" lead did not survive real compounding.** Summed over overlapping weekly trades it looked strong; taken one trade at a time and compounded, the tools' "right long" bracket trades beat plain always-long bracket trades only in Ethereum and the yen.
-* **The learning bot.** Every January it looks at the past years of one asset only, picks the strategy that compounded best there (buy and hold, three trend rules, a volatility target and, where they exist, every tool-based strategy above) and runs it for the year. Walk-forward, nothing from the future. It beat holding in **1 of 9** assets with the classic menu over each asset's whole history (3-year look-back) and **1-2 of 9** with every tool in the menu (2-year look-back); the bar fixed in advance was 6 of 9. The *hindsight* version, which knows each year's best strategy, turns $1,000 into $97,311 in bitcoin (2018-2026) and $46 million in NVIDIA (2003-2026): that gap is exactly the "right time" that nothing here learns. Last years' winner did not stay the winner.
-
-### "A network trained until a year ago has 79% direction accuracy, how can it lose money?" and Kronos (tested 2026-10-02)
-
-The 79% is not direction accuracy: it is the share of coin-flip bracket trades that hit their take-profit (see above), and those still lost 0.37% per trade. Direction accuracy was tested separately, exactly as asked:
-
-* **The network, retrained to one year ago** ([`global_nn/last_year_test.py`](scripts/research/global_nn/last_year_test.py)): same architecture and 1,086 series, trained only on windows resolved before 2025-03-15, early-stopped on 2025-04..09, then frozen and tested on every window decided 2025-10-01 to 2026-09 (never seen, never tuned). Direction accuracy on the nine assets: **51.1%**, against 51.3% for always long (the assets rose in only 51% of windows that year, so 79% would have needed real skill). Net result per 21-day trade: long/flat -0.21% vs -0.18% for always long. Whole 1,086-series universe AUC 0.529 (95% 0.495-0.553, the interval contains 0.5); during training its validation AUC stayed at 0.50 or below. Its "up if above 50%" rule gave the same call as always long on 7 of 9 assets. Pre-registered rule: **fail**. One year is only 11-16 independent trades per asset, so this cannot prove it never works, but it contains no sign of 79%.
-* **Kronos-small** ([`kronos_test.py`](scripts/research/kronos_test.py)): the open candlestick model, run unchanged on 772 windows decided 2025-10-01 or later (after its release, so not in its pretraining), 12 sampled futures each. AUC **0.488** (95% 0.38-0.58); direction 48.8% vs 51.3% always long; long/flat -0.36% vs -0.22% a trade; AUC above 0.5 on 6 of 9 assets but only by chance-sized margins. On windows from 2024-01 to 2025-09 that it may have seen in pretraining it did no better (AUC 0.499) and lost to always long by 18 points. Pre-registered rule: **fail**. It is wired in as a fifth, information-only voice and logged to the forward ledger next to the others, so its forward record is judged on the same rows.
-
-### "A strategy built on data should at least beat buy-and-hold on that data" (tested 2026-10-02, every strategy, in-sample)
-
-[`in_sample_all_strategies.py`](scripts/research/in_sample_all_strategies.py): each strategy family on each of the nine assets over the **whole** history, parameters (trend length 20-300 days, leverage 1-5x) picked **with hindsight** on that same history, so this is the best an in-sample tuner can do. Assets (of 9) on which each beats buying and holding on CAGR:
-
-| Strategy | Beats buy-and-hold in-sample | Worst drawdown, typical |
-|---|---|---|
-| Trend long/flat, best length in hindsight | **6 of 9** | -32% to -84% |
-| 200-day trend, nothing tuned | 5 of 9 (BTC, ETH, NVDA, S&P 500 and one since-removed asset) | -33% to -93% |
-| 12-month momentum, nothing tuned | 5 of 9 | -21% to -95% |
-| Trend long/flat at 2x / 3x, best length | 5 of 9 / 5 of 9 | -57% to -100% |
-| Constant leverage, best in hindsight | 5 of 9 (but 1x is the best choice for 4 of them) | -83% to -98% |
-| 2x / 3x constant | 3 of 9 / 3 of 9 | -74% to -100%; 3x ends at $0 in NVIDIA |
-| Volatility target 15% / trend x volatility | 1 of 9 / 2 of 9 | smallest of all (-14% to -45%) |
-| Trend long/short, best length | 2 of 9 | -40% to -98% |
-| The four voices as weekly long/flat, from 2017-2021 | 1 of 9 (Ethereum) | |
-| The four voices as weekly long/short | 0 of 9 | |
-
-Reading it fairly: **with hindsight, simple trend rules do beat holding in most of these nine assets, in the data they are tuned on**, and a bigger multiplier on a trend rule raises the return further, at the price of drawdowns of 57-100%. The tool votes (KNN, TimesFM, network, market context) do not, even in their own sample. The tuned winners are the in-sample ceiling: the walk-forward bot that picks last years' winner each January beat holding in only 1 of 9 (above), so most of that in-sample edge does not survive being chosen in advance. The gap between "6 of 9 with hindsight" and "1 of 9 chosen in advance" is the cost of not knowing the future.
-
-### "Try and try again": exotic inputs, sequence networks, liquid assets only, your five assets (tested 2026-10-02, no unseen data used)
-
-[`input_lab.py`](scripts/research/global_nn/input_lab.py), eight rounds: causal Gaussian smoothing, PCA, hand-made multi-scale features, a pretrained autoencoder layer, Haar-wavelet denoising, market-context inputs, GRU and transformer networks, seed replications and ensembles; trained only on the most-traded instruments (324 series, then the 100 most traded plus your five assets) and scored on validation periods, each recipe also on shuffled data as the luck bar. The unseen year was never touched. Results:
-
-* **A real, replicated ranking signal exists, and it is small.** The ensemble of sequence networks ranks "rose over 21 days" with AUC 0.556 (2022-24) and 0.563 (2020-22) against a shuffled-data best of 0.508-0.511. Per asset (2022-24 / 2020-22): SP500 0.62 / 0.62, GOOGL 0.53 / 0.53, ETH 0.52 / 0.54, BTC 0.47 / 0.61, GOLD 0.42 / 0.45. It is strongest on the S&P 500 and absent or inverted on gold.
-* **It does not become a profitable strategy.** "Long unless the model puts the day in its asset's bottom 30%" beats holding the same share of the time by +0.20 points a trade in 2022-24 and -0.81 in 2020-22 (both intervals include 0). Every recipe that looked profitable in one era (+1.2 points for the round-4 ensemble, +0.61 for the round-5 wavelet transformer) reversed in the other: the textbook sign of a chance result among about 70 recipes.
-* **Used as a ranking it does not pay either** ([`signal_use_test.py`](scripts/research/global_nn/signal_use_test.py), rules fixed before the numbers existed, both eras, your five assets): sizing positions by the model's percentile (same 50% average exposure) earned +0.24% a trade in 2022-24 (interval -0.06 to +0.53) and -0.49% in 2020-22 (-1.87 to +0.68); holding the 2 top-ranked of the 5 assets instead of all 5 lost 0.39% and 0.70% a trade, and the 2 bottom-ranked did better than the top 2 in both periods. Verdict: **the ranking is real but not tradeable with either use.** The one place sizing helped in both periods is not an edge claim: GOOGL +0.59 / -0.07 and SP500 +0.56 / +0.01 are within noise.
-* **Smoothing and sequence networks beat the raw network** (raw validation AUC 0.51; smoothed 0.53-0.56), PCA and the plain autoencoder added nothing, and market context did not help. Fewer, more liquid assets raised the ranking AUC (0.54 to 0.556).
-
-### "A mixture of experts, each a KNN + network + other, called by volatility, should make the analogs predict better" (tested 2026-10-02)
-
-Pre-registered ([`PREREGISTRATION.md`](scripts/research/moe/PREREGISTRATION.md)) and scored on the whole distribution of the 21-day return, not only its direction: pinball (quantile) loss, calibration and the probability of reaching a target before a stop. Design and tuning on 2008-2015; **one frozen confirmation run on 2016-2026** (11,967 queries on the nine assets, every expert refit each January on earlier data only, the gate fit only on earlier out-of-sample curves).
-
-| Pre-registered rule | Result | Verdict |
-|---|---|---|
-| **P1** the mixture is better than the plain app-like KNN band (>= 2%, interval above 0, both halves, >= 6 of 9 assets) | **+5.2%** (95% 3.9 to 6.4), 2016-20 +6.3%, 2021-26 +4.4%, **9 of 9** assets, all 11 years | **pass** |
-| **P2** the mixture is better than a plain volatility model (same rule) | -0.2% (-0.6 to +0.2), 3 of 9 assets | **fail**: the analogs add nothing beyond volatility |
-| **P3** calibration: the 90% band covers 87-93%, the 50% band 45-55%, in both halves | 90% band **87.7%** (87.1 / 88.2), 50% band **50.0%**; tails 5.7% below, 6.6% above (nominal 5%) | pass (a little narrow at the edges) |
-| **P4** the paths give usable probabilities of take-profit (+1.0 sigma) before stop (-0.5 sigma) | volatility model +0.9% Brier skill vs a constant (n.s.), plain analogs **-3.7%**, trust-weighted -1.4%; adding the analog probability to the volatility model's after recalibration: -0.1% (-0.5 to +0.1) | **fail**: raw analog probabilities are *worse than quoting the base rate* |
-| **P5** direction (reported) | AUC 0.487; the mixture's median is above zero almost always, so its accuracy (59.2%) is exactly always-long's | no skill |
-| **P6** using the range to size a long (risk budget 2% of equity, cap 3x): is the promised risk the realised risk? | losses beyond the budget on 5.2% of trades (nominal 5%; plain KNN band 4.6%, volatility band 4.7%, fixed 1x notional **27.6%**); worst trade -3.8% of equity (KNN band -5.8%, fixed 1x -34%); max drawdown -15% vs -56% at fixed 1x, but growth after costs 1.3% a year vs 7.4% | **fail** the strict rule (not closer to 5% than the KNN band in the first half); the tail is better, the return is not |
-
-What it means:
-
-* **The 5-95% range is real information, but what carries it is volatility.** The plain KNN band covers about as often as the mixture (87.8% vs 87.7%), so it is not "wrong", but it sits in the wrong place more often: 5.2% worse quantile score, in every year since 2016 and on every asset. Replacing the analogs by a ridge regression on the volatility state and the VIX family does as well as the whole mixture (1.2601 vs 1.2622, lower is better).
-* **Analogs do help the analogs.** The trust network improves the plain analog band by about 3% (1.288 vs 1.326) and the pooled library by about 0.5%, so *which analogs to trust* is learnable: from the volatility regime, not the chart shape. It still does not reach the volatility model.
-* **Routing by volatility regime helps the experts, not the router.** A learned softmax gate collapsed to nearly constant weights (unregularised it over-fit and lost 1.6%); the regime specialists did not beat the generalists (1.2622 all experts vs 1.2609 generalists only). The regime information that matters (the volatility percentile, the market's volatility, the VIX family) is *inside* the volatility model.
-* **Do not read the analogs' target probabilities at face value**: a 20-analog "chance of reaching the target" was worse than a constant in every bracket tested.
-* **Today's KNN fans disagree with a volatility-based range** (2026-10-01 bar, % from the last close; KNN p5 to p95 against the mixture's): SP500 +0.2 to +7.7 against -4.9 to +5.7 (the KNN's whole band above today's price), BRK_B -1.5 to +6.4 against -5.8 to +6.2, NVDA -10.0 to +6.9 against -13.8 to +17.2, ETH -6 to +49 against -15 to +21. The app's own fans cannot be scored historically (only point forecasts were saved), so the forward ledger now logs both bands for the same rows (`moe_p05..p95_pct`, `knn_p05..p95_pct`) and judges coverage and pinball loss live (scorecard `range_scorecard`, verdict withheld until 100 independent windows).
-
-### "Add a weekly KNN on Friday closes and a monthly KNN on month-end closes, both for the next 21 days" (tested 2026-10-06)
-
-Built as asked ([`multiscale_knn.m`](matlab_engine/multiscale_knn.m)): weekly bars = the close of each week's last trading day, monthly bars = each month's last close, full history. Each finds the 20 (weekly, 13-week window) or 10 (monthly, 12-month window) past stretches whose price shape correlates best with the latest one, takes the weekly / monthly closes that followed them (volatility-scaled like the daily engine), and joins the **mean** and **median** of those closes to today's price with a shape-preserving spline, which gives all 21 daily bars (3 to 5 weekly closes ahead; crypto from a Friday exactly 3; 1 or 2 monthly closes). Settings and pass rules were fixed before any result ([`PREREGISTRATION.md`](scripts/research/multiscale/PREREGISTRATION.md)); the walk-forward runs the shipped MATLAB function on the history cut at every past daily bar (about 70,000 forecasts; scrambling all later prices changes nothing).
-
-| Pre-registered question | Result | Verdict |
-|---|---|---|
-| **Q1** weekly KNN beats always-long on direction (asset average, interval above 0, both halves) and pooled AUC above 0.5 | **-4.1 points** (95% -5.4 to -2.4); AUC 0.504 (0.492-0.516) | **fail** |
-| **Q2** monthly KNN, same rule | **-6.8 points** (-8.8 to -4.9); AUC 0.484 (0.470-0.497) | **fail** |
-| **Q3** the daily KNN vote is right more often when weekly and monthly agree with it | +0.85 points (-2.0 to +3.1); on those days always-long still did better (-2.6 points) | **fail** |
-
-Per asset (weekly / monthly mean path, accuracy vs always long): BTC 50.2 / 45.4 vs 55.2 / 50.2, ETH 49.7 / 43.3 vs 52.2 / 46.9, SP500 53.8 / 51.0 vs 60.2 / 60.7, GOLD 53.0 / 47.7 vs 57.3 / 56.5, JPY_USD 51.9 / 52.3 vs 52.1 / 52.2, NVDA 53.7 / 48.5 vs 59.1 / 60.5, GOOGL 54.2 / 47.5 vs 59.7 / 61.5, BRK_B 53.9 / 53.2 vs 57.1 / 57.9, WTOIL 50.8 / 48.9 vs 54.7 / 52.4 (full table: [`RESULTS.md`](scripts/research/multiscale/RESULTS.md)). Like the daily price-shape analogs, slower bars carry no direction information here; the median path does no better than the mean. Both are on the Forecast tab as **information only** and are scored live on the forward ledger next to the other voices. A Full Reset (Scenario 2) re-runs their walk-forward for that asset.
-
-**Blending them in like the TimesFM 70/30 line** (Test 2, same pre-registration file): trading on 0.70 x daily mean + 0.15 x weekly + 0.15 x monthly instead of the daily mean alone lost **0.45% per 21-bar trade** after costs (95% -0.73 to -0.18; 3 of 9 assets better); as a long/flat rule -0.24%, as a confirmation of the app's active calls -0.16%, as TimesFM-style 1.15x / 0.70x sizing -0.07% per unit. The blend flips the daily call on 7-19% of days and those flips lose on average. The card's own TimesFM 70/30 blend, traded the same way, would also have cost 0.28% per trade; it stays a display line.
-
-**Head to head with the daily KNN** (Test 3, same days 2018-2026, day 21): on direction the weekly KNN ties the daily vote (-0.5 points, 95% -2.9 to +1.6) and the monthly is worse (-5.8, -8.9 to -3.4); always long beats the daily vote by 3.9 points. On the size of the move the weekly's error is 0.76 points smaller than the daily mean's and the monthly's 2.3 larger, but predicting a 0% move beats all three (1.7 points below the daily mean): the weekly is less wrong because it predicts smaller moves, not better ones.
-
-**Let each asset's past accuracy pick its timescale** (Test 4, chosen each day from outcomes already known): relying 100% on the timescale with the best past record scored -0.5 points vs the daily vote (95% -2.5 to +1.1; +0.04% per trade), an accuracy-weighted mix -0.3 points. NVDA gained 5.2 points by using the weekly KNN, but JPY_USD (-4.2), BRK_B (-2.1), ETH (-1.9) and WTOIL (-1.2) lost about as much: the gaps between timescales are mostly noise. The weekly / monthly **P5-P95 bands** (now computed by `multiscale_knn.m`) are too narrow for stops: their 90% band held 85.0% / 78.2% of outcomes and scored 17% / 50% worse than a plain volatility band, so the mixture-of-experts range stays the stop source.
-
-### "Make 2-, 3-, 4-, 5- and 6-day KNNs, scrap the monthly, and let them all agree or be combined" (tested and built 2026-10-06)
-
-The **2- to 6-bar KNNs** ([`stride_knn.m`](matlab_engine/stride_knn.m)) match the shape of the last 14 closes taken every k-th bar and read what the 20 nearest past analogs (at least 21 bars apart) did over the next 21 daily bars. Walk-forward with the shipped function on every past day (causality checked: scrambling later prices changes nothing; Test 5 in [`PREREGISTRATION.md`](scripts/research/multiscale/PREREGISTRATION.md)):
-
-| Question | Result |
-|---|---|
-| Each 2- to 6-bar KNN alone | ties the daily vote (-0.8 to +0.4 points) and is 3.5 to 4.7 points below always long; 90% bands hold 85-89.5% of outcomes |
-| Majority of the seven (daily, weekly, 2- to 6-bar) | +1.8 points vs the daily vote (95% -0.6 to +3.8): not significant |
-| All seven agree, vs the daily raw vote | **+4.75 points** (+1.4 to +8.1), but on those days always long was as accurate (-0.9, -3.4 to +1.7): on stocks the agreement days are almost all "up" days |
-| **All seven agree, vs the app's active calls** (Test 7) | **+4.8 points** (+0.3 to +8.4), +0.80% net per trade (-0.5 to +2.2); better on SP500, GOLD, JPY_USD, NVDA, GOOGL, BRK_B; **worse on BTC (-8.0) and ETH (-4.4)**, whose shorts it removes, and WTOIL's accuracy (-11.2, though its net was higher); keeps 11-37% of the calls; on those days about as good as holding |
-| The fan as the average of the KNNs (Test 6) | the averaged band of the six slower KNNs held **90.5%** of outcomes in its 90% band (50% band 53%), better calibrated than any single KNN and than a plain volatility band (87.8%), quantile loss 4% above that volatility band; the averaged mean was right 55.6% (daily mean 53.9%, always long 58.1%) |
-
-What was built, as asked: the monthly KNN left the app; the fan's mean, median and P5-P95 are the bar-by-bar average of the seven KNNs' own lines (each analog only shapes its own KNN), so the take-profit (fan P95 / P5 since 2026-10-07) and stop-loss (fan P5 / P95) come from that average; and a LONG / SHORT from the daily vote becomes a trade only when all seven point the same way (otherwise the card abstains and says how many agreed). Both are switches on the Settings page. The forward ledger logs every KNN, the share pointing up and the averaged band, and scores that band live against the mixture-of-experts and daily-KNN bands.
-
-### What would change this assessment
-
-The forward ledger. Once a voice has 100 independent resolved windows its scorecard line reads either *beats chance* (the lower end of its AUC interval is above 0.5 on live rows) or *no evidence of skill*; only a voice that beats chance deserves a role beyond information. Until then every voice except the KNN call and the per-asset policy is information.
-The live scoreboard (Performance tab) shows the same discipline: it gives **no verdict below 30 independent closed trades**, and on 2026-10-01 it said *Too early to judge* (4 closed real trades).
+* **Trade journal** (Live P&L and Performance tabs): every actionable card, booked net of costs and compared with holding the asset. The live scoreboard gives no verdict below 30 independent closed trades.
+* **Forward ledger** (`journal/forward_ledger.csv`, `GET /api/forward-ledger`): what every voice said each day, resolved 21 bars later. Once a voice has 100 independent resolved windows its scorecard reads either *beats chance* or *no evidence of skill*.
+* **Walk-forward validation** (`GET /api/validation/{asset}`): recomputed by every Full Reset on the current code and data.
+* Research scripts in `scripts/research/` can be rerun to get fresh numbers on today's code.
 
 ---
 
 ## 💼 Risk-managed portfolio (the Trade Brain)
 
-Every test says nothing predicts 21-day direction better than holding. What *did* survive was a **risk rule**, and it is its own tab (`core/trade_brain.py`; `GET /api/portfolio/trade-brain`). It forecasts nothing, ignores the KNN / TimesFM / network, and never touches the trade journal.
+The Trade Brain is a **risk rule** on its own tab (`core/trade_brain.py`; `GET /api/portfolio/trade-brain`). It forecasts nothing, ignores the KNN / TimesFM / network, and never touches the trade journal.
 
 **The rule.** Hold the hub's stocks, indices and crypto long-only. Weight each by 1 / its 63-day volatility. Scale the whole book toward a **10% annual volatility target**, never above 100% invested (the rest is cash). Rebalance weekly: decided at the close of the last trading day of the week, traded at the next close, earning from the one after.
 **Defensive mode** (the default; one tick-box) adds a trend filter: an asset is held only while it is above its 200-day average *and* up over the last 12 months, otherwise its share sits in cash.
@@ -525,22 +318,7 @@ Controls: capital, risk target (6-15% a year), *Defensive mode (trend filter)* a
 Snapshot on 2026-09-30 ($1,000; it will have moved), defensive mode: the holdings set at the 2026-09-25 close were S&P 500 37.9%, Berkshire 29.7%, Alphabet 12.0%, NVIDIA 11.0% (cash 9.5%); BTC and ETH sat out because they are below their trends, and Berkshire had just fallen out of its own, so the next rebalance would drop it (63% invested).
 Standard mode on the same day held S&P 500 20.5%, Berkshire 16.1%, Alphabet 6.5%, BTC 6.0%, NVIDIA 6.0% and ETH 4.5%.
 
-**Does the rule work? Survivor-free check**, 49 US industry portfolios, 1927-2026 (`scripts/research/trade_brain_method_check.py`; Sharpe ratios are excess of cash, idle cash earns the risk-free rate, 3 bps costs):
-
-| Period | Defensive mode: Sharpe / CAGR / worst drawdown | Standard mode | Same industries, no risk control | Market buy & hold |
-|---|---|---|---|---|
-| 1927-1949 | 0.75 / 8.0% / -41.3% | 0.58 / 6.8% / -54.5% | 0.48 / 9.6% / -83.2% | 0.32 / 5.4% / -84.1% |
-| 1950-1989 | 0.96 / 13.8% / -22.0% | 0.63 / 11.1% / -38.2% | 0.63 / 12.9% / -51.7% | 0.59 / 12.2% / -48.2% |
-| 1990-2009 | 0.59 / 9.2% / -18.3% | 0.50 / 8.6% / -22.8% | 0.41 / 9.9% / -56.7% | 0.33 / 8.4% / -54.6% |
-| 2010-2026 | 0.62 / 7.5% / -15.8% | 0.56 / 7.2% / -23.9% | 0.70 / 13.2% / -38.4% | **0.77** / **14.3%** / -34.2% |
-| Whole history | **0.77** / 10.5% / -41.3% | 0.58 / 9.0% / -54.5% | 0.53 / 11.6% / -83.2% | 0.46 / 10.2% / -84.1% |
-
-Worst episodes (return over the window, defensive / standard / market): 1929-32 **-23.4%** / -53.7% / -83.9%; 1973-74 -18.2% / -32.4% / -41.6%; 2000-02 **+4.6%** / +0.5% / -36.8%; 2008-09 **-13.3%** / -16.5% / -44.6%; Feb-Mar 2020 -12.3% / -23.6% / -33.8%; 2022 -10.4% / -11.1% / -24.9%.
-**It is a risk product, not a return product.** Defensive mode had a better Sharpe ratio than the market in three of four eras and a worst drawdown half the market's, and over the whole 99 years it even matched the market's growth (10.5% against 10.2% a year, though the same industries with no risk control grew 11.6%). In the 2010-2026 bull market it lagged badly (7.5% against 14.3%, Sharpe 0.62 against 0.77). That is the price of the protection.
-On the hub's own assets the backtest is flattered by hindsight (NVIDIA and bitcoin are here because they won), so judge it against *"same assets, no risk control"*, not against the market: since 2010 the standard mode returned 10.7% a year with a -21% worst drawdown and the defensive mode 9.6% with -20%, against 29.7% and -54% without the risk control.
-**Performance since go-live, 2026-10-01, is a true forward test:** the weights use only past data, so they cannot be tuned afterwards.
-
-*Correction (2026-10-01 evening).* The first version of this table annualised by 252 bars a year, although Ken French's data traded six days a week until 1953, and let idle cash earn nothing; that understated the market's CAGR by 0.4 points (9.8% instead of 10.2%) and the standard Trade Brain's by 0.9 (8.1% instead of 9.0%). The page and the numbers above are corrected; the conclusions are not changed.
+**Performance since go-live, 2026-10-01, is the forward test:** the weights use only past data, so they cannot be tuned afterwards.
 
 ---
 
@@ -676,10 +454,10 @@ knn_trading_bots/
 ├── config/                         # assets.json (registry), app_settings.json (git-ignored), jobs_state.json
 ├── journal/                        # trade_journal.db (SQLite), forward_ledger.csv, text logs
 ├── data_cache/, backups/           # Cached price history; zip snapshots
-├── scripts/research/               # The studies behind the evidence (see its README), incl. global_nn/ and the Trade Brain check
+├── scripts/research/               # Research scripts (results reset 2026-10-07; rerun for fresh numbers)
 ├── tests/                          # 200+ pytest tests
 ├── docs/openapi_description.md     # External prediction API guide
-└── ASSET_OPTIMIZATION_PLAYBOOK.md  # Engineering log and evidence; its "Per-asset policy lab" block is auto-generated
+└── ASSET_OPTIMIZATION_PLAYBOOK.md  # Engineering log; its "Per-asset policy lab" block is auto-generated
 ```
 
 ---

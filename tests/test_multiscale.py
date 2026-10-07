@@ -128,6 +128,8 @@ def test_fan_setting_file_and_averaged_band_columns(tmp_path):
     written = json.loads(path.read_text())
     assert written["timescale_fan"] is False and written["agreement_gate"] is False
     assert json.loads(multiscale.write_fan_settings(True, tmp_path).read_text())["agreement_gate"] is True
+    assert json.loads(multiscale.write_fan_settings(True, tmp_path).read_text())["min_rr"] == 1.0
+    assert json.loads(multiscale.write_fan_settings(True, tmp_path, min_rr=0.5).read_text())["min_rr"] == 0.5
     s = {"range_source": "timescales", "anchor_price": 100.0, "predicted_p5": [99.0, 92.0], "predicted_p25": [99.5, 97.0],
          "predicted_p50": [100.2, 101.0], "predicted_p75": [100.5, 104.0], "predicted_p95": [101.0, 110.0]}
     assert multiscale.fan_terminal_pct(s) == {"avg_p05_pct": -8.0, "avg_p25_pct": -3.0, "avg_p50_pct": 1.0, "avg_p75_pct": 4.0, "avg_p95_pct": 10.0}

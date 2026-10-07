@@ -8,10 +8,9 @@ MATLAB is the engine. On every run future_forecast_knn.m calls, over the full pr
 and stores them in signal.multiscale of <ASSET>_last_signal.json (fields weekly, s2 ... s6) together with `agreement`: how many
 of the seven voices (daily vote, weekly, 2- to 6-bar) point up. Scenario 2 also refreshes <ASSET>_multiscale_oos.csv and
 <ASSET>_stride_oos.csv (the same functions on the history cut at every past daily bar). This module cleans the reading for
-the web, scores the walk-forward files, and gives the forward ledger its columns. The monthly KNN was dropped on 2026-10-06.
+the web, scores the walk-forward files, and gives the forward ledger its columns.
 
-Information only: none of these changes the LONG / SHORT call, the stop-loss or the gates. Design and pass rules:
-scripts/research/multiscale/PREREGISTRATION.md; results: scripts/research/multiscale/RESULTS.md.
+The averaged fan (take-profit / stop) and the all-7 agreement gate in trade_signal.m use these readings; switches in the app settings.
 """
 
 from __future__ import annotations
@@ -211,14 +210,15 @@ def fan_settings_path(data_dir: Optional[Path] = None) -> Path:
     return Path(data_dir or DATA_DIR) / "fan_settings.json"
 
 
-def write_fan_settings(enabled: bool, data_dir: Optional[Path] = None, agreement_gate: bool = True) -> Path:
+def write_fan_settings(enabled: bool, data_dir: Optional[Path] = None, agreement_gate: bool = True, min_rr: float = 1.0) -> Path:
     """Tell MATLAB whether the fan is the average of the KNNs (future_forecast_knn.m, `timescale_fan_enabled`) and whether a LONG / SHORT needs
-    all seven KNNs to agree (trade_signal.m, `timescale_agreement_gate`); both default on, and a missing file means on."""
+    all seven KNNs to agree (trade_signal.m, `timescale_agreement_gate`); both default on, and a missing file means on. `min_rr` is the
+    minimum risk:reward of a fan-bracket trade (`fan_min_risk_reward`, default 1.0)."""
     import json
     from datetime import datetime, timezone
 
     path = fan_settings_path(data_dir)
-    payload = {"timescale_fan": bool(enabled), "agreement_gate": bool(agreement_gate),
+    payload = {"timescale_fan": bool(enabled), "agreement_gate": bool(agreement_gate), "min_rr": float(min_rr),
                "written": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(payload), encoding="utf-8")

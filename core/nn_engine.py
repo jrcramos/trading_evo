@@ -2,9 +2,8 @@
 Pretrained global network: P(an asset rises over the next 21 bars), from its last 256 daily returns.
 
 Trained once on every public daily price series that could be downloaded (Ken French industry portfolios from 1926, Yahoo
-stocks/indices/ETFs/FX/crypto/commodities; see scripts/research/global_nn/) and applied, unchanged, to the app's assets. It is
-the third voice next to the KNN and TimesFM and is INFORMATIONAL: its out-of-time evidence is weak (see
-ASSET_OPTIMIZATION_PLAYBOOK.md), so it never vetoes or sizes a trade. Every reading is logged to the forward ledger instead,
+stocks/indices/ETFs/FX/crypto/commodities; training code in scripts/research/global_nn/) and applied, unchanged, to the app's
+assets. It is the third voice next to the KNN and TimesFM and is INFORMATIONAL: it never vetoes or sizes a trade. Every reading is logged to the forward ledger instead,
 which is where its skill will be judged on data it cannot have seen.
 
 Checkpoints live in models/global_nn/ together with meta.json (written by scripts/research/global_nn/train_final.py):
@@ -105,7 +104,7 @@ class NNEngine:
             "as_of": as_of,
             "stale": stale,
             "evidence": self._meta.get("evidence") or {},
-            "note": "Informational. Out-of-time AUC ~0.52 pooled, ~0.51 within an asset: no demonstrated timing skill.",
+            "note": "Informational only: never vetoes or sizes a trade; judged on the forward ledger.",
         }
 
 

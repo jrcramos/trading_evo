@@ -5,9 +5,7 @@ Volatility complex (VIX level/term structure, SKEW, MOVE), yield curve, credit (
 copper/gold and oil, equity risk appetite and sector rotation, chicago-fed financial conditions and
 seasonality. Each is a scale-invariant number, identical for every asset on a given date.
 
-Why it exists: the ~210 price-derived indicators carry essentially no honest 21-day directional
-information (a pooled gradient-boosting model on them scores AUC 0.50 walk-forward), while this panel
-scores 0.53-0.55 in 13 of 14 test years (see core/regime_model.py). It is a small edge, not a big one.
+Why it exists: information that the ~210 price-derived indicators do not contain (scored by core/regime_model.py).
 
 Causality: every feature is shifted by one business day, so the row dated D only contains information
 published on or before D-1 close. Weekly NFCI is additionally delayed by its publication lag.

@@ -219,9 +219,7 @@ def compute_risk_parity_weights(
     apply_trend_filter: bool = True,
 ) -> Dict[str, Dict[str, Any]]:
     """
-    Computes Idea 21 Inverse-Volatility Risk Parity weights with SMA200 Macro Trend Governance.
-    Validated in walk-forward backtests (2016-present) across all 9 assets to achieve
-    Sharpe 1.22-1.54 and cut 10-year Max Drawdown to 14.6%.
+    Computes Inverse-Volatility Risk Parity weights with an SMA200 trend filter.
 
     - Weight w_i is inversely proportional to trailing annualized volatility (lookback=63 days).
     - If apply_trend_filter=True, assets trading below their 200-day simple moving average

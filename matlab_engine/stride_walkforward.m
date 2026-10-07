@@ -9,7 +9,7 @@ function T = stride_walkforward(asset_name, write_file, strides, incremental)
 % 21-bar return of the mean and median paths, the share of analogs ending higher, the 5 / 25 / 75 / 95% band at day 21
 % (NaN while the library is too small), and the realised return. The newest bar of the file is never used as an outcome
 % (it may still be forming). Incremental mode recomputes the file's last 21 rows first and rebuilds everything if any of
-% them changed (e.g. a price history repaired since). Scoring and the tests: scripts/research/multiscale/ (Test 5).
+% them changed (e.g. a price history repaired since).
 if nargin < 2 || isempty(write_file), write_file = true; end
 if nargin < 3 || isempty(strides), strides = 2:6; end
 if nargin < 4 || isempty(incremental), incremental = false; end

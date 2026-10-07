@@ -1,5 +1,5 @@
 """
-Data layer of the mixture-of-experts analog forecaster (see core/moe_engine.py and scripts/research/moe/PREREGISTRATION.md).
+Data layer of the mixture-of-experts analog forecaster (see core/moe_engine.py).
 
 Everything here is CAUSAL: the value stored for bar t uses only bars <= t (context series are already lagged one day by
 core/market_context.py). `tests/test_moe.py` proves it by truncating the history and recomputing.

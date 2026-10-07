@@ -2,8 +2,7 @@
 Pooled analog library for the mixture of experts: an analog may come from ANY asset's history (outcomes are in vol-scaled z units,
 so they are comparable), not only from the query asset's own past.
 
-Why: the own-asset library is small (5-10 years for most assets, 21-day outcomes overlap), and in the development years the only
-asset whose analog experts beat the volatility model was the S&P 500, which has three times more history than the others.
+Why: the own-asset library is small (5-10 years for most assets, 21-day outcomes overlap).
 
 Causality: a library bar can be a candidate only if (1) it is at least KNOWN_DAYS calendar days older than the query bar and (2) its
 21-bar outcome has finished: the date of its own bar t+21 is strictly before the query date. Rule (1) alone is not enough, because 21 bars

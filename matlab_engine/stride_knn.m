@@ -12,7 +12,7 @@ function out = stride_knn(closes, anchor_idx, k, opts)
 %               z-normalised windows and stride volatility of every end bar, built once by the walk-forward; row i uses only
 %               closes up to bar i, so it is causal, and the result is identical to the uncached call - tested)
 %
-% Method (fixed in scripts/research/multiscale/PREREGISTRATION.md, Test 5, before any result was seen):
+% Method:
 %   1. Query = the last L+1 closes taken every k bars, ending at the anchor's close (no unfinished bar is ever used).
 %   2. Candidates = every past bar i with the same L+1 stride closes before it and its full h-bar outcome finished on or
 %      before the anchor. Distance = 1 - Pearson correlation of the z-normalised log closes (the price shape).

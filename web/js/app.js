@@ -1897,7 +1897,7 @@ function renderMultiscaleBar(signal) {
     }
   });
   set('multiscale-evidence-line', (ev.length ? `Walk-forward, ${assetLabel(signal)} (right on direction vs always long): ${ev.join(' &nbsp;·&nbsp; ')} &nbsp;|&nbsp; ` : '')
-    + '<em>alone none beats always long on direction; requiring all seven to agree lifted the app&#39;s call accuracy by 4.8 points (worse on BTC and ETH, and on those days about as good as holding); scored live on the forward ledger</em>');
+    + '<em>scored live on the forward ledger</em>');
   if (bar) bar.style.display = (wOk || sOk.length) ? 'flex' : 'none';
 }
 
@@ -4273,6 +4273,8 @@ async function loadSettings() {
     const cfgTsGate = document.getElementById('cfg-timescale-gate');
     if (cfgTsFan) cfgTsFan.checked = HubState.settings.timescale_fan_enabled !== false;
     if (cfgTsGate) cfgTsGate.checked = HubState.settings.timescale_agreement_gate !== false;
+    const cfgFanRr = document.getElementById('cfg-fan-min-rr');
+    if (cfgFanRr && HubState.settings.fan_min_risk_reward != null) cfgFanRr.value = HubState.settings.fan_min_risk_reward;
 
     const cfgKey = document.getElementById('cfg-api-key');
     if (cfgKey) {
@@ -4297,6 +4299,7 @@ async function savePortfolioSettings(e) {
   const shortProbeScale = Math.min(Math.max(parseFloat(document.getElementById('cfg-short-probe-scale')?.value || '50'), 5), 100) / 100;
   const timescaleFan = document.getElementById('cfg-timescale-fan')?.checked ?? true;
   const timescaleGate = document.getElementById('cfg-timescale-gate')?.checked ?? true;
+  const fanMinRr = Math.min(Math.max(parseFloat(document.getElementById('cfg-fan-min-rr')?.value || '1'), 0.1), 5);
 
   try {
     const res = await fetch('/api/settings', {
@@ -4315,6 +4318,7 @@ async function savePortfolioSettings(e) {
         short_probe_scale: shortProbeScale,
         timescale_fan_enabled: timescaleFan,
         timescale_agreement_gate: timescaleGate,
+        fan_min_risk_reward: fanMinRr,
       }),
     });
     const data = await res.json();

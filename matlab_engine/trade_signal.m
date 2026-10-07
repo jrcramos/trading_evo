@@ -188,17 +188,17 @@ min_path_p50     = min(path_p50_returns);
 max_path_p50     = max(path_p50_returns);
 
 % =========================================================================
-% Per-asset tuned gates (2026-10-07, user decision; core/gate_tuner.py, refreshed by every Scenario 2): the confidence check per
-% regime, the fan's minimum R:R, the take-profit cap, how many of the 7 KNNs must agree and the directions traded, picked as the
-% best combination on this asset's walk-forward history. Used only in the averaged-fan mode and while the app setting
-% tuned_gates_enabled is on (fan_settings.json tuned_gates); otherwise the global settings apply.
+% Per-asset tuned gates (2026-10-07, user decision; core/gate_tuner.py, refreshed by every Scenario 2). Since the same day the tuner
+% picks only the directions traded (LONG and SHORT, LONG only, SHORT only); every other gate stays at the global settings. A gate
+% file may still carry conf_gate_by_regime / min_rr / tp_cap_pct / min_agree: each is applied only when present. Used only in the
+% averaged-fan mode and while the app setting tuned_gates_enabled is on (fan_settings.json tuned_gates).
 % =========================================================================
 tuned = [];
 if isfield(signal, 'range_source') && strcmp(signal.range_source, 'timescales')
     tuned = read_tuned_gates(asset_name);
 end
 conf_check_on = true;
-if ~isempty(tuned) && tuned.trade && regime >= 1 && regime <= 3
+if tuned_has(tuned, 'conf_gate_by_regime') && regime >= 1 && regime <= 3
     conf_check_on = logical(tuned.params.conf_gate_by_regime(regime));
 end
 
@@ -286,7 +286,7 @@ end
 fan_bracket = isfield(signal, 'range_source') && strcmp(signal.range_source, 'timescales');
 if fan_bracket
     min_rr_gate = read_fan_min_rr();
-    if ~isempty(tuned) && tuned.trade
+    if tuned_has(tuned, 'min_rr')
         min_rr_gate = tuned.params.min_rr;
     end
     tp_tag = '  [fan P95: average of the KNNs]';
@@ -424,7 +424,7 @@ tp_fan_price = tp_price;
 rr_trade = rr_ratio;
 if fan_bracket && direction ~= 0
     tp_cap_pct = read_fan_tp_cap();
-    if ~isempty(tuned) && tuned.trade
+    if tuned_has(tuned, 'tp_cap_pct')
         tp_cap_pct = tuned.params.tp_cap_pct;
     end
     if tp_cap_pct > 0 && abs(tp_pct) > tp_cap_pct
@@ -625,11 +625,11 @@ end
 % as the call. Switch: data/fan_settings.json agreement_gate (timescale_agreement_gate in the app settings; missing file = on).
 agreement_gate_hit = false;
 min_agree = 7;
-if ~isempty(tuned) && tuned.trade
+if tuned_has(tuned, 'min_agree')
     min_agree = tuned.params.min_agree;
 end
 if direction ~= 0 && ~contains(upper(actionable_recommendation), 'ABSTAIN') && ~contains(upper(actionable_recommendation), 'SKIP') ...
-        && (read_gate_setting() || ~isempty(tuned))
+        && (read_gate_setting() || tuned_has(tuned, 'min_agree'))
     gate_ok = false;
     gate_txt = 'the timescale KNN readings are missing';
     if isfield(signal, 'multiscale') && isstruct(signal.multiscale) && isfield(signal.multiscale, 'agreement')
@@ -643,7 +643,7 @@ if direction ~= 0 && ~contains(upper(actionable_recommendation), 'ABSTAIN') && ~
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
         actionable_reason = sprintf('TIMESCALE GATE: only %s; a trade needs %d of 7 (daily, weekly, 2- to 6-bar) to agree%s.', ...
-            gate_txt, min_agree, ternary(isempty(tuned), '', ' (tuned for this asset)'));
+            gate_txt, min_agree, ternary(tuned_has(tuned, 'min_agree'), ' (tuned for this asset)', ''));
     end
 end
 
@@ -1275,7 +1275,7 @@ if isfield(signal, 'multiscale') && isstruct(signal.multiscale)
         ag = ms.agreement;
         ag_txt = '';
         if ag.all_agree, ag_txt = ', all agree'; end
-        if ~isempty(tuned) && tuned.trade
+        if tuned_has(tuned, 'min_agree')
             ag_use = sprintf('tuned gate: a LONG / SHORT needs %d of 7', tuned.params.min_agree);
         elseif read_gate_setting()
             ag_use = 'gate on: a LONG / SHORT needs all 7';
@@ -1971,8 +1971,8 @@ try
     if ~isfield(t, 'trade'), t = []; return; end
     if t.trade
         p = t.params;
-        if ~isstruct(p) || ~all(isfield(p, {'conf_gate_by_regime', 'min_rr', 'tp_cap_pct', 'min_agree', 'directions'})) ...
-                || numel(p.conf_gate_by_regime) ~= 3
+        if ~isstruct(p) || ~isfield(p, 'directions') ...
+                || (isfield(p, 'conf_gate_by_regime') && numel(p.conf_gate_by_regime) ~= 3)
             t = [];
         end
     end
@@ -1989,16 +1989,29 @@ if ~t.trade
 end
 p = t.params;
 onoff = {'off', 'on'};
-cap = 'none';
-if p.tp_cap_pct > 0, cap = sprintf('%g%%', p.tp_cap_pct); end
+parts = {};
+if isfield(p, 'conf_gate_by_regime')
+    parts{end+1} = sprintf('confidence check R1 %s / R2 %s / R3 %s (now regime %d: %s)', onoff{1 + p.conf_gate_by_regime(1)}, ...
+        onoff{1 + p.conf_gate_by_regime(2)}, onoff{1 + p.conf_gate_by_regime(3)}, regime, onoff{1 + conf_on});
+end
+if isfield(p, 'min_rr'), parts{end+1} = sprintf('min R:R %.2f', p.min_rr); end
+if isfield(p, 'tp_cap_pct')
+    if p.tp_cap_pct > 0, parts{end+1} = sprintf('TP cap %g%%', p.tp_cap_pct); else, parts{end+1} = 'TP cap none'; end
+end
+if isfield(p, 'min_agree'), parts{end+1} = sprintf('%d of 7 agree', p.min_agree); end
+dir_txt = struct('both', 'LONG and SHORT', 'long', 'LONG only', 'short', 'SHORT only');
+if isfield(dir_txt, p.directions), parts{end+1} = dir_txt.(p.directions); else, parts{end+1} = p.directions; end
 bt = '';
 if isfield(t, 'backtest') && isstruct(t.backtest)
     bt = sprintf(' | backtest $100 -> $%.0f (hold $%.0f), %d trades, %.0f%% won', t.backtest.final_from_100, ...
         t.backtest.hold_from_100, t.backtest.trades, t.backtest.win_rate_pct);
 end
-line = sprintf('  Tuned Gates:         confidence check R1 %s / R2 %s / R3 %s (now regime %d: %s) | min R:R %.2f | TP cap %s | %d of 7 agree | %s%s', ...
-    onoff{1 + p.conf_gate_by_regime(1)}, onoff{1 + p.conf_gate_by_regime(2)}, onoff{1 + p.conf_gate_by_regime(3)}, ...
-    regime, onoff{1 + conf_on}, p.min_rr, cap, p.min_agree, p.directions, bt);
+line = sprintf('  Tuned Gates:         %s%s', strjoin(parts, ' | '), bt);
+end
+
+function yes = tuned_has(t, name)
+% True when the tuned gate file is in use and sets this field (any other gate keeps its global setting).
+yes = ~isempty(t) && t.trade && isstruct(t.params) && isfield(t.params, name);
 end
 
 function v = read_fan_tp_cap()

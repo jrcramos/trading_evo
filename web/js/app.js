@@ -1485,40 +1485,38 @@ function updateHeaderStats() {
 }
 
 
-// Per-asset tuned gates (core/gate_tuner.py, picked by every Scenario 2): settings + backtest + the unseen-half check.
+// Per-asset tuned direction (core/gate_tuner.py, picked by every Scenario 2): which directions the asset trades, its backtest and
+// the unseen-half check; any other gate the file sets (older files) is listed too.
 function tunedGatesStrip(t) {
   if (!t) return '';
   if (!t.trade || !t.params) {
-    return `<div class="asset-tuned-strip" title="No gate setting made money on this asset's walk-forward history, so it is set to not trade until the next Scenario 2.">
+    return `<div class="asset-tuned-strip" title="No setting made money on this asset's walk-forward history, so it is set to not trade until the next Scenario 2.">
       <div class="acc-badge"><span class="acc-icon">⚙️</span><span class="acc-title">Tuned gates</span><strong class="acc-value text-slate">not traded</strong></div></div>`;
   }
-  const p = t.params, b = t.backtest || {}, ck = t.check || {};
+  const p = t.params, b = t.backtest || {}, d = t.defaults_backtest || {}, ck = t.check || {};
   const onoff = (v) => (v ? 'on' : 'off');
-  const g = (p.conf_gate_by_regime || []).map(onoff).join('/');
-  const cap = p.tp_cap_pct > 0 ? `TP ${p.tp_cap_pct}%` : 'TP fan';
-  const dirs = p.directions === 'both' ? 'long+short' : `${p.directions} only`;
+  const dirs = { both: 'LONG + SHORT', long: 'LONG only', short: 'SHORT only' }[p.directions] || p.directions;
+  const parts = [];
+  if (p.conf_gate_by_regime) parts.push(`conf ${p.conf_gate_by_regime.map(onoff).join('/')}`);
+  if (p.min_rr != null) parts.push(`R:R ≥ ${p.min_rr}`);
+  if (p.tp_cap_pct != null) parts.push(p.tp_cap_pct > 0 ? `TP ${p.tp_cap_pct}%` : 'TP fan');
+  if (p.min_agree != null) parts.push(`${p.min_agree}/7 agree`);
   const pick = ck.pick_on_second_half || {}, dflt = ck.defaults_on_second_half || {};
   const unseen = (pick.final_from_100 != null && dflt.final_from_100 != null)
-    ? `<span class="acc-detail ${pick.final_from_100 >= dflt.final_from_100 ? 'text-emerald' : 'text-rose'}">unseen half $${Math.round(pick.final_from_100)} vs $${Math.round(dflt.final_from_100)} default</span>` : '';
-  const tip = `Picked by Scenario 2 (${(t.tuned_at || '').slice(0, 10)}) as the best of the gate combinations on this asset's walk-forward history `
-    + `${(t.window || []).join(' to ')}. Confidence check per regime (calm/medium/volatile): ${g}; min R:R ${p.min_rr}; ${cap}; `
-    + `${p.min_agree} of 7 KNNs agree; ${dirs}. Backtest $100 -> $${b.final_from_100} (holding $${b.hold_from_100}), ${b.trades} trades, ${b.win_rate_pct}% won. `
+    ? `<span class="acc-detail ${pick.final_from_100 >= dflt.final_from_100 ? 'text-emerald' : 'text-rose'}">unseen half $${Math.round(pick.final_from_100)} vs $${Math.round(dflt.final_from_100)} long+short</span>` : '';
+  const tip = `Picked by Scenario 2 (${(t.tuned_at || '').slice(0, 10)}) on this asset's walk-forward history ${(t.window || []).join(' to ')}: `
+    + `${dirs}${parts.length ? ' (' + parts.join(', ') + ')' : ', every other gate at the global settings'}. `
+    + `Backtest $100 -> $${b.final_from_100} (LONG + SHORT $${d.final_from_100}, holding $${b.hold_from_100}), ${b.trades} trades, ${b.win_rate_pct}% won. `
     + `The unseen-half check picks on the first half and trades the second: the realistic preview.`;
   return `
     <div class="asset-tuned-strip" title="${tip}">
       <div class="acc-badge">
         <span class="acc-icon">⚙️</span>
-        <span class="acc-title">Tuned gates</span>
+        <span class="acc-title">Tuned: ${dirs}</span>
         <strong class="acc-value ${b.final_from_100 >= b.hold_from_100 ? 'text-emerald' : 'text-amber'}">$100 → $${Math.round(b.final_from_100)}</strong>
         <span class="acc-detail">hold $${Math.round(b.hold_from_100)}</span>
       </div>
-      <div class="acc-meta">
-        <span class="acc-detail">conf ${g}</span><span class="acc-sep">•</span>
-        <span class="acc-detail">R:R ≥ ${p.min_rr}</span><span class="acc-sep">•</span>
-        <span class="acc-detail">${cap}</span><span class="acc-sep">•</span>
-        <span class="acc-detail">${p.min_agree}/7 agree</span><span class="acc-sep">•</span>
-        <span class="acc-detail">${dirs}</span>
-      </div>
+      ${parts.length ? `<div class="acc-meta">${parts.map(x => `<span class="acc-detail">${x}</span>`).join('<span class="acc-sep">•</span>')}</div>` : ''}
       <div class="acc-meta">
         <span class="acc-detail">${b.trades} trades, ${b.win_rate_pct}% won</span>
         ${unseen ? `<span class="acc-sep">•</span>${unseen}` : ''}

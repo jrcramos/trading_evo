@@ -1,26 +1,24 @@
 """
-Per-asset tuned gates (2026-10-07, user decision): every Scenario 2 (full reset) picks, for each asset, the gate settings that made the
-most money on that asset's own walk-forward history, and trade_signal.m uses them on every card.
+Per-asset tuned direction (2026-10-07, user decision): every Scenario 2 (full reset) picks, for each asset, which directions to trade -
+LONG and SHORT, LONG only, or SHORT only - by which made the most money on that asset's own walk-forward history, and
+trade_signal.m uses it on every card. Every other gate stays at the app's global settings (KNN confidence check, the fan's minimum
+R:R, the take-profit cap, the all-7 agreement gate).
 
-Tuned per asset (11,520 combinations):
-  * KNN confidence check on / off, separately in each volatility regime (1 calm, 2 medium, 3 volatile)
-  * minimum risk:reward of the fan (take-profit fan P95 / P5 vs stop fan P5 / P95): 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1.0, 1.25, 1.5
-  * take-profit cap in % from the entry: 0.5 to 5 in 0.5 steps, 6, 7, 8, 9, 10, or none (the fan's P95 / P5)
-  * how many of the 7 KNNs (daily vote + weekly + 2- to 6-bar) must point the trade's way: 7, 6 or 5
-  * directions: LONG and SHORT, LONG only, or SHORT only
+Why only the direction: the same day the tuner also chose the confidence check per volatility regime, the minimum R:R, the take-profit
+cap and the KNN agreement count (11,520 combinations). Re-picked each January from the years before and traded the next year (2020-2026,
+nine assets), that full tuner lost to the defaults (pooled log growth -0.28 vs +6.73) under every picking rule tried; tuning one
+setting at a time, only the direction beat the defaults (+7.65; confidence +5.86, take-profit cap +5.58, agreement +5.52, min R:R
++5.32). scripts/research/direction_tuning_check.py repeats that check.
 
-Each combination is replayed on the asset's walk-forward rows (<ASSET>_oos_predictions.csv joined to the weekly and stride
-walk-forward files): the daily KNN vote, its gated call, its confidence and regime, the six slower KNNs' 21-bar bands (the fan
-P5 / P95 is their average; the live fan also averages the daily band, which the walk-forward files do not store). Trades: entry at
-the anchor close, first touch of the take-profit or the stop on daily highs / lows (stop first when one bar touches both, gaps fill
-at the open), else the close of bar 21; one position at a time; costs from core/trade_costs.py (fees, slippage, long funding);
-leverage = the default leverage, reduced to the highest whole leverage whose liquidation lies beyond the stop; MARGIN_FRACTION of
-equity per trade, compounded. The objective is the account's log growth; a combination needs MIN_TRADES trades. If no combination
-grows the account, the asset is set to not trade.
+Replay: the asset's walk-forward rows (<ASSET>_oos_predictions.csv joined to the weekly and stride walk-forward files): the daily KNN
+vote, its gated call, the six slower KNNs' 21-bar bands (the fan P5 / P95 is their average; the live fan also averages the daily
+band, which the walk-forward files do not store). Trades: entry at the anchor close, first touch of the take-profit or the stop on
+daily highs / lows (stop first when one bar touches both, gaps fill at the open), else the close of bar 21; one position at a time;
+costs from core/trade_costs.py; leverage = the default leverage, reduced to the highest whole leverage whose liquidation lies beyond
+the stop; MARGIN_FRACTION of equity per trade, compounded. The pick maximises log growth among choices with MIN_TRADES trades,
+otherwise LONG and SHORT. The file also records a pick made on the first half of the history scored on the second half (`check`).
 
-The pick is the best on the PAST: the file also records how a pick made on the first half of the history did on the second half
-(`check`), next to the defaults on the same half, so the evidence travels with the setting. Writes
-matlab_engine/data/<ASSET>_gate_params.json; switch: app setting `tuned_gates_enabled` (fan_settings.json `tuned_gates`).
+Writes matlab_engine/data/<ASSET>_gate_params.json; switch: app setting `tuned_gates_enabled` (fan_settings.json `tuned_gates`).
 
     python -m core.gate_tuner              # all assets
     python -m core.gate_tuner BTC GOLD     # some
@@ -28,7 +26,6 @@ matlab_engine/data/<ASSET>_gate_params.json; switch: app setting `tuned_gates_en
 
 from __future__ import annotations
 
-import itertools
 import json
 import logging
 import sys
@@ -52,13 +49,7 @@ H = 21
 MMR = 0.005
 MARGIN_FRACTION = 0.5
 MIN_TRADES = 10
-
-CONF_GATES = list(itertools.product([True, False], repeat=3))       # confidence check on (True) per regime 1, 2, 3
-MIN_RR = [0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1.0, 1.25, 1.5]
-TP_CAP = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 0.0]   # 0 = no cap
-MIN_AGREE = [7, 6, 5]
 DIRECTIONS = ["both", "long", "short"]
-DEFAULT = {"conf_gate_by_regime": [True, True, True], "min_rr": 1.0, "tp_cap_pct": 5.0, "min_agree": 7, "directions": "both"}
 
 
 def _settings() -> Dict[str, Any]:
@@ -66,6 +57,16 @@ def _settings() -> Dict[str, Any]:
         return json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
     except Exception:
         return {}
+
+
+def base_params(settings: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """The global gates every direction is replayed with (the app's current settings)."""
+    s = _settings() if settings is None else settings
+    return {"conf_gate_by_regime": [True, True, True],
+            "min_rr": float(s.get("fan_min_risk_reward", 1.0) or 1.0),
+            "tp_cap_pct": float(s.get("take_profit_cap_pct", 5.0) or 0.0),
+            "min_agree": 7 if s.get("timescale_agreement_gate", True) else 1,
+            "directions": "both"}
 
 
 def _prices(asset: str, data_dir: Path) -> pd.DataFrame:
@@ -120,9 +121,11 @@ def _walk(o, h, l, c, j, d, tp, sl):
     return last, d * (c[last] / e - 1) * 100
 
 
-def prepare(asset: str, data_dir: Optional[Path] = None, leverage: Optional[int] = None) -> Dict[str, Any]:
-    """Everything a combination needs, precomputed once: per row its direction, gates, and the trade's outcome for every cap."""
+def prepare(asset: str, data_dir: Optional[Path] = None, leverage: Optional[int] = None,
+            caps: Optional[List[float]] = None) -> Dict[str, Any]:
+    """Per row: direction, gates, and the trade's outcome for each take-profit cap in `caps` (default: the global cap)."""
     data_dir = Path(data_dir or DATA_DIR)
+    caps = [float(x) for x in (caps if caps is not None else [base_params()["tp_cap_pct"]])]
     m = load_rows(asset, data_dir)
     px = _prices(asset, data_dir)
     o, h, l, c = (px[k].to_numpy(float) for k in ["Open", "High", "Low", "Close"])
@@ -142,9 +145,9 @@ def prepare(asset: str, data_dir: Optional[Path] = None, leverage: Optional[int]
     costs = get_costs()
     side = costs["fee_pct_per_side"] + costs["slippage_pct_per_side"]
     fund = daily_funding_pct(asset)
-    exit_bar = np.zeros((len(TP_CAP), len(m)), int)
-    net = np.zeros((len(TP_CAP), len(m)))
-    for a, cap in enumerate(TP_CAP):
+    exit_bar = np.zeros((len(caps), len(m)), int)
+    net = np.zeros((len(caps), len(m)))
+    for a, cap in enumerate(caps):
         for i in range(len(m)):
             tp = tp_fan[i] if cap == 0 else np.sign(tp_fan[i]) * min(abs(tp_fan[i]), cap)
             x, move = _walk(o, h, l, c, jj[i], d[i], tp, sl[i])
@@ -152,13 +155,13 @@ def prepare(asset: str, data_dir: Optional[Path] = None, leverage: Optional[int]
             net[a, i] = move - 2 * side - (fund * (x - jj[i]) if d[i] > 0 else 0.0)
     dates = m["anchor_date"].to_numpy()
     return {"asset": asset, "n": len(m), "dates": dates, "j": jj, "dir": d, "active": m["active_dir"].to_numpy(int) != 0,
-            "regime": m["regime"].to_numpy(int), "agree": agree, "rr": rr, "lev": L, "exit": exit_bar, "net": net,
+            "regime": m["regime"].to_numpy(int), "agree": agree, "rr": rr, "lev": L, "caps": caps, "exit": exit_bar, "net": net,
             "hold": float(c[min(jj.max() + H, len(c) - 1)] / c[jj.min()]), "leverage": lev,
-            "first": str(dates[0]), "last": str(dates[-1])}
+            "first": str(dates[0]), "last": str(dates[-1]), "close": c}
 
 
 def evaluate(p: Dict[str, Any], combo: Dict[str, Any], mask: Optional[np.ndarray] = None) -> Dict[str, Any]:
-    """Replay one combination (optionally on a subset of rows); returns log growth, trades and wins."""
+    """Replay one gate setting (optionally on a subset of rows); returns log growth, trades and wins."""
     gate_on = np.asarray(combo["conf_gate_by_regime"], bool)
     reg = np.clip(p["regime"], 1, 3) - 1
     elig = (p["active"] | ~gate_on[reg]) & (p["rr"] >= combo["min_rr"] - 1e-12) & (p["agree"] >= combo["min_agree"])
@@ -168,7 +171,7 @@ def evaluate(p: Dict[str, Any], combo: Dict[str, Any], mask: Optional[np.ndarray
         elig &= p["dir"] < 0
     if mask is not None:
         elig &= mask
-    a = TP_CAP.index(float(combo["tp_cap_pct"]))
+    a = p["caps"].index(float(combo["tp_cap_pct"]))
     ex, net, j, lev = p["exit"][a], p["net"][a], p["j"], p["lev"]
     busy, lg, n, w = -1, 0.0, 0, 0
     for i in np.flatnonzero(elig):
@@ -181,19 +184,17 @@ def evaluate(p: Dict[str, Any], combo: Dict[str, Any], mask: Optional[np.ndarray
     return {"log_growth": lg, "trades": n, "wins": int(w)}
 
 
-def all_combos() -> List[Dict[str, Any]]:
-    return [{"conf_gate_by_regime": list(g), "min_rr": r, "tp_cap_pct": t, "min_agree": a, "directions": dr}
-            for g, r, t, a, dr in itertools.product(CONF_GATES, MIN_RR, TP_CAP, MIN_AGREE, DIRECTIONS)]
-
-
-def _best(p: Dict[str, Any], mask: Optional[np.ndarray] = None) -> tuple:
+def best_direction(p: Dict[str, Any], base: Dict[str, Any], mask: Optional[np.ndarray] = None) -> tuple:
+    """The direction with the highest log growth among those with MIN_TRADES trades; LONG and SHORT if none qualifies."""
     best, best_res = None, None
-    for combo in all_combos():
-        r = evaluate(p, combo, mask)
+    for dr in DIRECTIONS:
+        r = evaluate(p, dict(base, directions=dr), mask)
         if r["trades"] < MIN_TRADES:
             continue
         if best_res is None or r["log_growth"] > best_res["log_growth"] + 1e-12:
-            best, best_res = combo, r
+            best, best_res = dr, r
+    if best is None:
+        best, best_res = "both", evaluate(p, dict(base, directions="both"), mask)
     return best, best_res
 
 
@@ -207,31 +208,33 @@ def _summary(r: Dict[str, Any], hold: Optional[float] = None) -> Dict[str, Any]:
 
 def tune_asset(asset: str, data_dir: Optional[Path] = None, write: bool = True) -> Dict[str, Any]:
     data_dir = Path(data_dir or DATA_DIR)
-    p = prepare(asset, data_dir)
-    best, res = _best(p)
-    default_res = evaluate(p, DEFAULT)
-    trade = best is not None and res["log_growth"] > 0
+    base = base_params()
+    p = prepare(asset, data_dir, caps=[base["tp_cap_pct"]])
+    best, res = best_direction(p, base)
+    default_res = evaluate(p, base)
     mid = np.sort(p["dates"])[p["n"] // 2]
     h1, h2 = p["dates"] < mid, p["dates"] >= mid
-    b1, _ = _best(p, h1)
+    b1, _ = best_direction(p, base, h1)
     check = {"split_date": str(mid),
-             "first_half_pick": b1,
-             "pick_on_second_half": _summary(evaluate(p, b1, h2)) if b1 else None,
-             "defaults_on_second_half": _summary(evaluate(p, DEFAULT, h2))}
+             "first_half_pick": {"directions": b1},
+             "pick_on_second_half": _summary(evaluate(p, dict(base, directions=b1), h2)),
+             "defaults_on_second_half": _summary(evaluate(p, base, h2))}
     out = {
         "asset": asset,
+        "mode": "directions",
         "tuned_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "window": [p["first"], p["last"]],
         "rows": p["n"],
         "leverage": p["leverage"],
         "margin_fraction": MARGIN_FRACTION,
-        "trade": bool(trade),
-        "params": best if trade else None,
-        "backtest": _summary(res, p["hold"]) if best else None,
+        "trade": True,
+        "params": {"directions": best},
+        "global_gates": base,
+        "backtest": _summary(res, p["hold"]),
         "defaults_backtest": _summary(default_res, p["hold"]),
         "check": check,
-        "note": (f"Best of {len(all_combos()):,} gate combinations on this asset's walk-forward history (in-sample pick); 'check' shows a "
-                 "pick made on the first half, scored on the second half."),
+        "note": ("Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made "
+                 "on the first half, scored on the second half."),
     }
     if write:
         path = data_dir / f"{asset}_gate_params.json"
@@ -255,14 +258,11 @@ def run_all(assets: Optional[List[str]] = None, data_dir: Optional[Path] = None)
         try:
             r = tune_asset(a.upper(), data_dir)
             results.append(r)
-            if r["trade"]:
-                logger.info(f"{a}: tuned {r['params']} -> {r['backtest']} (defaults {r['defaults_backtest']})")
-            else:
-                logger.info(f"{a}: no gate combination grew the account; tuned to not trade")
+            logger.info(f"{a}: trades {r['params']['directions']} -> {r['backtest']} (long and short {r['defaults_backtest']})")
         except FileNotFoundError as e:
             logger.warning(f"{a}: walk-forward files missing, not tuned ({e})")
         except Exception as e:  # one broken asset must not stop the others
-            logger.warning(f"{a}: gate tuning failed: {e}")
+            logger.warning(f"{a}: direction tuning failed: {e}")
     return results
 
 

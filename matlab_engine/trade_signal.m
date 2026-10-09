@@ -613,11 +613,11 @@ if direction ~= 0 && ~contains(upper(actionable_recommendation), 'ABSTAIN') && ~
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
         actionable_reason = sprintf('RISK GATE: Stop-Loss (%.1f%% away) would be hit AFTER liquidation at %dx leverage. Max safe leverage is %dx.', abs(sl_pct), leverage, max_safe_lev);
-    elseif isfinite(rr_ratio) && rr_ratio < min_rr_gate
+    elseif isfinite(rr_trade) && rr_trade < min_rr_gate
         risk_gate_hit = true;
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
-        actionable_reason = sprintf('RISK GATE: Risk:Reward 1:%.2f is below the minimum 1:%.2f.', rr_ratio, min_rr_gate);
+        actionable_reason = sprintf('RISK GATE: Risk:Reward 1:%.2f is below the minimum 1:%.2f.', rr_trade, min_rr_gate);
     end
 end
 

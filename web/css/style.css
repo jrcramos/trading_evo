@@ -773,6 +773,23 @@ body {
   background: var(--slate);
 }
 
+.asset-card.sig-blocked::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, #64748b, #64748b 6px, transparent 6px, transparent 12px);
+}
+
+.asset-card.sig-hold::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: #f59e0b;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
+}
+
 .asset-card-top {
   display: flex;
   justify-content: space-between;
@@ -858,6 +875,30 @@ body {
   background: rgba(148, 163, 184, 0.1);
   color: var(--slate);
   border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.badge-blocked {
+  background: rgba(148, 163, 184, 0.12);
+  color: #94a3b8;
+  border: 1px dashed rgba(148, 163, 184, 0.4);
+}
+
+.badge-hold {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.15);
+}
+
+.badge-warn {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+.badge-risk-gate {
+  border-color: rgba(245, 158, 11, 0.4) !important;
+  color: #fcd34d !important;
 }
 
 /* --- Outcome Badges --- */
@@ -1534,6 +1575,16 @@ body {
 .card-glow-border.glow-short {
   border-color: rgba(255, 23, 68, 0.4);
   box-shadow: 0 0 30px rgba(255, 23, 68, 0.15);
+}
+
+.card-glow-border.glow-blocked {
+  border-color: rgba(148, 163, 184, 0.3);
+  box-shadow: 0 0 20px rgba(148, 163, 184, 0.08);
+}
+
+.card-glow-border.glow-hold {
+  border-color: rgba(245, 158, 11, 0.4);
+  box-shadow: 0 0 25px rgba(245, 158, 11, 0.15);
 }
 
 .trade-card-header {
@@ -2884,6 +2935,20 @@ html[data-theme="studio-white"] .badge-short {
   background: rgba(225, 29, 72, 0.12) !important;
   color: #E11D48 !important;
   border: 1px solid rgba(225, 29, 72, 0.3) !important;
+  font-weight: 800 !important;
+}
+
+html[data-theme="studio-white"] .badge-hold {
+  background: rgba(217, 119, 6, 0.12) !important;
+  color: #B45309 !important;
+  border: 1px solid rgba(217, 119, 6, 0.3) !important;
+  font-weight: 800 !important;
+}
+
+html[data-theme="studio-white"] .badge-blocked {
+  background: rgba(100, 116, 139, 0.12) !important;
+  color: #475569 !important;
+  border: 1px dashed rgba(100, 116, 139, 0.3) !important;
   font-weight: 800 !important;
 }
 

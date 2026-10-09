@@ -1457,7 +1457,8 @@ function updateHeaderStats() {
 
   HubState.assets.forEach(asset => {
     const sig = HubState.signalsCache[asset.id];
-    if (sig && (sig.direction === 'LONG' || sig.direction === 'SHORT')) {
+    const isBlocked = !!(sig && sig.position_blocked);
+    if (sig && (sig.direction === 'LONG' || sig.direction === 'SHORT') && !isBlocked) {
       activeCount++;
     } else {
       abstainCount++;
@@ -1548,14 +1549,81 @@ function renderAssetsGrid() {
     const chgSign = chg >= 0 ? '+' : '';
 
     const dir = sig ? sig.direction : 'ABSTAIN';
-    const sigClass = dir === 'LONG' ? 'sig-long' : (dir === 'SHORT' ? 'sig-short' : 'sig-abstain');
-    const badgeClass = dir === 'LONG' ? 'badge-long' : (dir === 'SHORT' ? 'badge-short' : 'badge-abstain');
-    const dirIcon = dir === 'LONG' ? '🟢' : (dir === 'SHORT' ? '🔴' : '⚪');
+    const isBlocked = !!(sig && sig.position_blocked);
+    const blockCode = sig ? sig.position_block_code : null;
+    const isRiskGate = sig && dir === 'ABSTAIN' && (sig.risk_gate || sig.status_badge === 'ABSTAIN (Risk Gate)');
+
+    let sigClass = 'sig-abstain';
+    let badgeClass = 'badge-abstain';
+    let dirIcon = '⚪';
+    let badgeLabel = dir;
+    let badgeTitle = '';
+
+    if (isBlocked) {
+      if (blockCode === 'already_open' || (sig && sig.already_open)) {
+        sigClass = 'sig-hold';
+        badgeClass = 'badge-hold';
+        dirIcon = '🛡️';
+        badgeLabel = 'HOLD';
+        badgeTitle = sig.governance_note || 'Position already open in trade journal';
+      } else if (blockCode === 'cluster_cap') {
+        sigClass = 'sig-blocked';
+        badgeClass = 'badge-blocked';
+        dirIcon = '⚪';
+        badgeLabel = 'BLOCKED (Cluster Full)';
+        badgeTitle = sig.governance_note || 'Correlated cluster capacity reached (entry blocked)';
+      } else if (blockCode === 'opposite_open') {
+        sigClass = 'sig-blocked';
+        badgeClass = 'badge-warn';
+        dirIcon = '⚠️';
+        badgeLabel = 'CLOSE ADVICE';
+        badgeTitle = sig.governance_note || 'Opposite trade open in trade journal';
+      } else {
+        sigClass = 'sig-blocked';
+        badgeClass = 'badge-blocked';
+        dirIcon = '⚪';
+        badgeLabel = 'BLOCKED (Limit)';
+        badgeTitle = sig.governance_note || 'Blocked by position limits';
+      }
+    } else if (isRiskGate) {
+      sigClass = 'sig-abstain';
+      badgeClass = 'badge-abstain badge-risk-gate';
+      dirIcon = '⚪';
+      badgeLabel = 'ABSTAIN (Risk Gate)';
+      badgeTitle = sig.risk_gate || 'Risk:Reward below threshold';
+    } else if (dir === 'LONG') {
+      sigClass = 'sig-long';
+      badgeClass = 'badge-long';
+      dirIcon = '🟢';
+      badgeLabel = 'LONG';
+    } else if (dir === 'SHORT') {
+      sigClass = 'sig-short';
+      badgeClass = 'badge-short';
+      dirIcon = '🔴';
+      badgeLabel = 'SHORT';
+    } else {
+      sigClass = 'sig-abstain';
+      badgeClass = 'badge-abstain';
+      dirIcon = '⚪';
+      badgeLabel = 'ABSTAIN';
+    }
 
     const sigDate = sig && sig.date ? sig.date : 'Recent';
     const targetDate = (sig && sig.dates && sig.dates.length > 0) ? sig.dates[sig.dates.length - 1] : '+21D';
     let timelineInfo = '';
-    if (dir === 'LONG') {
+    if (isBlocked) {
+      if (blockCode === 'already_open' || (sig && sig.already_open)) {
+        timelineInfo = 'Existing trade open';
+      } else if (blockCode === 'cluster_cap') {
+        timelineInfo = 'Cluster cap full (not entered)';
+      } else if (blockCode === 'opposite_open') {
+        timelineInfo = 'Opposite trade open';
+      } else {
+        timelineInfo = 'Entry blocked by risk rules';
+      }
+    } else if (isRiskGate) {
+      timelineInfo = 'Vetoed: Negative EV / R:R';
+    } else if (dir === 'LONG') {
       timelineInfo = `Target: ${targetDate} (21D)`;
     } else if (dir === 'SHORT') {
       timelineInfo = `Target: ${targetDate} (21D)`;
@@ -1575,15 +1643,17 @@ function renderAssetsGrid() {
     const tpLbl = capTp ? `TP (${dir === 'SHORT' ? '-' : '+'}${sig.tp_cap_pct}% cap)` : (fanTp ? (dir === 'SHORT' ? 'TP (P5)' : 'TP (P95)') : 'TP (P50)');
     const tpTitle = capTp ? `21-day take-profit capped at ${sig.tp_cap_pct}% from the entry (fan ${dir === 'SHORT' ? 'P5' : 'P95'}: ${sig.tp_fan_price})`
       : (fanTp ? '21-day take-profit: outer line of the averaged fan (P95 long / P5 short)' : '21-Day Median Target (P50)');
-    const tpStr = (sig && sig.take_profit && dir !== 'ABSTAIN')
+    const tpStr = (sig && sig.take_profit && (dir !== 'ABSTAIN' || isRiskGate))
       ? (sig.take_profit > 1000 ? `$${Number(sig.take_profit).toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : `$${Number(sig.take_profit).toFixed(2)}`)
       : '--';
 
-    const slStr = (sig && sig.stop_loss && dir !== 'ABSTAIN')
+    const slStr = (sig && sig.stop_loss && (dir !== 'ABSTAIN' || isRiskGate))
       ? (sig.stop_loss > 1000 ? `$${Number(sig.stop_loss).toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : `$${Number(sig.stop_loss).toFixed(2)}`)
       : '--';
 
-    const rrStr = (sig && sig.risk_reward && dir !== 'ABSTAIN') ? `1 : ${sig.risk_reward}` : '--';
+    const rrStr = (sig && sig.risk_reward && (dir !== 'ABSTAIN' || isRiskGate))
+      ? (isRiskGate ? `1 : ${sig.risk_reward} ⚠️` : `1 : ${sig.risk_reward}`)
+      : '--';
 
     // Historical Accuracy & Causal Backtest Performance
     const acc = asset.historical_accuracy || (sig ? sig.historical_accuracy : null) || {};
@@ -1647,10 +1717,10 @@ function renderAssetsGrid() {
       </div>
 
       <div class="asset-card-signal-row">
-        <span class="direction-badge ${badgeClass}">${dirIcon} ${dir}</span>
+        <span class="direction-badge ${badgeClass}" ${badgeTitle ? `title="${escapeHtml(badgeTitle)}"` : ''}>${dirIcon} ${badgeLabel}</span>
         <div class="confidence-metric">
           <span class="text-dim">Confidence:</span>
-          <span class="conf-val ${dir === 'LONG' ? 'text-emerald' : (dir === 'SHORT' ? 'text-rose' : 'text-slate')}">
+          <span class="conf-val ${!isBlocked && dir === 'LONG' ? 'text-emerald' : (!isBlocked && dir === 'SHORT' ? 'text-rose' : (isBlocked ? 'text-amber' : 'text-slate'))}">
             ${sig ? sig.confidence : '--'}%
           </span>
         </div>
@@ -1663,15 +1733,15 @@ function renderAssetsGrid() {
         </div>
         <div class="level-col" title="${tpTitle}">
           <span class="lvl-lbl">${tpLbl}</span>
-          <span class="lvl-val text-emerald">${tpStr}</span>
+          <span class="lvl-val ${isRiskGate ? 'text-slate' : 'text-emerald'}">${tpStr}</span>
         </div>
         <div class="level-col" title="Adverse Tail Stop-Loss">
           <span class="lvl-lbl">SL (TAIL)</span>
-          <span class="lvl-val text-rose">${slStr}</span>
+          <span class="lvl-val ${isRiskGate ? 'text-slate' : 'text-rose'}">${slStr}</span>
         </div>
-        <div class="level-col" title="Risk to Reward Ratio">
+        <div class="level-col" title="${isRiskGate && sig.risk_gate ? escapeHtml(sig.risk_gate) : 'Risk to Reward Ratio'}">
           <span class="lvl-lbl">R : R</span>
-          <span class="lvl-val text-indigo">${rrStr}</span>
+          <span class="lvl-val ${isRiskGate ? 'text-amber' : 'text-indigo'}">${rrStr}</span>
         </div>
       </div>
 
@@ -1682,8 +1752,8 @@ function renderAssetsGrid() {
           <span class="t-icon">📅</span>
           <span class="t-text">Made: ${sigDate}</span>
         </div>
-        <div class="timeline-item ${dir === 'LONG' ? 'text-emerald' : (dir === 'SHORT' ? 'text-rose' : 'text-slate')}" title="21-Day forecast target horizon">
-          <span class="t-icon">⏱️</span>
+        <div class="timeline-item ${!isBlocked && dir === 'LONG' ? 'text-emerald' : (!isBlocked && dir === 'SHORT' ? 'text-rose' : (isBlocked ? 'text-amber' : 'text-slate'))}" title="${badgeTitle ? escapeHtml(badgeTitle) : '21-Day forecast target horizon'}">
+          <span class="t-icon">${isBlocked ? '🛡️' : (isRiskGate ? '⚠️' : '⏱️')}</span>
           <span class="t-text">${timelineInfo}</span>
         </div>
       </div>
@@ -2073,7 +2143,26 @@ function renderForecastSignal(signal) {
 
   const metaStatus = document.getElementById('meta-sig-status');
   if (metaStatus) {
-    if (signal.direction === 'LONG') {
+    if (signal.position_blocked) {
+      if (signal.position_block_code === 'already_open' || signal.already_open) {
+        metaStatus.textContent = 'Position Already Open (HOLD)';
+        metaStatus.className = 'exec-val text-amber';
+      } else if (signal.position_block_code === 'cluster_cap') {
+        metaStatus.textContent = 'Blocked (Cluster Full)';
+        metaStatus.className = 'exec-val text-slate';
+      } else {
+        metaStatus.textContent = signal.status_badge || 'Blocked (Limit)';
+        metaStatus.className = 'exec-val text-slate';
+      }
+    } else if (signal.direction === 'ABSTAIN') {
+      if (signal.risk_gate || signal.status_badge === 'ABSTAIN (Risk Gate)') {
+        metaStatus.textContent = 'Abstain (Risk Gate)';
+        metaStatus.className = 'exec-val text-amber';
+      } else {
+        metaStatus.textContent = 'Abstaining (Safe)';
+        metaStatus.className = 'exec-val text-slate';
+      }
+    } else if (signal.direction === 'LONG') {
       metaStatus.textContent = 'Active LONG ▲';
       metaStatus.className = 'exec-val text-emerald';
     } else if (signal.direction === 'SHORT') {
@@ -2105,12 +2194,33 @@ function renderForecastSignal(signal) {
 
   // 4. Update Direction Badge & Glow
   const dir = signal.direction || 'ABSTAIN';
+  const isBlocked = !!signal.position_blocked;
+  const isRiskGate = dir === 'ABSTAIN' && (signal.risk_gate || signal.status_badge === 'ABSTAIN (Risk Gate)');
+
   if (dirBadge) {
-    dirBadge.textContent = `[${dir}]`;
-    dirBadge.className = `card-direction-badge ${dir === 'LONG' ? 'badge-long' : (dir === 'SHORT' ? 'badge-short' : 'badge-abstain')}`;
+    if (isBlocked) {
+      const bText = (signal.position_block_code === 'already_open' || signal.already_open) ? '[HOLD]' : (signal.position_block_code === 'cluster_cap' ? '[BLOCKED (Cluster)]' : '[BLOCKED]');
+      dirBadge.textContent = bText;
+      dirBadge.className = `card-direction-badge ${(signal.position_block_code === 'already_open' || signal.already_open) ? 'badge-hold' : 'badge-blocked'}`;
+      dirBadge.title = signal.governance_note || '';
+    } else if (isRiskGate) {
+      dirBadge.textContent = '[ABSTAIN (Risk Gate)]';
+      dirBadge.className = 'card-direction-badge badge-abstain badge-risk-gate';
+      dirBadge.title = signal.risk_gate || '';
+    } else {
+      dirBadge.textContent = `[${dir}]`;
+      dirBadge.className = `card-direction-badge ${dir === 'LONG' ? 'badge-long' : (dir === 'SHORT' ? 'badge-short' : 'badge-abstain')}`;
+      dirBadge.title = '';
+    }
   }
   if (cardGlow) {
-    cardGlow.className = `card-glow-border ${dir === 'LONG' ? 'glow-long' : (dir === 'SHORT' ? 'glow-short' : '')}`;
+    if (isBlocked) {
+      cardGlow.className = `card-glow-border ${(signal.position_block_code === 'already_open' || signal.already_open) ? 'glow-hold' : 'glow-blocked'}`;
+    } else if (isRiskGate) {
+      cardGlow.className = 'card-glow-border';
+    } else {
+      cardGlow.className = `card-glow-border ${dir === 'LONG' ? 'glow-long' : (dir === 'SHORT' ? 'glow-short' : '')}`;
+    }
   }
 
   // 5. Update Kelly Sizing Widget

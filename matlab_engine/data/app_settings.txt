@@ -1,6 +1,6 @@
 capital=1000.00
 leverage=4
-daily_funding=0.0000
+daily_funding=0.0200
 scenario=1
 discord_bot_name=OmniKNN Trading Hub
 discord_avatar_url=https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color/btc.png

@@ -499,10 +499,13 @@ class OmniKNNPipeline:
             rr_ratio = round(abs(tp_val - entry_pr) / abs(entry_pr - sl_val), 2)
         elif direction_str == "SHORT" and abs(sl_val - entry_pr) > 1e-4:
             rr_ratio = round(abs(entry_pr - tp_val) / abs(sl_val - entry_pr), 2)
-        # The risk gate judges the actual trade reward:risk (rr_ratio), ensuring capped exits meet min_rr.
-        # We preserve the theoretical uncapped fan's ratio on gate_fan_rr for metadata.
+        # With the take-profit cap (averaged-fan mode) the exit sits closer than the fan's P95 / P5; the gate still judges the
+        # fan's own reward:risk, which MATLAB exports as risk_reward. rr_ratio stays the reward:risk of the exit actually used.
+        # (2026-10-09: judging the capped exit instead blocked every BTC, ETH, NVDA, GOOGL and WTOIL call in the 2020-26
+        # walk-forward - 47 trades instead of 356, pooled log growth 0.30 instead of 7.58 - so the 10-07 decision stands.)
         gate_rr = rr_ratio
-        gate_fan_rr = round(float(s["risk_reward"]), 2) if (s.get("tp_capped") and _to_float_or_none(s.get("risk_reward")) is not None) else rr_ratio
+        if s.get("tp_capped") and _to_float_or_none(s.get("risk_reward")) is not None:
+            gate_rr = round(float(s["risk_reward"]), 2)
 
         # A trade's target must lie on the profit side of its entry and its stop on the loss side. Anything else (for
         # example a LONG whose median forecast sits below the entry) would be booked as an instant "win" at a loss.
@@ -615,7 +618,7 @@ class OmniKNNPipeline:
             "tp_capped": bool(s.get("tp_capped", False)),               # take-profit capped at take_profit_cap_pct from the entry
             "tp_cap_pct": _to_float_or_none(s.get("tp_cap_pct")),
             "tp_fan_price": _to_float_or_none(s.get("tp_fan_price")),   # the uncapped fan take-profit
-            "risk_reward_fan": gate_fan_rr,                             # uncapped fan R:R for reference
+            "risk_reward_fan": gate_rr,                                 # what the R:R gate judged
             "tuned_gates": tuned,                                       # per-asset tuned gates used by this card (None = global settings)   # fan_p95_p5: take-profit = fan P95 (LONG) / P5 (SHORT), not the median
             "range_note": s.get("range_note", ""),
             "knn_fan": ({k: [float(x) for x in s.get(f"knn_predicted_{k}", [])] for k in ("p5", "p25", "p75", "p95")}

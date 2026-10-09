@@ -613,11 +613,14 @@ if direction ~= 0 && ~contains(upper(actionable_recommendation), 'ABSTAIN') && ~
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
         actionable_reason = sprintf('RISK GATE: Stop-Loss (%.1f%% away) would be hit AFTER liquidation at %dx leverage. Max safe leverage is %dx.', abs(sl_pct), leverage, max_safe_lev);
-    elseif isfinite(rr_trade) && rr_trade < min_rr_gate
+    elseif isfinite(rr_ratio) && rr_ratio < min_rr_gate
+        % Judged on the fan's own reward:risk (rr_ratio), not the capped exit (rr_trade): with a +5% cap the capped R:R
+        % blocks every call whose stop lies beyond 5% (all BTC / ETH / NVDA / GOOGL / WTOIL calls in the 2020-26
+        % walk-forward; 2026-10-09 check), the setup rejected on 2026-10-07 (rr_gate_grid_test.py).
         risk_gate_hit = true;
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
-        actionable_reason = sprintf('RISK GATE: Risk:Reward 1:%.2f is below the minimum 1:%.2f.', rr_trade, min_rr_gate);
+        actionable_reason = sprintf('RISK GATE: Risk:Reward 1:%.2f is below the minimum 1:%.2f.', rr_ratio, min_rr_gate);
     end
 end
 

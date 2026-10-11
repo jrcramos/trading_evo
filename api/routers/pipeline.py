@@ -10,6 +10,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 
 from api.context import pipeline
 from core.data_engine import get_asset_by_id
+from core.pipeline import RunCancelled
 
 logger = logging.getLogger("OmniKNN-PipelineRouter")
 
@@ -34,6 +35,8 @@ def run_asset_pipeline(
             scenario=scenario,
         )
         return {"success": True, "signal": signal, "scenario": scenario}
+    except RunCancelled as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except Exception as e:
         logger.error(f"Pipeline execution failed for {asset_id} (Scenario {scenario}): {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
@@ -150,13 +153,13 @@ def get_job_endpoint(job_id: str) -> Dict[str, Any]:
 
 @router.post("/jobs/{job_id}/cancel")
 def cancel_job_endpoint(job_id: str) -> Dict[str, Any]:
-    """Cancels a running background pipeline job and terminates its process tree."""
+    """Cancels the job and every other scenario run in flight, killing their MATLAB / research processes."""
     from core.job_manager import get_job_manager
     jm = get_job_manager()
     cancelled = jm.cancel_job(job_id)
     if not cancelled:
         raise HTTPException(status_code=400, detail=f"Job '{job_id}' could not be cancelled or is not running.")
-    return {"success": True, "message": f"Job '{job_id}' cancelled successfully."}
+    return {"success": True, "message": "All running scenario jobs cancelled: nothing more is journaled or posted."}
 
 
 @router.post("/jobs/dismiss")

@@ -812,13 +812,9 @@ function initEventListeners() {
   // Refresh Forecast Button
   const btnRefreshFc = document.getElementById('btn-refresh-forecast');
   if (btnRefreshFc) {
+    // Runs as a background job like Run All: progress banner with Cancel, and never alongside another run
     btnRefreshFc.addEventListener('click', () => {
-      const chosenScenario = HubState.selectedScenario || 1;
-      if (chosenScenario > 1) {
-        startBackgroundJob(chosenScenario, HubState.selectedAsset);
-      } else {
-        loadForecast(HubState.selectedAsset, true);
-      }
+      startBackgroundJob(HubState.selectedScenario || 1, HubState.selectedAsset);
     });
   }
 
@@ -2472,35 +2468,27 @@ function updateActiveOverlaysLegend(signal) {
   });
 }
 
-async function loadForecast(assetId, forceRefresh = false, scenario = null) {
-  const chosenScenario = scenario !== null ? parseInt(scenario) : (HubState.selectedScenario || 1);
-
-  // If not explicitly forcing refresh and we already have a cached signal, render immediately
-  if (!forceRefresh && HubState.signalsCache[assetId]) {
+// Shows an asset's saved forecast. Runs (and their Discord posts) only go through background jobs
+// (Run All / Refresh Forecast), so opening an asset never starts one.
+async function loadForecast(assetId) {
+  if (HubState.signalsCache[assetId]) {
     renderForecastSignal(HubState.signalsCache[assetId]);
     loadCachedBacktest(assetId);
     return;
   }
 
   const asciiDisplay = document.getElementById('ascii-card-display');
-  const scenarioNames = {
-    1: "Scenario 1: today's prediction with new data and current volatility...",
-    2: 'Scenario 2: full reset - 63-model rebuild, recalibration, backtest & prediction...'
-  };
   if (asciiDisplay) {
-    asciiDisplay.textContent = `Triggering Native MATLAB Engine (${scenarioNames[chosenScenario] || 'Processing...'})`;
+    asciiDisplay.textContent = `Loading the saved forecast for ${assetId}...`;
   }
 
   try {
-    // An explicit run posts its card to the enabled Discord channels (MATLAB no longer posts itself);
-    // merely opening an asset's cached forecast does not.
-    const isRun = forceRefresh || chosenScenario > 1;
-    const url = `/api/pipeline/run/${assetId}?force_refresh=${isRun}&scenario=${chosenScenario}&dispatch_discord=${isRun}`;
+    const url = `/api/pipeline/run/${assetId}?force_refresh=false&scenario=1&dispatch_discord=false`;
     const res = await fetch(url, { method: 'POST' });
     const data = await res.json();
 
     if (!data.success || !data.signal) {
-      throw new Error(data.detail || 'Failed to generate forecast.');
+      throw new Error(data.detail || 'Failed to load forecast.');
     }
 
     const signal = data.signal;
@@ -2508,10 +2496,7 @@ async function loadForecast(assetId, forceRefresh = false, scenario = null) {
     updateHeaderStats();
     renderForecastSignal(signal);
     renderAssetsGrid();
-    if (chosenScenario > 1) {
-      loadCachedBacktest(assetId);
-    }
-    showToast(`Scenario ${chosenScenario} completed for ${assetId}!`);
+    loadCachedBacktest(assetId);
   } catch (err) {
     console.error('Forecast failed:', err);
     if (asciiDisplay) asciiDisplay.textContent = `Error: ${err.message}`;
@@ -3044,14 +3029,14 @@ function initJobTracker() {
   if (btnCancel) {
     btnCancel.addEventListener('click', async () => {
       if (!_currentJobId) return;
-      if (!confirm('Are you sure you want to cancel the currently running pipeline job?')) return;
+      if (!confirm('Cancel every running scenario job? Their MATLAB runs are stopped and nothing more is journaled or posted to Discord.')) return;
       try {
         btnCancel.disabled = true;
         btnCancel.textContent = 'Cancelling...';
         const res = await fetch(`/api/jobs/${_currentJobId}/cancel`, { method: 'POST' });
         const data = await res.json();
         if (data.success) {
-          showToast('Job cancellation requested.', 'warn');
+          showToast('All running jobs cancelled: nothing more is posted.', 'warn');
         }
       } catch (err) {
         showToast(`Failed to cancel job: ${err.message}`, 'error');

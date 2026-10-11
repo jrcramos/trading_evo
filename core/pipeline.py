@@ -39,6 +39,67 @@ from core.validation import edge_status, write_sizing_inputs
 # (e.g. a scheduled run plus a manual backtest) exhaust RAM/CPU and can hang the whole machine.
 _MATLAB_RUN_LOCK = threading.Lock()
 
+
+class RunCancelled(RuntimeError):
+    """A scenario run stopped by Cancel in the web front: from that point nothing is journaled or posted."""
+
+
+# Cancel stops EVERY scenario run in flight, not only the job whose banner was clicked (a cancelled job's asset that
+# was still finishing once posted its card next to the new job's). Each run takes the epoch when it starts; Cancel bumps
+# it and kills the runs' child processes, and a run from an older epoch stops at its next checkpoint.
+_RUNS_LOCK = threading.Lock()
+_cancel_epoch = 0
+_live_runs = 0
+_live_children: set = set()
+
+
+def current_run_epoch() -> int:
+    with _RUNS_LOCK:
+        return _cancel_epoch
+
+
+def _check_not_cancelled(epoch: int, asset_id: str) -> None:
+    if epoch != _cancel_epoch:
+        raise RunCancelled(f"{asset_id} run cancelled: nothing journaled or posted.")
+
+
+def _kill_tree(pid: int) -> None:
+    try:
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
+    except Exception as e:
+        logger.warning(f"Could not kill process tree {pid}: {e}")
+
+
+def _track_child(pid: int, epoch: int) -> bool:
+    """Register a run's child process so Cancel can kill it. False (and the process is killed) if Cancel came first."""
+    with _RUNS_LOCK:
+        if epoch == _cancel_epoch:
+            _live_children.add(pid)
+            return True
+    _kill_tree(pid)
+    return False
+
+
+def _untrack_child(pid: int) -> None:
+    with _RUNS_LOCK:
+        _live_children.discard(pid)
+
+
+def cancel_all_runs() -> int:
+    """Stop every scenario run in flight (background jobs and single-asset runs alike) and kill their MATLAB / research
+    processes. Returns how many runs were in flight."""
+    global _cancel_epoch
+    with _RUNS_LOCK:
+        _cancel_epoch += 1
+        runs = _live_runs
+        pids = list(_live_children)
+        _live_children.clear()
+    for pid in pids:
+        _kill_tree(pid)
+    logger.info(f"Cancel: stopping {runs} run(s) in flight, killed {len(pids)} process tree(s).")
+    return runs
+
+
 from core.horizon import forecast_dates, horizon_exit_date, trades_every_day
 from core.risk_limits import DEFAULT_MAX_PER_CLUSTER, check_new_position
 logger = logging.getLogger("OmniKNN-Pipeline")
@@ -939,18 +1000,23 @@ class OmniKNNPipeline:
         test_fraction: float = 0.20,
         job_id: Optional[str] = None,
         step_callback: Optional[Callable[[str, float, Optional[str]], None]] = None,
+        epoch: Optional[int] = None,
     ) -> Optional[Dict[str, Any]]:
         """Runs one MATLAB batch job at a time (see _MATLAB_RUN_LOCK)."""
+        if epoch is None:
+            epoch = current_run_epoch()
         if not _MATLAB_RUN_LOCK.acquire(blocking=False):
             logger.info(f"Another MATLAB job is running; {asset_id.upper()} is waiting for it to finish...")
             if step_callback:
                 step_callback("Step 2/5: Queued", 0.30, "Waiting for the running MATLAB job to finish...")
             _MATLAB_RUN_LOCK.acquire()
         try:
-            sig = self._run_matlab_pipeline_locked(asset_id, scenario, test_fraction, job_id, step_callback)
+            _check_not_cancelled(epoch, asset_id.strip().upper())  # cancelled while queued behind another run
+            sig = self._run_matlab_pipeline_locked(asset_id, scenario, test_fraction, job_id, step_callback, epoch=epoch)
             if scenario > 1:
                 # Still inside the lock: TimesFM (GPU + ~1.5 GB RAM) must not overlap the next MATLAB job.
                 self._run_research_refresh(asset_id.strip().upper(), step_callback)
+                _check_not_cancelled(epoch, asset_id.strip().upper())
                 sig = self.load_matlab_signal(asset_id.strip().upper()) or sig  # re-read with fresh numbers
             return sig
         finally:
@@ -967,22 +1033,30 @@ class OmniKNNPipeline:
         """
         if step_callback:
             step_callback("Step 3/5: Research Refresh", 0.78, f"Re-scoring {clean_id}, TimesFM backtest, meta-model...")
+        proc = None
         try:
-            proc = subprocess.run(
+            proc = subprocess.Popen(
                 [sys.executable, "-m", "core.research_refresh", clean_id],
                 cwd=str(Path(__file__).resolve().parent.parent),
-                capture_output=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
                 text=True,
-                timeout=1800,
             )
+            with _RUNS_LOCK:  # Cancel kills it with the MATLAB processes
+                _live_children.add(proc.pid)
+            out, err = proc.communicate(timeout=1800)
             if proc.returncode != 0:
-                logger.warning(f"Research refresh for {clean_id} failed:\n{(proc.stderr or proc.stdout)[-2000:]}")
+                logger.warning(f"Research refresh for {clean_id} failed:\n{(err or out)[-2000:]}")
             else:
                 logger.info(f"Research refresh for {clean_id} completed.")
         except subprocess.TimeoutExpired:
+            _kill_tree(proc.pid)
             logger.warning(f"Research refresh for {clean_id} timed out after 1800s; previous research files kept.")
         except Exception as e:
             logger.warning(f"Research refresh for {clean_id} could not start: {e}")
+        finally:
+            if proc is not None:
+                _untrack_child(proc.pid)
 
     def _run_matlab_pipeline_locked(
         self,
@@ -991,6 +1065,7 @@ class OmniKNNPipeline:
         test_fraction: float = 0.20,
         job_id: Optional[str] = None,
         step_callback: Optional[Callable[[str, float, Optional[str]], None]] = None,
+        epoch: Optional[int] = None,
     ) -> Optional[Dict[str, Any]]:
         """
         Executes native MATLAB script for the asset via batch command line.
@@ -998,6 +1073,8 @@ class OmniKNNPipeline:
         Scenario 2 (full reset): run_pipeline(asset, 2) - rebuild, recalibrate, backtest, then predict.
         """
         asset_clean = asset_id.strip().upper()
+        if epoch is None:
+            epoch = current_run_epoch()
         logger.info(f"Triggering Native MATLAB Engine (R2025b) for {asset_clean} (Scenario {scenario})...")
 
         m_dir_str = str(MATLAB_DIR).replace("\\", "/")
@@ -1023,13 +1100,8 @@ class OmniKNNPipeline:
                 stderr=subprocess.PIPE,
                 text=True,
             )
-            
-            if job_id:
-                try:
-                    from core.job_manager import get_job_manager
-                    get_job_manager().register_child_pid(job_id, proc.pid)
-                except Exception:
-                    pass
+            if not _track_child(proc.pid, epoch):
+                raise RunCancelled(f"{asset_clean} run cancelled: nothing journaled or posted.")
 
             stdout_lines = []
             stderr_lines = []
@@ -1077,6 +1149,7 @@ class OmniKNNPipeline:
             except subprocess.TimeoutExpired:
                 raise
 
+            _check_not_cancelled(epoch, asset_clean)  # killed by Cancel: not a MATLAB failure
             logger.info(f"MATLAB run completed with return code {proc.returncode}")
             if proc.returncode != 0:
                 err_text = "\n".join(stderr_lines).strip()
@@ -1093,6 +1166,9 @@ class OmniKNNPipeline:
                 except Exception:
                     proc.kill()
             raise RuntimeError(f"MATLAB pipeline execution timed out after {timeout_sec}s for {asset_clean} (Scenario {scenario}).")
+        except RunCancelled:
+            logger.info(f"MATLAB run for {asset_clean} stopped by Cancel.")
+            raise
         except Exception as e:
             logger.error(f"Failed to execute MATLAB batch process for {asset_clean}: {e}")
             if proc:
@@ -1102,12 +1178,8 @@ class OmniKNNPipeline:
                     pass
             raise
         finally:
-            if job_id:
-                try:
-                    from core.job_manager import get_job_manager
-                    get_job_manager().register_child_pid(job_id, None)
-                except Exception:
-                    pass
+            if proc:
+                _untrack_child(proc.pid)
 
         if step_callback:
             step_callback("Step 3/5: Loading Signal Output", 0.75, f"Reading generated trade signal for {asset_clean}...")
@@ -1145,11 +1217,37 @@ class OmniKNNPipeline:
         scenario: int = 1,
         job_id: Optional[str] = None,
         step_callback: Optional[Callable[[str, float, Optional[str]], None]] = None,
+        epoch: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Executes forecasting pipeline for an asset natively via MATLAB R2025b.
         scenario: 1 (today's prediction with new data and current volatility) or 2 (full reset)
+        epoch: the cancel epoch the run belongs to (a job passes the one it started under); raises RunCancelled after
+        Cancel, before anything is journaled or posted.
         """
+        global _live_runs
+        with _RUNS_LOCK:
+            _live_runs += 1
+            if epoch is None:
+                epoch = _cancel_epoch
+        try:
+            return self._run_pipeline(asset_id, force_refresh, force_rebuild_model, dispatch_discord, scenario, job_id,
+                                      step_callback, epoch)
+        finally:
+            with _RUNS_LOCK:
+                _live_runs -= 1
+
+    def _run_pipeline(
+        self,
+        asset_id: str,
+        force_refresh: bool,
+        force_rebuild_model: bool,
+        dispatch_discord: bool,
+        scenario: int,
+        job_id: Optional[str],
+        step_callback: Optional[Callable[[str, float, Optional[str]], None]],
+        epoch: int,
+    ) -> Dict[str, Any]:
         clean_id = asset_id.strip().upper()
         asset_info = get_asset_by_id(clean_id)
         if not asset_info:
@@ -1169,6 +1267,7 @@ class OmniKNNPipeline:
             self.data_engine.sync_macro_indicators(force_refresh=force_refresh or (scenario > 1), full_history=scenario > 1)
         except Exception as e:
             logger.warning(f"Macro indicators sync notice: {e}")
+        _check_not_cancelled(epoch, clean_id)
 
         # Check if asset has a dedicated trained model and backtest file; if not, auto-rebuild from scratch
         model_mat = MATLAB_DATA_DIR / f"{clean_id}_knn_model.mat"
@@ -1206,6 +1305,7 @@ class OmniKNNPipeline:
             scenario=eff_scenario,
             job_id=job_id,
             step_callback=step_callback,
+            epoch=epoch,
         )
         if not mat_sig:
             raise RuntimeError(f"Native MATLAB engine execution did not produce a signal for {clean_id}.")
@@ -1227,6 +1327,7 @@ class OmniKNNPipeline:
 
         # Step 4: Log to SQLite Trade Journal (a signal blocked by the position limits is NOT logged / re-posted as a new trade)
         already_open = self._flag_if_already_open(mat_sig)
+        _check_not_cancelled(epoch, clean_id)  # last checkpoint: past it the run journals and posts
         if not already_open:
             self.journal.log_signal(mat_sig)
 

@@ -85,7 +85,9 @@ information. Running more than once a day adds nothing. (00:00 UTC is 01:00 in U
 6. Logs the card in the journal (an actionable card becomes a tracked trade), logs every voice's reading in the forward ledger, and posts to the enabled Discord channels.
 
 Assets run one at a time (MATLAB is started once per asset and only one MATLAB job runs at once), so all nine take 15-20 minutes. The banner at the top of the page shows progress, a live log
-and a Cancel button, and it survives a page refresh.
+and a Cancel button, and it survives a page refresh. **Cancel stops every run in flight**: the job, an asset of an earlier cancelled job
+that was still finishing, a single-asset run. Their MATLAB processes are killed, and nothing they produce afterwards is journaled or posted
+to Discord. The Forecast tab's **Today's Prediction** button runs the selected asset as a job too, with the same banner and Cancel.
 
 ### Let it run by itself
 
@@ -490,7 +492,7 @@ python -m pytest --ignore=tests/test_scheduler.py --ignore=tests/test_matlab_pip
 | Symptom | What to do |
 |---|---|
 | *Price data for X is not current* | The history is stale or gapped. Run again (it refreshes the data); if it persists, check the connection or the symbol. |
-| A job sits at *Queued* / *waiting for the running MATLAB job* | Only one MATLAB job runs at a time. Wait, or **Cancel** the other one in the banner. |
+| A job sits at *Queued* / *waiting for the running MATLAB job* | Only one MATLAB job runs at a time. Wait, or press **Cancel** in the banner (it stops every run in flight). |
 | *MATLAB pipeline failed* / `matlab` not found | MATLAB R2025b must be installed and `matlab` on the PATH; the two toolboxes above are required. |
 | The range card says *this run kept the KNN band* | The range file was missing, or described a different bar than MATLAB's features (a run straddling 00:00 UTC), or `moe_range_enabled` is false; the reason is printed on the card. Run Scenario 1 again. |
 | The Forecast tab shows no range card | `models/moe/` is missing (see *Yearly: retrain the mixture-of-experts range*) or PyTorch is not installed; the first request of the day takes 10-20 s while the pooled analog library is rebuilt. The rest of the card is unaffected. |

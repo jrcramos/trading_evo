@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import subprocess
 import threading
 import time
 from datetime import datetime, timezone
@@ -53,7 +52,6 @@ class Job:
         self.error: Optional[str] = None
         self.logs: List[Dict[str, str]] = []
         self.results: List[Dict[str, Any]] = []
-        self.child_pid: Optional[int] = None
 
     def add_log(self, text: str) -> None:
         ts = datetime.now(timezone.utc).strftime("%H:%M:%S")
@@ -265,6 +263,8 @@ class JobManager:
                     self._active_job.completed_at = datetime.now(timezone.utc).isoformat()
                     self._recent_jobs.insert(0, self._active_job)
                     self._active_job = None
+            if self._active_job:  # a finished or cancelled job stays in the history instead of vanishing
+                self._recent_jobs.insert(0, self._active_job)
 
             now_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
             clean_target = asset_id.strip().upper()
@@ -296,42 +296,35 @@ class JobManager:
         return new_job
 
     def cancel_job(self, job_id: str) -> bool:
+        """
+        Cancel in the web front: stops this job AND every other scenario run still in flight (an earlier cancelled
+        job's asset still finishing, a single-asset run), killing their MATLAB / research processes. Nothing they
+        produce afterwards is journaled or posted to Discord.
+        """
+        from core.pipeline import cancel_all_runs
+
         with self._lock:
-            target_job = None
-            if self._active_job and self._active_job.id == job_id:
-                target_job = self._active_job
-            else:
-                for j in self._recent_jobs:
-                    if j.id == job_id:
-                        target_job = j
-                        break
-
-            if not target_job or target_job.status != "RUNNING":
-                return False
-
-            target_job.status = "CANCELLED"
-            target_job.completed_at = datetime.now(timezone.utc).isoformat()
-            target_job.add_log("Job cancellation requested by user.")
-
-            # Terminate active child process tree if recorded
-            if target_job.child_pid:
-                try:
-                    logger.info(f"Killing child process tree PID {target_job.child_pid} for cancelled job {job_id}...")
-                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(target_job.child_pid)], capture_output=True)
-                except Exception as e:
-                    logger.warning(f"Error terminating process PID {target_job.child_pid}: {e}")
-
+            targets = []
+            if self._active_job and self._active_job.status in ("RUNNING", "PENDING"):
+                targets.append(self._active_job)
+            targets += [j for j in self._recent_jobs if j.id == job_id and j.status in ("RUNNING", "PENDING")]
+            for job in targets:
+                self._mark_cancelled(job, "Job cancellation requested by user.")
             self._save_state()
-            job_dict = target_job.to_dict()
+            job_dicts = [j.to_dict() for j in targets]
+
+        runs = cancel_all_runs()
 
         # Notify subscribers outside the lock
-        self._notify_subscribers("job_cancelled", {"job": job_dict})
-        return True
+        for job_dict in job_dicts:
+            self._notify_subscribers("job_cancelled", {"job": job_dict})
+        return bool(targets) or runs > 0
 
-    def register_child_pid(self, job_id: str, pid: Optional[int]) -> None:
-        with self._lock:
-            if self._active_job and self._active_job.id == job_id:
-                self._active_job.child_pid = pid
+    @staticmethod
+    def _mark_cancelled(job: Job, log_msg: str) -> None:
+        job.status = "CANCELLED"
+        job.completed_at = datetime.now(timezone.utc).isoformat()
+        job.add_log(log_msg)
 
     def update_job_progress(
         self,
@@ -366,11 +359,15 @@ class JobManager:
 
     def _run_job_worker(self, job: Job) -> None:
         from core.data_engine import load_assets_registry
-        from core.pipeline import get_pipeline
+        from core.pipeline import RunCancelled, current_run_epoch, get_pipeline
 
+        # Taken before anything runs: a Cancel from here on stops every asset of this job, even one about to start
+        epoch = current_run_epoch()
         try:
             pipeline = get_pipeline()
             with self._lock:
+                if job.status == "CANCELLED":  # cancelled before its worker started
+                    return
                 job.status = "RUNNING"
                 job.add_log(f"Job {job.id} started. Scenario: {job.scenario}, Target: {job.target_asset}")
                 self._save_state()
@@ -438,11 +435,24 @@ class JobManager:
                         scenario=job.scenario,
                         job_id=job.id,
                         step_callback=_pipeline_step_cb,
+                        epoch=epoch,
                     )
                     job.results.append(sig)
                     job.add_log(
                         f"[{idx + 1}/{total_assets}] {asset_id} completed successfully! Signal: {sig.get('direction')} [{sig.get('status_badge')}]."
                     )
+                except RunCancelled:
+                    newly_cancelled = False
+                    with self._lock:
+                        if job.status != "CANCELLED":
+                            self._mark_cancelled(job, "Job cancelled.")
+                            newly_cancelled = True
+                        job.add_log(f"[{idx + 1}/{total_assets}] {asset_id} stopped by Cancel: nothing journaled or posted.")
+                        self._save_state()
+                        job_dict = job.to_dict()
+                    if newly_cancelled:
+                        self._notify_subscribers("job_cancelled", {"job": job_dict})
+                    break
                 except Exception as asset_err:
                     job.add_log(f"[{idx + 1}/{total_assets}] Error running {asset_id}: {asset_err}")
                     logger.error(f"Job {job.id} asset error ({asset_id}): {asset_err}", exc_info=True)

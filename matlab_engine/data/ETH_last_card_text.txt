@@ -1,39 +1,69 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-10-09
+  TRADE SIGNAL CARD — 2026-10-11
 ========================================================================
   Raw Model Consensus: LONG ▲
-  Confidence:          100.0% (VoteMagnitude = 1.000, Threshold = 0.560)
-  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 39.1% (EXPANDING)
-  Model Agreement:     21/21 active models agree (100.0%)
+  Confidence:          96.7% (VoteMagnitude = 0.967, Threshold = 0.560)
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 38.7% (EXPANDING)
+  Model Agreement:     20/21 active models agree (95.2%)
   Tuned Gates:         LONG and SHORT | backtest $100 -> $108 (hold $167), 93 trades, 80% won
 
-  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       RISK GATE: Risk:Reward 1:0.18 is below the minimum 1:1.00.
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Meets all risk management and trend alignment parameters. Leverage auto-reduced from 4x to 3x: at 4x the liquidation price lies before the Stop-Loss.
 
-  Entry Price:     $2,487.83  (current close)
-  Take-Profit:     N/A (no trade)
-  Stop-Loss:       N/A (no trade)
-  Risk:Reward:     N/A
-  Liquidation:     N/A
+  Entry Price:     $2,507.41  (current close)
+  Take-Profit:     $2,632.78  (+5.0% asset, +15.0% leveraged)  [capped at +5%; fan P95 $3,404.72]
+  Stop-Loss:       $1,854.44  (-26.0% asset, -78.1% leveraged)
+  Risk:Reward:     1 : 0.19 at the capped take-profit  (gate judged on the fan: 1 : 1.37)
 
-  Expected Move (Blended 70/30): +4.02% asset (+12.07% leveraged) over 21 days
-    • OmniKNN Consensus:         +6.69%
-    • TimesFM Forecast:          -2.20% (DOWN)
-  Forecast Range:  $1,858 (P5) -> $3,849 (P95) [average of 7 KNNs]
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0300% daily):
+  Accumulated Funding:  -0.63% asset (-1.89% leveraged at 3x)
+  Net Take-Profit PnL:  +13.1% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -80.0% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 49.8% [walk forward long], edge unproven: probe size):
+  - Quarter Kelly (25%): Margin: $8.96       | Notional: $26.88      | Size: 0.0107 ETH
+  - Half Kelly (50%):    Margin: $8.96       | Notional: $26.88      | Size: 0.0107 ETH
+  - Full Kelly (100%):   Margin: $8.96       | Notional: $26.88      | Size: 0.0107 ETH
+
+  Liquidation:     $1,680.01  (-33.0% from entry, at 3x leverage with 0.5% MMR)
+
+  Expected Move (Blended 70/30): +3.44% asset (+10.31% leveraged) over 21 days
+    • OmniKNN Consensus:         +5.62%
+    • TimesFM Forecast:          -1.67% (DOWN)
+  Forecast Range:  $1,936 (P5) -> $3,405 (P95) [average of 7 KNNs]
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +10.0%        -52.1%             $1,260.01      -49.7%      +23.7%  ⚠️ HIGH DRAWDOWN (52% loss)
+     3x                +15.0%        -78.1%             $1,680.01      -33.0%       +7.0%  ⚠️ HIGH DRAWDOWN (78% loss) (Active)
+     4x                +20.0%       -104.2%             $1,890.01      -24.6%       -1.4%  💀 LIQ HAZARD (Liquidates before SL!)
+     5x                +25.0%       -130.2%             $2,016.01      -19.6%       -6.4%  💀 LIQ HAZARD (Liquidates before SL!)
+     6x                +30.0%       -156.2%             $2,100.01      -16.2%       -9.8%  💀 LIQ HAZARD (Liquidates before SL!)
+     7x                +35.0%       -182.3%             $2,160.01      -13.9%      -12.2%  💀 LIQ HAZARD (Liquidates before SL!)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $1,854.44  (-26.0% asset move)
+     Maximum Safe Leverage: 3x  (At >3x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Leverage Used:         3x  (auto-reduced from 4x: at 4x the liquidation price lies before the Stop-Loss)
+     Recommended Leverage:  3x  (Wide volatility stop restricts viable leverage to 3x)
+========================================================================
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        -2.20% (DOWN)
-  Forward Realized Volatility:    39.1% annualized (Trend: EXPANDING)
+  TimesFM 21-Day Forecast:        -1.67% (DOWN)
+  Forward Realized Volatility:    38.7% annualized (Trend: EXPANDING)
   Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
-  70/30 Blended Return:           +4.02%
+  70/30 Blended Return:           +3.44%
   Conviction Multiplier:          0.70x
 ========================================================================
 
-  Weekly KNN (Fridays):    +14.2% mean / +3.6% median, 75% of 20 analogs up (part of the fan average)
-  2-6 bar KNNs (means):    2-bar -2.7%, 3-bar +4.8%, 4-bar +8.7%, 5-bar +4.8%, 6-bar +12.5% (part of the fan average)
-  Timescale agreement:     6 of 7 KNNs point up (gate on: a LONG / SHORT needs all 7)
-  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.18 is below the minimum 1:1.00.
-  HORIZON:         Exit by 2026-10-30 if neither TP nor SL is hit
+  Weekly KNN (Fridays):    +5.8% mean / +2.2% median, 57% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +1.1%, 3-bar +1.3%, 4-bar +3.4%, 5-bar +9.8%, 6-bar +8.6% (part of the fan average)
+  Timescale agreement:     7 of 7 KNNs point up, all agree (gate on: a LONG / SHORT needs all 7)
+  STATUS:          MARGINAL — Risk/reward is acceptable but not ideal (Drawdown Advisory: Consider ≤3x leverage for capital protection)
+  HORIZON:         Exit by 2026-11-01 if neither TP nor SL is hit
 ========================================================================

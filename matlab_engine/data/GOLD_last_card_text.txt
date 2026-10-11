@@ -3,38 +3,38 @@
 ========================================================================
   Raw Model Consensus: SHORT ▼
   Confidence:          95.8% (Agreement = 0.958, Threshold = 0.500)
-  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 23.8% (STABLE)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 24.2% (STABLE)
   Model Agreement:     18/21 active models agree (85.7%)
   Tuned Gates:         LONG only | backtest $100 -> $269 (hold $342), 31 trades, 71% won
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       RISK GATE: Risk:Reward 1:0.55 is below the minimum 1:1.00.
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.79 is below the minimum 1:1.00.
 
-  Entry Price:     $4,207.00  (current close)
+  Entry Price:     $4,216.30  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): +1.31% asset (+5.23% leveraged) over 21 days
-    • OmniKNN Consensus:         +0.53%
-    • TimesFM Forecast:          +3.12% (UP)
-  Forecast Range:  $3,839 (P5) -> $4,589 (P95) [average of 7 KNNs]
+  Expected Move (Blended 70/30): +2.15% asset (+8.58% leveraged) over 21 days
+    • OmniKNN Consensus:         +1.71%
+    • TimesFM Forecast:          +3.15% (UP)
+  Forecast Range:  $3,890 (P5) -> $4,627 (P95) [average of 7 KNNs]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        +3.12% (UP)
-  Forward Realized Volatility:    23.8% annualized (Trend: STABLE)
+  TimesFM 21-Day Forecast:        +3.15% (UP)
+  Forward Realized Volatility:    24.2% annualized (Trend: STABLE)
   Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
-  70/30 Blended Return:           +1.31%
+  70/30 Blended Return:           +2.15%
   Conviction Multiplier:          0.50x
   Contrarian Trap Flag:           SET (information only: back-tested, it does not improve short accuracy)
 ========================================================================
 
-  Weekly KNN (Fridays):    +3.1% mean / +2.2% median, 77% of 20 analogs up (part of the fan average)
-  2-6 bar KNNs (means):    2-bar +2.0%, 3-bar +1.9%, 4-bar +3.5%, 5-bar +2.2%, 6-bar +1.7% (part of the fan average)
+  Weekly KNN (Fridays):    +3.1% mean / +3.8% median, 71% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +2.3%, 3-bar +2.0%, 4-bar +2.6%, 5-bar +2.6%, 6-bar +1.8% (part of the fan average)
   Timescale agreement:     6 of 7 KNNs point up (gate on: a LONG / SHORT needs all 7)
-  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.55 is below the minimum 1:1.00.
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.79 is below the minimum 1:1.00.
   HORIZON:         Exit by 2026-10-30 if neither TP nor SL is hit
 ========================================================================

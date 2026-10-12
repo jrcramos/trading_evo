@@ -1,33 +1,33 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-10-09
+  TRADE SIGNAL CARD — 2026-10-12
 ========================================================================
   Raw Model Consensus: SHORT ▼
   Confidence:          95.8% (Agreement = 0.958, Threshold = 0.500)
-  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 24.2% (STABLE)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 23.2% (STABLE)
   Model Agreement:     18/21 active models agree (85.7%)
   Tuned Gates:         LONG only | backtest $100 -> $269 (hold $342), 31 trades, 71% won
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       RISK GATE: Risk:Reward 1:0.79 is below the minimum 1:1.00.
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.72 is below the minimum 1:1.00.
 
-  Entry Price:     $4,216.30  (current close)
+  Entry Price:     $4,197.70  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): +2.15% asset (+8.58% leveraged) over 21 days
-    • OmniKNN Consensus:         +1.71%
-    • TimesFM Forecast:          +3.15% (UP)
+  Expected Move (Blended 70/30): +2.54% asset (+10.18% leveraged) over 21 days
+    • OmniKNN Consensus:         +2.16%
+    • TimesFM Forecast:          +3.43% (UP)
   Forecast Range:  $3,890 (P5) -> $4,627 (P95) [average of 7 KNNs]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        +3.15% (UP)
-  Forward Realized Volatility:    24.2% annualized (Trend: STABLE)
+  TimesFM 21-Day Forecast:        +3.43% (UP)
+  Forward Realized Volatility:    23.2% annualized (Trend: STABLE)
   Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
-  70/30 Blended Return:           +2.15%
+  70/30 Blended Return:           +2.54%
   Conviction Multiplier:          0.50x
   Contrarian Trap Flag:           SET (information only: back-tested, it does not improve short accuracy)
 ========================================================================
@@ -35,6 +35,6 @@
   Weekly KNN (Fridays):    +3.1% mean / +3.8% median, 71% of 20 analogs up (part of the fan average)
   2-6 bar KNNs (means):    2-bar +2.3%, 3-bar +2.0%, 4-bar +2.6%, 5-bar +2.6%, 6-bar +1.8% (part of the fan average)
   Timescale agreement:     6 of 7 KNNs point up (gate on: a LONG / SHORT needs all 7)
-  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.79 is below the minimum 1:1.00.
-  HORIZON:         Exit by 2026-10-30 if neither TP nor SL is hit
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.72 is below the minimum 1:1.00.
+  HORIZON:         Exit by 2026-11-02 if neither TP nor SL is hit
 ========================================================================

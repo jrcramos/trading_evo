@@ -1,39 +1,39 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-10-11
+  TRADE SIGNAL CARD — 2026-10-12
 ========================================================================
   Raw Model Consensus: ABSTAIN ⊘
   Confidence:          100.0% (VoteMagnitude = 1.000, Threshold = 1.010)
-  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 27.4% (EXPANDING)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 27.3% (EXPANDING)
   Model Agreement:     21/21 active models agree (100.0%)
   Tuned Gates:         LONG and SHORT | backtest $100 -> $28 (hold $1705), 46 trades, 65% won
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
   Advice Reason:       Low model consensus / confidence below trading threshold.
 
-  Entry Price:     $83,150.10  (current close)
+  Entry Price:     $83,540.07  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move (Blended 70/30): +5.18% asset (+20.71% leveraged) over 21 days
-    • OmniKNN Consensus:         +7.67%
-    • TimesFM Forecast:          -0.63% (DOWN)
-  Forecast Range:  $64,579 (P5) -> $111,886 (P95) [average of 7 KNNs]
+  Expected Move (Blended 70/30): +4.51% asset (+18.04% leveraged) over 21 days
+    • OmniKNN Consensus:         +6.72%
+    • TimesFM Forecast:          -0.64% (DOWN)
+  Forecast Range:  $65,341 (P5) -> $110,600 (P95) [average of 7 KNNs]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        -0.63% (DOWN)
-  Forward Realized Volatility:    27.4% annualized (Trend: EXPANDING)
+  TimesFM 21-Day Forecast:        -0.64% (DOWN)
+  Forward Realized Volatility:    27.3% annualized (Trend: EXPANDING)
   Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
-  70/30 Blended Return:           +5.18%
+  70/30 Blended Return:           +4.51%
   Conviction Multiplier:          0.70x
 ========================================================================
 
-  Weekly KNN (Fridays):    +7.7% mean / +2.4% median, 61% of 20 analogs up (part of the fan average)
-  2-6 bar KNNs (means):    2-bar +7.3%, 3-bar +1.3%, 4-bar +9.4%, 5-bar +9.6%, 6-bar +3.2% (part of the fan average)
+  Weekly KNN (Fridays):    +7.4% mean / +1.7% median, 61% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +1.2%, 3-bar +0.1%, 4-bar +8.6%, 5-bar +7.5%, 6-bar +3.9% (part of the fan average)
   Timescale agreement:     7 of 7 KNNs point up, all agree (gate on: a LONG / SHORT needs all 7)
   STATUS:          NO TRADE — Model abstains (low confidence)
-  HORIZON:         Exit by 2026-11-01 if neither TP nor SL is hit
+  HORIZON:         Exit by 2026-11-02 if neither TP nor SL is hit
 ========================================================================

@@ -120,7 +120,7 @@ The price files get their new daily bars when a run happens, or when you open an
 
 1. Open **Forecast & Trade Card** and read the **Advice Reason**, the **Edge status** (*No edge / Unproven / Edge supported*) and the **Market context** line. The edge is unproven for every asset today.
 2. Check the levels: **Entry**, **Take-Profit**, **Stop-Loss**, **Risk:Reward**, the **Exit by** date. A high risk:reward often just means a tight stop (stops are at least 1% from entry), not a better bet.
-3. Size from the card, not from conviction: the card shows Quarter / Half / Full Kelly, already capped by the per-trade risk limit (2% of capital by default, only 35% of that for an unproven edge, and shorts are probe-sized). Half Kelly is the sensible ceiling.
+3. Size from the card, not from conviction: its **POSITION SIZE** line says how much of your capital to put in as margin (Settings: 30% per trade, 10% for BTC / ETH by default; unproven shorts at the probe size), the notional at the leverage used, and what the stop-loss and the take-profit do to your whole capital. In a one-account backtest from $1,000 in 2020 with the app's own calls, 30% / 10% had a -52% max drawdown and 50% / 50% had -78% (`scratch/vol_and_tfm_tests_2026-10-12`, local only). The Kelly line below it is for reference.
 4. If the live price has already travelled a good part of the way to the stop or the target since the card was made, the card's risk:reward is stale: skip it rather than chase.
 5. The hub **places no orders**. If you trade it, you place the order, the stop and the target yourself at the card's levels and exit on the "Exit by" date if neither is hit. The journal tracks the *card's* prices (net of modelled costs), not your fills.
 
@@ -160,9 +160,11 @@ The header cards summarise the day: how many signals are active, how many abstai
   Net Take-Profit PnL:  +13.1% leveraged (Funding Discounted)
   Net Stop-Loss PnL:    -6.5% leveraged (Funding Discounted)
 
-  KELLY CRITERION POSITION SIZING (Capital = $1,000.00 | p_win = 55.9% [walk forward long], edge unproven: probe size):
-  - Quarter Kelly (25%): Margin: $111.67     | Notional: $446.67
-  - Half Kelly (50%):    Margin: $175.00     | Notional: $700.00
+  POSITION SIZE (% of your capital; Settings: 30% per trade, 10% for crypto):
+  - Margin:            30.0% of capital  (notional 120.0% at 4x)
+  - At the Stop-Loss:  -2.0% of capital  |  At the Take-Profit: +3.9% of capital
+  KELLY REFERENCE (margin as % of capital | p_win = 55.9% [walk forward long], edge unproven: probe size):
+  - Quarter Kelly 11.2% | Half Kelly 17.5% | Full Kelly 17.5%
   Liquidation:     $118.64  (-24.6% from entry, at 4x leverage with 0.5% MMR)
 
   Expected Move (Blended 70/30): +2.91% asset (+11.66% leveraged) over 21 days
@@ -345,7 +347,8 @@ Standard mode on the same day held S&P 500 20.5%, Berkshire 16.1%, Alphabet 6.5%
 
 | Setting | Default | What it does |
 |---|---|---|
-| Base Trading Capital (USD) | 1,000 | Capital for Kelly sizing, the allocation widget and the portfolio page |
+| Base Trading Capital (USD) | 1,000 | The account size behind the journal's dollar figures, the allocation widget and the portfolio page |
+| Margin per Trade / per Crypto Trade (% of capital) | 30 / 10 | The card's position size: margin as % of capital (crypto = BTC / ETH). The journal sizes each trade's dollar P&L with it |
 | Default Max Leverage | 3× | The leverage the cards are computed at (the card also shows a 2-7× table and the maximum safe leverage) |
 | Max Account Risk per Trade (%) | 2.0 | A stop-out costs at most this share of capital (35% of it when the edge is unproven) |
 | Max Open Trades per Correlated Group | 2 | Same-direction positions allowed inside one group; each asset also holds one open trade at a time |

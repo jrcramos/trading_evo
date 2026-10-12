@@ -537,6 +537,9 @@ class TradeJournal:
 
     @staticmethod
     def _has_recorded_size(rec: Dict[str, Any]) -> bool:
+        ps = rec.get("position_size")
+        if isinstance(ps, dict) and (_safe_float(ps.get("margin_usd")) or 0) > 0 and (_safe_float(ps.get("leverage")) or 0) > 0:
+            return True
         ks = rec.get("kelly_sizing")
         return isinstance(ks, dict) and (_safe_float(ks.get("recommended_position_usd")) or 0) > 0 \
             and (_safe_float(ks.get("effective_leverage")) or 0) > 0
@@ -585,7 +588,13 @@ class TradeJournal:
         rather than a fixed $10k. Prefers the size recorded with the signal (margin x leverage);
         otherwise derives it from entry/stop so the stop-out loses DEFAULT_RISK_PCT of capital.
         """
-        ks = signal.get("kelly_sizing")
+        ps = signal.get("position_size")                     # the card's position size (margin % of capital, 2026-10-12 on)
+        if isinstance(ps, dict):
+            margin = _safe_float(ps.get("margin_usd"))
+            lev = _safe_float(ps.get("leverage"))
+            if margin and lev and margin > 0 and lev > 0:
+                return margin * lev
+        ks = signal.get("kelly_sizing")                      # older signals: the Kelly size they were logged with
         if isinstance(ks, dict):
             margin = _safe_float(ks.get("recommended_position_usd"))
             lev = _safe_float(ks.get("effective_leverage"))

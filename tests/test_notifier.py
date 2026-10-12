@@ -65,7 +65,9 @@ def test_notifier_long_signal_embed_formatting():
             "max_dollar_risk": 20.00,
             "account_risk_pct": 2.0,
             "effective_leverage": 4.0
-        }
+        },
+        "position_size": {"margin_pct": 10.0, "notional_pct": 40.0, "leverage": 4.0, "loss_at_stop_pct": -3.2,
+                          "gain_at_tp_pct": 1.6, "rule": "30% per trade, 10% for crypto"},
     }
 
     with patch("requests.post") as mock_post:
@@ -85,7 +87,9 @@ def test_notifier_long_signal_embed_formatting():
         assert embed["color"] == COLOR_LONG
         assert "BTC" in embed["title"]
         assert "LONG" in embed["fields"][0]["value"]
-        assert len(embed["fields"]) >= 4  # Includes Kelly sizing
+        assert len(embed["fields"]) >= 4  # includes the position size
+        size = [f for f in embed["fields"] if f["name"].startswith("💼 Position Size")]
+        assert size and "`10%` of capital" in size[0]["value"]
 
 
 def test_notifier_short_signal_color():

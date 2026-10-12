@@ -125,7 +125,7 @@ def get_performance_dashboard(
     - Asset-by-asset profit attribution
     """
     try:
-        capital = initial_capital or float(pipeline.settings.get("capital", 10000.0))
+        capital = initial_capital or float(pipeline.settings.get("capital", 1000.0))
         live_prices = _live_prices()
 
         all_records_data = pipeline.journal.get_enriched_records(limit=None, live_prices=live_prices)

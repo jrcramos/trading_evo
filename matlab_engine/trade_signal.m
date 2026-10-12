@@ -227,11 +227,14 @@ end
 % Leverage, Capital & Funding Parameters (Configurable or Overridden by App)
 % =========================================================================
 % Default parameters
-capital = 10000;
+capital = 1000;
 leverage = 5;
 daily_funding = 0.03;
 min_rr_gate = 1.2;   % Minimum risk:reward to publish a trade (synced from app settings)
 max_risk_pct = 2.0;  % Max % of capital lost if the stop-loss is hit (sizes the position, never the stop)
+margin_pct = 30;          % Position size on the card: margin as % of capital (synced from the app settings)
+crypto_margin_pct = 10;   % the same for crypto assets
+crypto_assets = {'BTC', 'ETH', 'SOL'};
 
 % Load settings from app_settings.txt if it exists
 settings_file = fullfile('data', 'app_settings.txt');
@@ -259,6 +262,14 @@ if exist(settings_file, 'file')
                         case 'risk_per_trade_pct'
                             v_mr = str2double(val);
                             if ~isnan(v_mr) && v_mr > 0, max_risk_pct = v_mr; end
+                        case 'margin_pct'
+                            v_m = str2double(val);
+                            if ~isnan(v_m) && v_m > 0 && v_m <= 100, margin_pct = v_m; end
+                        case 'crypto_margin_pct'
+                            v_m = str2double(val);
+                            if ~isnan(v_m) && v_m > 0 && v_m <= 100, crypto_margin_pct = v_m; end
+                        case 'crypto_assets'
+                            crypto_assets = strtrim(strsplit(upper(val), ','));
                     end
                 end
             end
@@ -844,6 +855,15 @@ end
 net_leveraged_tp = net_unleveraged_tp * leverage;
 net_leveraged_sl = net_unleveraged_sl * leverage;
 
+% Position size: the % of capital to put in as margin (app settings; crypto separately), and what the stop-loss and the
+% take-profit then do to the whole capital (funding-discounted, at the leverage actually used; a loss never exceeds the margin).
+is_crypto_asset = any(strcmpi(asset_name, crypto_assets));
+pos_margin_pct = ternary(is_crypto_asset, crypto_margin_pct, margin_pct);
+if direction == 0, pos_margin_pct = 0; end
+pos_notional_pct = pos_margin_pct * leverage;
+pos_loss_at_sl_pct = pos_margin_pct * max(net_leveraged_sl, -100) / 100;
+pos_gain_at_tp_pct = pos_margin_pct * net_leveraged_tp / 100;
+
 % =========================================================================
 % Sizing & Funding Calculations for Optional Setups
 % =========================================================================
@@ -1125,17 +1145,17 @@ if direction ~= 0
     card_buf{end+1} = sprintf('  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)', net_leveraged_sl);
     
     card_buf{end+1} = '';
-    card_buf{end+1} = sprintf('  KELLY CRITERION POSITION SIZING (Capital = %s | p_win = %.1f%% [%s]%s):', ...
-        format_usd(capital), p_win * 100, strrep(p_win_source, '_', ' '), ternary(edge_proven, '', ', edge unproven: probe size'));
+    card_buf{end+1} = sprintf('  POSITION SIZE (%% of your capital; Settings: %g%% per trade, %g%% for crypto):', margin_pct, crypto_margin_pct);
+    card_buf{end+1} = sprintf('  - Margin:            %.1f%% of capital  (notional %.1f%% at %dx)', pos_margin_pct, pos_notional_pct, leverage);
+    card_buf{end+1} = sprintf('  - At the Stop-Loss:  %+.1f%% of capital  |  At the Take-Profit: %+.1f%% of capital', ...
+        pos_loss_at_sl_pct, pos_gain_at_tp_pct);
+    card_buf{end+1} = sprintf('  KELLY REFERENCE (margin as %% of capital | p_win = %.1f%% [%s]%s):', ...
+        p_win * 100, strrep(p_win_source, '_', ' '), ternary(edge_proven, '', ', edge unproven: probe size'));
     if kelly_f > 0
-        card_buf{end+1} = sprintf('  - Quarter Kelly (25%%): Margin: %-11s | Notional: %-11s | Size: %.4f %s', ...
-            format_usd(margin_quarter), format_usd(notional_quarter), btc_size_quarter, asset_name);
-        card_buf{end+1} = sprintf('  - Half Kelly (50%%):    Margin: %-11s | Notional: %-11s | Size: %.4f %s', ...
-            format_usd(margin_half), format_usd(notional_half), btc_size_half, asset_name);
-        card_buf{end+1} = sprintf('  - Full Kelly (100%%):   Margin: %-11s | Notional: %-11s | Size: %.4f %s', ...
-            format_usd(margin_full), format_usd(notional_full), btc_size_full, asset_name);
+        card_buf{end+1} = sprintf('  - Quarter Kelly %.1f%% | Half Kelly %.1f%% | Full Kelly %.1f%%', ...
+            kelly_quarter * 100, kelly_half * 100, kelly_full * 100);
     else
-        card_buf{end+1} = '  - No Kelly Sizing: Payoff ratio or win probability too low to justify position allocation.';
+        card_buf{end+1} = '  - No Kelly size: payoff ratio or win probability too low.';
     end
     
     card_buf{end+1} = '';
@@ -1769,6 +1789,13 @@ fprintf('Signal appended to %s\n', journal_file);
 % Update & Save Signal Struct with sizing & funding metrics for App
 % =========================================================================
 signal.capital = capital;
+signal.position_margin_pct = pos_margin_pct;                 % the card's position size: margin as % of capital
+signal.position_notional_pct = pos_notional_pct;
+signal.position_loss_at_sl_pct = pos_loss_at_sl_pct;         % % of capital at the stop-loss (negative)
+signal.position_gain_at_tp_pct = pos_gain_at_tp_pct;         % % of capital at the take-profit
+signal.position_is_crypto = is_crypto_asset;
+signal.margin_pct_setting = margin_pct;
+signal.crypto_margin_pct_setting = crypto_margin_pct;
 signal.leverage = leverage;                                   % leverage actually used (auto-reduced when the stop lies beyond liquidation)
 signal.leverage_requested = leverage_requested;               % the configured default leverage
 signal.leverage_auto_reduced = leverage_auto_reduced;

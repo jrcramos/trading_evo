@@ -32,6 +32,8 @@ class SettingsUpdateRequest(BaseModel):
     capital: Optional[float] = None
     default_leverage: Optional[float] = None
     risk_per_trade_pct: Optional[float] = None
+    margin_pct_per_trade: Optional[float] = Field(None, gt=0, le=100)          # card position size: margin as % of capital
+    crypto_margin_pct_per_trade: Optional[float] = Field(None, gt=0, le=100)   # the same for BTC / ETH
     min_risk_reward: Optional[float] = None
     max_open_per_cluster: Optional[int] = Field(None, ge=1, le=10)
     shorts_mode: Optional[Literal["probe", "off", "normal"]] = None

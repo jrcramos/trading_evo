@@ -128,7 +128,7 @@ def calculate_risk_metrics(
 def evaluate_active_positions(
     journal_records: List[Dict[str, Any]],
     live_prices: Dict[str, float],
-    default_capital_per_trade: float = 10000.0,
+    default_capital_per_trade: float = 100.0,             # 10% of the $1,000 default capital
 ) -> List[Dict[str, Any]]:
     """
     Evaluates currently open / active trades in real time against latest live market quotes.
@@ -256,7 +256,7 @@ def evaluate_active_positions(
 
 def build_portfolio_equity_series(
     closed_trades: List[Dict[str, Any]],
-    initial_capital: float = 10000.0,
+    initial_capital: float = 1000.0,
     timeframe: str = "ALL",
     floating_dollar: float = 0.0,
 ) -> Dict[str, Any]:
@@ -590,7 +590,7 @@ def time_under_water(dates: List[str], equity: List[float]) -> Dict[str, int]:
 def get_full_performance_dashboard_data(
     journal_records: List[Dict[str, Any]],
     live_prices: Dict[str, float],
-    initial_capital: float = 10000.0,
+    initial_capital: float = 1000.0,
     timeframe: str = "ALL",
     asset_id: Optional[str] = None,
     ledger: Optional[Dict[str, Any]] = None,

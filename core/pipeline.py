@@ -101,7 +101,7 @@ def cancel_all_runs() -> int:
 
 
 from core.horizon import forecast_dates, horizon_exit_date, trades_every_day
-from core.risk_limits import DEFAULT_MAX_PER_CLUSTER, check_new_position
+from core.risk_limits import CLUSTERS, DEFAULT_MAX_PER_CLUSTER, check_new_position, cluster_of
 logger = logging.getLogger("OmniKNN-Pipeline")
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
@@ -213,6 +213,10 @@ class OmniKNNPipeline:
             "trade_monitor_interval_minutes": 30,
             "min_risk_reward": 1.2,
             "risk_per_trade_pct": 2.0,
+            # Position size printed on every card: margin as % of capital (crypto separately). 2026-10-12, user's choice after the
+            # one-account backtest ($1,000 from 2020, scratch/vol_and_tfm_tests_2026-10-12): 30% / 10% gave max drawdown -52% (50% / 50%: -78%).
+            "margin_pct_per_trade": 30.0,
+            "crypto_margin_pct_per_trade": 10.0,
             # Stacking limits (core/risk_limits.py): correlated assets count as one bet.
             "max_open_per_cluster": 2,
             # Shorts: "probe" sizes every
@@ -300,6 +304,9 @@ class OmniKNNPipeline:
                 f.write("discord_rich_embed=true\n")
                 f.write(f"min_risk_reward={float(self.settings.get('min_risk_reward', 1.2)):.2f}\n")
                 f.write(f"risk_per_trade_pct={float(self.settings.get('risk_per_trade_pct', 2.0)):.2f}\n")
+                f.write(f"margin_pct={float(self.settings.get('margin_pct_per_trade', 30.0)):.2f}\n")
+                f.write(f"crypto_margin_pct={float(self.settings.get('crypto_margin_pct_per_trade', 10.0)):.2f}\n")
+                f.write(f"crypto_assets={','.join(CLUSTERS['crypto'])}\n")
                 f.write(f"auto_run_time={self.settings.get('auto_run_time', '18:00')}\n")
                 f.write(f"auto_run_enabled={'true' if self.settings.get('auto_run_enabled') else 'false'}\n")
         except Exception as e:
@@ -703,6 +710,7 @@ class OmniKNNPipeline:
                 "p95": p95,
                 "mean": mean_p,
             },
+            "position_size": self._position_size(asset_id, s, direction_str, lev, tp_pct_val, sl_pct_val),
             "kelly_sizing": {
                 "recommended_position_usd": round(margin_q, 2),
                 "recommended_position_pct": round(kelly_q * 100, 1),
@@ -899,6 +907,33 @@ class OmniKNNPipeline:
             logger.info(f"Short edge check unavailable for {asset_id} ({e}); treating as unproven")
             return False
 
+    def _position_size(self, asset_id: str, s: Dict[str, Any], direction: str, leverage: Any,
+                       tp_pct: float, sl_pct: float) -> Optional[Dict[str, Any]]:
+        """
+        The card's position size: margin as % of capital (Settings: margin_pct_per_trade, crypto_margin_pct_per_trade), what the
+        stop-loss and the take-profit then do to the capital, and the dollar margin on the configured capital (the journal sizes its
+        dollar P&L with it). MATLAB computes it (trade_signal.m, position_*); a signal file written before that gets the same rule here.
+        """
+        if str(direction).upper() not in ("LONG", "SHORT"):
+            return None
+        capital = float(self.settings.get("capital", 1000.0) or 1000.0)
+        crypto = bool(s.get("position_is_crypto")) if "position_is_crypto" in s else cluster_of(asset_id) == "crypto"
+        pct = _to_float_or_none(s.get("position_margin_pct"))
+        if pct is None or pct <= 0:
+            pct = float(self.settings.get("crypto_margin_pct_per_trade" if crypto else "margin_pct_per_trade", 10.0 if crypto else 30.0))
+        lev = float(leverage or 1)
+        loss = _to_float_or_none(s.get("position_loss_at_sl_pct"))
+        gain = _to_float_or_none(s.get("position_gain_at_tp_pct"))
+        if loss is None:
+            loss = -pct * min(lev * abs(sl_pct), 100.0) / 100.0
+        if gain is None:
+            gain = pct * lev * abs(tp_pct) / 100.0
+        return {"margin_pct": round(pct, 2), "notional_pct": round(pct * lev, 2), "leverage": lev,
+                "loss_at_stop_pct": round(loss, 2), "gain_at_tp_pct": round(gain, 2), "crypto": crypto,
+                "capital": capital, "margin_usd": round(capital * pct / 100.0, 2),
+                "rule": (f"{float(self.settings.get('margin_pct_per_trade', 30.0)):g}% per trade, "
+                         f"{float(self.settings.get('crypto_margin_pct_per_trade', 10.0)):g}% for crypto")}
+
     def _apply_short_policy(self, signal: Dict[str, Any], asset_id: str) -> None:
         """
         Shorts are held to a stricter standard than longs until they earn it: no asset's short calls have a proven edge
@@ -941,10 +976,17 @@ class OmniKNNPipeline:
             f"{prior} SHORT probe: size cut to {scale:.0%} because this asset's short calls have no proven edge "
             f"over the market's own drift."
         ).strip()
+        ps = signal.get("position_size")
+        if isinstance(ps, dict) and not ps.get("short_probe_scale"):
+            for key in ("margin_pct", "notional_pct", "loss_at_stop_pct", "gain_at_tp_pct", "margin_usd"):
+                if isinstance(ps.get(key), (int, float)):
+                    ps[key] = round(ps[key] * scale, 2)
+            ps["short_probe_scale"] = scale
         signal["short_probe"] = True
         if "SHORT PROBE" not in signal.get("card_text", ""):
+            margin_txt = f": margin {ps['margin_pct']:g}% of capital" if isinstance(ps, dict) else ""
             signal["card_text"] = signal.get("card_text", "").rstrip() + (
-                f"\n  SHORT PROBE: position size cut to {scale:.0%} of the amounts above (no proven short-side edge).\n"
+                f"\n  SHORT PROBE: position size cut to {scale:.0%} of the size above{margin_txt} (no proven short-side edge).\n"
             )
 
     def _apply_trend_filter(self, signal: Dict[str, Any], asset_id: str) -> None:

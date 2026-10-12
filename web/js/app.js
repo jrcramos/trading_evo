@@ -2263,18 +2263,21 @@ function renderForecastSignal(signal) {
     }
   }
 
-  // 5. Update Kelly Sizing Widget
-  const kelly = signal.kelly_sizing || {};
+  // 5. Position size: margin as % of capital (Settings), and what the stop-loss / take-profit do to the capital
+  const ps = signal.position_size || null;
+  const pctTxt = (v) => `${v > 0 ? '+' : ''}${Number(v || 0).toFixed(1)}%`;
   const elKPosUsd = document.getElementById('k-pos-usd');
-  if (elKPosUsd) elKPosUsd.textContent = `$${(kelly.recommended_position_usd || 0).toLocaleString()}`;
+  if (elKPosUsd) elKPosUsd.textContent = ps ? `${ps.margin_pct}%` : 'No trade';
   const elKPosPct = document.getElementById('k-pos-pct');
-  if (elKPosPct) elKPosPct.textContent = `${kelly.recommended_position_pct || 0}% of capital`;
+  if (elKPosPct) elKPosPct.textContent = ps
+    ? `of capital | notional ${ps.notional_pct}%${ps.short_probe_scale ? ' (short probe)' : ''}`
+    : 'Capital stays in cash';
   const elKRiskUsd = document.getElementById('k-risk-usd');
-  if (elKRiskUsd) elKRiskUsd.textContent = `$${(kelly.max_dollar_risk || 0).toLocaleString()}`;
+  if (elKRiskUsd) elKRiskUsd.textContent = ps ? pctTxt(ps.loss_at_stop_pct) : '--';
   const elKRiskPct = document.getElementById('k-risk-pct');
-  if (elKRiskPct) elKRiskPct.textContent = `${kelly.account_risk_pct || 0}% account risk`;
+  if (elKRiskPct) elKRiskPct.textContent = ps ? `of capital (take-profit ${pctTxt(ps.gain_at_tp_pct)})` : 'of capital';
   const elKLev = document.getElementById('k-leverage');
-  if (elKLev) elKLev.textContent = `${kelly.effective_leverage || 1}x`;
+  if (elKLev) elKLev.textContent = ps ? `${ps.leverage}x` : '--';
 
   renderAllocationWidget();
 
@@ -4413,7 +4416,7 @@ function updatePerformanceLiveTicks(board) {
 
   const elActiveCount = document.getElementById('perf-stat-active-count');
   if (elActiveCount && _perfDataCache) {
-    const initCap = (_perfDataCache.meta && _perfDataCache.meta.initial_capital) ? _perfDataCache.meta.initial_capital : 10000.0;
+    const initCap = (_perfDataCache.meta && _perfDataCache.meta.initial_capital) ? _perfDataCache.meta.initial_capital : 1000.0;
     const floatPct = initCap > 0 ? ((totalFloatingDollar / initCap) * 100.0).toFixed(2) : '0.00';
     elActiveCount.textContent = `${active.length} Active Positions (${floatPct}%)`;
   }
@@ -4439,6 +4442,10 @@ async function loadSettings() {
     if (cfgCap && HubState.settings.capital) cfgCap.value = HubState.settings.capital;
     if (cfgLev && HubState.settings.default_leverage) cfgLev.value = HubState.settings.default_leverage;
     if (cfgRisk && HubState.settings.risk_per_trade_pct) cfgRisk.value = HubState.settings.risk_per_trade_pct;
+    const cfgMargin = document.getElementById('cfg-margin-pct');
+    const cfgCryptoMargin = document.getElementById('cfg-crypto-margin-pct');
+    if (cfgMargin && HubState.settings.margin_pct_per_trade) cfgMargin.value = HubState.settings.margin_pct_per_trade;
+    if (cfgCryptoMargin && HubState.settings.crypto_margin_pct_per_trade) cfgCryptoMargin.value = HubState.settings.crypto_margin_pct_per_trade;
     const cfgCluster = document.getElementById('cfg-max-open-cluster');
     const cfgShorts = document.getElementById('cfg-shorts-mode');
     const cfgProbe = document.getElementById('cfg-short-probe-scale');
@@ -4477,6 +4484,9 @@ async function savePortfolioSettings(e) {
   const capital = parseFloat(document.getElementById('cfg-capital').value);
   const leverage = parseFloat(document.getElementById('cfg-leverage').value);
   const risk = parseFloat(document.getElementById('cfg-risk-pct').value);
+  const clampPct = (v, d) => (Number.isFinite(v) ? Math.min(Math.max(v, 1), 100) : d);
+  const marginPct = clampPct(parseFloat(document.getElementById('cfg-margin-pct')?.value), 30);
+  const cryptoMarginPct = clampPct(parseFloat(document.getElementById('cfg-crypto-margin-pct')?.value), 10);
   const autoEnabled = document.getElementById('cfg-auto-run-enabled')?.checked || false;
   const autoTime = document.getElementById('cfg-auto-run-time')?.value || '18:00';
   const tradeMonEnabled = document.getElementById('cfg-trade-monitor-enabled')?.checked ?? true;
@@ -4499,6 +4509,8 @@ async function savePortfolioSettings(e) {
         capital,
         default_leverage: leverage,
         risk_per_trade_pct: risk,
+        margin_pct_per_trade: marginPct,
+        crypto_margin_pct_per_trade: cryptoMarginPct,
         auto_run_enabled: autoEnabled,
         auto_run_time: autoTime,
         trade_monitor_enabled: tradeMonEnabled,

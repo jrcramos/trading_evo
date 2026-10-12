@@ -268,19 +268,18 @@ class SignalNotifier:
             fields.insert(0, {"name": f"📈 RECOMMENDATION: CONSIDER INCREASING THE OPEN {raw_dir}",
                               "value": str(inc_rec)[:1000], "inline": False})
 
-        # Sizing recommendations
-        kelly = signal_data.get("kelly_sizing", {})
-        if kelly and kelly.get("recommended_position_usd", 0) > 0 and "ABSTAIN" not in raw_dir:
-            rec_usd = kelly.get("recommended_position_usd", 0)
-            rec_pct = kelly.get("recommended_position_pct", 0)
-            half_usd = rec_usd * 2
-            half_pct = round(rec_pct * 2, 1)
+        # Position size: the % of capital to put in as margin (Settings), and what the stop and the target do to the capital
+        ps = signal_data.get("position_size") or {}
+        if ps.get("margin_pct", 0) > 0 and "ABSTAIN" not in raw_dir:
+            probe = f" (short probe: {ps['short_probe_scale']:.0%} of normal)" if ps.get("short_probe_scale") else ""
             fields.append({
-                "name": "💼 Position Sizing (Kelly Allocation)",
+                "name": "💼 Position Size (% of your capital)",
                 "value": (
-                    f"• **Quarter Kelly (Conservative):** `${rec_usd:,.2f}` (*{rec_pct}% capital*)\n"
-                    f"• **Half Kelly (Standard):** `${half_usd:,.2f}` (*{half_pct}% capital*)\n"
-                    f"• **Effective Leverage:** `{kelly.get('effective_leverage', 1)}x` | **Max Account Risk:** `${kelly.get('max_dollar_risk', 0):,.2f}`"
+                    f"• **Margin:** `{ps['margin_pct']:g}%` of capital{probe} | notional `{ps.get('notional_pct', 0):g}%` at "
+                    f"`{ps.get('leverage', 1):g}x`\n"
+                    f"• **At the stop-loss:** `{ps.get('loss_at_stop_pct', 0):+.1f}%` of capital | **At the take-profit:** "
+                    f"`{ps.get('gain_at_tp_pct', 0):+.1f}%` of capital\n"
+                    f"• *Settings: {ps.get('rule', '')}*"
                 ),
                 "inline": False,
             })

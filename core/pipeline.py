@@ -102,6 +102,7 @@ def cancel_all_runs() -> int:
 
 from core.horizon import forecast_dates, horizon_exit_date, trades_every_day
 from core.risk_limits import CLUSTERS, DEFAULT_MAX_PER_CLUSTER, check_new_position, cluster_of
+from core import trend_sizing
 logger = logging.getLogger("OmniKNN-Pipeline")
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
@@ -217,6 +218,11 @@ class OmniKNNPipeline:
             # one-account backtest ($1,000 from 2020, scratch/vol_and_tfm_tests_2026-10-12): 30% / 10% gave max drawdown -52% (50% / 50%: -78%).
             "margin_pct_per_trade": 30.0,
             "crypto_margin_pct_per_trade": 10.0,
+            # Trend-aligned sizing (2026-10-12, user's choice; core/trend_sizing.py): margin x trend_size_up when the call goes with the
+            # 200-day trend, x trend_size_down against it. Same calls, only the size changes.
+            "trend_sizing_enabled": True,
+            "trend_size_up": 1.5,
+            "trend_size_down": 0.5,
             # Stacking limits (core/risk_limits.py): correlated assets count as one bet.
             "max_open_per_cluster": 2,
             # Shorts: "probe" sizes every
@@ -307,6 +313,9 @@ class OmniKNNPipeline:
                 f.write(f"margin_pct={float(self.settings.get('margin_pct_per_trade', 30.0)):.2f}\n")
                 f.write(f"crypto_margin_pct={float(self.settings.get('crypto_margin_pct_per_trade', 10.0)):.2f}\n")
                 f.write(f"crypto_assets={','.join(CLUSTERS['crypto'])}\n")
+                f.write(f"trend_sizing={'true' if self.settings.get('trend_sizing_enabled', True) else 'false'}\n")
+                f.write(f"trend_size_up={float(self.settings.get('trend_size_up', 1.5)):g}\n")
+                f.write(f"trend_size_down={float(self.settings.get('trend_size_down', 0.5)):g}\n")
                 f.write(f"auto_run_time={self.settings.get('auto_run_time', '18:00')}\n")
                 f.write(f"auto_run_enabled={'true' if self.settings.get('auto_run_enabled') else 'false'}\n")
         except Exception as e:
@@ -924,6 +933,25 @@ class OmniKNNPipeline:
         lev = float(leverage or 1)
         loss = _to_float_or_none(s.get("position_loss_at_sl_pct"))
         gain = _to_float_or_none(s.get("position_gain_at_tp_pct"))
+        base_pct = _to_float_or_none(s.get("position_margin_base_pct")) or pct
+        mult = _to_float_or_none(s.get("position_trend_mult"))
+        trend_txt = str(s.get("position_trend_label") or "")
+        side = _to_float_or_none(s.get("position_trend_side"))
+        if mult is None and self.settings.get("trend_sizing_enabled", True):
+            # signal file written before trend sizing existed: apply the same rule here (trade_signal.m did it on newer files)
+            try:
+                ts = trend_sizing.trend_side(asset_id)
+                mult = trend_sizing.multiplier(direction, ts["side"], float(self.settings.get("trend_size_up", 1.5)),
+                                               float(self.settings.get("trend_size_down", 0.5)))
+                trend_txt, side = trend_sizing.label(direction, ts, mult), ts["side"]
+                base_pct = pct
+                pct = min(pct * mult, 100.0)
+                if loss is not None:
+                    loss *= mult
+                if gain is not None:
+                    gain *= mult
+            except Exception as e:  # sizing must never break a card
+                logger.info(f"Trend sizing unavailable for {asset_id} ({e}); base size")
         if loss is None:
             loss = -pct * min(lev * abs(sl_pct), 100.0) / 100.0
         if gain is None:
@@ -931,8 +959,12 @@ class OmniKNNPipeline:
         return {"margin_pct": round(pct, 2), "notional_pct": round(pct * lev, 2), "leverage": lev,
                 "loss_at_stop_pct": round(loss, 2), "gain_at_tp_pct": round(gain, 2), "crypto": crypto,
                 "capital": capital, "margin_usd": round(capital * pct / 100.0, 2),
+                "base_margin_pct": round(float(base_pct), 2), "trend_mult": float(mult) if mult is not None else 1.0,
+                "trend_side": int(side) if side is not None else 0, "trend_label": trend_txt,
                 "rule": (f"{float(self.settings.get('margin_pct_per_trade', 30.0)):g}% per trade, "
-                         f"{float(self.settings.get('crypto_margin_pct_per_trade', 10.0)):g}% for crypto")}
+                         f"{float(self.settings.get('crypto_margin_pct_per_trade', 10.0)):g}% for crypto"
+                         + (f", x{float(self.settings.get('trend_size_up', 1.5)):g} with / x{float(self.settings.get('trend_size_down', 0.5)):g} "
+                            f"against the 200-day trend" if self.settings.get("trend_sizing_enabled", True) else ""))}
 
     def _apply_short_policy(self, signal: Dict[str, Any], asset_id: str) -> None:
         """

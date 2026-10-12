@@ -8,7 +8,8 @@ from core.notifier import SignalNotifier
 
 def _pipe(**settings):
     p = pl.OmniKNNPipeline.__new__(pl.OmniKNNPipeline)
-    p.settings = {"capital": 1000.0, "margin_pct_per_trade": 30.0, "crypto_margin_pct_per_trade": 10.0, **settings}
+    p.settings = {"capital": 1000.0, "margin_pct_per_trade": 30.0, "crypto_margin_pct_per_trade": 10.0,
+                  "trend_sizing_enabled": False, **settings}
     return p
 
 

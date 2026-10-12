@@ -234,6 +234,9 @@ min_rr_gate = 1.2;   % Minimum risk:reward to publish a trade (synced from app s
 max_risk_pct = 2.0;  % Max % of capital lost if the stop-loss is hit (sizes the position, never the stop)
 margin_pct = 30;          % Position size on the card: margin as % of capital (synced from the app settings)
 crypto_margin_pct = 10;   % the same for crypto assets
+trend_sizing = true;      % trend-aligned sizing (2026-10-12): margin x trend_size_up with the 200-day trend, x trend_size_down against it
+trend_size_up = 1.5;
+trend_size_down = 0.5;
 crypto_assets = {'BTC', 'ETH', 'SOL'};
 
 % Load settings from app_settings.txt if it exists
@@ -268,6 +271,14 @@ if exist(settings_file, 'file')
                         case 'crypto_margin_pct'
                             v_m = str2double(val);
                             if ~isnan(v_m) && v_m > 0 && v_m <= 100, crypto_margin_pct = v_m; end
+                        case 'trend_sizing'
+                            trend_sizing = any(strcmpi(val, {'true', '1', 'yes', 'on'}));
+                        case 'trend_size_up'
+                            v_m = str2double(val);
+                            if ~isnan(v_m) && v_m > 0 && v_m <= 3, trend_size_up = v_m; end
+                        case 'trend_size_down'
+                            v_m = str2double(val);
+                            if ~isnan(v_m) && v_m > 0 && v_m <= 3, trend_size_down = v_m; end
                         case 'crypto_assets'
                             crypto_assets = strtrim(strsplit(upper(val), ','));
                     end
@@ -860,6 +871,30 @@ net_leveraged_sl = net_unleveraged_sl * leverage;
 is_crypto_asset = any(strcmpi(asset_name, crypto_assets));
 pos_margin_pct = ternary(is_crypto_asset, crypto_margin_pct, margin_pct);
 if direction == 0, pos_margin_pct = 0; end
+% Trend-aligned sizing (2026-10-12, user decision; scratch/papers_2026-10-12/battery.py H5): the margin is multiplied by trend_size_up when
+% the call goes with the 200-day trend (LONG above the 200-day average of closed daily closes, SHORT below it) and by trend_size_down when
+% it goes against it. Same calls, same stops: only the size changes.
+pos_margin_base_pct = pos_margin_pct;
+pos_trend_mult = 1;
+pos_trend_side = 0;
+pos_trend_dist_pct = NaN;
+pos_trend_label = '';
+if trend_sizing && direction ~= 0
+    [pos_trend_side, pos_trend_dist_pct] = read_trend_side(asset_name);
+    if pos_trend_side ~= 0
+        if direction * pos_trend_side > 0
+            pos_trend_mult = trend_size_up;
+        else
+            pos_trend_mult = trend_size_down;
+        end
+        pos_margin_pct = min(pos_margin_base_pct * pos_trend_mult, 100);
+        pos_trend_label = sprintf('%s %s its 200-day average (%+.1f%%): %s the trend, margin x%g', ...
+            ternary(direction == 1, 'LONG', 'SHORT'), ternary(pos_trend_side > 0, 'above', 'below'), pos_trend_dist_pct, ...
+            ternary(direction * pos_trend_side > 0, 'WITH', 'AGAINST'), pos_trend_mult);
+    else
+        pos_trend_label = 'trend unknown (fewer than 200 closed daily bars): base size';
+    end
+end
 pos_notional_pct = pos_margin_pct * leverage;
 pos_loss_at_sl_pct = pos_margin_pct * max(net_leveraged_sl, -100) / 100;
 pos_gain_at_tp_pct = pos_margin_pct * net_leveraged_tp / 100;
@@ -1147,6 +1182,9 @@ if direction ~= 0
     card_buf{end+1} = '';
     card_buf{end+1} = sprintf('  POSITION SIZE (%% of your capital; Settings: %g%% per trade, %g%% for crypto):', margin_pct, crypto_margin_pct);
     card_buf{end+1} = sprintf('  - Margin:            %.1f%% of capital  (notional %.1f%% at %dx)', pos_margin_pct, pos_notional_pct, leverage);
+    if ~isempty(pos_trend_label)
+        card_buf{end+1} = sprintf('  - Trend sizing:      %s  (base %.1f%% -> %.1f%% of capital)', pos_trend_label, pos_margin_base_pct, pos_margin_pct);
+    end
     card_buf{end+1} = sprintf('  - At the Stop-Loss:  %+.1f%% of capital  |  At the Take-Profit: %+.1f%% of capital', ...
         pos_loss_at_sl_pct, pos_gain_at_tp_pct);
     card_buf{end+1} = sprintf('  KELLY REFERENCE (margin as %% of capital | p_win = %.1f%% [%s]%s):', ...
@@ -1794,6 +1832,11 @@ signal.position_notional_pct = pos_notional_pct;
 signal.position_loss_at_sl_pct = pos_loss_at_sl_pct;         % % of capital at the stop-loss (negative)
 signal.position_gain_at_tp_pct = pos_gain_at_tp_pct;         % % of capital at the take-profit
 signal.position_is_crypto = is_crypto_asset;
+signal.position_margin_base_pct = pos_margin_base_pct;       % the Settings margin before the trend multiplier
+signal.position_trend_mult = pos_trend_mult;                 % 1.5 with the 200-day trend, 0.5 against it (Settings), 1 when off / unknown
+signal.position_trend_side = pos_trend_side;                 % +1 close above its 200-day average, -1 below, 0 unknown
+signal.position_trend_dist_pct = pos_trend_dist_pct;         % % distance of the last closed daily close from the 200-day average
+signal.position_trend_label = pos_trend_label;
 signal.margin_pct_setting = margin_pct;
 signal.crypto_margin_pct_setting = crypto_margin_pct;
 signal.leverage = leverage;                                   % leverage actually used (auto-reduced when the stop lies beyond liquidation)
@@ -2042,6 +2085,25 @@ end
 function yes = tuned_has(t, name)
 % True when the tuned gate file is in use and sets this field (any other gate keeps its global setting).
 yes = ~isempty(t) && t.trade && isstruct(t.params) && isfield(t.params, name);
+end
+
+function [side, dist_pct] = read_trend_side(asset_name)
+% Side of the last CLOSED daily close relative to its 200-day average (the bar of today UTC is still forming and is left out).
+side = 0;
+dist_pct = NaN;
+try
+    [dn, closes] = load_daily_closes(asset_name);
+    t_utc = datetime('now', 'TimeZone', 'UTC');
+    today_dn = datenum(t_utc.Year, t_utc.Month, t_utc.Day);
+    keep = dn < today_dn & isfinite(closes) & closes > 0;
+    closes = closes(keep);
+    if numel(closes) >= 200
+        sma = mean(closes(end-199:end));
+        dist_pct = (closes(end) / sma - 1) * 100;
+        side = sign(log(closes(end) / sma));
+    end
+catch
+end
 end
 
 function v = read_fan_tp_cap()

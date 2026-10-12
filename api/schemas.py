@@ -34,6 +34,9 @@ class SettingsUpdateRequest(BaseModel):
     risk_per_trade_pct: Optional[float] = None
     margin_pct_per_trade: Optional[float] = Field(None, gt=0, le=100)          # card position size: margin as % of capital
     crypto_margin_pct_per_trade: Optional[float] = Field(None, gt=0, le=100)   # the same for BTC / ETH
+    trend_sizing_enabled: Optional[bool] = None         # margin x trend_size_up with the 200-day trend, x trend_size_down against it
+    trend_size_up: Optional[float] = Field(None, gt=0, le=3)
+    trend_size_down: Optional[float] = Field(None, gt=0, le=3)
     min_risk_reward: Optional[float] = None
     max_open_per_cluster: Optional[int] = Field(None, ge=1, le=10)
     shorts_mode: Optional[Literal["probe", "off", "normal"]] = None

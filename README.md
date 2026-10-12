@@ -120,7 +120,7 @@ The price files get their new daily bars when a run happens, or when you open an
 
 1. Open **Forecast & Trade Card** and read the **Advice Reason**, the **Edge status** (*No edge / Unproven / Edge supported*) and the **Market context** line. The edge is unproven for every asset today.
 2. Check the levels: **Entry**, **Take-Profit**, **Stop-Loss**, **Risk:Reward**, the **Exit by** date. A high risk:reward often just means a tight stop (stops are at least 1% from entry), not a better bet.
-3. Size from the card, not from conviction: its **POSITION SIZE** line says how much of your capital to put in as margin (Settings: 30% per trade, 10% for BTC / ETH by default; unproven shorts at the probe size), the notional at the leverage used, and what the stop-loss and the take-profit do to your whole capital. In a one-account backtest from $1,000 in 2020 with the app's own calls, 30% / 10% had a -52% max drawdown and 50% / 50% had -78% (`scratch/vol_and_tfm_tests_2026-10-12`, local only). The Kelly line below it is for reference.
+3. Size from the card, not from conviction: its **POSITION SIZE** line says how much of your capital to put in as margin (Settings: 30% per trade, 10% for BTC / ETH by default, then multiplied by 1.5 when the call goes with the 200-day trend and by 0.5 when it goes against it; unproven shorts at the probe size), the notional at the leverage used, and what the stop-loss and the take-profit do to your whole capital. In a one-account backtest from $1,000 in 2020 with the app's own calls, 30% / 10% had a -52% max drawdown and 50% / 50% had -78% (`scratch/vol_and_tfm_tests_2026-10-12`, local only). The Kelly line below it is for reference.
 4. If the live price has already travelled a good part of the way to the stop or the target since the card was made, the card's risk:reward is stale: skip it rather than chase.
 5. The hub **places no orders**. If you trade it, you place the order, the stop and the target yourself at the card's levels and exit on the "Exit by" date if neither is hit. The journal tracks the *card's* prices (net of modelled costs), not your fills.
 
@@ -161,7 +161,8 @@ The header cards summarise the day: how many signals are active, how many abstai
   Net Stop-Loss PnL:    -6.5% leveraged (Funding Discounted)
 
   POSITION SIZE (% of your capital; Settings: 30% per trade, 10% for crypto):
-  - Margin:            30.0% of capital  (notional 120.0% at 4x)
+  - Margin:            45.0% of capital  (notional 180.0% at 4x)
+  - Trend sizing:      LONG above its 200-day average (+8.2%): WITH the trend, margin x1.5  (base 30.0% -> 45.0% of capital)
   - At the Stop-Loss:  -2.0% of capital  |  At the Take-Profit: +3.9% of capital
   KELLY REFERENCE (margin as % of capital | p_win = 55.9% [walk forward long], edge unproven: probe size):
   - Quarter Kelly 11.2% | Half Kelly 17.5% | Full Kelly 17.5%
@@ -348,7 +349,8 @@ Standard mode on the same day held S&P 500 20.5%, Berkshire 16.1%, Alphabet 6.5%
 | Setting | Default | What it does |
 |---|---|---|
 | Base Trading Capital (USD) | 1,000 | The account size behind the journal's dollar figures, the allocation widget and the portfolio page |
-| Margin per Trade / per Crypto Trade (% of capital) | 30 / 10 | The card's position size: margin as % of capital (crypto = BTC / ETH). The journal sizes each trade's dollar P&L with it |
+| Margin per Trade / per Crypto Trade (% of capital) | 30 / 10 | The card's base position size: margin as % of capital (crypto = BTC / ETH). The journal sizes each trade's dollar P&L with it |
+| Size by the 200-day trend (with / against multipliers) | on, 1.5 / 0.5 | Since 2026-10-12 the base margin is multiplied by 1.5 when the call goes with the 200-day trend (LONG above / SHORT below the 200-day average of closed daily closes) and by 0.5 against it (30% becomes 45% or 15%; crypto 10% becomes 15% or 5%). Only the size changes, not the calls, stops or take-profits, and it does not raise accuracy. Chosen as the best of 58 ideas tried on the walk-forward calls (`scratch/papers_2026-10-12`, local only), so the forward ledger is the real test. Every card has a "Trend sizing" line |
 | Default Max Leverage | 3× | The leverage the cards are computed at (the card also shows a 2-7× table and the maximum safe leverage) |
 | Max Account Risk per Trade (%) | 2.0 | A stop-out costs at most this share of capital (35% of it when the edge is unproven) |
 | Max Open Trades per Correlated Group | 2 | Same-direction positions allowed inside one group; each asset also holds one open trade at a time |

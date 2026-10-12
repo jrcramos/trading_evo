@@ -2270,7 +2270,7 @@ function renderForecastSignal(signal) {
   if (elKPosUsd) elKPosUsd.textContent = ps ? `${ps.margin_pct}%` : 'No trade';
   const elKPosPct = document.getElementById('k-pos-pct');
   if (elKPosPct) elKPosPct.textContent = ps
-    ? `of capital | notional ${ps.notional_pct}%${ps.short_probe_scale ? ' (short probe)' : ''}`
+    ? `of capital | notional ${ps.notional_pct}%${ps.short_probe_scale ? ' (short probe)' : ''}${ps.trend_label ? ` | base ${ps.base_margin_pct}% x${ps.trend_mult} ${ps.trend_mult >= 1 ? 'with' : 'against'} the 200-day trend` : ''}`
     : 'Capital stays in cash';
   const elKRiskUsd = document.getElementById('k-risk-usd');
   if (elKRiskUsd) elKRiskUsd.textContent = ps ? pctTxt(ps.loss_at_stop_pct) : '--';
@@ -4446,6 +4446,12 @@ async function loadSettings() {
     const cfgCryptoMargin = document.getElementById('cfg-crypto-margin-pct');
     if (cfgMargin && HubState.settings.margin_pct_per_trade) cfgMargin.value = HubState.settings.margin_pct_per_trade;
     if (cfgCryptoMargin && HubState.settings.crypto_margin_pct_per_trade) cfgCryptoMargin.value = HubState.settings.crypto_margin_pct_per_trade;
+    const cfgTrendOn = document.getElementById('cfg-trend-sizing');
+    const cfgTrendUp = document.getElementById('cfg-trend-up');
+    const cfgTrendDown = document.getElementById('cfg-trend-down');
+    if (cfgTrendOn) cfgTrendOn.checked = HubState.settings.trend_sizing_enabled !== false;
+    if (cfgTrendUp && HubState.settings.trend_size_up != null) cfgTrendUp.value = HubState.settings.trend_size_up;
+    if (cfgTrendDown && HubState.settings.trend_size_down != null) cfgTrendDown.value = HubState.settings.trend_size_down;
     const cfgCluster = document.getElementById('cfg-max-open-cluster');
     const cfgShorts = document.getElementById('cfg-shorts-mode');
     const cfgProbe = document.getElementById('cfg-short-probe-scale');
@@ -4498,6 +4504,11 @@ async function savePortfolioSettings(e) {
   const timescaleGate = document.getElementById('cfg-timescale-gate')?.checked ?? true;
   const fanMinRr = Math.min(Math.max(parseFloat(document.getElementById('cfg-fan-min-rr')?.value || '1'), 0.1), 5);
   const tunedGates = document.getElementById('cfg-tuned-gates')?.checked ?? true;
+  const trendOn = document.getElementById('cfg-trend-sizing')?.checked ?? true;
+  const trendUpRaw = parseFloat(document.getElementById('cfg-trend-up')?.value ?? '1.5');
+  const trendDownRaw = parseFloat(document.getElementById('cfg-trend-down')?.value ?? '0.5');
+  const trendUp = Number.isFinite(trendUpRaw) ? Math.min(Math.max(trendUpRaw, 0.1), 3) : 1.5;
+  const trendDown = Number.isFinite(trendDownRaw) ? Math.min(Math.max(trendDownRaw, 0.1), 3) : 0.5;
   const tpCapRaw = parseFloat(document.getElementById('cfg-tp-cap')?.value ?? '5');
   const tpCap = Number.isFinite(tpCapRaw) ? Math.min(Math.max(tpCapRaw, 0), 100) : 5;
 
@@ -4523,6 +4534,9 @@ async function savePortfolioSettings(e) {
         fan_min_risk_reward: fanMinRr,
         take_profit_cap_pct: tpCap,
         tuned_gates_enabled: tunedGates,
+        trend_sizing_enabled: trendOn,
+        trend_size_up: trendUp,
+        trend_size_down: trendDown,
       }),
     });
     const data = await res.json();

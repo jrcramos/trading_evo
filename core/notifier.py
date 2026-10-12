@@ -279,7 +279,9 @@ class SignalNotifier:
                     f"`{ps.get('leverage', 1):g}x`\n"
                     f"• **At the stop-loss:** `{ps.get('loss_at_stop_pct', 0):+.1f}%` of capital | **At the take-profit:** "
                     f"`{ps.get('gain_at_tp_pct', 0):+.1f}%` of capital\n"
-                    f"• *Settings: {ps.get('rule', '')}*"
+                    + (f"• **Trend sizing:** {ps['trend_label']} (base `{ps.get('base_margin_pct', 0):g}%` → `{ps['margin_pct']:g}%`)\n"
+                       if ps.get("trend_label") else "")
+                    + f"• *Settings: {ps.get('rule', '')}*"
                 ),
                 "inline": False,
             })

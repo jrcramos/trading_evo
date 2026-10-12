@@ -43,10 +43,12 @@ _LOCK = threading.Lock()
 
 RANGE_LEVELS = ("p05", "p25", "p50", "p75", "p95")
 RANGE_COLUMNS = [f"{src}_{lv}_pct" for src in ("moe", "knn") for lv in RANGE_LEVELS]     # 21-bar return quantiles in % (mixture of experts, app KNN)
+# p_up_kronos / kronos_ret_pct: the Kronos-small voice, logged 2026-10-01..10-12 and then removed (no out-of-time skill);
+# the columns stay so those rows keep their readings, and are empty from then on.
 RECORD_COLUMNS = ["as_of", "asset_id", "p_up_context", "threshold", "favorable", "knn_dir", "knn_active", "tier",
                   "model_trained_through", "p_up_nn", "nn_trained_through", "tfm_ret_pct", "knn_conf", "p_up_kronos", "kronos_ret_pct"] + \
     RANGE_COLUMNS + ["moe_trained_through", "logged_at"]
-EXTRA_KEYS = ("p_up_nn", "nn_trained_through", "tfm_ret_pct", "knn_conf", "p_up_kronos", "kronos_ret_pct") + tuple(RANGE_COLUMNS) + \
+EXTRA_KEYS = ("p_up_nn", "nn_trained_through", "tfm_ret_pct", "knn_conf") + tuple(RANGE_COLUMNS) + \
     ("moe_trained_through",)      # the other voices, logged for a fair forward comparison
 # Timescale KNNs (core/multiscale.py): predicted 21-bar return in % of the weekly mean / median and of each 2- to 6-bar stride
 # KNN's mean, and the share of the seven KNN voices pointing up. Appended at the end of COLUMNS so the older columns keep
@@ -250,7 +252,7 @@ def signal_scorecard(res: pd.DataFrame) -> Dict[str, Any]:
     res = res.copy()
     res["knn_score"] = res["knn_dir"].astype(float) * res["knn_conf"].astype(float)
     out: Dict[str, Any] = {}
-    for name, col in (("market_context", "p_up_context"), ("pretrained_network", "p_up_nn"), ("timesfm", "tfm_ret_pct"), ("kronos", "p_up_kronos"),
+    for name, col in (("market_context", "p_up_context"), ("pretrained_network", "p_up_nn"), ("timesfm", "tfm_ret_pct"),
                       ("knn", "knn_score"), ("knn_weekly", "wk_ret_pct"),
                       *((f"knn_{k}bar", f"s{k}_ret_pct") for k in (2, 3, 4, 5, 6)), ("knn_timescales_up_share", "knn_up_share")):
         if col not in res.columns:              # a voice added after these rows were written

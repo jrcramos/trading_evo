@@ -89,7 +89,7 @@ def test_scorecard_scores_every_voice_on_the_same_rows_and_withholds_early():
     up = (rng.random(n) < 0.58).astype(float)
     res = pd.DataFrame({"up": up, "p_up_context": up * 0.2 + rng.random(n) * 0.8,          # informative
                         "p_up_nn": rng.random(n), "tfm_ret_pct": rng.normal(0, 3, n),        # noise
-                        "p_up_kronos": rng.random(n), "wk_ret_pct": rng.normal(0, 4, n), "knn_up_share": rng.random(n),
+                        "wk_ret_pct": rng.normal(0, 4, n), "knn_up_share": rng.random(n),
                         **{f"s{k}_ret_pct": rng.normal(0, 4, n) for k in (2, 3, 4, 5, 6)},
                         "knn_dir": np.where(rng.random(n) < 0.5, 1, -1), "knn_conf": rng.random(n)})
     sc = fl.signal_scorecard(res)
@@ -98,4 +98,3 @@ def test_scorecard_scores_every_voice_on_the_same_rows_and_withholds_early():
     # a voice that was never logged is reported as waiting, not as a number
     res["p_up_nn"] = np.nan
     assert fl.signal_scorecard(res)["pretrained_network"]["verdict"] == "waiting for resolved readings"
-    assert 0.4 < sc["kronos"]["auc"] < 0.6

@@ -209,7 +209,12 @@ class MoEEngine:
             }
         return out
 
-    def readings(self, force: bool = False) -> Dict[str, Any]:
+    def readings(self, force: bool = False, saved_only: bool = False) -> Dict[str, Any]:
+        """saved_only (page loads): the last computed readings, possibly for an earlier bar; never computes, never waits."""
+        if saved_only:
+            if self._readings is not None:
+                return self._readings
+            return _read_cache().get("readings") or {}
         with _LOCK:
             if not self._load():
                 return {}
@@ -229,8 +234,8 @@ class MoEEngine:
             _write_cache({"sig": sig, "readings": res})
             return res
 
-    def reading(self, asset_id: str, knn: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
-        r = self.readings().get(asset_id.strip().upper())
+    def reading(self, asset_id: str, knn: Optional[Dict[str, Any]] = None, saved_only: bool = False) -> Optional[Dict[str, Any]]:
+        r = self.readings(saved_only=saved_only).get(asset_id.strip().upper())
         if r is None:
             return None
         r = dict(r)

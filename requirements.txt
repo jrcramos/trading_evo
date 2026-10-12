@@ -22,4 +22,3 @@ httpx>=0.27.0
 # Optional Foundation AI / Deep Learning:
 # torch>=2.2.0   (also needed by the mixture-of-experts range: core/moe_*.py, models/moe/; without it that card is simply absent)
 # timesfm3
-# einops   (Kronos-small voice; fetch its files with: python -m core.kronos_engine --download)

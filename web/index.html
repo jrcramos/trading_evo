@@ -16,7 +16,7 @@
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=40">
+  <link rel="stylesheet" href="/static/css/style.css?v=41">
   <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
   <script>
     (function preApplyTheme() {
@@ -221,6 +221,13 @@
       </div>
     </div>
 
+    <!-- Background refresh of today's readings: "updating" while it runs, a warning once the page shows newer readings -->
+    <div class="readings-notice" id="readings-notice" style="display: none;" role="status">
+      <span class="readings-notice-icon" id="readings-notice-icon" aria-hidden="true">⟳</span>
+      <span class="readings-notice-text" id="readings-notice-text"></span>
+      <button type="button" class="btn btn-xs btn-outline" id="btn-dismiss-readings-notice" title="Dismiss">Dismiss</button>
+    </div>
+
     <!-- Navigation Tabs -->
     <nav class="hub-nav">
       <button class="nav-tab active" data-tab="tab-dashboard" id="nav-tab-dashboard">
@@ -415,12 +422,6 @@
             <div class="timesfm-info-bar" id="nn-info-bar" style="display: none; margin-top: 8px; padding: 10px 14px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; font-size: 0.82rem; align-items: center; gap: 8px;">
               <span style="font-size: 1.15rem;">🧠</span>
               <span style="color: #F1F5F9;"><strong>Pretrained network:</strong> <span id="nn-status-desc" style="color: #CBD5E1;"></span></span>
-            </div>
-
-            <!-- Kronos-small (information only) -->
-            <div class="timesfm-info-bar" id="kronos-info-bar" style="display: none; margin-top: 8px; padding: 10px 14px; background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.25); border-radius: 8px; font-size: 0.82rem; align-items: center; gap: 8px;">
-              <span style="font-size: 1.15rem;">🕯️</span>
-              <span style="color: #F1F5F9;"><strong>Kronos (candlestick model):</strong> <span id="kronos-status-desc" style="color: #CBD5E1;"></span></span>
             </div>
 
             <!-- Weekly / monthly KNN (information only) -->
@@ -2896,6 +2897,6 @@ for analog in data.get('analogs', [])[:3]:
   <!-- Scripts -->
   <script src="/static/js/charts.js?v=51"></script>
   <script src="/static/js/drawings.js?v=49"></script>
-  <script src="/static/js/app.js?v=57"></script>
+  <script src="/static/js/app.js?v=59"></script>
 </body>
 </html>

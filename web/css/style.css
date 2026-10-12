@@ -5820,3 +5820,46 @@ html[data-theme="studio-white"] .modal-close:hover {
   .studio-main-panel, .studio-chart-card { min-width: 0; max-width: 100%; }
   [class*="pills-group"], [class*="widgets-row"], [class*="readout"], [class*="endpoint-pill"], .api-endpoint-row { flex-wrap: wrap; max-width: 100%; white-space: normal; }
 }
+
+/* Background refresh of today's readings (see trackReadingsRefresh in app.js) */
+.readings-notice {
+  margin: 8px 24px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--slate-border);
+  border-radius: 12px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.readings-notice-text {
+  flex: 1;
+}
+
+.readings-notice.is-running .readings-notice-icon {
+  display: inline-block;
+  animation: readings-spin 1.4s linear infinite;
+}
+
+.readings-notice.is-updated {
+  background: var(--amber-dim);
+  border-color: var(--amber);
+  color: var(--text-main);
+}
+
+.readings-notice.is-updated .readings-notice-icon {
+  color: var(--amber);
+}
+
+@keyframes readings-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 600px) {
+  .readings-notice {
+    margin: 8px 16px;
+  }
+}

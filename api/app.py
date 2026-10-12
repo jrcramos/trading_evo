@@ -87,6 +87,9 @@ async def lifespan(app: FastAPI):
 
     websocket_manager.initialize(pipeline)
     logger.info("OmniKNN WebSocket Manager initialized on server startup.")
+    if os.environ.get("OMNIKNN_READINGS_REFRESH") == "1":  # set by run_hub.py; tests never refresh the real readings
+        pipeline.readings_refresh_enabled = True
+        pipeline.start_readings_refresh()
     yield
     logger.info("OmniKNN Server shutting down gracefully.")
 

@@ -79,7 +79,7 @@ data_cache/market_context_1d.csv
 # Scratch output of scripts/research/*
 scripts/research/_work/
 
-# Kronos weights and code (fetched with: python -m core.kronos_engine --download)
+# Kronos weights and code (the Kronos voice was removed 2026-10-12; a leftover local folder can be deleted)
 models/kronos/
 
 # Mixture-of-experts live readings cache (rebuilt from the price files and models/moe)

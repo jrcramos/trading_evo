@@ -53,7 +53,6 @@ Scripts:
 * `verify_tools_brackets.py`
 * `per_asset_learner_test.py`
 * `global_nn/last_year_test.py`
-* `kronos_test.py`
 * `global_nn/in_sample_check.py`
 * `harness_controls.py`
 * `in_sample_all_strategies.py`

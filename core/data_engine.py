@@ -1312,8 +1312,8 @@ class DataEngine:
         # Load latest forward signal & analogs
         from core.pipeline import get_pipeline
         pipeline = get_pipeline()
-        sig = pipeline.load_matlab_signal(asset_id)
-        
+        sig = pipeline.load_matlab_signal(asset_id, refresh=False)
+
         forecast_payload = None
         if sig and sig.get("forecast_prices") and sig["forecast_prices"].get("p50"):
             entry_p = sig.get("entry_price") or float(sub_df["Close"].iloc[-1])

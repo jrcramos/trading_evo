@@ -22,7 +22,10 @@ router = APIRouter(prefix="/api", tags=["Market Data & Assets"])
 
 @router.get("/assets")
 def list_assets() -> Dict[str, Any]:
-    """Lists all configured assets with their current price, market metrics, and last saved signal."""
+    """Lists all configured assets with their current price, market metrics, and last saved signal.
+    Shows the saved readings at once; today's refresh (market context, range, ledger) runs in the background and
+    `readings_refresh` tells the page when newer readings are in."""
+    refresh_status = pipeline.start_readings_refresh()
     assets = load_assets_registry()
     summaries = []
 
@@ -36,7 +39,7 @@ def list_assets() -> Dict[str, Any]:
         # Automatically load latest signal from MATLAB / disk cache so dashboard is never empty
         last_sig = None
         try:
-            last_sig = pipeline.load_matlab_signal(asset_id)
+            last_sig = pipeline.load_matlab_signal(asset_id, refresh=False)
         except Exception as e:
             logger.warning(f"Failed to load last signal for {asset_id}: {e}")
 
@@ -48,7 +51,13 @@ def list_assets() -> Dict[str, Any]:
             "historical_accuracy": acc,
         })
 
-    return {"assets": summaries}
+    return {"assets": summaries, "readings_refresh": refresh_status}
+
+
+@router.get("/readings/refresh-status")
+def readings_refresh_status() -> Dict[str, Any]:
+    """Whether the background refresh of today's readings is running, and what it changed when it finished."""
+    return pipeline.readings_refresh_status()
 
 
 @router.post("/assets")

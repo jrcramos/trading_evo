@@ -118,8 +118,11 @@ def run_scenario_2(target_asset: str = "ALL"):
 
 def launch_web_server(host: str = "127.0.0.1", port: int = 8000, open_browser: bool = True, reload: bool = False):
     """Launches the FastAPI Web Server and opens the browser."""
+    import os
     import uvicorn
     url = f"http://{host}:{port}"
+    # The hub refreshes the day's readings in the background at startup (the page shows the saved ones meanwhile)
+    os.environ["OMNIKNN_READINGS_REFRESH"] = "1"
     print("========================================================================")
     print("  LAUNCHING OMNIKNN™ TRADING PREDICTION HUB WEB TERMINAL")
     print(f"  Server URL: {url}")

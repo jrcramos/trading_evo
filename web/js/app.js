@@ -114,6 +114,7 @@ async function bootstrapApp() {
   initHorizonToolbars();
   initLivePriceBoard();
   initJobTracker();
+  initReadingsNotice();
   initStudio();
   initPerformanceControls();
   initPortfolioControls();
@@ -1370,6 +1371,7 @@ async function loadAssetsMatrix() {
     const res = await fetch('/api/assets');
     const data = await res.json();
     HubState.assets = data.assets || [];
+    trackReadingsRefresh(data.readings_refresh);
     populateJournalAssetFilter();
 
     // Immediately populate signalsCache with each asset's last saved signal from disk/MATLAB
@@ -1396,6 +1398,62 @@ async function loadAssetsMatrix() {
   } catch (err) {
     console.error('Failed to load assets:', err);
     showToast('Failed to load assets matrix', 'error');
+  }
+}
+
+// --- Background refresh of today's readings ---
+// The page shows the saved readings at once. While the hub refreshes them in the background (prices, market
+// context, range) a notice says so; once newer readings are in, the page reloads them and warns that it was updated.
+let _readingsPoll = null;
+
+function showReadingsNotice(state, text) {
+  const box = document.getElementById('readings-notice');
+  const label = document.getElementById('readings-notice-text');
+  const icon = document.getElementById('readings-notice-icon');
+  if (!box || !label) return;
+  box.classList.toggle('is-running', state === 'running');
+  box.classList.toggle('is-updated', state === 'updated');
+  if (icon) icon.textContent = state === 'updated' ? '⚠' : '⟳';
+  label.textContent = text;
+  box.style.display = 'flex';
+}
+
+function hideReadingsNotice() {
+  const box = document.getElementById('readings-notice');
+  if (box) box.style.display = 'none';
+}
+
+function initReadingsNotice() {
+  const btn = document.getElementById('btn-dismiss-readings-notice');
+  if (btn) btn.addEventListener('click', hideReadingsNotice);
+}
+
+function trackReadingsRefresh(status) {
+  if (!status || !status.running) return;
+  showReadingsNotice('running', "Updating today's readings in the background (prices, market context, range). The page shows the saved ones until then.");
+  if (!_readingsPoll) _readingsPoll = setInterval(pollReadingsRefresh, 5000);
+}
+
+async function pollReadingsRefresh() {
+  try {
+    const res = await fetch('/api/readings/refresh-status');
+    if (!res.ok) return;
+    const status = await res.json();
+    if (status.running) return;
+    clearInterval(_readingsPoll);
+    _readingsPoll = null;
+    if (!status.updated) {
+      hideReadingsNotice();
+      return;
+    }
+    await loadAssetsMatrix();
+    const at = status.finished_at
+      ? new Date(status.finished_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : '';
+    showReadingsNotice('updated', `Readings updated at ${at}: ${status.message}. The page now shows the new readings.`);
+    showToast('Readings updated in the background', 'warn');
+  } catch (err) {
+    // Network glitch: retry on the next tick
   }
 }
 
@@ -2069,20 +2127,6 @@ function renderForecastSignal(signal) {
       nnBar.style.display = 'flex';
     } else {
       nnBar.style.display = 'none';
-    }
-  }
-
-  // Kronos-small candlestick model: a fourth voice, information only, judged on the forward ledger.
-  const krBar = document.getElementById('kronos-info-bar');
-  const krDesc = document.getElementById('kronos-status-desc');
-  if (krBar && krDesc) {
-    const kr = signal.kronos_forecast;
-    if (kr && typeof kr.p_up === 'number') {
-      const sgn = kr.median_ret_pct >= 0 ? '+' : '';
-      krDesc.innerHTML = `${(kr.p_up * 100).toFixed(0)}% of ${kr.samples} sampled 21-day futures end higher (median ${sgn}${Number(kr.median_ret_pct).toFixed(1)}%) | <em>information only: no demonstrated timing skill, scored on the forward ledger</em>`;
-      krBar.style.display = 'flex';
-    } else {
-      krBar.style.display = 'none';
     }
   }
 

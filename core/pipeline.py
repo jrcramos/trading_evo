@@ -163,6 +163,11 @@ class OmniKNNPipeline:
         except Exception as e:
             logger.warning(f"Could not initialize DailyAutoRunScheduler: {e}")
             self.scheduler = None
+        # Background refresh of the day's readings (see start_readings_refresh); switched on by the hub launcher only.
+        self.readings_refresh_enabled = False
+        self._readings_lock = threading.Lock()
+        self._readings_state: Dict[str, Any] = {"running": False, "run_id": 0, "started_at": None, "finished_at": None,
+                                                "updated": False, "updated_assets": [], "message": ""}
 
     def _send_closure_alert(self, trade: Dict[str, Any]) -> bool:
         """Closure-alert hook. Returns True when delivered (or when no webhook is configured)."""
@@ -460,8 +465,10 @@ class OmniKNNPipeline:
 
         return chosen
 
-    def load_matlab_signal(self, asset_id: str, df: Optional[pd.DataFrame] = None) -> Optional[Dict[str, Any]]:
-        """Loads and formats signal produced natively by MATLAB engine."""
+    def load_matlab_signal(self, asset_id: str, df: Optional[pd.DataFrame] = None, refresh: bool = True) -> Optional[Dict[str, Any]]:
+        """Loads and formats signal produced natively by MATLAB engine.
+        refresh=False (page loads): saved readings only. No mixture-of-experts computation, no market-context
+        download, no TimesFM computation and no forward-ledger row; the background refresh (start_readings_refresh) does those."""
         matlab_dir = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"
         json_path = matlab_dir / f"{asset_id.upper()}_last_signal.json"
         if not json_path.exists() and asset_id.upper() == "BTC":
@@ -737,11 +744,7 @@ class OmniKNNPipeline:
         if nn:
             signal["nn_forecast"] = nn
 
-        kr = self._kronos_prediction(asset_id.strip().upper())
-        if kr:
-            signal["kronos_forecast"] = kr
-
-        moe = self._moe_prediction(asset_id.strip().upper(), s)
+        moe =self._moe_prediction(asset_id.strip().upper(), s, refresh=refresh)
         if moe:
             signal["moe_forecast"] = moe
 
@@ -749,7 +752,7 @@ class OmniKNNPipeline:
         if ms:
             signal["multiscale_knn"] = ms
 
-        regime = self._regime_prediction(asset_id.strip().upper(), s, nn=nn, kronos=kr, moe=moe)
+        regime = self._regime_prediction(asset_id.strip().upper(), s, nn=nn, moe=moe, refresh=refresh)
         if regime:
             signal["regime_context"] = regime
 
@@ -810,7 +813,7 @@ class OmniKNNPipeline:
                             orig_usd = signal["kelly_sizing"].get("recommended_position_usd", 0.0)
                             signal["kelly_sizing"]["recommended_position_usd"] = round(orig_usd * 0.70, 2)
                             signal["kelly_sizing"]["governance_adjustment"] = "Position size reduced 30% due to conflicting TimesFM macro signal."
-            else:
+            elif refresh:
                 try:
                     from core.timesfm_engine import timesfm_engine
                     if timesfm_engine is not None and timesfm_engine.is_available():
@@ -1642,19 +1645,6 @@ class OmniKNNPipeline:
             logger.warning(f"Pretrained network unavailable for {clean_id}: {e}")
             return None
 
-    def _kronos_prediction(self, clean_id: str) -> Optional[Dict[str, Any]]:
-        """Kronos-small (core/kronos_engine.py): P(up over 21 bars) from the last 512 CLOSED OHLCV bars. Informational only, cached per bar."""
-        try:
-            from core.kronos_engine import get_engine
-
-            eng = get_engine()
-            if not eng.available():
-                return None
-            return eng.reading(clean_id)
-        except Exception as e:
-            logger.warning(f"Kronos unavailable for {clean_id}: {e}")
-            return None
-
     def _prepare_range_override(self, clean_id: str, step_callback: Optional[Callable[[str, float, Optional[str]], None]] = None) -> None:
         """Write (or delete) matlab_engine/data/<ASSET>_range_override.json: the mixture-of-experts range that MATLAB's future_forecast_knn.m swaps
         into the fan's P5 / P25 / P75 / P95, and with it the card's stop-loss, scalp levels and "Forecast Range". Never fails a run: without models, data
@@ -1710,44 +1700,47 @@ class OmniKNNPipeline:
             logger.warning(f"Multiscale KNN reading unavailable for {clean_id}: {e}")
             return None
 
-    def _moe_prediction(self, clean_id: str, s: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        """Mixture-of-experts range (core/moe_engine.py): calibrated 21-bar band from volatility-routed experts. Information only; logged to the forward ledger."""
+    def _moe_prediction(self, clean_id: str, s: Dict[str, Any], refresh: bool = True) -> Optional[Dict[str, Any]]:
+        """Mixture-of-experts range (core/moe_engine.py): calibrated 21-bar band from volatility-routed experts. Information only; logged to the forward ledger.
+        refresh=False: the saved readings only (never recomputed while a page waits)."""
         try:
             from core.moe_engine import get_engine
 
             eng = get_engine()
             if not eng.available():
                 return None
-            return eng.reading(clean_id, self._knn_band_pct(s))
+            return eng.reading(clean_id, self._knn_band_pct(s), saved_only=not refresh)
         except Exception as e:
             logger.warning(f"Mixture of experts unavailable for {clean_id}: {e}")
             return None
 
     def _regime_prediction(self, clean_id: str, s: Dict[str, Any], nn: Optional[Dict[str, Any]] = None,
-                           kronos: Optional[Dict[str, Any]] = None, moe: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
-        """Market-context view (core/regime_model.py); None until `python -m core.regime_model` has run."""
+                           moe: Optional[Dict[str, Any]] = None, refresh: bool = True) -> Optional[Dict[str, Any]]:
+        """Market-context view (core/regime_model.py); None until `python -m core.regime_model` has run.
+        refresh=False: the saved market-context panel, and no forward-ledger row (a page load must not log a reading
+        made from yesterday's panel; the background refresh logs it with fresh data)."""
         try:
             from core.regime_model import predict_live
 
             raw_dir = int(np.sign(float(s.get("v_sum", 0.0))))
             active = int(s.get("direction_final", 0)) == 1
-            ctx = predict_live(clean_id, raw_dir, active)
+            ctx = predict_live(clean_id, raw_dir, active, refresh_panel=refresh)
             if ctx:
                 try:  # forward test: log today's reading once per bar; outcomes resolve 21 bars later
                     from core import forward_ledger
                     from core.multiscale import fan_terminal_pct, ledger_extras as multiscale_ledger_extras
 
-                    tfm = (s.get("timesfm_forecast") or {}).get("predicted_return_pct")
-                    rng = {}
-                    for lv, k in (("p05", "p5"), ("p25", "p25"), ("p50", "p50"), ("p75", "p75"), ("p95", "p95")):
-                        rng[f"moe_{lv}_pct"] = ((moe or {}).get("terminal_pct") or {}).get(k)
-                        rng[f"knn_{lv}_pct"] = ((moe or {}).get("knn_band") or {}).get(f"{k}_pct")
-                    forward_ledger.record(clean_id, ctx, raw_dir, active, extras={
-                        "p_up_nn": (nn or {}).get("p_up"), "nn_trained_through": (nn or {}).get("trained_through"),
-                        "tfm_ret_pct": tfm, "knn_conf": s.get("confidence"),
-                        "p_up_kronos": (kronos or {}).get("p_up"), "kronos_ret_pct": (kronos or {}).get("median_ret_pct"),
-                        "moe_trained_through": (moe or {}).get("trained_through"), **rng,
-                        **multiscale_ledger_extras(s.get("multiscale")), **fan_terminal_pct(s)})
+                    if refresh:
+                        tfm = (s.get("timesfm_forecast") or {}).get("predicted_return_pct")
+                        rng = {}
+                        for lv, k in (("p05", "p5"), ("p25", "p25"), ("p50", "p50"), ("p75", "p75"), ("p95", "p95")):
+                            rng[f"moe_{lv}_pct"] = ((moe or {}).get("terminal_pct") or {}).get(k)
+                            rng[f"knn_{lv}_pct"] = ((moe or {}).get("knn_band") or {}).get(f"{k}_pct")
+                        forward_ledger.record(clean_id, ctx, raw_dir, active, extras={
+                            "p_up_nn": (nn or {}).get("p_up"), "nn_trained_through": (nn or {}).get("trained_through"),
+                            "tfm_ret_pct": tfm, "knn_conf": s.get("confidence"),
+                            "moe_trained_through": (moe or {}).get("trained_through"), **rng,
+                            **multiscale_ledger_extras(s.get("multiscale")), **fan_terminal_pct(s)})
                     rep = forward_ledger.report()
                     ctx["live_track"] = {k: rep.get(k) for k in ("logged_rows", "resolved_rows", "first_logged", "first_resolved_expected",
                                                                  "status", "all_rows", "favorable", "range_scorecard")}
@@ -1764,6 +1757,77 @@ class OmniKNNPipeline:
             write_sizing_inputs(clean_id, MATLAB_DATA_DIR)
         except Exception as e:  # never block a run; sizing falls back to the shrunk backtest accuracy
             logger.warning(f"Honest validation refresh failed for {clean_id}: {e}")
+
+    READINGS_REFRESH_EVERY_S = 1800
+
+    def start_readings_refresh(self) -> Dict[str, Any]:
+        """
+        Refresh the day's readings in the background: prices, the market-context panel (a download, every 12 h), the
+        mixture-of-experts range and the forward-ledger rows. Page loads used to do this themselves and took minutes on
+        the first load of a day; they now show the saved readings and poll readings_refresh_status(),
+        which says when newer ones are in. One refresh at a time, at most every READINGS_REFRESH_EVERY_S, and only when
+        the hub launcher switched it on (tests never do). Returns the status.
+        """
+        with self._readings_lock:
+            st = self._readings_state
+            if not self.readings_refresh_enabled or st["running"]:
+                return dict(st)
+            if st["started_at"] and (datetime.now(timezone.utc) - datetime.fromisoformat(st["started_at"])).total_seconds() < self.READINGS_REFRESH_EVERY_S:
+                return dict(st)
+            st.update(running=True, run_id=st["run_id"] + 1, started_at=datetime.now(timezone.utc).isoformat(), finished_at=None,
+                      updated=False, updated_assets=[], message="")
+            status = dict(st)
+        threading.Thread(target=self._refresh_readings, daemon=True, name="ReadingsRefresh").start()
+        return status
+
+    def readings_refresh_status(self) -> Dict[str, Any]:
+        with self._readings_lock:
+            return dict(self._readings_state)
+
+    def _refresh_readings(self) -> None:
+        assets, panel = [], False
+        try:
+            ids = [a["id"].strip().upper() for a in load_assets_registry() if a.get("enabled", True)]
+            before = self._readings_fingerprint(ids)
+            from core.market_context import load_panel
+
+            load_panel(refresh=True)
+            for aid in ids:
+                try:
+                    self.data_engine.get_asset_data(aid)  # prices first: the readings use the closed bars from the CSV
+                    self.load_matlab_signal(aid)  # range for a new bar, forward-ledger row, TimesFM if missing
+                except Exception as e:
+                    logger.warning(f"Readings refresh for {aid} failed: {e}")
+            after = self._readings_fingerprint(ids)
+            assets = [a for a in ids if before.get(a) != after.get(a)]
+            panel = before.get("panel") != after.get("panel")
+        except Exception as e:
+            logger.warning(f"Readings refresh failed: {e}")
+        finally:
+            parts = ([f"new data for {', '.join(assets)}"] if assets else []) + (["market context refreshed"] if panel else [])
+            with self._readings_lock:
+                self._readings_state.update(running=False, finished_at=datetime.now(timezone.utc).isoformat(),
+                                            updated=bool(parts), updated_assets=assets, message="; ".join(parts))
+            logger.info(f"Readings refresh finished: {'; '.join(parts) or 'nothing new'}.")
+
+    def _readings_fingerprint(self, ids: List[str]) -> Dict[str, Any]:
+        """What a page shows that the refresh can change: each asset's latest bar and range bar, and the panel file."""
+        from core.market_context import PANEL_PATH
+
+        try:
+            from core.moe_engine import get_engine
+
+            ranges = get_engine().readings(saved_only=True)
+        except Exception:
+            ranges = {}
+        fp: Dict[str, Any] = {"panel": PANEL_PATH.stat().st_mtime if PANEL_PATH.exists() else None}
+        for aid in ids:
+            try:
+                last_bar = self.data_engine.get_market_summary(aid).get("latest_date")
+            except Exception:
+                last_bar = None
+            fp[aid] = ((ranges.get(aid) or {}).get("as_of"), last_bar)
+        return fp
 
 
 _pipeline_instance: Optional[OmniKNNPipeline] = None

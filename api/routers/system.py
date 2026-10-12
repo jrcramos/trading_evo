@@ -62,7 +62,7 @@ def get_capital_allocation(
     validations: Dict[str, Dict[str, Any]] = {}
     for asset in load_assets_registry():
         aid = asset["id"].upper()
-        sig = pipeline.load_matlab_signal(aid)
+        sig = pipeline.load_matlab_signal(aid, refresh=False)
         if sig:
             signals[aid] = sig
             validations[aid] = validate_asset(aid)

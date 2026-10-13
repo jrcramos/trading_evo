@@ -85,7 +85,7 @@ The updated quantitative pipeline in `matlab_engine/rebuild_ensemble.m`, `matlab
 │    • Retains institutional volume flow (CMF, OBV, PVT) for stocks & crypto           │
 │                                                                                      │
 │  Pillar 3: Asset-Specific Regime Foundation Seeding                                  │
-│    • BTC retains its proven 10-feature foundation                                  │
+│    • BTC seeds from its own screened candidates like every asset (since 2026-10-13) │
 │    • Non-BTC assets dynamically seed from their own top orthogonal candidates       │
 │                                                                                      │
 │  Pillar 4: 3-D Multi-Confidence Precision Threshold Calibration                     │
@@ -126,14 +126,11 @@ end
 ```
 
 ### Pillar 3: Dynamic Foundation Seeding
-Each regime ensemble seeds from orthogonal candidates selected specifically for that asset's market structure:
+Each regime ensemble seeds from orthogonal candidates selected specifically for that asset's market structure. Since 2026-10-13 this
+includes BTC: its former fixed 10-feature foundation was removed (it had been chosen on BTC's whole history, and it made BTC's models
+about 3x wider):
 ```matlab
-if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
-    core_foundation = [22, 24, 39, 52, 56, 67, 70, 74, 78, 87];
-    base_seed_R1 = unique([core_foundation, cand_R1], 'stable');
-    base_seed_R2 = unique([core_foundation, cand_R2], 'stable');
-    base_seed_R3 = unique([core_foundation, cand_R3], 'stable');
-else
+if true   % every asset, BTC included
     n_cand = numel(cand_pool);
     base_seed_R1 = cand_pool(1 : min(4, n_cand));
     base_seed_R2 = cand_pool(min(2, n_cand) : min(5, n_cand));
@@ -241,7 +238,7 @@ When a new asset is added (via the Web UI "+ Add Asset" modal or `POST /api/asse
 1. **Headless Execution on Windows**:
    - Always ensure `set(0, 'DefaultFigureVisible', 'off');` is active in MATLAB batch scripts to prevent UI popups from stalling background tasks.
 2. **Preserving Bitcoin's Benchmark**:
-   - Never alter `core_foundation = [22, 24, 39, 52, 56, 67, 70, 74, 78, 87]` when `asset_name == 'BTC'`.
+   - (Removed 2026-10-13) BTC no longer has a fixed `core_foundation`: like every asset it seeds from its own screened candidates.
 3. **Data History Capping**:
    - Cap historical bars to `2,500` bars (~10 years) in `make_inputs()` and `rebuild_ensemble()`. Data older than 10 years introduces outdated macroeconomic regimes and slows rank-norm matrix multiplication.
 4. **Volume Rules**:

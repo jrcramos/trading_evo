@@ -193,25 +193,13 @@ fprintf('  Regime 2 (Medium Vol): %.5f <= vol < %.5f\n', vol_percentiles(1), vol
 fprintf('  Regime 3 (High Vol):   vol >= %.5f\n', vol_percentiles(2));
 
 % Build Diverse Regime Seeds
-if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
-    % BTC preserves its established, verified 79.75% benchmark foundation
-    core_foundation = [22, 24, 39, 52, 56, 67, 70, 74, 78, 87];
-    core_foundation = core_foundation(core_foundation <= num_features);
-    n_cand = numel(cand_pool);
-    cand_R1 = cand_pool(1 : min(4, n_cand));
-    cand_R2 = cand_pool(min(2, n_cand) : min(6, n_cand));
-    cand_R3 = cand_pool(min(3, n_cand) : min(8, n_cand));
-    base_seed_R1 = unique([core_foundation, cand_R1], 'stable');
-    base_seed_R2 = unique([core_foundation, cand_R2], 'stable');
-    base_seed_R3 = unique([core_foundation, cand_R3], 'stable');
-else
-    % For all other assets and any new asset, dynamically seed models from this asset's
-    % top screened orthogonal directional candidate pool
-    n_cand = numel(cand_pool);
-    base_seed_R1 = cand_pool(1 : min(4, n_cand));
-    base_seed_R2 = cand_pool(min(2, n_cand) : min(5, n_cand));
-    base_seed_R3 = cand_pool(min(3, n_cand) : min(6, n_cand));
-end
+% Every asset, BTC included, seeds each regime from its own top screened orthogonal directional candidates (screened on the
+% training years only). BTC's former fixed 10-feature foundation was removed on 2026-10-13 (user decision): it had been chosen
+% on BTC's whole history, i.e. also on what are now validation / test years, and it made BTC's models ~3x wider (RAM).
+n_cand = numel(cand_pool);
+base_seed_R1 = cand_pool(1 : min(4, n_cand));
+base_seed_R2 = cand_pool(min(2, n_cand) : min(5, n_cand));
+base_seed_R3 = cand_pool(min(3, n_cand) : min(6, n_cand));
 
 % Step 5: Search Architectural Combinations across Regimes
 fprintf('\nStep 3/4: Searching optimal models and feature subsets across 3 regimes...\n');

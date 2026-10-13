@@ -1342,12 +1342,20 @@ if ~isempty(macro_feats_all)
     X_raw = [X_raw, macro_feats_all(valid_idx, :)];
 end
 
-% Causal expanding z-score starting from index 30 of sliced matrix
+% Causal expanding z-score starting from index 30 of sliced matrix: row t is standardised with the mean and standard deviation
+% of rows 1..t. One pass with Welford's running mean / variance (numerically as accurate as std over 1..t); the former loop
+% recomputed mean/std over rows 1..t for every t, quadratic in the history length (~22 minutes for SP500's whole history).
 X = X_raw;
-for t = 30:size(X_raw, 1)
-    mu = mean(X_raw(1:t, :), 1);
-    sig = std(X_raw(1:t, :), 0, 1) + 1e-8;
-    X(t, :) = (X_raw(t, :) - mu) ./ sig;
+mu_z = zeros(1, size(X_raw, 2));
+m2_z = zeros(1, size(X_raw, 2));
+for t = 1:size(X_raw, 1)
+    x_z = X_raw(t, :);
+    d_z = x_z - mu_z;
+    mu_z = mu_z + d_z / t;
+    m2_z = m2_z + d_z .* (x_z - mu_z);
+    if t >= 30
+        X(t, :) = (x_z - mu_z) ./ (sqrt(m2_z / (t - 1)) + 1e-8);
+    end
 end
 
 end

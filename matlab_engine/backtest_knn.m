@@ -106,21 +106,7 @@ else
     end
 end
 
-% Cap maximum history to 2,500 daily bars (~10 years of modern market history)
-% for non-BTC assets. BTC preserves its full authentic history to match reference model.
-if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
-    data = data(end-2500+1 : end, :);
-    real_btc_prices = data.Close;
-    if exist('opentimes', 'var') && length(opentimes) > 2500
-        opentimes = opentimes(end-2500+1 : end);
-    end
-elseif height(data) > 3500
-    data = data(end-3500+1 : end, :);
-    real_btc_prices = data.Close;
-    if exist('opentimes', 'var') && length(opentimes) > 3500
-        opentimes = opentimes(end-3500+1 : end);
-    end
-end
+% The whole price history is used (user rule since 2026-10-13: always train and search analogs on all data available).
 
 % Regenerate history_X and history_Y with the latest data
 fprintf('Regenerating memory bank with the latest %s data...\n', asset_name);
@@ -158,6 +144,7 @@ end
 
 if has_ensemble
     history_X_rank_norm_ens = cell(num_models, 1);
+    norm_single = size(X_raw, 1) * sum(arrayfun(@(m) numel(m.opt_feat_indices) * m.seq_len, ensemble_models)) * 8 > 1.2e9;   % whole-history SP500: store the analog matrices in single precision (RAM)
     mean_vol_ens = cell(num_models, 1);
     seq_lens_ens = zeros(num_models, 1);
     Ks_ens = zeros(num_models, 1);
@@ -189,6 +176,7 @@ if has_ensemble
         X_rank_zero_m = X_rank_m - mean(X_rank_m, 2);
         X_rank_norm_m = X_rank_zero_m ./ (sqrt(sum(X_rank_zero_m.^2, 2)) + 1e-8);
         
+        if norm_single, X_rank_norm_m = single(X_rank_norm_m); end
         history_X_rank_norm_ens{mi} = X_rank_norm_m;
         mean_vol_ens{mi} = movmean(current_volatility, [seq_len_m-1 0]);  % trailing window ending at the sequence end (a [0 L-1] window looked L-1 bars into the future)
         seq_lens_ens(mi) = seq_len_m;

@@ -24,7 +24,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-from core import data_sources
+from core import data_sources, prehistory
 
 # Silence noisy scraping logs from yfinance (delisted warnings, 404s, curl internal messages)
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
@@ -103,7 +103,8 @@ def is_binance_btc(df: pd.DataFrame) -> bool:
     rather than an older Yahoo BTC-USD download (starts 2014, volume in dollars)."""
     try:
         idx = pd.to_datetime(df.index, utc=True)
-        return idx.min().normalize() == data_sources.BTC_START and float(np.nanmedian(df["Volume"].tail(365))) < 1e7
+        idx = idx[idx >= data_sources.BTC_START]          # older Bitstamp rows (core/prehistory.py) may precede the Binance series
+        return len(idx) > 0 and idx.min().normalize() == data_sources.BTC_START and float(np.nanmedian(df["Volume"].tail(365))) < 1e7
     except Exception:
         return False
 
@@ -310,6 +311,7 @@ class DataEngine:
     def _write_price_files(self, df: pd.DataFrame, resolved_id: str, cache_file: Path, matlab_file: Path) -> bool:
         """Save to both data_cache and matlab_engine/data for native MATLAB consumption (written once, then copied)."""
         try:
+            df = prehistory.prepend(df, resolved_id, cache_dir=cache_file.parent)   # older exchange history (BTC, ETH), never dropped by a re-download
             df.index.name = "Date"
             out = df
             idx = pd.DatetimeIndex(df.index)

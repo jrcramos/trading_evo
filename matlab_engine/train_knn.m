@@ -64,21 +64,6 @@ else
     end
 end
 
-if yearsplit_active(), [data, ys_keep] = yearsplit_trim(data); end   % hold-out-years training: the whole history from 1999 (see yearsplit_masks.m)
-if exist('ys_keep', 'var') && exist('opentimes', 'var') && numel(opentimes) == numel(ys_keep), opentimes = opentimes(ys_keep); end
-if ~yearsplit_active() && height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
-    data = data(end-2500+1 : end, :);
-    real_btc_prices = data.Close;
-    if exist('opentimes', 'var') && length(opentimes) > 2500
-        opentimes = opentimes(end-2500+1 : end);
-    end
-elseif ~yearsplit_active() && height(data) > 3500
-    data = data(end-3500+1 : end, :);
-    real_btc_prices = data.Close;
-    if exist('opentimes', 'var') && length(opentimes) > 3500
-        opentimes = opentimes(end-3500+1 : end);
-    end
-end
 
 [X_raw, ~, current_volatility, ~, ~, ret_all, feature_names_all, start_price] = make_inputs(data);
 
@@ -483,6 +468,7 @@ if exist(asset_res_file, 'file')
         num_models = length(final_ensemble);
         N_raw = size(X_raw, 1);
         
+        big_bank = size(X_raw, 1) * sum(cellfun(@(m) numel(m.opt_feat_indices) * m.seq_len, final_ensemble)) * 8 > 1.2e9;
         for mi = 1:num_models
             m_info = final_ensemble{mi};
             feats = m_info.opt_feat_indices;
@@ -512,8 +498,13 @@ if exist(asset_res_file, 'file')
             end
             
             ensemble_models(mi).opt_feat_indices = feats;
-            ensemble_models(mi).history_X = X_flat_m;
-            ensemble_models(mi).history_Y = hist_Y_m;
+            if big_bank   % whole-history SP500: the per-model memory bank is rebuilt by every reader, so it is not stored (file size, RAM)
+                ensemble_models(mi).history_X = [];
+                ensemble_models(mi).history_Y = [];
+            else
+                ensemble_models(mi).history_X = X_flat_m;
+                ensemble_models(mi).history_Y = hist_Y_m;
+            end
             acc_val = 0;
             if isfield(m_info, 'base_acc')
                 acc_val = m_info.base_acc;

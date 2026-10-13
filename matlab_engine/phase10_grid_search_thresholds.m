@@ -64,11 +64,6 @@ else
     data_file = fullfile('data', [asset_name '_1d.csv']);
 end
 asset_table = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
-cap_bars = 2500;   % same window as every other script: 2,500 bars, 3,500 for BTC
-if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT'), cap_bars = 3500; end
-if height(asset_table) > cap_bars
-    asset_table = asset_table(end-cap_bars+1 : end, :);
-end
 [X_raw, ~, current_volatility, curr_p, ~, ret_all, ~] = make_inputs(asset_table);
 
 N = size(X_raw, 1);

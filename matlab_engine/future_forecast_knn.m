@@ -92,26 +92,11 @@ else
     end
 end
 
-% The weekly KNN (multiscale_knn.m) and the 2- to 6-bar stride KNNs (stride_knn.m) search the FULL history, so keep a
-% copy before the cap below.
+% The weekly KNN (multiscale_knn.m) and the 2- to 6-bar stride KNNs (stride_knn.m) search the full history (so does the daily KNN now).
 ms_dn_full = floor(datenum(opentimes));
 ms_close_full = double(real_btc_prices);
 
-% Cap maximum history to 3,500 daily bars (~14 years of modern market history)
-% to guarantee rapid causal ranking pre-computation (<15s) and avoid ancient regime bias.
-if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
-    data = data(end-2500+1 : end, :);
-    real_btc_prices = data.Close;
-    if exist('opentimes', 'var') && length(opentimes) > 2500
-        opentimes = opentimes(end-2500+1 : end);
-    end
-elseif height(data) > 3500
-    data = data(end-3500+1 : end, :);
-    real_btc_prices = data.Close;
-    if exist('opentimes', 'var') && length(opentimes) > 3500
-        opentimes = opentimes(end-3500+1 : end);
-    end
-end
+% The whole price history is used (user rule since 2026-10-13: always train and search analogs on all data available).
 
 % ---- Which bar do the live features describe? --------------------------------------------------------------------
 % Only a CLOSED bar may feed the features. The data engine writes today's live price into a bar dated today (UTC); that
@@ -176,6 +161,7 @@ end
 
 if has_ensemble
     history_X_rank_norm_ens = cell(num_models, 1);
+    norm_single = size(X_raw, 1) * sum(arrayfun(@(m) numel(m.opt_feat_indices) * m.seq_len, ensemble_models)) * 8 > 1.2e9;   % whole-history SP500: store the analog matrices in single precision (RAM)
     mean_vol_ens = cell(num_models, 1);
     seq_lens_ens = zeros(num_models, 1);
     Ks_ens = zeros(num_models, 1);
@@ -210,6 +196,7 @@ if has_ensemble
         X_rank_zero_m = X_rank_m - mean(X_rank_m, 2);
         X_rank_norm_m = X_rank_zero_m ./ (sqrt(sum(X_rank_zero_m.^2, 2)) + 1e-8);
         
+        if norm_single, X_rank_norm_m = single(X_rank_norm_m); end
         history_X_rank_norm_ens{mi} = X_rank_norm_m;
         mean_vol_ens{mi} = movmean(current_volatility, [seq_len_m-1 0]);  % trailing window ending at the sequence end (a [0 L-1] window looked L-1 bars into the future)
         seq_lens_ens(mi) = seq_len_m;
@@ -969,11 +956,14 @@ end
 end
 
 function val = weighted_prctile(Y, W, p)
-    [Y_sorted, idx] = sort(Y);
-    W_sorted = W(idx);
-    C = cumsum(W_sorted);
+    % Double precision, and only strictly increasing cumulative-weight points: with whole-history SP500 the analog weights come
+    % from single-precision distances and an accumulated weight can stop increasing, which interp1 rejects. Otherwise identical.
+    [Y_sorted, idx] = sort(double(Y(:)));
+    W_sorted = double(W(idx));
+    C = cumsum(W_sorted(:));
     C = C / C(end);
-    C_adj = [0; C(:)];
-    Y_adj = [Y_sorted(1); Y_sorted(:)];
-    val = interp1(C_adj, Y_adj, p/100, 'linear');
+    C_adj = [0; C];
+    Y_adj = [Y_sorted(1); Y_sorted];
+    keep = [true; diff(C_adj) > 0];
+    val = interp1(C_adj(keep), Y_adj(keep), p/100, 'linear');
 end

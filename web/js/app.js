@@ -4475,12 +4475,6 @@ async function loadSettings() {
     if (cfgTuned) cfgTuned.checked = HubState.settings.tuned_gates_enabled !== false;
     const cfgTpCap = document.getElementById('cfg-tp-cap');
     if (cfgTpCap && HubState.settings.take_profit_cap_pct != null) cfgTpCap.value = HubState.settings.take_profit_cap_pct;
-    const cfgTrainMethod = document.getElementById('cfg-training-method');
-    if (cfgTrainMethod && HubState.settings.training_method) cfgTrainMethod.value = HubState.settings.training_method;
-    const cfgTestYears = document.getElementById('cfg-training-test-years');
-    if (cfgTestYears && Array.isArray(HubState.settings.training_test_years)) cfgTestYears.value = HubState.settings.training_test_years.join(', ');
-    const cfgValYears = document.getElementById('cfg-training-val-years');
-    if (cfgValYears && Array.isArray(HubState.settings.training_validation_years)) cfgValYears.value = HubState.settings.training_validation_years.join(', ');
 
     const cfgKey = document.getElementById('cfg-api-key');
     if (cfgKey) {
@@ -4510,10 +4504,6 @@ async function savePortfolioSettings(e) {
   const timescaleGate = document.getElementById('cfg-timescale-gate')?.checked ?? true;
   const fanMinRr = Math.min(Math.max(parseFloat(document.getElementById('cfg-fan-min-rr')?.value || '1'), 0.1), 5);
   const tunedGates = document.getElementById('cfg-tuned-gates')?.checked ?? true;
-  const parseYears = (id) => (document.getElementById(id)?.value || '').split(/[ ,;]+/).map((x) => parseInt(x, 10)).filter((y) => y >= 1999 && y <= 2100);
-  const trainingMethod = document.getElementById('cfg-training-method')?.value || 'holdout_years';
-  const trainingTestYears = parseYears('cfg-training-test-years');
-  const trainingValYears = parseYears('cfg-training-val-years');
   const trendOn = document.getElementById('cfg-trend-sizing')?.checked ?? true;
   const trendUpRaw = parseFloat(document.getElementById('cfg-trend-up')?.value ?? '1.5');
   const trendDownRaw = parseFloat(document.getElementById('cfg-trend-down')?.value ?? '0.5');
@@ -4545,9 +4535,6 @@ async function savePortfolioSettings(e) {
         take_profit_cap_pct: tpCap,
         tuned_gates_enabled: tunedGates,
         trend_sizing_enabled: trendOn,
-        training_method: trainingMethod,
-        training_test_years: trainingTestYears,
-        training_validation_years: trainingValYears,
         trend_size_up: trendUp,
         trend_size_down: trendDown,
       }),

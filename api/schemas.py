@@ -37,9 +37,6 @@ class SettingsUpdateRequest(BaseModel):
     trend_sizing_enabled: Optional[bool] = None         # margin x trend_size_up with the 200-day trend, x trend_size_down against it
     trend_size_up: Optional[float] = Field(None, gt=0, le=3)
     trend_size_down: Optional[float] = Field(None, gt=0, le=3)
-    training_method: Optional[Literal["holdout_years", "latest_window"]] = None   # Scenario 2: tune on all years except held-out ones
-    training_test_years: Optional[List[int]] = None
-    training_validation_years: Optional[List[int]] = None
     min_risk_reward: Optional[float] = None
     max_open_per_cluster: Optional[int] = Field(None, ge=1, le=10)
     shorts_mode: Optional[Literal["probe", "off", "normal"]] = None

@@ -39,12 +39,6 @@ if nargin < 1 || isempty(X_raw)
         data_file = fullfile('data', [asset_name '_1d.csv']);
     end
     data = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
-    if yearsplit_active(), [data, ys_keep] = yearsplit_trim(data); end   % hold-out-years training: the whole history from 1999 (see yearsplit_masks.m)
-    if ~yearsplit_active() && height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
-        data = data(end-2500+1 : end, :);
-    elseif ~yearsplit_active() && height(data) > 3500
-        data = data(end-3500+1 : end, :);
-    end
     [X_raw, ~, current_volatility, ~, ~, ret_all, feature_names_all] = make_inputs(data);
 else
     if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')
@@ -54,7 +48,6 @@ else
     end
     if isfile(data_file)
         data = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
-        if yearsplit_active(), data = yearsplit_trim(data); end
     else
         data = table();
     end
@@ -364,22 +357,30 @@ function [acc, mae] = eval_model_vectorized(X_raw, Y_21, f_set, seq_len, K, fore
     if nargin >= 9 && ~isempty(sel_row)
         valid_test = valid_test(sel_row(valid_test + seq_len - 1));
     end
-    D_all = 1 - (X_norm(valid_test, :) * X_norm');
-    
-    % Vectorized causal masking (embargo future bars)
-    for row_i = 1:length(valid_test)
-        ti = valid_test(row_i);
-        D_all(row_i, max(1, ti - forecast_len + 1) : end) = inf;
-        D_all(row_i, 1 : max(1, seq_len - 1)) = inf;
-    end
-    
+    % Distances in blocks of 500 queries (whole-history SP500 has ~25,000 library rows: one full matrix would not fit in RAM).
+    % Every operation is row-wise, so the neighbours are exactly those of the former single-matrix code.
+    n_q = length(valid_test);
+    K_eff = min(K, num_samples);
+    D_topK = zeros(n_q, K_eff);
+    Idx_topK = zeros(n_q, K_eff);
+    lib_bad = false(num_samples, 1);
     if nargin >= 9 && ~isempty(ho_row)
-        D_all(:, ho_row((1:num_samples) + seq_len - 1)) = inf;   % held-out years are never neighbours
+        lib_bad = ho_row((1:num_samples) + seq_len - 1);   % held-out years are never neighbours
     end
-    [D_sort, Idx_sort] = sort(D_all, 2, 'ascend');
-    K_eff = min(K, size(D_all, 2));
-    D_topK = D_sort(:, 1:K_eff);
-    Idx_topK = Idx_sort(:, 1:K_eff);
+    for c0 = 1:500:n_q
+        rows_c = c0:min(c0 + 499, n_q);
+        D_c = 1 - (X_norm(valid_test(rows_c), :) * X_norm');
+        % Vectorized causal masking (embargo future bars)
+        for rr = 1:numel(rows_c)
+            ti = valid_test(rows_c(rr));
+            D_c(rr, max(1, ti - forecast_len + 1) : end) = inf;
+            D_c(rr, 1 : max(1, seq_len - 1)) = inf;
+        end
+        D_c(:, lib_bad) = inf;
+        [D_s, I_s] = sort(D_c, 2, 'ascend');
+        D_topK(rows_c, :) = D_s(:, 1:K_eff);
+        Idx_topK(rows_c, :) = I_s(:, 1:K_eff);
+    end
     
     W = 1 ./ (D_topK + 1e-8);
     W = W ./ sum(W, 2);

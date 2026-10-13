@@ -1,39 +1,78 @@
-"""Scenario 2 training method: hold-out years written for MATLAB, removed for the latest-window method, scored by validation."""
+"""The user's training method: 10 fixed per-asset year permutations, the picked one written for MATLAB, older crypto history kept."""
+
+import json
 
 import numpy as np
 import pandas as pd
+import pytest
 
-from core import training_split as ts
+from core import prehistory, training_split, year_splits
 from core.validation import holdout_years_accuracy
 
 
-def test_holdout_file_written_and_parsed(tmp_path):
-    p = ts.write_split({"training_method": "holdout_years", "training_test_years": [2021, 2006, 2009],
-                        "training_validation_years": [2011, 2015, 2019, 2009]}, tmp_path)
-    assert p.read_text() == "test=2006,2009,2021\nval=2011,2015,2019\n"      # sorted; a year cannot be both test and validation
-    assert ts.heldout_years(tmp_path) == [2006, 2009, 2011, 2015, 2019, 2021]
+def _prices(tmp_path, asset, start, end):
+    d = pd.date_range(start, end, freq="B")
+    c = 100 + np.cumsum(np.random.default_rng(0).normal(0, 1, len(d)))
+    pd.DataFrame({"Date": d.strftime("%Y-%m-%d 00:00:00+00:00"), "Open": c, "High": c + 1, "Low": c - 1, "Close": c,
+                  "Volume": 1e6}).to_csv(tmp_path / f"{asset}_1d.csv", index=False)
 
 
-def test_defaults_and_latest_window_removes_the_file(tmp_path):
-    ts.write_split({}, tmp_path)                                               # default method = holdout_years with the study's years
-    assert ts.heldout_years(tmp_path) == sorted(ts.DEFAULT_TEST_YEARS + ts.DEFAULT_VALIDATION_YEARS)
-    assert ts.write_split({"training_method": "latest_window"}, tmp_path) is None
-    assert not (tmp_path / ts.FILE).exists() and ts.heldout_years(tmp_path) == []
+def test_permutations_are_disjoint_sized_and_not_adjacent(tmp_path):
+    _prices(tmp_path, "TEST", "1990-09-01", "2019-12-31")          # 30 years, the first one partial (4 months)
+    o = year_splits.ensure("TEST", tmp_path)
+    assert o["counts"] == {"train": 21, "validation": 5, "test": 4}   # ceil(0.7 n), ceil(0.15 n), the rest
+    assert len(o["permutations"]) == 10
+    for p in o["permutations"]:
+        tr, va, te = set(p["train"]), set(p["validation"]), set(p["test"])
+        assert not (tr & va or tr & te or va & te) and tr | va | te == set(range(1990, 2020))
+        assert 1990 not in va | te                                      # partial years are never held out
+        s = sorted(va | te)
+        assert all(b - a > 1 for a, b in zip(s, s[1:]))                 # no two held-out years adjacent
+    assert len({(tuple(p["validation"]), tuple(p["test"])) for p in o["permutations"]}) == 10
 
 
-def test_bad_years_are_dropped(tmp_path):
-    ts.write_split({"training_test_years": ["x", 1990, 2006], "training_validation_years": [2011]}, tmp_path)
-    assert ts.heldout_years(tmp_path) == [2006, 2011]
+def test_permutations_are_never_redrawn_and_the_pick_is_permanent(tmp_path):
+    _prices(tmp_path, "TEST", "2000-01-03", "2019-12-31")
+    first = year_splits.ensure("TEST", tmp_path)
+    again = year_splits.ensure("TEST", tmp_path)
+    assert first["permutations"] == again["permutations"]
+    res = [{"index": p["index"], "val_test_direction_error_pct": 50 - p["index"]} for p in first["permutations"]]
+    o = year_splits.record_pick("TEST", res, "val_test_direction_error_pct", tmp_path)
+    assert o["picked"] == 10 and year_splits.picked("TEST", tmp_path)["index"] == 10
+    with pytest.raises(ValueError):
+        year_splits.record_pick("TEST", res, "val_test_direction_error_pct", tmp_path)
 
 
-def test_validation_scores_only_heldout_years():
+def test_picked_permutation_is_written_for_matlab(tmp_path):
+    _prices(tmp_path, "TEST", "2000-01-03", "2019-12-31")
+    assert training_split.write_for_asset("TEST", tmp_path) is None and not (tmp_path / "yearsplit.txt").exists()
+    o = year_splits.ensure("TEST", tmp_path)
+    year_splits.record_pick("TEST", [{"index": p["index"], "m": p["index"]} for p in o["permutations"]], "m", tmp_path)
+    p = training_split.write_for_asset("TEST", tmp_path)
+    txt = p.read_text()
+    pk = year_splits.picked("TEST", tmp_path)
+    assert txt == (f"train={','.join(map(str, pk['train']))}\nval={','.join(map(str, pk['validation']))}\n"
+                   f"test={','.join(map(str, pk['test']))}\n")
+    assert training_split.heldout_years("TEST", tmp_path) == {"validation": pk["validation"], "test": pk["test"]}
+
+
+def test_prehistory_is_prepended_and_never_duplicated(tmp_path):
+    newer = pd.DataFrame({"Open": 2.0, "High": 2.0, "Low": 2.0, "Close": 2.0, "Volume": 10.0},
+                         index=pd.date_range("2017-08-17", periods=200, freq="D", tz="UTC"))
+    raw = pd.DataFrame({"Date": pd.date_range("2015-01-01", "2018-01-01", freq="D").strftime("%Y-%m-%d"),
+                        "Open": 1.0, "High": 1.0, "Low": 1.0, "Close": 1.0, "Volume": 5.0})
+    prehistory.build("BTC", raw, newer, cache_dir=tmp_path)
+    out = prehistory.prepend(newer, "BTC", cache_dir=tmp_path)
+    assert out.index.min() == pd.Timestamp("2015-01-01", tz="UTC") and out.index.is_unique
+    assert (out.loc[out.index < "2017-08-17", "Volume"] == 10.0).all()   # volume rescaled to the newer series' level
+    assert prehistory.prepend(out, "BTC", cache_dir=tmp_path).equals(out)
+
+
+def test_validation_scores_heldout_years():
     d = pd.date_range("2018-01-01", "2022-12-31", freq="D")
-    rng = np.random.default_rng(0)
-    actual = rng.choice([-1.0, 1.0], len(d)) * 0.02
-    df = pd.DataFrame({"date": d, "active_dir": np.sign(actual), "raw_dir": 1, "actual_cum_return": actual,
-                       "actual_dir": np.sign(actual)})
-    df.loc[df.date.dt.year == 2019, "active_dir"] = -df.loc[df.date.dt.year == 2019, "actual_dir"]   # perfect except a wrong 2019
+    actual = np.random.default_rng(0).choice([-1.0, 1.0], len(d)) * 0.02
+    df = pd.DataFrame({"date": d, "active_dir": np.sign(actual), "raw_dir": 1, "actual_cum_return": actual, "actual_dir": np.sign(actual)})
+    df.loc[df.date.dt.year == 2019, "active_dir"] = -df.loc[df.date.dt.year == 2019, "actual_dir"]
     ho = holdout_years_accuracy(df, [2019, 2021])
-    assert ho["years_in_export"] == [2019, 2021] and ho["bars"] == 365 * 2
-    assert 45 < ho["active_vote"]["accuracy_pct"] < 55                        # 2021 right, 2019 wrong
-    assert holdout_years_accuracy(df, []) is None and holdout_years_accuracy(df, [2005]) is None
+    assert ho["years_in_export"] == [2019, 2021] and 45 < ho["active_vote"]["accuracy_pct"] < 55
+    assert holdout_years_accuracy(df, []) is None

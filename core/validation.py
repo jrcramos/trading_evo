@@ -416,7 +416,8 @@ def validate_asset(asset_id: str, data_dir: Optional[Path] = None) -> Dict[str, 
             "before each cutoff, scored only afterwards)."
         ),
     }
-    ho = holdout_years_accuracy(df, heldout_years(data_dir))
+    hy = heldout_years(asset_id, data_dir)
+    ho = holdout_years_accuracy(df, hy["validation"] + hy["test"])
     if ho is not None:
         result["holdout_years"] = ho
     result["sizing_inputs"] = honest_win_probability(result)
@@ -437,7 +438,8 @@ def holdout_years_accuracy(df: pd.DataFrame, years: Sequence[int]) -> Optional[D
             "bars": int(len(sub)),
             "active_vote": non_overlapping_accuracy(sub, "active_dir"),
             "always_long": non_overlapping_accuracy(sub.assign(all_long=1), "all_long"),
-            "note": "Held-out years were never used to tune the ensemble (training method 'holdout_years')."}
+            "note": ("Validation + test years of the asset's picked permutation (core/year_splits.py): the test years never influenced the "
+                     "tuning, but the permutation itself was picked on these years, so read them as an optimistic figure.")}
 
 
 def write_sizing_inputs(asset_id: str, data_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:

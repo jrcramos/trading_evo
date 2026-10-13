@@ -1,73 +1,44 @@
 """
-Training method for Scenario 2 (2026-10-13, user decision).
+Year split handed to MATLAB for a training run (the user's method, 2026-10-13; see core/year_splits.py).
 
-"holdout_years" (default): the KNN ensemble is tuned ONCE on every year of the history from 1999 EXCEPT a few scattered held-out years
-(test and validation years, never adjacent). rebuild_ensemble.m, train_knn.m and calibrate_asset_thresholds.m then use the whole history
-instead of the latest 2,500 bars, score / select / calibrate only on bars whose 21-bar label lies entirely in training years, and never use a
-held-out bar as a neighbour (matlab_engine/yearsplit_masks.m). Predictions are unchanged: the live engine still searches the latest 2,500
-bars, strictly in the past.
-"latest_window": the previous behaviour (tune on the latest 2,500 bars, 3,500 for BTC).
-
-MATLAB reads the choice from matlab_engine/data/yearsplit.txt, written here before every MATLAB run; no file = latest_window.
-Held-out years default to the random draw of the research study (numpy seed 20261013, scratch/ideas1000_2026-10-12/PROTOCOL.md).
+matlab_engine/data/yearsplit.txt holds one permutation of the asset's years (train= / val= / test=). With it, rebuild_ensemble.m,
+train_knn.m and calibrate_asset_thresholds.m screen features and calibrate thresholds on TRAIN years only, let VALIDATION years guide
+the model / feature selection, never touch TEST years, and never use a held-out bar as a neighbour (matlab_engine/yearsplit_masks.m).
+Every training run uses the asset's PICKED permutation; before an asset has one, core/permutation_search.py trains once per
+permutation (10 runs) and picks the lowest validation + test direction error. All data of the price file is always used.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, List, Optional
+
+from core import year_splits
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"
 FILE = "yearsplit.txt"
-DEFAULT_TEST_YEARS = [2006, 2009, 2021]
-DEFAULT_VALIDATION_YEARS = [2011, 2015, 2019]
-METHODS = ("holdout_years", "latest_window")
 
 
-def _years(values: Optional[Iterable[Any]], default: List[int]) -> List[int]:
-    out = []
-    for v in values if values is not None else default:
-        try:
-            y = int(v)
-        except (TypeError, ValueError):
-            continue
-        if 1999 <= y <= 2100 and y not in out:
-            out.append(y)
-    return sorted(out)
-
-
-def split_from_settings(settings: Dict[str, Any]) -> Optional[Dict[str, List[int]]]:
-    """The held-out years the settings ask for, or None for the latest-window method."""
-    if str(settings.get("training_method", "holdout_years")) != "holdout_years":
-        return None
-    test = _years(settings.get("training_test_years"), DEFAULT_TEST_YEARS)
-    val = [y for y in _years(settings.get("training_validation_years"), DEFAULT_VALIDATION_YEARS) if y not in test]
-    if not test and not val:
-        return None
-    return {"test": test, "val": val}
-
-
-def write_split(settings: Dict[str, Any], data_dir: Optional[Path] = None) -> Optional[Path]:
-    """Write (or remove) matlab_engine/data/yearsplit.txt for the next MATLAB run. Returns the path when the hold-out method is on."""
+def write_perm(perm: Optional[Dict[str, Any]], data_dir: Optional[Path] = None) -> Optional[Path]:
+    """Write one permutation for the next MATLAB run, or remove the file when perm is None."""
     path = Path(data_dir or DATA_DIR) / FILE
-    split = split_from_settings(settings)
-    if split is None:
+    if perm is None:
         if path.exists():
             path.unlink()
         return None
-    text = f"test={','.join(map(str, split['test']))}\nval={','.join(map(str, split['val']))}\n"
-    if not path.exists() or path.read_text(encoding="utf-8") != text:
-        path.write_text(text, encoding="utf-8")
+    text = (f"train={','.join(map(str, perm['train']))}\nval={','.join(map(str, perm['validation']))}\n"
+            f"test={','.join(map(str, perm['test']))}\n")
+    path.write_text(text, encoding="utf-8")
     return path
 
 
-def heldout_years(data_dir: Optional[Path] = None) -> List[int]:
-    """Test + validation years of the current split (empty when the latest-window method is in use)."""
-    path = Path(data_dir or DATA_DIR) / FILE
-    if not path.exists():
-        return []
-    years: List[int] = []
-    for line in path.read_text(encoding="utf-8").split():
-        if "=" in line:
-            years += _years(line.split("=", 1)[1].split(","), [])
-    return sorted(set(years))
+def write_for_asset(asset: str, data_dir: Optional[Path] = None) -> Optional[Path]:
+    """Before any MATLAB run of the asset: its permutations exist (generated on first use) and the picked one, if any, is written."""
+    year_splits.ensure(asset, data_dir)
+    return write_perm(year_splits.picked(asset, data_dir), data_dir)
+
+
+def heldout_years(asset: str, data_dir: Optional[Path] = None) -> Dict[str, List[int]]:
+    """The picked permutation's validation and test years (empty lists before a pick)."""
+    p = year_splits.picked(asset, data_dir)
+    return {"validation": list(p["validation"]) if p else [], "test": list(p["test"]) if p else []}

@@ -45,12 +45,6 @@ if ~isfile(data_file)
 end
 
 data = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
-if yearsplit_active(), [data, ys_keep] = yearsplit_trim(data); end   % hold-out-years training: the whole history from 1999 (see yearsplit_masks.m)
-if ~yearsplit_active() && height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
-    data = data(end-2500+1 : end, :);
-elseif ~yearsplit_active() && height(data) > 3500
-    data = data(end-3500+1 : end, :);
-end
 [X_raw, ~, current_volatility, ~, ~, ret_all, ~] = make_inputs(data);
 
 load(model_file, 'ensemble_models', 'forecast_len', 'regime_ensemble_results');
@@ -99,6 +93,7 @@ pool_guard = onCleanup(@close_pool); %#ok<NASGU>
 
 % Precompute causal rank norms for all models
 history_X_rank_norm = cell(num_models, 1);
+norm_single = size(X_raw, 1) * sum(arrayfun(@(m) numel(m.opt_feat_indices) * m.seq_len, ensemble_models)) * 8 > 1.2e9;   % whole-history SP500: store the analog matrices in single precision (RAM)
 mean_vol_ens = cell(num_models, 1);
 parfor mi = 1:num_models
     s_len = ensemble_models(mi).seq_len;
@@ -116,6 +111,7 @@ parfor mi = 1:num_models
     X_rank = tiedrank(X_flat')';
     X_zero = X_rank - mean(X_rank, 2);
     history_X_rank_norm{mi} = X_zero ./ (sqrt(sum(X_zero.^2, 2)) + 1e-8);
+    if norm_single, history_X_rank_norm{mi} = single(history_X_rank_norm{mi}); end
     mean_vol_ens{mi} = movmean(current_volatility, [s_len-1 0]);  % trailing window ending at the sequence end (a [0 L-1] window looked L-1 bars into the future)
 end
 

@@ -45,7 +45,9 @@ range card stays on the KNN band until you retrain.
    `core/risk_limits.py` group; optionally `core/portfolio_analytics.py` benchmark, the four static `<select>`s in `web/index.html` and the
    `app.js` lists above.
 3. **Web app → run Scenario 2 for the asset** (full reset). It fetches the prices, builds `<ID>_knn_model.mat`, the honest validation and the
-   policy. One MATLAB job at a time.
+   policy. One MATLAB job at a time. The first Full Reset also generates the asset's 10 fixed train / validation / test year permutations from
+   its own years (`matlab_engine/data/<ID>_year_splits.json`), trains once per permutation and keeps the one with the lowest validation + test
+   direction error; it is used for every later training of the asset and is never re-drawn (README: "How every model is trained").
 4. **Next normal run** (Scenario 1, or the daily auto-run) refits the meta and regime models with the new asset (research refresh).
 5. **Optional, the MoE range:** add the ID to `core/moe_data.py` `ASSETS` (append it at the end), then retrain:
    `python -m core.moe_train` (about 85 minutes on the GPU; `--report-only` rewrites only the evidence report in about 5 minutes).

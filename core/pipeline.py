@@ -103,7 +103,7 @@ def cancel_all_runs() -> int:
 from core.horizon import forecast_dates, horizon_exit_date, trades_every_day
 from core.risk_limits import CLUSTERS, DEFAULT_MAX_PER_CLUSTER, check_new_position, cluster_of
 from core import trend_sizing
-from core import training_split
+from core import training_split, year_splits, permutation_search
 logger = logging.getLogger("OmniKNN-Pipeline")
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
@@ -222,11 +222,6 @@ class OmniKNNPipeline:
             # Trend-aligned sizing (2026-10-12, user's choice; core/trend_sizing.py): margin x trend_size_up when the call goes with the
             # 200-day trend, x trend_size_down against it. Same calls, only the size changes.
             "trend_sizing_enabled": True,
-            # Scenario 2 training method (core/training_split.py, 2026-10-13, user decision): tune once on every year except the scattered held-out
-            # test / validation years; "latest_window" = the old latest-2,500-bars tuning. Written to matlab_engine/data/yearsplit.txt before MATLAB runs.
-            "training_method": "holdout_years",
-            "training_test_years": [2006, 2009, 2021],
-            "training_validation_years": [2011, 2015, 2019],
             "trend_size_up": 1.5,
             "trend_size_down": 0.5,
             # Stacking limits (core/risk_limits.py): correlated assets count as one bet.
@@ -1169,14 +1164,19 @@ class OmniKNNPipeline:
         else:
             raise ValueError(f"Unknown scenario {scenario}: use 1 (today's prediction) or 2 (full reset).")
 
-        timeout_sec = 1200 if scenario == 1 else 3600
+        timeout_sec = 1200 if scenario == 1 else 6 * 3600   # Full Reset on the whole history (SP500 since 1927) takes far longer than the old 10-year window
         proc = None
         self._write_daily_funding(asset_clean)
         self._prepare_range_override(asset_clean, step_callback)
-        try:  # Scenario 2 training method: hold-out years (yearsplit.txt) or the latest 2,500 bars (no file)
-            training_split.write_split(getattr(self, "settings", None) or {}, MATLAB_DATA_DIR)
-        except Exception as e:
-            logger.warning(f"Training split could not be written: {e}")
+        # Training years (the user's method, core/year_splits.py): a Full Reset of an asset without a picked permutation first trains
+        # once per permutation (10 runs) and picks the lowest validation + test error; every training then uses the picked one.
+        if scenario == 2 and year_splits.picked(asset_clean, MATLAB_DATA_DIR) is None:
+            permutation_search.run(asset_clean, MATLAB_DIR, step_callback=step_callback)
+        try:
+            training_split.write_for_asset(asset_clean, MATLAB_DATA_DIR)
+        except Exception as e:   # no price file yet (e.g. a brand-new asset before its first download): MATLAB runs without a split
+            logger.warning(f"Year split for {asset_clean} not written: {e}")
+            training_split.write_perm(None, MATLAB_DATA_DIR)
         try:
             if step_callback:
                 step_callback("Step 2/5: Executing MATLAB Engine", 0.35, f"Launched MATLAB R2025b batch worker for {asset_clean}...")

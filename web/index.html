@@ -1688,19 +1688,6 @@
                 <small class="form-help">On: each asset trades LONG and SHORT, LONG only or SHORT only, whichever made the most money on its own walk-forward history (every other gate stays at the settings above). Tuning more settings per asset was tested and did worse on unseen years; tuning the direction alone did better than not tuning. The card's "Tuned" line shows the choice, its backtest and the unseen-half check. Off: every asset trades both directions. Applies from the next run.</small>
               </div>
 
-              <div class="form-group">
-                <label for="cfg-training-method">Full Reset (Scenario 2) training method:</label>
-                <select id="cfg-training-method" class="text-input" style="max-width: 360px;">
-                  <option value="holdout_years">Train once on all years except held-out test / validation years</option>
-                  <option value="latest_window">Train on the latest 10 years only (old method)</option>
-                </select>
-                <label for="cfg-training-test-years" style="margin-top: 8px;">Held-out TEST years (comma separated):</label>
-                <input type="text" id="cfg-training-test-years" class="text-input" value="2006, 2009, 2021" style="max-width: 220px;">
-                <label for="cfg-training-val-years" style="margin-top: 8px;">Held-out VALIDATION years (comma separated):</label>
-                <input type="text" id="cfg-training-val-years" class="text-input" value="2011, 2015, 2019" style="max-width: 220px;">
-                <small class="form-help">Default since 2026-10-13: the next Full Reset tunes each asset's KNN once on every year from 1999 except these scattered years, which it never sees (not even as neighbours). The defaults were drawn at random, never adjacent. Predictions still search the latest 10 years of the past only. The asset's validation then reports accuracy on the held-out years. Takes effect when you run Scenario 2 for an asset (about 10-16 min each).</small>
-              </div>
-
               <button type="submit" class="btn btn-primary">Save System &amp; Risk Settings</button>
             </form>
           </div>

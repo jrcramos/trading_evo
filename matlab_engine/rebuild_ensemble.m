@@ -39,9 +39,10 @@ if nargin < 1 || isempty(X_raw)
         data_file = fullfile('data', [asset_name '_1d.csv']);
     end
     data = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
-    if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
+    if yearsplit_active(), [data, ys_keep] = yearsplit_trim(data); end   % hold-out-years training: the whole history from 1999 (see yearsplit_masks.m)
+    if ~yearsplit_active() && height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
         data = data(end-2500+1 : end, :);
-    elseif height(data) > 3500
+    elseif ~yearsplit_active() && height(data) > 3500
         data = data(end-3500+1 : end, :);
     end
     [X_raw, ~, current_volatility, ~, ~, ret_all, feature_names_all] = make_inputs(data);
@@ -53,6 +54,7 @@ else
     end
     if isfile(data_file)
         data = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
+        if yearsplit_active(), data = yearsplit_trim(data); end
     else
         data = table();
     end
@@ -84,6 +86,13 @@ num_samples_max = N - 35 - forecast_len + 1;
 train_end = round(num_samples_max * screen_end_frac);
 train_idx = 1 : train_end;
 val_idx   = (train_end + forecast_len + 1) : round(num_samples_max * select_end_frac);
+ys_sel = []; ys_ho = [];
+if yearsplit_active()
+    [~, ys_ho, ys_sc, ys_sel] = yearsplit_masks(data, N, forecast_len);
+    train_idx = find(ys_sc(1:num_samples_max))';
+    val_idx = 1:num_samples_max;
+    fprintf('[yearsplit] IC screening on %d TRAIN rows, selection on %d TRAIN rows, %d held-out rows never used\n', numel(train_idx), sum(ys_sel), sum(ys_ho));
+end
 
 % Check for Genuine Volume Action (Forex pairs do not possess real orderbook exchange volume)
 has_real_volume = false;
@@ -255,7 +264,7 @@ for reg = 1:3
         k_val = k_list(m);
         
         curr_f = base_seed;
-        [base_acc, base_mae] = eval_model_vectorized(X_raw, Y_21, curr_f, s_len, k_val, forecast_len, val_idx);
+        [base_acc, base_mae] = eval_model_vectorized(X_raw, Y_21, curr_f, s_len, k_val, forecast_len, val_idx, ys_sel, ys_ho);
         best_acc = base_acc;
         best_mae = base_mae;
         best_f = curr_f;
@@ -266,7 +275,7 @@ for reg = 1:3
             if ismember(cand_f, curr_f), continue; end
             
             test_f = [curr_f, cand_f];
-            [test_acc, test_mae] = eval_model_vectorized(X_raw, Y_21, test_f, s_len, k_val, forecast_len, val_idx);
+            [test_acc, test_mae] = eval_model_vectorized(X_raw, Y_21, test_f, s_len, k_val, forecast_len, val_idx, ys_sel, ys_ho);
             
             % Strict hurdle: improve DirAcc or decrease MAE without degrading DirAcc
             if (test_acc > best_acc && test_mae <= best_mae * 1.01) || (test_acc == best_acc && test_mae < best_mae * 0.99)
@@ -336,7 +345,7 @@ end
 % =========================================================================
 % Local Vectorized BLAS Model Evaluator (Fast Causal Evaluation)
 % =========================================================================
-function [acc, mae] = eval_model_vectorized(X_raw, Y_21, f_set, seq_len, K, forecast_len, val_idx)
+function [acc, mae] = eval_model_vectorized(X_raw, Y_21, f_set, seq_len, K, forecast_len, val_idx, sel_row, ho_row)
     num_samples = size(X_raw, 1) - seq_len - forecast_len + 1;
     nf = numel(f_set);
     X_flat = zeros(num_samples, nf * seq_len);
@@ -352,6 +361,9 @@ function [acc, mae] = eval_model_vectorized(X_raw, Y_21, f_set, seq_len, K, fore
     X_norm = X_zero ./ (sqrt(sum(X_zero.^2, 2)) + 1e-8);
     
     valid_test = val_idx(val_idx <= num_samples);
+    if nargin >= 9 && ~isempty(sel_row)
+        valid_test = valid_test(sel_row(valid_test + seq_len - 1));
+    end
     D_all = 1 - (X_norm(valid_test, :) * X_norm');
     
     % Vectorized causal masking (embargo future bars)
@@ -361,6 +373,9 @@ function [acc, mae] = eval_model_vectorized(X_raw, Y_21, f_set, seq_len, K, fore
         D_all(row_i, 1 : max(1, seq_len - 1)) = inf;
     end
     
+    if nargin >= 9 && ~isempty(ho_row)
+        D_all(:, ho_row((1:num_samples) + seq_len - 1)) = inf;   % held-out years are never neighbours
+    end
     [D_sort, Idx_sort] = sort(D_all, 2, 'ascend');
     K_eff = min(K, size(D_all, 2));
     D_topK = D_sort(:, 1:K_eff);

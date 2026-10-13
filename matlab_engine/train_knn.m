@@ -64,13 +64,15 @@ else
     end
 end
 
-if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
+if yearsplit_active(), [data, ys_keep] = yearsplit_trim(data); end   % hold-out-years training: the whole history from 1999 (see yearsplit_masks.m)
+if exist('ys_keep', 'var') && exist('opentimes', 'var') && numel(opentimes) == numel(ys_keep), opentimes = opentimes(ys_keep); end
+if ~yearsplit_active() && height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
     data = data(end-2500+1 : end, :);
     real_btc_prices = data.Close;
     if exist('opentimes', 'var') && length(opentimes) > 2500
         opentimes = opentimes(end-2500+1 : end);
     end
-elseif height(data) > 3500
+elseif ~yearsplit_active() && height(data) > 3500
     data = data(end-3500+1 : end, :);
     real_btc_prices = data.Close;
     if exist('opentimes', 'var') && length(opentimes) > 3500
@@ -143,6 +145,8 @@ end
 close(fig_feat);
 
 N = size(X_all, 1);
+ys_tr = []; ys_ho = []; ys_sel = [];
+if yearsplit_active(), [ys_tr, ys_ho, ~, ys_sel] = yearsplit_masks(data, N, 21); end
 
 % =========================================================================
 % Grid Search Parameters
@@ -245,6 +249,7 @@ for c = 1:total_combos
     % walk-forward scored from 50% onward by core/validation.py never influenced the choice.
     test_start  = round(num_samples * 0.30);
     test_idx    = test_start : round(num_samples * 0.45);
+    if ~isempty(ys_sel), test_idx = find(ys_sel((1:num_samples) + seq_len - 1))'; end
     
     Y_pred_traj = zeros(num_samples, forecast_len);
     
@@ -275,9 +280,11 @@ for c = 1:total_combos
                 past_norm = X_flat_norm(1:valid_history_end, :);
                 query_norm = X_flat_norm(i, :);
                 dists = 1 - (past_norm * query_norm');
+                if ~isempty(ys_ho), dists(ys_ho((1:valid_history_end) + seq_len - 1)) = inf; end
                 [distances_val, knn_idx] = mink(dists, K);
             else
                 past_X = X_flat(1:valid_history_end, :);
+                if ~isempty(ys_ho), past_X(ys_ho((1:valid_history_end) + seq_len - 1), :) = inf; end
                 query_X = X_flat(i, :);
                 [knn_idx, distances_val] = knnsearch(past_X, query_X, 'K', K, 'Distance', dist);
             end
@@ -319,6 +326,7 @@ for c = 1:total_combos
     
     % Evaluate on full history
     eval_all        = (forecast_len + K) : num_samples;
+    if ~isempty(ys_tr), eval_all = eval_all(ys_tr(eval_all + seq_len - 1)); end
     actual_dir_all  = sign(sum(Y_traj(eval_all, :), 2));
     pred_dir_all    = sign(sum(Y_pred_traj(eval_all, :), 2));
     valid_all       = actual_dir_all ~= 0;

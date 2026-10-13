@@ -45,9 +45,10 @@ if ~isfile(data_file)
 end
 
 data = readtable(data_file, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
-if height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
+if yearsplit_active(), [data, ys_keep] = yearsplit_trim(data); end   % hold-out-years training: the whole history from 1999 (see yearsplit_masks.m)
+if ~yearsplit_active() && height(data) > 2500 && ~strcmp(asset_name, 'BTC') && ~strcmp(asset_name, 'BTCUSDT')
     data = data(end-2500+1 : end, :);
-elseif height(data) > 3500
+elseif ~yearsplit_active() && height(data) > 3500
     data = data(end-3500+1 : end, :);
 end
 [X_raw, ~, current_volatility, ~, ~, ret_all, ~] = make_inputs(data);
@@ -79,6 +80,15 @@ num_test = length(calc_idx);
 is_tune = calc_idx <= tune_end;
 is_tune = is_tune(:);
 is_heldout = ~is_tune;
+ys_ho = [];
+if yearsplit_active()
+    [ys_tr, ys_ho] = yearsplit_masks(data, N, forecast_len);
+    calc_idx = (forecast_len + 60) : num_samples;
+    is_tune = ys_tr(calc_idx + seq_len - 1); is_tune = is_tune(:);
+    is_heldout = ~is_tune;
+    num_test = length(calc_idx);
+    fprintf('[yearsplit] thresholds tuned on %d TRAIN samples only\n', sum(is_tune));
+end
 
 % Use a shared-memory THREAD pool, created BEFORE the first parfor. If the first parfor runs with no
 % pool, MATLAB auto-starts a process pool (one full copy of ensemble_models per worker, which holds a
@@ -150,6 +160,7 @@ parfor ti = 1:num_test
         past_n = norm_m(s_len : valid_history_end, :);
         
         dists = 1 - (past_n * query_n');
+        if ~isempty(ys_ho), dists(ys_ho(s_len:valid_history_end)) = inf; end
         [dv_all, idx_rel] = mink(dists, K);
         knn_idx = idx_rel + s_len - 1;
         

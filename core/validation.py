@@ -23,6 +23,8 @@ from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 import pandas as pd
 
+from core.training_split import heldout_years
+
 MATLAB_DATA_DIR = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"
 HORIZON = 21
 MIN_WF_TRADES = 10
@@ -414,9 +416,28 @@ def validate_asset(asset_id: str, data_dir: Optional[Path] = None) -> Dict[str, 
             "before each cutoff, scored only afterwards)."
         ),
     }
+    ho = holdout_years_accuracy(df, heldout_years(data_dir))
+    if ho is not None:
+        result["holdout_years"] = ho
     result["sizing_inputs"] = honest_win_probability(result)
     result["edge_status"] = edge_status(result)
     return result
+
+
+def holdout_years_accuracy(df: pd.DataFrame, years: Sequence[int]) -> Optional[Dict[str, Any]]:
+    """With the hold-out-years training method (core/training_split.py) the ensemble never saw these years while tuning: the calls on them are
+    the cleanest out-of-sample evidence. Compared with always long on the same bars. None when the method is off or no bar falls in them."""
+    if not years or df is None or df.empty or "date" not in df:
+        return None
+    sub = df[pd.to_datetime(df["date"]).dt.year.isin(list(years))]
+    if sub.empty:
+        return None
+    return {"years": [int(y) for y in years],
+            "years_in_export": sorted(int(y) for y in pd.to_datetime(sub["date"]).dt.year.unique()),
+            "bars": int(len(sub)),
+            "active_vote": non_overlapping_accuracy(sub, "active_dir"),
+            "always_long": non_overlapping_accuracy(sub.assign(all_long=1), "all_long"),
+            "note": "Held-out years were never used to tune the ensemble (training method 'holdout_years')."}
 
 
 def write_sizing_inputs(asset_id: str, data_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:

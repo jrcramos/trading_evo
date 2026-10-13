@@ -298,6 +298,8 @@ to nine months with nine assets; **the first outcomes arrive around 2026-10-31**
 volatility / dispersion indicators that only look predictive are excluded); volume indicators are skipped for assets with synthetic volume (FX, cash indices); BTC keeps its proven 10-feature foundation while other assets seed each regime from their own
 best orthogonal candidates; macro series (10-year yield, dollar index, TIPS, oil) join an asset's pool only where they lift the tuning score. It is *not* a daily job.
 
+**Training method (since 2026-10-13, Settings → Full Reset training method).** By default a Full Reset tunes each asset ONCE on every year of its history from 1999 except scattered held-out years (test 2006, 2009, 2021; validation 2011, 2015, 2019; drawn at random, never adjacent). Screening, model selection and threshold calibration only use bars whose 21-day outcome lies in training years, and a held-out bar is never a neighbour (`matlab_engine/yearsplit_masks.m`, `core/training_split.py`). Predictions do not change: the live engine still searches the latest ~10 years of the past only. The asset's validation adds `holdout_years`: accuracy on the held-out years against always-long. The old method (tune on the latest 2,500 bars) is still selectable. Why: when the ensemble was tuned on the latest ten years, older years showed no edge, and held-out testing is the only way to see whether tuning generalises.
+
 ---
 
 ## 📊 Track record
@@ -350,6 +352,7 @@ Standard mode on the same day held S&P 500 20.5%, Berkshire 16.1%, Alphabet 6.5%
 |---|---|---|
 | Base Trading Capital (USD) | 1,000 | The account size behind the journal's dollar figures, the allocation widget and the portfolio page |
 | Margin per Trade / per Crypto Trade (% of capital) | 30 / 10 | The card's base position size: margin as % of capital (crypto = BTC / ETH). The journal sizes each trade's dollar P&L with it |
+| Full Reset training method / held-out test and validation years | hold-out years; 2006, 2009, 2021 / 2011, 2015, 2019 | How Scenario 2 tunes the ensemble: once on every year except the held-out ones (default), or the latest 2,500 bars (old). Applies at each asset's next Full Reset |
 | Size by the 200-day trend (with / against multipliers) | on, 1.5 / 0.5 | Since 2026-10-12 the base margin is multiplied by 1.5 when the call goes with the 200-day trend (LONG above / SHORT below the 200-day average of closed daily closes) and by 0.5 against it (30% becomes 45% or 15%; crypto 10% becomes 15% or 5%). Only the size changes, not the calls, stops or take-profits, and it does not raise accuracy. Chosen as the best of 58 ideas tried on the walk-forward calls (`scratch/papers_2026-10-12`, local only), so the forward ledger is the real test. Every card has a "Trend sizing" line |
 | Default Max Leverage | 3× | The leverage the cards are computed at (the card also shows a 2-7× table and the maximum safe leverage) |
 | Max Account Risk per Trade (%) | 2.0 | A stop-out costs at most this share of capital (35% of it when the edge is unproven) |

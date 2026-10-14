@@ -44,6 +44,9 @@ try
     msg = 'DONE';
 catch ME
     log_txt = getReport(ME, 'extended', 'hyperlinks', 'off');
+    for s = ME.stack'   % the report can lose the stack of an error raised inside evalc / a parfor; write it out
+        log_txt = sprintf('%s\n  at %s (line %d) in %s', log_txt, s.name, s.line, s.file);
+    end
     msg = ['ERROR: ' ME.message];
 end
 fid = fopen(fullfile(wd, 'matlab.log'), 'w'); fprintf(fid, '%s', log_txt); fclose(fid);

@@ -177,6 +177,10 @@ parfor ti = 1:num_test
         scaled_Y = zeros(K, 1);
         for j = 1:K
             n_t = knn_idx(j);
+            % Index 0 = no usable past day for this place (the day has fewer than K non-held-out past days, e.g. SP500's first
+            % days of 1929 when 1929 is a held-out year): its distance is Inf, so its weight is 0 and it adds nothing, exactly as
+            % in the per-day engine, where such a place pointed at a held-out row with Inf distance.
+            if n_t < 1, continue; end
             vol_scale = min(max(sig_curr / (mean_v(n_t) + 1e-8), 0.2), 5.0);
             scaled_Y(j) = sum(ret_all(n_t : n_t+forecast_len-1)) * vol_scale;
         end

@@ -1,7 +1,7 @@
 {
   "available": true,
   "asset_id": "ETH",
-  "bars": 3410,
+  "bars": 3412,
   "base_rate_up_pct": 50.9,
   "naive_active_accuracy_pct": 53.0,
   "raw_vote": {
@@ -222,48 +222,48 @@
     "train_frac": 0.5,
     "folds": [
       {
-        "start": "2022-01-21",
-        "end": "2023-03-22",
+        "start": "2022-01-22",
+        "end": "2023-03-23",
         "thresholds": [
           0.75,
           0.55,
           0.2
         ],
-        "signals": 286,
-        "accuracy_pct": 53.2
+        "signals": 287,
+        "accuracy_pct": 53.3
       },
       {
-        "start": "2023-03-23",
-        "end": "2024-05-21",
+        "start": "2023-03-24",
+        "end": "2024-05-22",
         "thresholds": [
           0.2,
           0.55,
           0.2
         ],
         "signals": 386,
-        "accuracy_pct": 52.1
+        "accuracy_pct": 51.8
       },
       {
-        "start": "2024-05-22",
-        "end": "2025-07-21",
+        "start": "2024-05-23",
+        "end": "2025-07-22",
         "thresholds": [
           0.75,
           0.2,
           0.65
         ],
         "signals": 360,
-        "accuracy_pct": 55.5
+        "accuracy_pct": 55.7
       },
       {
-        "start": "2025-07-22",
-        "end": "2026-09-20",
+        "start": "2025-07-23",
+        "end": "2026-09-21",
         "thresholds": [
           0.75,
           0.2,
           0.65
         ],
-        "signals": 295,
-        "accuracy_pct": 52.5
+        "signals": 294,
+        "accuracy_pct": 52.4
       }
     ],
     "oos_bars": 1704,
@@ -282,7 +282,7 @@
     },
     "raw_vote_baseline": {
       "available": true,
-      "accuracy_pct": 53.9,
+      "accuracy_pct": 54.0,
       "independent_trades": 81,
       "ci95": {
         "low": 43.5,
@@ -313,9 +313,9 @@
       "offset_min_pct": 37.5,
       "offset_max_pct": 65.6
     },
-    "always_long_pct": 47.8,
+    "always_long_pct": 47.7,
     "baseline_same_mix_pct": 49.9,
-    "note": "Thresholds re-tuned on data before each cutoff (21-bar embargo) and scored only on the later block. Feature/ensemble selection upstream saw the full history, so this still slightly overstates live performance."
+    "note": "Thresholds re-tuned on data before each cutoff (21-bar embargo) and scored only on the later block. Feature/ensemble selection upstream saw the asset's train and validation years, which are spread over the whole history (only its test years were never used), so this still slightly overstates live performance."
   },
   "note": "naive_active_accuracy counts every overlapping bar and uses thresholds tuned on the same history: treat it as an upper bound. walk_forward is the honest figure (thresholds tuned before each cutoff, scored only afterwards).",
   "holdout_years": {
@@ -385,6 +385,6 @@
   "edge_status": {
     "level": "unproven",
     "label": "Unproven",
-    "reason": "walk-forward 53.3% beats a direction-blind caller (49.9%) and always long (47.8%), but the 95% lower bound (41.8%) does not clear 50.0% (63 independent trades)"
+    "reason": "walk-forward 53.3% beats a direction-blind caller (49.9%) and always long (47.7%), but the 95% lower bound (41.8%) does not clear 50.0% (63 independent trades)"
   }
 }

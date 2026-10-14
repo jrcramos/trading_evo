@@ -1,12 +1,12 @@
 {
   "asset": "ETH",
   "mode": "directions",
-  "tuned_at": "2026-10-07T19:52:20Z",
+  "tuned_at": "2026-10-14T20:32:33Z",
   "window": [
-    "2021-02-07",
-    "2026-09-15"
+    "2017-11-08",
+    "2026-09-22"
   ],
-  "rows": 2047,
+  "rows": 3241,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
@@ -25,31 +25,31 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 108.3,
-    "trades": 93,
-    "win_rate_pct": 79.6,
-    "hold_from_100": 167.1
+    "final_from_100": 4.1,
+    "trades": 179,
+    "win_rate_pct": 78.2,
+    "hold_from_100": 811.9
   },
   "defaults_backtest": {
-    "final_from_100": 108.3,
-    "trades": 93,
-    "win_rate_pct": 79.6,
-    "hold_from_100": 167.1
+    "final_from_100": 4.1,
+    "trades": 179,
+    "win_rate_pct": 78.2,
+    "hold_from_100": 811.9
   },
   "check": {
-    "split_date": "2023-11-27",
+    "split_date": "2022-04-16",
     "first_half_pick": {
       "directions": "both"
     },
     "pick_on_second_half": {
-      "final_from_100": 232.8,
-      "trades": 31,
-      "win_rate_pct": 77.4
+      "final_from_100": 9.5,
+      "trades": 63,
+      "win_rate_pct": 68.3
     },
     "defaults_on_second_half": {
-      "final_from_100": 232.8,
-      "trades": 31,
-      "win_rate_pct": 77.4
+      "final_from_100": 9.5,
+      "trades": 63,
+      "win_rate_pct": 68.3
     }
   },
   "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half."

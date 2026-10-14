@@ -1,12 +1,12 @@
 {
   "asset": "WTOIL",
   "mode": "directions",
-  "tuned_at": "2026-10-07T19:52:22Z",
+  "tuned_at": "2026-10-14T21:01:11Z",
   "window": [
-    "2018-07-17",
-    "2026-09-04"
+    "2003-01-27",
+    "2026-09-14"
   ],
-  "rows": 2047,
+  "rows": 5939,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
@@ -25,31 +25,31 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 180.0,
-    "trades": 29,
-    "win_rate_pct": 75.9,
-    "hold_from_100": 172.3
+    "final_from_100": 114.3,
+    "trades": 96,
+    "win_rate_pct": 70.8,
+    "hold_from_100": 127.2
   },
   "defaults_backtest": {
-    "final_from_100": 102.9,
-    "trades": 59,
-    "win_rate_pct": 71.2,
-    "hold_from_100": 172.3
+    "final_from_100": 9.1,
+    "trades": 162,
+    "win_rate_pct": 63.6,
+    "hold_from_100": 127.2
   },
   "check": {
-    "split_date": "2022-08-10",
+    "split_date": "2014-11-18",
     "first_half_pick": {
       "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 122.4,
-      "trades": 14,
-      "win_rate_pct": 71.4
+      "final_from_100": 148.8,
+      "trades": 21,
+      "win_rate_pct": 81.0
     },
     "defaults_on_second_half": {
-      "final_from_100": 137.0,
-      "trades": 29,
-      "win_rate_pct": 72.4
+      "final_from_100": 24.8,
+      "trades": 58,
+      "win_rate_pct": 63.8
     }
   },
   "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half."

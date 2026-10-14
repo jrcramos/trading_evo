@@ -1,12 +1,12 @@
 {
   "available": true,
   "asset_id": "BTC",
-  "bars": 5082,
+  "bars": 5084,
   "base_rate_up_pct": 56.1,
   "naive_active_accuracy_pct": 53.7,
   "raw_vote": {
     "available": true,
-    "accuracy_pct": 54.5,
+    "accuracy_pct": 54.6,
     "independent_trades": 242,
     "ci95": {
       "low": 48.2,
@@ -17,7 +17,7 @@
   },
   "active_vote": {
     "available": true,
-    "accuracy_pct": 53.7,
+    "accuracy_pct": 53.8,
     "independent_trades": 145,
     "ci95": {
       "low": 45.7,
@@ -307,41 +307,41 @@
     "train_frac": 0.5,
     "folds": [
       {
-        "start": "2019-10-08",
-        "end": "2021-07-03",
+        "start": "2019-10-09",
+        "end": "2021-07-04",
         "thresholds": [
           0.5,
           0.95,
           0.55
         ],
-        "signals": 421,
-        "accuracy_pct": 62.3
+        "signals": 422,
+        "accuracy_pct": 62.2
       },
       {
-        "start": "2021-07-04",
-        "end": "2023-03-30",
+        "start": "2021-07-05",
+        "end": "2023-03-31",
         "thresholds": [
           0.8,
           0.95,
           0.55
         ],
         "signals": 318,
-        "accuracy_pct": 51.1
+        "accuracy_pct": 51.4
       },
       {
-        "start": "2023-03-31",
-        "end": "2024-12-24",
+        "start": "2023-04-01",
+        "end": "2024-12-25",
         "thresholds": [
           0.5,
           0.95,
           0.55
         ],
-        "signals": 311,
-        "accuracy_pct": 47.6
+        "signals": 310,
+        "accuracy_pct": 47.4
       },
       {
-        "start": "2024-12-25",
-        "end": "2026-09-20",
+        "start": "2024-12-26",
+        "end": "2026-09-21",
         "thresholds": [
           0.5,
           0.95,
@@ -400,7 +400,7 @@
     },
     "always_long_pct": 54.2,
     "baseline_same_mix_pct": 51.4,
-    "note": "Thresholds re-tuned on data before each cutoff (21-bar embargo) and scored only on the later block. Feature/ensemble selection upstream saw the full history, so this still slightly overstates live performance."
+    "note": "Thresholds re-tuned on data before each cutoff (21-bar embargo) and scored only on the later block. Feature/ensemble selection upstream saw the asset's train and validation years, which are spread over the whole history (only its test years were never used), so this still slightly overstates live performance."
   },
   "note": "naive_active_accuracy counts every overlapping bar and uses thresholds tuned on the same history: treat it as an upper bound. walk_forward is the honest figure (thresholds tuned before each cutoff, scored only afterwards).",
   "holdout_years": {

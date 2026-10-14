@@ -1,12 +1,12 @@
 {
   "asset": "GOLD",
   "mode": "directions",
-  "tuned_at": "2026-10-07T19:52:21Z",
+  "tuned_at": "2026-10-14T20:18:04Z",
   "window": [
-    "2018-07-19",
-    "2026-09-04"
+    "2003-02-03",
+    "2026-09-14"
   ],
-  "rows": 2047,
+  "rows": 5932,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
@@ -25,31 +25,31 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 268.6,
-    "trades": 31,
-    "win_rate_pct": 71.0,
-    "hold_from_100": 342.5
+    "final_from_100": 180.3,
+    "trades": 121,
+    "win_rate_pct": 55.4,
+    "hold_from_100": 1126.6
   },
   "defaults_backtest": {
-    "final_from_100": 248.4,
-    "trades": 40,
-    "win_rate_pct": 65.0,
-    "hold_from_100": 342.5
+    "final_from_100": 164.0,
+    "trades": 142,
+    "win_rate_pct": 56.3,
+    "hold_from_100": 1126.6
   },
   "check": {
-    "split_date": "2022-08-11",
+    "split_date": "2014-11-25",
     "first_half_pick": {
-      "directions": "both"
+      "directions": "short"
     },
     "pick_on_second_half": {
-      "final_from_100": 177.3,
-      "trades": 24,
-      "win_rate_pct": 58.3
+      "final_from_100": 83.7,
+      "trades": 13,
+      "win_rate_pct": 46.2
     },
     "defaults_on_second_half": {
-      "final_from_100": 177.3,
-      "trades": 24,
-      "win_rate_pct": 58.3
+      "final_from_100": 265.0,
+      "trades": 68,
+      "win_rate_pct": 57.4
     }
   },
   "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half."

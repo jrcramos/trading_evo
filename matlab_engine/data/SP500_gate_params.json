@@ -1,17 +1,17 @@
 {
   "asset": "SP500",
   "mode": "directions",
-  "tuned_at": "2026-10-07T19:52:21Z",
+  "tuned_at": "2026-10-14T20:10:35Z",
   "window": [
-    "2018-07-16",
-    "2026-09-04"
+    "1930-05-28",
+    "2026-09-14"
   ],
-  "rows": 2047,
+  "rows": 24171,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
-    "directions": "both"
+    "directions": "long"
   },
   "global_gates": {
     "conf_gate_by_regime": [
@@ -25,31 +25,31 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 118.6,
-    "trades": 30,
-    "win_rate_pct": 60.0,
-    "hold_from_100": 279.4
+    "final_from_100": 41.3,
+    "trades": 341,
+    "win_rate_pct": 58.4,
+    "hold_from_100": 32015.8
   },
   "defaults_backtest": {
-    "final_from_100": 118.6,
-    "trades": 30,
-    "win_rate_pct": 60.0,
-    "hold_from_100": 279.4
+    "final_from_100": 1.9,
+    "trades": 400,
+    "win_rate_pct": 55.8,
+    "hold_from_100": 32015.8
   },
   "check": {
-    "split_date": "2022-08-08",
+    "split_date": "1978-10-02",
     "first_half_pick": {
-      "directions": "both"
+      "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 131.5,
-      "trades": 14,
-      "win_rate_pct": 71.4
+      "final_from_100": 41.4,
+      "trades": 188,
+      "win_rate_pct": 58.5
     },
     "defaults_on_second_half": {
-      "final_from_100": 131.5,
-      "trades": 14,
-      "win_rate_pct": 71.4
+      "final_from_100": 26.1,
+      "trades": 201,
+      "win_rate_pct": 56.7
     }
   },
   "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half."

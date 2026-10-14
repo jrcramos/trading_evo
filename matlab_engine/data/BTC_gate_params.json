@@ -1,17 +1,17 @@
 {
   "asset": "BTC",
   "mode": "directions",
-  "tuned_at": "2026-10-07T19:52:20Z",
+  "tuned_at": "2026-10-14T19:27:58Z",
   "window": [
-    "2019-04-11",
-    "2026-09-15"
+    "2013-04-11",
+    "2026-09-22"
   ],
-  "rows": 2715,
+  "rows": 4913,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
-    "directions": "both"
+    "directions": "long"
   },
   "global_gates": {
     "conf_gate_by_regime": [
@@ -25,31 +25,31 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 28.4,
-    "trades": 46,
-    "win_rate_pct": 65.2,
-    "hold_from_100": 1705.1
+    "final_from_100": 190.5,
+    "trades": 351,
+    "win_rate_pct": 82.6,
+    "hold_from_100": 99723.0
   },
   "defaults_backtest": {
-    "final_from_100": 28.4,
-    "trades": 46,
-    "win_rate_pct": 65.2,
-    "hold_from_100": 1705.1
+    "final_from_100": 73.7,
+    "trades": 356,
+    "win_rate_pct": 81.7,
+    "hold_from_100": 99723.0
   },
   "check": {
-    "split_date": "2022-12-28",
+    "split_date": "2020-01-01",
     "first_half_pick": {
-      "directions": "both"
+      "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 157.7,
-      "trades": 30,
-      "win_rate_pct": 70.0
+      "final_from_100": 1065.3,
+      "trades": 117,
+      "win_rate_pct": 81.2
     },
     "defaults_on_second_half": {
-      "final_from_100": 157.7,
-      "trades": 30,
-      "win_rate_pct": 70.0
+      "final_from_100": 836.1,
+      "trades": 120,
+      "win_rate_pct": 80.0
     }
   },
   "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half."

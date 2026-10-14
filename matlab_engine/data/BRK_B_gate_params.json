@@ -1,12 +1,12 @@
 {
   "asset": "BRK_B",
   "mode": "directions",
-  "tuned_at": "2026-10-07T19:52:22Z",
+  "tuned_at": "2026-10-14T20:53:54Z",
   "window": [
-    "2018-07-16",
-    "2026-09-04"
+    "1998-09-28",
+    "2026-09-14"
   ],
-  "rows": 2047,
+  "rows": 7033,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
@@ -25,31 +25,31 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 130.5,
-    "trades": 54,
-    "win_rate_pct": 59.3,
-    "hold_from_100": 263.3
+    "final_from_100": 105.6,
+    "trades": 93,
+    "win_rate_pct": 57.0,
+    "hold_from_100": 1277.8
   },
   "defaults_backtest": {
-    "final_from_100": 129.9,
-    "trades": 55,
-    "win_rate_pct": 58.2,
-    "hold_from_100": 263.3
+    "final_from_100": 97.5,
+    "trades": 95,
+    "win_rate_pct": 56.8,
+    "hold_from_100": 1277.8
   },
   "check": {
-    "split_date": "2022-08-08",
+    "split_date": "2012-09-17",
     "first_half_pick": {
-      "directions": "both"
+      "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 101.2,
-      "trades": 28,
-      "win_rate_pct": 60.7
+      "final_from_100": 103.5,
+      "trades": 48,
+      "win_rate_pct": 56.2
     },
     "defaults_on_second_half": {
-      "final_from_100": 101.2,
-      "trades": 28,
-      "win_rate_pct": 60.7
+      "final_from_100": 103.5,
+      "trades": 48,
+      "win_rate_pct": 56.2
     }
   },
   "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half."

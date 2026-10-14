@@ -1,12 +1,12 @@
 {
   "asset": "JPY_USD",
   "mode": "directions",
-  "tuned_at": "2026-10-07T19:52:21Z",
+  "tuned_at": "2026-10-14T20:26:43Z",
   "window": [
-    "2018-10-24",
-    "2026-09-04"
+    "1999-03-11",
+    "2026-09-14"
   ],
-  "rows": 2047,
+  "rows": 7120,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
@@ -25,31 +25,31 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 117.0,
-    "trades": 17,
-    "win_rate_pct": 64.7,
-    "hold_from_100": 141.0
+    "final_from_100": 186.4,
+    "trades": 48,
+    "win_rate_pct": 66.7,
+    "hold_from_100": 132.9
   },
   "defaults_backtest": {
-    "final_from_100": 109.1,
-    "trades": 31,
-    "win_rate_pct": 58.1,
-    "hold_from_100": 141.0
+    "final_from_100": 85.4,
+    "trades": 104,
+    "win_rate_pct": 54.8,
+    "hold_from_100": 132.9
   },
   "check": {
-    "split_date": "2022-09-27",
+    "split_date": "2013-01-09",
     "first_half_pick": {
-      "directions": "both"
+      "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 86.9,
-      "trades": 14,
-      "win_rate_pct": 42.9
+      "final_from_100": 173.1,
+      "trades": 31,
+      "win_rate_pct": 80.6
     },
     "defaults_on_second_half": {
-      "final_from_100": 86.9,
-      "trades": 14,
-      "win_rate_pct": 42.9
+      "final_from_100": 135.4,
+      "trades": 58,
+      "win_rate_pct": 65.5
     }
   },
   "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half."

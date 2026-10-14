@@ -220,6 +220,13 @@ k_grid_R3   = [ 4,  6,  8,  4,  6,  8,  4,  6,  8, 10,  6,  8, 10,  6,  8, 10,  
 total_models = length(seq_grid_R1) + length(seq_grid_R2) + length(seq_grid_R3); % 63
 final_ensemble = cell(1, total_models);
 
+% Fast path (2026-10-14): a model's score depends only on its feature set, seq_len and K, and every model tests its regime seed plus
+% one candidate at a time (curr_f never changes). So each (feature set, seq_len) is searched ONCE with the largest K of the grids and
+% every K reads the first K of those neighbours (the K nearest are the first K of the 12 nearest, ties in row order); a set already
+% scored in another regime is reused. The same scores as evaluating every model separately, ~4x fewer neighbour searches.
+k_all = unique([k_grid_R1, k_grid_R2, k_grid_R3]);
+score_cache = containers.Map('KeyType', 'char', 'ValueType', 'any');
+
 model_idx = 0;
 for reg = 1:3
     switch reg
@@ -245,7 +252,7 @@ for reg = 1:3
         k_val = k_list(m);
         
         curr_f = base_seed;
-        [base_acc, base_mae] = eval_model_vectorized(X_raw, Y_21, curr_f, s_len, k_val, forecast_len, val_idx, ys_sel, ys_ho);
+        [base_acc, base_mae] = cached_score(score_cache, X_raw, Y_21, curr_f, s_len, k_val, k_all, forecast_len, val_idx, ys_sel, ys_ho);
         best_acc = base_acc;
         best_mae = base_mae;
         best_f = curr_f;
@@ -256,7 +263,7 @@ for reg = 1:3
             if ismember(cand_f, curr_f), continue; end
             
             test_f = [curr_f, cand_f];
-            [test_acc, test_mae] = eval_model_vectorized(X_raw, Y_21, test_f, s_len, k_val, forecast_len, val_idx, ys_sel, ys_ho);
+            [test_acc, test_mae] = cached_score(score_cache, X_raw, Y_21, test_f, s_len, k_val, k_all, forecast_len, val_idx, ys_sel, ys_ho);
             
             % Strict hurdle: improve DirAcc or decrease MAE without degrading DirAcc
             if (test_acc > best_acc && test_mae <= best_mae * 1.01) || (test_acc == best_acc && test_mae < best_mae * 0.99)
@@ -324,9 +331,24 @@ fprintf('=======================================================================
 end
 
 % =========================================================================
+% Score of one (feature set, seq_len, K): from the cache, else one evaluation that scores every K of the grids
+% =========================================================================
+function [acc, mae] = cached_score(cache, X_raw, Y_21, f_set, seq_len, K, k_all, forecast_len, val_idx, sel_row, ho_row)
+    key = sprintf('%d|%s', seq_len, sprintf('%d,', sort(f_set)));   % the order of the features does not change a score
+    if ~isKey(cache, key)
+        [acc_k, mae_k] = eval_model_vectorized(X_raw, Y_21, f_set, seq_len, k_all, forecast_len, val_idx, sel_row, ho_row);
+        cache(key) = [acc_k(:), mae_k(:)];
+    end
+    am = cache(key);
+    acc = am(k_all == K, 1);
+    mae = am(k_all == K, 2);
+end
+
+% =========================================================================
 % Local Vectorized BLAS Model Evaluator (Fast Causal Evaluation)
 % =========================================================================
-function [acc, mae] = eval_model_vectorized(X_raw, Y_21, f_set, seq_len, K, forecast_len, val_idx, sel_row, ho_row)
+function [acc_k, mae_k] = eval_model_vectorized(X_raw, Y_21, f_set, seq_len, Ks, forecast_len, val_idx, sel_row, ho_row)
+    % Scores for every K in Ks from ONE neighbour search with the largest K (fast path, 2026-10-14; see cached_score above).
     num_samples = size(X_raw, 1) - seq_len - forecast_len + 1;
     nf = numel(f_set);
     X_flat = zeros(num_samples, nf * seq_len);
@@ -337,10 +359,10 @@ function [acc, mae] = eval_model_vectorized(X_raw, Y_21, f_set, seq_len, K, fore
             X_flat(:, col_idx(shift+1)) = col_v(shift+1 : shift + num_samples);
         end
     end
-    X_rank = tiedrank(X_flat')';
+    X_rank = rank_rows(X_flat);   % = tiedrank(X_flat')', vectorised (rank_rows.m)
     X_zero = X_rank - mean(X_rank, 2);
     X_norm = X_zero ./ (sqrt(sum(X_zero.^2, 2)) + 1e-8);
-    
+
     valid_test = val_idx(val_idx <= num_samples);
     if nargin >= 9 && ~isempty(sel_row)
         valid_test = valid_test(sel_row(valid_test + seq_len - 1));
@@ -348,34 +370,41 @@ function [acc, mae] = eval_model_vectorized(X_raw, Y_21, f_set, seq_len, K, fore
     % K nearest past samples of every validation query, in blocks of 500 queries (knn_neighbors_block.m): the library of query ti
     % is samples seq_len .. ti - forecast_len (causal), held-out-year samples are never neighbours. Same neighbours as the former
     % code, which sorted every query's whole distance row; picking only the K smallest is ~3x faster on SP500's whole history.
-    K_eff = min(K, num_samples);
     lib_bad = [];
     if nargin >= 9 && ~isempty(ho_row)
         lib_bad = ho_row((1:num_samples) + seq_len - 1);   % held-out years are never neighbours
     end
-    [D_topK, Idx_topK] = knn_neighbors_block(X_norm, valid_test(:), seq_len, valid_test(:) - forecast_len, K_eff, lib_bad);
-    
-    W = 1 ./ (D_topK + 1e-8);
-    W = W ./ sum(W, 2);
-    
-    Pred_Y = zeros(length(valid_test), 1);
-    for row_i = 1:length(valid_test)
-        neigh_idx = Idx_topK(row_i, :);
-        valid_n = neigh_idx(neigh_idx + seq_len - 1 <= length(Y_21));
-        if isempty(valid_n)
-            Pred_Y(row_i) = 0;
-        else
-            w_sub = W(row_i, 1:numel(valid_n));
-            w_sub = w_sub / sum(w_sub);
-            Pred_Y(row_i) = sum(w_sub' .* Y_21(valid_n + seq_len - 1));
-        end
-    end
+    [D_all, Idx_all] = knn_neighbors_block(X_norm, valid_test(:), seq_len, valid_test(:) - forecast_len, min(max(Ks), num_samples), lib_bad);
     Actual_Y = Y_21(valid_test + seq_len - 1);
-    valid_signs = Pred_Y ~= 0 & Actual_Y ~= 0;
-    if sum(valid_signs) > 0
-        acc = sum(sign(Pred_Y(valid_signs)) == sign(Actual_Y(valid_signs))) / sum(valid_signs) * 100;
-    else
-        acc = 50.0;
+
+    acc_k = zeros(numel(Ks), 1);
+    mae_k = zeros(numel(Ks), 1);
+    for ki = 1:numel(Ks)
+        K_eff = min(Ks(ki), num_samples);
+        D_topK = D_all(:, 1:K_eff);       % the K_eff nearest = the first K_eff of the nearest max(Ks)
+        Idx_topK = Idx_all(:, 1:K_eff);
+
+        W = 1 ./ (D_topK + 1e-8);
+        W = W ./ sum(W, 2);
+
+        Pred_Y = zeros(length(valid_test), 1);
+        for row_i = 1:length(valid_test)
+            neigh_idx = Idx_topK(row_i, :);
+            valid_n = neigh_idx(neigh_idx + seq_len - 1 <= length(Y_21));
+            if isempty(valid_n)
+                Pred_Y(row_i) = 0;
+            else
+                w_sub = W(row_i, 1:numel(valid_n));
+                w_sub = w_sub / sum(w_sub);
+                Pred_Y(row_i) = sum(w_sub' .* Y_21(valid_n + seq_len - 1));
+            end
+        end
+        valid_signs = Pred_Y ~= 0 & Actual_Y ~= 0;
+        if sum(valid_signs) > 0
+            acc_k(ki) = sum(sign(Pred_Y(valid_signs)) == sign(Actual_Y(valid_signs))) / sum(valid_signs) * 100;
+        else
+            acc_k(ki) = 50.0;
+        end
+        mae_k(ki) = mean(abs(Pred_Y - Actual_Y)) * 100;
     end
-    mae = mean(abs(Pred_Y - Actual_Y)) * 100;
 end

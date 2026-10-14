@@ -7,13 +7,16 @@ export MATLAB writes is then scored on the permutation's validation + test years
 of the ensemble vote, one call per 21 bars (core/validation.non_overlapping_accuracy). The permutation with the lowest combined error is
 recorded as `picked` and its model is kept; from then on every training of the asset uses it.
 
-The trainings run in ONE MATLAB instance with a process parpool of 5 workers (user, 2026-10-13; matlab_engine/perm_search.m); each
-worker trains one permutation in its own copy of the engine folder, so permutations never share yearsplit.txt, the model file or the
-export. Python only prepares the folders, starts MATLAB and reads the exports; every KNN computation is MATLAB's. Resumable: finished
+The trainings run in ONE MATLAB instance (matlab_engine/perm_search.m); each permutation is trained in its own copy of the engine
+folder, so permutations never share yearsplit.txt, the model file or the export. Default since 2026-10-14: one permutation after
+another (workers=1), each training using MATLAB's 6-thread pool for its day loops and the GPU for the neighbour search. Measured
+on SP500 (whole history from 1927): 13.5 min per permutation this way, while a process parpool of 3 stalled (every worker that
+touches the GPU reserves ~3 GB and runs its loops serially; the PC has ~4-6 GB free). workers > 1 still opens a process parpool.
+Python only prepares the folders, starts MATLAB and reads the exports; every KNN computation is MATLAB's. Resumable: finished
 permutations are stored in the splits file, and a folder whose training already finished is scored without training again.
 
     python -m core.permutation_search GOLD            # in the app's matlab_engine
-    python -m core.permutation_search GOLD --matlab-dir <copy of matlab_engine> --workers 5
+    python -m core.permutation_search GOLD --matlab-dir <copy of matlab_engine> --workers 1
 """
 
 from __future__ import annotations
@@ -34,7 +37,7 @@ from core.validation import load_predictions, non_overlapping_accuracy
 logger = logging.getLogger("OmniKNN-PermutationSearch")
 MATLAB_DIR = Path(__file__).resolve().parent.parent / "matlab_engine"
 METRIC = "val_test_direction_error_pct"
-WORKERS = 5
+WORKERS = 1
 
 
 def _files(asset: str, data_dir: Path) -> Dict[str, Path]:
@@ -105,12 +108,14 @@ def run(asset: str, matlab_dir: Optional[Path] = None, step_callback: Optional[C
     to_train = [p for p in pending if _status(_workdir(mdir, asset, p["index"])) != "DONE"]
     if to_train:
         dirs = [_prepare(mdir, asset, p) for p in to_train]
-        msg = f"{asset}: training {len(to_train)} permutations in one MATLAB parpool of {min(workers, len(to_train))} workers"
+        n_w = min(workers, len(to_train))
+        msg = (f"{asset}: training {len(to_train)} permutations in one MATLAB parpool of {n_w} workers" if n_w > 1 else
+               f"{asset}: training {len(to_train)} permutations one after another in one MATLAB (thread pool + GPU per training)")
         logger.info(msg)
         if step_callback:
             step_callback("Permutation search", len(progress) / len(perms), msg)
         cell = "{" + ", ".join("'" + str(d).replace("\\", "/") + "'" for d in dirs) + "}"
-        cmd = f"cd('{str(mdir).replace(chr(92), '/')}'); perm_search('{asset}', {cell}, {min(workers, len(to_train))}); exit;"
+        cmd = f"cd('{str(mdir).replace(chr(92), '/')}'); perm_search('{asset}', {cell}, {n_w}); exit;"
         t0 = time.time()
         res = subprocess.run([matlab_cmd, "-batch", cmd], capture_output=True, text=True, timeout=timeout_sec)
         logger.info(f"{asset}: MATLAB parpool finished in {(time.time() - t0) / 60:.1f} min (exit {res.returncode})")

@@ -108,7 +108,7 @@ parfor mi = 1:num_models
             X_flat(s_len:end, col_idx(shift+1)) = col_v(shift+1 : end-s_len+shift+1) * w(fi);
         end
     end
-    X_rank = tiedrank(X_flat')';
+    X_rank = rank_rows(X_flat);   % = tiedrank(X_flat')', vectorised (rank_rows.m)
     X_zero = X_rank - mean(X_rank, 2);
     history_X_rank_norm{mi} = X_zero ./ (sqrt(sum(X_zero.^2, 2)) + 1e-8);
     if norm_single, history_X_rank_norm{mi} = single(history_X_rank_norm{mi}); end

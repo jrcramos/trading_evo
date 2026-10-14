@@ -245,7 +245,7 @@ for c = 1:total_combos
         X_flat_zero = X_flat - mean(X_flat, 2);
         X_flat_norm = X_flat_zero ./ (sqrt(sum(X_flat_zero.^2, 2)) + 1e-8);
     elseif strcmp(dist, 'spearman')
-        X_flat_rank = tiedrank(X_flat')';
+        X_flat_rank = rank_rows(X_flat);   % = tiedrank(X_flat')', vectorised (rank_rows.m)
         X_flat_rank_zero = X_flat_rank - mean(X_flat_rank, 2);
         X_flat_norm = X_flat_rank_zero ./ (sqrt(sum(X_flat_rank_zero.^2, 2)) + 1e-8);
     end

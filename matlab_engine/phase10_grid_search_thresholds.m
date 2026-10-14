@@ -97,7 +97,7 @@ for mi = 1:num_models
         end
     end
     
-    X_rank_m = tiedrank(X_flat_m')';
+    X_rank_m = rank_rows(X_flat_m);   % = tiedrank(X_flat_m')', vectorised (rank_rows.m)
     X_rank_zero_m = X_rank_m - mean(X_rank_m, 2);
     X_rank_norm_m = X_rank_zero_m ./ (sqrt(sum(X_rank_zero_m.^2, 2)) + 1e-8);
     

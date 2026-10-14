@@ -232,6 +232,38 @@ Coh_arr = ones(num_samples, 1);     % Per-bar intra-neighbour analog coherence (
 vol_21 = causal_regime_vol(ret_all);  % causal: no return after the signal bar (see causal_regime_vol.m)
 regime_rows = causal_regime_labels(vol_21);   % rolling causal rank of that volatility (see causal_regime_labels.m)
 
+% Fast path (2026-10-13): every ensemble model's neighbours for all the days it votes on are found in blocks of days with one matrix
+% product each (knn_neighbors_block.m) instead of one matrix-vector product per day inside the loop below; the loop only reads them.
+% Same days, same causal library (each day only its own past), same K / adaptive-K candidates as before.
+nn_d_ens = {}; nn_i_ens = {}; nn_pos_ens = {};
+if has_ensemble
+    t_all_bt = (1:num_samples)' + seq_len - 1;
+    veh_all_bt = t_all_bt - forecast_len;
+    ok_bt = veh_all_bt >= max(seq_lens_ens) + max(Ks_ens);
+    regimes_of_models_bt = zeros(num_models, 1);
+    for mi = 1:num_models
+        if isfield(ensemble_models(mi), 'regime'), regimes_of_models_bt(mi) = ensemble_models(mi).regime; end
+    end
+    if has_regime_info
+        reg_bt = regime_rows(t_all_bt);
+        reg_has_models_bt = ismember(reg_bt, regimes_of_models_bt);   % a regime without models falls back to all models
+    end
+    nn_d_ens = cell(num_models, 1); nn_i_ens = cell(num_models, 1); nn_pos_ens = cell(num_models, 1);
+    for mi = 1:num_models
+        if has_regime_info
+            sel_bt = ok_bt & ((reg_bt == regimes_of_models_bt(mi)) | ~reg_has_models_bt);
+        else
+            sel_bt = ok_bt;
+        end
+        if use_adaptive_k_ens(mi), Kq_bt = min(Ks_ens(mi) + 8, 20); else, Kq_bt = Ks_ens(mi); end
+        [nn_d_ens{mi}, nn_i_ens{mi}] = knn_neighbors_block(history_X_rank_norm_ens{mi}, t_all_bt(sel_bt), seq_lens_ens(mi), ...
+            veh_all_bt(sel_bt), Kq_bt);
+        pos_bt = zeros(num_samples, 1);
+        pos_bt(sel_bt) = 1:nnz(sel_bt);
+        nn_pos_ens{mi} = pos_bt;
+    end
+end
+
 open_pool6();
 
 parfor i = 1:num_samples
@@ -300,24 +332,19 @@ parfor i = 1:num_samples
                 
                 seq_len_m = seq_lens_ens(mi);
                 K_m = Ks_ens(mi);
-                X_rank_norm_m = history_X_rank_norm_ens{mi};
                 mean_vol_m = mean_vol_ens{mi};
                 
-                % Query rank norm
-                query_norm = X_rank_norm_m(t, :);
-                
-                % Past rank norms
-                past_norm = X_rank_norm_m(seq_len_m : valid_history_end, :);
-                
-                % Spearman distance
-                dists = 1 - (past_norm * query_norm');
+                % Spearman-distance neighbours of this day, precomputed in blocks before the loop (knn_neighbors_block.m)
+                p_bt = nn_pos_ens{mi}(i);
+                n_past = valid_history_end - seq_len_m + 1;   % rows seq_len_m .. valid_history_end form this day's library
                 
                 % Phase 9: Adaptive K
                 K_effective = K_m;
                 if use_adaptive_k_ens(mi)
                     K_max_adapt = min(K_m + 8, 20);
                     K_min_adapt = max(3, K_m - 4);
-                    [dv_all, idx_all_rel] = mink(dists, K_max_adapt);
+                    dv_all = nn_d_ens{mi}(p_bt, 1:K_max_adapt)';
+                    idx_all_rel = nn_i_ens{mi}(p_bt, 1:K_max_adapt)' - seq_len_m + 1;
                     
                     median_dist = median(dv_all(1:K_m));
                     kth_dist = dv_all(K_m);
@@ -332,7 +359,8 @@ parfor i = 1:num_samples
                     distances = dv_all(1:K_effective);
                     idx_rel = idx_all_rel(1:K_effective);
                 else
-                    [distances, idx_rel] = mink(dists, K_m);
+                    distances = nn_d_ens{mi}(p_bt, 1:K_m)';
+                    idx_rel = nn_i_ens{mi}(p_bt, 1:K_m)' - seq_len_m + 1;
                 end
                 
                 distances = distances(:);
@@ -344,7 +372,6 @@ parfor i = 1:num_samples
                 % Phase 9: Temporal decay weighting
                 lam = temporal_lambdas_ens(mi);
                 if lam > 0
-                    n_past = size(past_norm, 1);
                     ages = (n_past - idx_rel) / n_past;  % 0=newest, 1=oldest
                     weights = (1 ./ (distances + 1e-8)) .* exp(-lam * ages);
                 else

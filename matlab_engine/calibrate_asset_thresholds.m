@@ -129,6 +129,20 @@ actual_returns = zeros(num_test, 1);
 vote_weights_all = [ensemble_models.vote_weight]';
 model_regimes = [ensemble_models.regime]';
 
+% Fast path (2026-10-13): each model's neighbours for all the days it votes on, in blocks of days with one matrix product each
+% (knn_neighbors_block.m) instead of one matrix-vector product per day inside the loop below; the loop only reads them.
+t_all_c = calc_idx(:) + seq_len - 1;
+reg_all_c = regime_rows(t_all_c);
+nn_d_c = cell(num_models, 1); nn_i_c = cell(num_models, 1); nn_pos_c = cell(num_models, 1);
+for mi = 1:num_models
+    sel_c = reg_all_c == model_regimes(mi);
+    [nn_d_c{mi}, nn_i_c{mi}] = knn_neighbors_block(history_X_rank_norm{mi}, t_all_c(sel_c), ensemble_models(mi).seq_len, ...
+        t_all_c(sel_c) - forecast_len, ensemble_models(mi).K, ys_ho);
+    pos_c = zeros(num_test, 1);
+    pos_c(sel_c) = 1:nnz(sel_c);
+    nn_pos_c{mi} = pos_c;
+end
+
 open_pool6();
 
 parfor ti = 1:num_test
@@ -151,14 +165,9 @@ parfor ti = 1:num_test
         if ~active_mask(mi), continue; end
         s_len = ensemble_models(mi).seq_len;
         K = ensemble_models(mi).K;
-        norm_m = history_X_rank_norm{mi};
-        query_n = norm_m(t, :);
-        past_n = norm_m(s_len : valid_history_end, :);
-        
-        dists = 1 - (past_n * query_n');
-        if ~isempty(ys_ho), dists(ys_ho(s_len:valid_history_end)) = inf; end
-        [dv_all, idx_rel] = mink(dists, K);
-        knn_idx = idx_rel + s_len - 1;
+        p_c = nn_pos_c{mi}(ti);   % neighbours precomputed in blocks before the loop (knn_neighbors_block.m)
+        dv_all = nn_d_c{mi}(p_c, 1:K)';
+        knn_idx = nn_i_c{mi}(p_c, 1:K)';
         
         weights = 1 ./ (dv_all(:) + 1e-8);
         weights = weights / sum(weights);

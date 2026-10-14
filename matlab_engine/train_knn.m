@@ -250,6 +250,19 @@ for c = 1:total_combos
         X_flat_norm = X_flat_rank_zero ./ (sqrt(sum(X_flat_rank_zero.^2, 2)) + 1e-8);
     end
     
+    % Fast path (2026-10-13): for the dot-product distances every day's neighbours are found in blocks of days with one matrix
+    % product each (knn_neighbors_block.m) instead of one matrix-vector product per day in the loop below.
+    fast_tk = strcmp(dist, 'cosine') || strcmp(dist, 'correlation') || strcmp(dist, 'spearman');
+    if fast_tk
+        last_tk = (1:num_samples)' - forecast_len;
+        ok_tk = last_tk >= K;
+        bad_tk = [];
+        if ~isempty(ys_ho), bad_tk = ys_ho((1:num_samples) + seq_len - 1); end
+        [nn_d_tk, nn_i_tk] = knn_neighbors_block(X_flat_norm, find(ok_tk), 1, last_tk(ok_tk), K, bad_tk);
+        pos_tk = zeros(num_samples, 1);
+        pos_tk(ok_tk) = 1:nnz(ok_tk);
+    end
+
     % Causal KNN loop
     for i = 1:num_samples
         valid_history_end = i - forecast_len;
@@ -261,12 +274,9 @@ for c = 1:total_combos
             past_Y = Y_traj(1:valid_history_end, :);
             
             % Vectorized fast distance evaluation
-            if strcmp(dist, 'cosine') || strcmp(dist, 'correlation') || strcmp(dist, 'spearman')
-                past_norm = X_flat_norm(1:valid_history_end, :);
-                query_norm = X_flat_norm(i, :);
-                dists = 1 - (past_norm * query_norm');
-                if ~isempty(ys_ho), dists(ys_ho((1:valid_history_end) + seq_len - 1)) = inf; end
-                [distances_val, knn_idx] = mink(dists, K);
+            if fast_tk
+                distances_val = nn_d_tk(pos_tk(i), :)';   % precomputed in blocks before the loop
+                knn_idx = nn_i_tk(pos_tk(i), :)';
             else
                 past_X = X_flat(1:valid_history_end, :);
                 if ~isempty(ys_ho), past_X(ys_ho((1:valid_history_end) + seq_len - 1), :) = inf; end

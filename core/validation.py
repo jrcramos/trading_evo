@@ -276,7 +276,8 @@ def walk_forward_validation(
         "baseline_same_mix_pct": _same_mix_baseline(pooled),
         "note": (
             "Thresholds re-tuned on data before each cutoff (21-bar embargo) and scored only on the "
-            "later block. Feature/ensemble selection upstream saw the full history, so this still "
+            "later block. Feature/ensemble selection upstream saw the asset's train and validation years, which "
+            "are spread over the whole history (only its test years were never used), so this still "
             "slightly overstates live performance."
         ),
     }
@@ -426,8 +427,9 @@ def validate_asset(asset_id: str, data_dir: Optional[Path] = None) -> Dict[str, 
 
 
 def holdout_years_accuracy(df: pd.DataFrame, years: Sequence[int]) -> Optional[Dict[str, Any]]:
-    """With the hold-out-years training method (core/training_split.py) the ensemble never saw these years while tuning: the calls on them are
-    the cleanest out-of-sample evidence. Compared with always long on the same bars. None when the method is off or no bar falls in them."""
+    """Validation + test years of the asset's picked year permutation (core/year_splits.py, core/training_split.py): no bar of them is ever
+    a neighbour, the test years never influenced the tuning, and the validation years only guided the model selection, but these years also
+    picked the permutation, so the figure is optimistic. Compared with always long on the same bars. None before a pick or when no bar falls in them."""
     if not years or df is None or df.empty or "date" not in df:
         return None
     sub = df[pd.to_datetime(df["date"]).dt.year.isin(list(years))]

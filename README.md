@@ -35,7 +35,7 @@ portfolio page** that forecasts nothing.
 **Launch:** double-click [`run_hub.bat`](run_hub.bat). It starts the server and opens the web terminal at **http://127.0.0.1:8000**. Leave the black window open: it *is* the server
 (`Ctrl+C` stops it). The daily routine below happens entirely in that web page; there is nothing to type.
 
-The first time an asset is predicted, its 63 models are trained automatically (about 4-6 minutes per asset, longer for BTC); after that a daily run takes a minute or two per asset.
+The first time an asset is predicted (a new asset, or one with no model), it gets a Full Reset automatically: it trains once per year permutation and keeps the best one (see *How every model is trained*; GOLD about 25 minutes, SP500 about 4 hours on this PC). After that a daily run takes a minute or two per asset.
 Discord is optional: add webhooks under **Settings & Alerts** when you want cards and closure alerts posted.
 
 The nine assets: **BTC, ETH, SP500 (^GSPC), GOLD (GC=F), JPY_USD (JPY=X), NVDA, GOOGL, BRK_B, WTOIL (CL=F)**. Add more with **+ Add Asset** in the header (checklist: [`ASSET_PLAYBOOK.md`](ASSET_PLAYBOOK.md)); a new asset is trained
@@ -65,7 +65,7 @@ automatically in the background.
 | After the run | Read the **Market Matrix**. **ABSTAIN = do nothing.** A LONG or SHORT card is worth opening. | Market Matrix → Forecast & Trade Card | 1-3 min |
 | While trades are open | Nothing: the monitor closes them at take-profit, stop-loss or the 21st bar and posts an alert. Look at the scoreboard when you like. | Live PnL & Performance | — |
 | **Weekly**, after the last trading day's close | Compare *Holding* with *Target if rebalanced today*; trade toward the target at the next close. | Risk-Managed Portfolio | 5 min |
-| **About once a quarter**, or when you add or repair an asset | **MODE: Scenario 2 · Full Reset**, then make a backup snapshot. | Header; Settings → Backups | ~45 min for nine assets (unattended) |
+| **About once a quarter**, or when you add or repair an asset | **MODE: Scenario 2 · Full Reset**, then make a backup snapshot. | Header; Settings → Backups | roughly 1 h for nine assets (unattended; training measured 2026-10-14: GOLD about 2 min, SP500 15-30 min) |
 | **Once a year** | Retrain the pretrained network and the range engine ([Maintenance](#-maintenance--troubleshooting)). | — | ~25 min + ~2 h |
 
 ### Why once a day, and why after 00:00 UTC
@@ -243,7 +243,7 @@ over 20 days in the last three years.
 It is causal, so every regime keeps about a third of the bars through time, and there are no stored cut-offs that go stale.
 
 **The 63-model KNN ensemble** (`matlab_engine/`). 21 models per regime (an odd number, so a vote cannot tie). Each model has its own feature subset (screened from about 196 indicators), lookback window, neighbour count and vote weight.
-Distance is the Spearman rank correlation with tied ranks (`tiedrank`), not Euclidean distance, and the analog library is rebuilt from the latest data at every run (only analogs whose 21-day outcome is already known can match).
+Distance is the Spearman rank correlation with tied ranks (`rank_rows.m`: the same ranks as MATLAB's `tiedrank`, computed for all rows at once), not Euclidean distance, and the analog library is rebuilt from the latest data at every run (only analogs whose 21-day outcome is already known can match).
 A model's nearest analogs give it a direction (their forward returns, weighted by closeness); the models' weighted votes give the consensus. Only the 21 models of the *current* regime vote.
 The **confidence** is one of three statistics chosen per regime when the thresholds are calibrated (vote magnitude, the weight share of models that agree, or both multiplied; calibration balances precision against coverage).
 The call stands only if it clears that regime's confidence threshold *and* its analog-coherence threshold (how well the analogs' own 21-day endpoints agree); otherwise the answer is ABSTAIN.
@@ -298,7 +298,7 @@ to nine months with nine assets; **the first outcomes arrive around 2026-10-31**
 volatility / dispersion indicators that only look predictive are excluded); volume indicators are skipped for assets with synthetic volume (FX, cash indices); every asset (BTC included, since 2026-10-13) seeds each regime from its own
 best orthogonal candidates; macro series (10-year yield, dollar index, TIPS, oil) join an asset's pool only where they lift the tuning score. It is *not* a daily job.
 
-**How every model is trained (since 2026-10-13, the user's method).** All data of the price file is used, for training and for the live analog search (SP500 back to 1927; BTC extended with Bitstamp history to 2011, ETH with Bitfinex history to 2016, `core/prehistory.py`). Each asset has 10 FIXED permutations of its own years into train / validation / test (about 70 / 15 / 15%, drawn once, held-out years never adjacent; `matlab_engine/data/<ASSET>_year_splits.json`, `core/year_splits.py`; a new asset gets its own on its first run). The first Full Reset of an asset trains once per permutation (`core/permutation_search.py`, `matlab_engine/perm_train.m`): features are screened and thresholds calibrated on train years, validation years guide the model selection, test years are never used, and no held-out bar is ever a neighbour (`matlab_engine/yearsplit_masks.m`). The permutation with the lowest combined validation + test direction error is picked and kept for good: every later Full Reset, test and refinement of that asset uses it. A first Full Reset therefore trains ten times, one permutation after another in one MATLAB (GOLD about 2 min per permutation, SP500 about 14 min: about 25 minutes and 2.5 hours in all). The asset's validation reports `holdout_years` (accuracy on the picked validation + test years); since those years chose the permutation, read it as optimistic: the days after the pick are the untouched check.
+**How every model is trained (since 2026-10-13, the user's method).** All data of the price file is used, for training and for the live analog search (SP500 back to 1927; BTC extended with Bitstamp history to 2011, ETH with Bitfinex history to 2016, `core/prehistory.py`). Each asset has 10 FIXED permutations of its own years into train / validation / test (about 70 / 15 / 15%, drawn once, held-out years never adjacent; `matlab_engine/data/<ASSET>_year_splits.json`, `core/year_splits.py`; a new asset gets its own on its first run). The first Full Reset of an asset trains once per permutation (`core/permutation_search.py`, `matlab_engine/perm_train.m`): features are screened and thresholds calibrated on train years, validation years guide the model selection, test years are never used, and no held-out bar is ever a neighbour (`matlab_engine/yearsplit_masks.m`). The permutation with the lowest combined validation + test direction error is picked and kept for good: every later Full Reset, test and refinement of that asset uses it. A first Full Reset therefore trains ten times, one permutation after another in one MATLAB (measured 2026-10-14: GOLD about 2 min per permutation, SP500 15-30 min as the laptop heats up, about 4 hours for its ten); every later Full Reset trains once, on the picked years. The winner's model, walk-forward export and Backtest-tab file replace the asset's files. The asset's validation reports `holdout_years` (accuracy on the picked validation + test years); since those years chose the permutation, read it as optimistic: the days after the pick are the untouched check.
 
 ---
 
@@ -433,6 +433,8 @@ knn_trading_bots/
 │   ├── make_inputs.m               #   ~196 causal indicator features
 │   ├── causal_regime_labels.m      #   Rolling-rank volatility regimes (tercile in a trailing 756 bars)
 │   ├── train_knn.m, rebuild_ensemble.m, calibrate_asset_thresholds.m, backtest_knn.m   # Full Reset: 63 models, thresholds, walk-forward export
+│   ├── perm_train.m, perm_search.m, yearsplit_masks.m   #   One training on a year split; the 10-permutation search; train / validation / test masks
+│   ├── knn_neighbors_block.m, rank_rows.m   #   Fast engine: neighbours of many days per matrix product (GPU shortlist), vectorised tied ranks
 │   ├── future_forecast_knn.m       #   Closed-bar features, Spearman analog vote, 21-day fan
 │   ├── multiscale_knn.m, multiscale_walkforward.m, trading_days_after.m   # Weekly KNN (Friday closes) and its walk-forward
 │   ├── stride_knn.m, stride_knn_cache.m, stride_walkforward.m, load_daily_closes.m   # 2- to 6-bar KNNs and their walk-forward
@@ -444,6 +446,8 @@ knn_trading_bots/
 │   ├── data_engine.py              #   Prices, staleness guard, live quotes   ·  scheduler.py: daily run + trade monitor
 │   ├── journal.py, trade_costs.py, horizon.py, risk_limits.py, allocation.py    # Tracked trades (net of costs), 21-bar horizon, limits, joint sizing
 │   ├── validation.py               #   Walk-forward accuracy, baselines, sizing inputs, edge status
+│   ├── year_splits.py, permutation_search.py, training_split.py   # The 10 fixed year permutations, the search that picks one, the split MATLAB reads
+│   ├── prehistory.py               #   Older BTC (Bitstamp) and ETH (Bitfinex) bars prepended to the price files
 │   ├── analog_engine.py            #   Analog explorer and walk-forward ML dataset exports
 │   ├── indicator_catalog.py, export_make_inputs.py   # Studio indicators (a Python twin of make_inputs.m for charting)
 │   ├── regime_labels.py            #   Python twin of the MATLAB regime rule

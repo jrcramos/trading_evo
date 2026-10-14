@@ -41,8 +41,10 @@ WORKERS = 1
 
 
 def _files(asset: str, data_dir: Path) -> Dict[str, Path]:
+    """Everything one training writes (perm_train.m): the model, the feature search, the walk-forward export and the Backtest tab's
+    JSON. The winner's copies replace the asset's files, so the app shows the picked model everywhere."""
     return {"model": data_dir / f"{asset}_knn_model.mat", "search": data_dir / f"{asset}_heterogeneous_search_results.mat",
-            "oos": data_dir / f"{asset}_oos_predictions.csv"}
+            "oos": data_dir / f"{asset}_oos_predictions.csv", "backtest": data_dir / f"{asset}_backtest.json"}
 
 
 def score_export(asset: str, perm: Dict[str, Any], data_dir: Path) -> Dict[str, Any]:

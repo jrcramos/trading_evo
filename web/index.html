@@ -1961,7 +1961,7 @@
                   </tr>
                   <tr>
                     <td><strong>About once a quarter</strong>, or when you add an asset</td>
-                    <td>Choose <strong>MODE: Scenario 2 (Full Reset)</strong> and run it (about 45 min for nine assets, one asset at a time), then create a backup snapshot.</td>
+                    <td>Choose <strong>MODE: Scenario 2 (Full Reset)</strong> and run it (roughly 1 hour for nine assets, one asset at a time; SP500, with history back to 1927, takes the longest), then create a backup snapshot.</td>
                     <td>Header; Settings &rarr; Backups</td>
                   </tr>
                 </tbody>
@@ -1971,7 +1971,7 @@
             <div class="guide-grid-2">
               <div class="guide-feature-box box-amber">
                 <h4 class="guide-feature-title">What to expect</h4>
-                <p class="guide-feature-desc">Most days most assets say ABSTAIN. The honest walk-forward test found no asset whose calls beat simply holding it, so a LONG or SHORT card is a low-conviction tilt with a hard stop, never a certainty.</p>
+                <p class="guide-feature-desc">Most days most assets say ABSTAIN. In the honest walk-forward test only WTOIL and ETH beat simply holding, and by margins within noise (2026-10-14), so a LONG or SHORT card is a low-conviction tilt with a hard stop, never a certainty.</p>
               </div>
               <div class="guide-feature-box box-emerald">
                 <h4 class="guide-feature-title">What not to do</h4>
@@ -2080,8 +2080,8 @@
               <div class="guide-feature-box box-indigo">
                 <h4 class="guide-feature-title">3. Asset-Tailored Seeding</h4>
                 <p class="guide-feature-desc">
-                  Bitcoin retains its battle-tested 10-feature foundation (<code class="guide-formula-code">[22, 24, 39, 52, 56, 67, 70, 74, 78, 87]</code>). 
-                  All other assets dynamically seed their 3 regimes from their top orthogonal directional indicators.
+                  Every asset, Bitcoin included, seeds its 3 regimes from its own top orthogonal directional indicators, screened on its training years only. 
+                  (Bitcoin's former fixed 10-feature set was removed on 2026-10-13: it had been chosen on its whole history.)
                 </p>
               </div>
 
@@ -2105,7 +2105,7 @@
               <div class="guide-feature-box box-emerald">
                 <h4 class="guide-feature-title">🛡️ Strict Causal Walk-Forward</h4>
                 <p class="guide-feature-desc">
-                  Every feature, regime label and analog is built only from bars up to its own date (checked numerically). The honest score is the <strong>walk-forward</strong> one: thresholds are re-tuned on past data only and scored on the block after it. 
+                  Every feature, regime label and analog is built only from bars up to its own date (checked numerically). The honest score is the <strong>walk-forward</strong> one: thresholds are re-tuned on past data only and scored on the block after it. Each model is also trained the user's way: all of the asset's history, split into train / validation / test years by its picked year permutation (the first Full Reset tries ten and keeps the best); held-out years are never neighbours. 
                   The "tuned backtest" figures in the Backtest tab are shown as optimistic: they come from the block used to choose the thresholds.
                 </p>
               </div>
@@ -2283,7 +2283,7 @@
             </div>
 
             <p class="guide-text">
-              Next to the daily 63-model ensemble, six more analog searches run on every forecast, all over the asset's <em>full</em> history (the daily engine keeps the last 2,500 bars).
+              Next to the daily 63-model ensemble, six more analog searches run on every forecast, all over the asset's <em>full</em> history, like the daily engine (since 2026-10-13 nothing is capped).
               The <strong>weekly KNN</strong> looks only at the close of each week (Friday; crypto uses its Friday bar), matches the last 13 weekly closes and joins the next Friday closes of its 20 analogs
               to today's price with a smooth curve (a shape-preserving spline; the dots on its line are the predicted Fridays). The <strong>2-, 3-, 4-, 5- and 6-bar KNNs</strong> look at every
               2nd ... 6th daily close counting back from the last closed bar, match the last 14 such closes and take what the 20 nearest analogs (at least 21 bars apart) did over the next 21 daily bars.
@@ -2341,7 +2341,7 @@
               <div class="guide-feature-box box-emerald">
                 <h4 class="guide-feature-title">📊 Selective Calls: the Honest Numbers</h4>
                 <p class="guide-feature-desc">
-                  Abstaining removes the noisy days, but the honest walk-forward test (thresholds tuned on past data only) found no asset whose selective calls beat simply holding: 42-58% right against 47-68% for always-long. 
+                  Abstaining removes the noisy days, but the honest walk-forward test (thresholds tuned on past data only; recomputed 2026-10-14 for the models trained on each asset's picked years) found selective calls right 49.5-58.5% of the time against 47.8-65.5% for always-long on the same days; only WTOIL and ETH were ahead, by margins within their 95% ranges. 
                   Win rates quoted from the tuned backtest are optimistic and a win rate means little without the reward:risk it was bought with. The Backtest tab shows both numbers: trust the walk-forward one.
                 </p>
               </div>
@@ -2437,8 +2437,8 @@
                   <tr>
                     <td><strong>Scenario 2</strong></td>
                     <td><span class="badge badge-amber">🚀 Full Reset</span></td>
-                    <td>Rebuilds everything from scratch: re-screens the candidate indicators, rebuilds the 63 models (21 per regime), recalibrates the per-regime thresholds, runs the causal walk-forward backtest, refreshes the research files (walk-forward scores, TimesFM check, market-context model, per-asset policies), then predicts today.</td>
-                    <td><strong>about 4 - 6 min</strong> / asset (all nine: about 45 min)</td>
+                    <td>Rebuilds everything from scratch: re-screens the candidate indicators, rebuilds the 63 models (21 per regime), recalibrates the per-regime thresholds, runs the causal walk-forward backtest, refreshes the research files (walk-forward scores, TimesFM check, market-context model, per-asset policies), then predicts today. An asset's first Full Reset first runs its 10-permutation year search (ten trainings, the best validation + test split is kept for good); every later one trains once, on the picked years.</td>
+                    <td><strong>a few minutes</strong> / asset, SP500 15-30 min (all nine: roughly 1 h); an asset's first one trains ten times</td>
                     <td>When adding a new asset, after a data repair, or about once a quarter to refresh the thresholds and the walk-forward evidence. Not daily.</td>
                   </tr>
                 </tbody>

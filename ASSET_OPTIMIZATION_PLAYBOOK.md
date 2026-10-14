@@ -239,8 +239,9 @@ When a new asset is added (via the Web UI "+ Add Asset" modal or `POST /api/asse
    - Always ensure `set(0, 'DefaultFigureVisible', 'off');` is active in MATLAB batch scripts to prevent UI popups from stalling background tasks.
 2. **Preserving Bitcoin's Benchmark**:
    - (Removed 2026-10-13) BTC no longer has a fixed `core_foundation`: like every asset it seeds from its own screened candidates.
-3. **Data History Capping**:
-   - Cap historical bars to `2,500` bars (~10 years) in `make_inputs()` and `rebuild_ensemble()`. Data older than 10 years introduces outdated macroeconomic regimes and slows rank-norm matrix multiplication.
+3. **Whole History, No Cap** (since 2026-10-13, user decision):
+   - Every stage uses the whole price file (SP500 from 1927, BTC from 2011, ETH from 2016); the former 2,500-bar cap is gone, for training and for the live analog search. Which years train, validate and test is set by the asset's picked year permutation (`<ID>_year_splits.json`), not by cutting history.
+   - Speed comes from the engine, not from less data: neighbours of many days per matrix product (`knn_neighbors_block.m`, GPU shortlist when present), one neighbour search per feature set and `seq_len` for all K, and `rank_rows.m` instead of a per-row `tiedrank` (identical ranks). The rank-normalised matrices are stored in single precision only when they would exceed 1.2 GB (SP500).
 4. **Volume Rules**:
    - Never force volume indicators onto Forex pairs or cash indices. If `is_forex == true`, volume features must remain disqualified.
 5. **Precision-Coverage Tradeoff**:

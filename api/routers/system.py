@@ -42,7 +42,7 @@ def get_status() -> Dict[str, Any]:
 
 @router.get("/validation/{asset_id}")
 def get_asset_validation(asset_id: str) -> Dict[str, Any]:
-    """Honest out-of-sample validation: non-overlapping accuracy, fixed blocks, walk-forward re-tune."""
+    """Honest out-of-sample validation: non-overlapping accuracy, fixed blocks, walk-forward re-tune, and `holdout_years` (the picked permutation's validation + test years, optimistic)."""
     if not get_asset_by_id(asset_id):
         raise HTTPException(status_code=404, detail=f"Asset '{asset_id.upper()}' is not registered.")
     return validate_asset(get_asset_by_id(asset_id)["id"])

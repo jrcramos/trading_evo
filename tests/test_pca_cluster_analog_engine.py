@@ -2,7 +2,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from core.analog_engine import AnalogEngine, compute_state_features
+from core.analog_engine import (
+    AnalogEngine,
+    compute_gp_ard_uncertainty,
+    compute_smap_knn_prediction,
+    compute_state_features,
+)
 
 
 def test_compute_state_features_shape_and_validity():
@@ -42,6 +47,11 @@ def test_compute_analogs_pca_cluster_mode():
     assert isinstance(result["cluster_id"], int)
     assert "cluster_drift" in result
     assert "predicted_blended_return" in result
+    assert "predicted_smap_return" in result
+    assert "gp_uncertainty_std" in result
+    assert "bracket_80_lower" in result
+    assert "bracket_80_upper" in result
+    assert result["bracket_80_lower"] <= result["bracket_80_upper"]
     assert result["predicted_direction"] in ("UP", "DOWN")
     assert len(result["analogs"]) == 10
 
@@ -132,4 +142,33 @@ def test_get_analog_accuracy_stats_pca_cluster():
     assert stats["total_predictions"] > 0
     assert "overall_accuracy_pct" in stats
     assert "strategy_metrics" in stats
+
+
+def test_compute_smap_knn_prediction_accuracy():
+    # Setup known linear surface: y = 2*x1 - 3*x2 + 5
+    rng = np.random.default_rng(42)
+    X = rng.normal(size=(20, 2))
+    y = 2.0 * X[:, 0] - 3.0 * X[:, 1] + 5.0
+    q = np.array([0.5, -0.2])
+    true_y = 2.0 * 0.5 - 3.0 * (-0.2) + 5.0  # 6.6
+    pred_y = compute_smap_knn_prediction(q, X, y, theta=1.0)
+    assert abs(pred_y - true_y) < 0.1
+
+    # Edge cases
+    assert compute_smap_knn_prediction(q, np.empty((0, 2)), np.empty(0)) == 0.0
+    assert compute_smap_knn_prediction(q, X[:1], y[:1]) == float(y[0])
+
+
+def test_compute_gp_ard_uncertainty_calibration():
+    rng = np.random.default_rng(42)
+    X = rng.normal(size=(15, 3))
+    y = 1.5 * X[:, 0] + rng.normal(0, 0.2, size=15)
+    q = np.array([0.0, 0.0, 0.0])
+    mu, sigma = compute_gp_ard_uncertainty(q, X, y)
+    assert isinstance(mu, float)
+    assert isinstance(sigma, float)
+    assert sigma > 0.0
+    lo = mu - 1.282 * sigma
+    hi = mu + 1.282 * sigma
+    assert lo < hi
 

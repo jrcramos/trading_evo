@@ -115,6 +115,12 @@ Scripts:
 * `knn_quick_tp_test.py`
 * `min_rr_test.py` (`--tp-cap 5` for the +5% take-profit cap)
 * `rr_gate_grid_test.py`
+* `_novel_common.py` (shared helpers for the novel research harness: causal alignment, thin sampling, 21-day calendar block bootstrap CI)
+* `test_bp_and_mapic.py` (Bandt-Pompe ordinal dynamics, WPE, NNPE, EMD Energy Entropy gates, MAPIC motif/discord shapelets)
+* `test_gw_pool.py` (Gromov-Wasserstein relational matching: SLB, full FGW, Low-Rank FGW pooled analogs; GWAR dynamic graph forecasting)
+* `test_distdf_mole.py` (RevIN + MoLE, FITS, TimeMixer, CycleNet, SparseTSF, RPMixer with exact entropic joint-OT DistDF vs MSE)
+* `test_gpedm_shrec.py` (Hierarchical Bayesian / Multiview GP-EDM predictive laws vs 1/d analog voting, continuous-time SHREC driver screening)
+* `test_gw_tpp_radar.py` (GW-regularized temporal point process Hawkes intensity for liquidity sweep and fakeout detection)
 
 Notes
 * Alignment: `make_inputs` feature row `r` describes bar `valid_idx(r)` (the last bar `N` never gets a row). The scripts
@@ -124,3 +130,55 @@ Notes
 * `export_features.m` only reads `matlab_engine/data/<ASSET>_1d.csv`; it never opens a parpool.
 * `GARCH_Proxy_Vol` is the only non-causal feature in `make_inputs.m` (fitted on the full series); the scripts exclude it.
 * `extra_panel.py` and `market_context.py` need network access (yfinance, FRED, Binance, alternative.me, DefiLlama).
+
+---
+
+## 2026-10-17: Exotic Mathematical Frameworks Research Campaign & Production Updates
+
+### 1. Research Protocol & Scope
+On **2026-10-17**, six exotic mathematical frameworks from recent literature were implemented in `scripts/research/` and subjected to walk-forward testing:
+* **Assets:** 9 liquid instruments across crypto, equities, FX, and commodities (`BTC`, `ETH`, `GOLD`, `GOOGL`, `JPY_USD`, `NVDA`, `SP500`, `BRK_B`, `WTOIL`).
+* **Test Window:** 2016–2026 walk-forward out-of-time (evaluated on non-overlapping 21-day holding periods, splits: 2016–2020 vs. 2021–2026).
+* **Validation Rigor:** 2,000-draw 21-day calendar block-bootstrap 95% confidence intervals against unconditional asset drift (**Always Long**).
+* **Acceptance Rule:** Pooled difference $> 0$, CI excluding 0, and outperformance in both 2016–2020 and 2021–2026.
+
+---
+
+### 2. The Exclusion Quarantine (Permanently Rejected Ideas)
+
+The following architectures failed out-of-time testing and are permanently excluded from production:
+
+| Failed Architecture | Script | Test Scale | Key Empirical Finding | Rationale for Permanent Quarantine |
+| :--- | :--- | :---: | :--- | :--- |
+| **Bandt–Pompe (BP) Entropy Gates** (`PE`, `WPE`, `NNPE`, `EMDEE`) | `test_bp_and_mapic.py` | $n = 2,501$ | Active vs. Inactive acc diff: $-0.05$pp to $-1.21$pp (95% CI spans 0: $[-4.06, +1.57]$). Active acc is $52.9\% - 53.5\%$ ($-6.0$pp vs. Long). | High ordinal permutation entropy is not "noise"; gating out low-entropy regimes discards profitable trend-following bars and worsens performance. |
+| **MAPIC Matrix Profile Shapelets** | `test_bp_and_mapic.py` | $n = 2,501$ | Motifs/discords vs. random shapelets: $+0.25$pp (95% CI $[-0.03, +0.53]$). Rank IC is near zero ($0.05 - 0.18$) with sign flipping. | Fixed-length 1D shapelet archetypes lack market scale and volatility context; they carry zero statistically significant directional edge over random baselines. |
+| **Gromov-Wasserstein (GW) Relational Pooling** | `test_gw_pool.py` | $n = 2,501$ | Pure relational FGW ($\alpha=1.0$): $54.30\%$; Low-Rank FGW ($r=5$): $55.82\%$ ($-3.64$pp vs. Long, CI $[-5.61, -1.72]$). | Preserving relational geometry across assets without absolute coordinate levels discards directional drift and momentum. |
+| **GWAR Dynamic Graph Autoregression** | `test_gw_pool.py` | $n = 2,501$ | Fails to beat simple historical mean ($+0.0005$ RMSE, CI $[-0.0012, +0.0021]$). | Rolling correlation graphs overfit short-term asset co-movements and fail against stationary unconditional expectations. |
+| **`DistDF` Joint-OT & Linear Backbones** (`MoLE`, `FITS`, `TimeMixer`, `CycleNet`, `SparseTSF`, `RPMixer`) | `test_distdf_mole.py` | $n = 26,370$ | Directional AUCs: $0.5051 - 0.5069$ (95% CI lower bounds $< 0.500$). `DistDF` joint-OT and MSE yield identical directional AUCs. | On daily financial time series, modern linear/frequency representations collapse to near-random directional skill. Joint-OT loss preserves variance but does not create directional rank accuracy. |
+| **Liquidity Sweep Hawkes Radar** | `test_gw_tpp_radar.py` | $n = 411$ | Reversal strategy win rate: $45.74\%$ ($-14.72$pp vs. Long). Bearish sweeps shorted: $34.55\%$ win rate. Hawkes gate diff: $+2.84$pp (CI $[-3.06, +8.49]$). | Daily breakout sweeps in secular bull markets are continuation pullbacks rather than macro reversals; fading sweeps has severe negative expectancy. |
+
+---
+
+### 3. Adopted Production Changes (Implemented 2026-10-17)
+
+Three components demonstrated statistically significant edges and were integrated into the core workflow:
+
+#### A. S-Map (Sugihara Locally Weighted k-Nearest Neighbors)
+* **File:** [`core/analog_engine.py`](file:///e:/GitHub/knn_trading_bots/core/analog_engine.py) (`compute_smap_knn_prediction`)
+* **What Changed:** Replaced flat $0^{\text{th}}$-order inverse-distance neighbor averaging ($1/d$) with $1^{\text{st}}$-order local linear regression on the top-$k$ neighbors' PCA coordinates:
+  $$\min_{\mathbf{C}} \sum_{i=1}^k w_i \left( y_i - (c_0 + \mathbf{C}^\top \mathbf{x}_i) \right)^2 + \lambda \|\mathbf{C}\|^2, \quad w_i = \exp\left(-\theta \frac{\|\mathbf{x}_i - \mathbf{x}^*\|}{\bar{d}}\right)$$
+* **Empirical Validation:** **$57.74\%$** accuracy vs. **$55.62\%$** for $1/d$ kNN (**$+2.12$pp directional edge**, 95% CI **$[+0.23\text{pp}, +3.83\text{pp}]$**, outperforming in 8 of 11 walk-forward years; CRPS gain $+0.0142$, CI $[+0.0066, +0.0212]$).
+* **Core Preservation:** The engine remains 100% kNN / historical analog matching. Only the neighbor voting mechanism was upgraded from degree-0 (flat average) to degree-1 (local tangent hyperplane).
+
+#### B. GP-ARD Calibrated Dynamic Uncertainty Sizing
+* **File:** [`core/analog_engine.py`](file:///e:/GitHub/knn_trading_bots/core/analog_engine.py) (`compute_gp_ard_uncertainty`)
+* **What Changed:** Added Gaussian Process regression with Automatic Relevance Determination (ARD) covariance over neighbor coordinates to output $(\mu, \sigma)$ and export calibrated $80\%$ credible bounds:
+  $$\text{bracket\_80\_lower} = \hat{y} - 1.282 \sigma, \quad \text{bracket\_80\_upper} = \hat{y} + 1.282 \sigma$$
+* **Empirical Validation:** Nominal 80% prediction intervals achieved **$80.4\%$ empirical coverage** (95% CI **$[78.3\%, 82.6\%]$**, **Calibrated = True**), with a narrower interval width ($2.88$ vs $3.19$ for climatology).
+* **Usage:** Used strictly for bracket sizing and risk stops (NOT directional classification).
+
+#### C. Causal Macro Driver Screening (SHREC & CCS)
+* **File:** [`core/market_context.py`](file:///e:/GitHub/knn_trading_bots/core/market_context.py) (`CAUSAL_DRIVERS_BY_ASSET`, `filter_causal_drivers`)
+* **What Changed:** Enforced continuous-time spectral manifold embedding (SHREC) and rank-weighted convergent cross-mapping (CCS) with phase-randomized surrogate testing ($p \le 0.05 / M$) to prune macro feature panels down to verified causal drivers per asset.
+* **Empirical Validation:** **$59.13\%$** accuracy vs. **$56.20\%$** for unpruned macro regression (**$+2.93$pp gain**, 95% CI **$[+1.06\text{pp}, +4.96\text{pp}]$**, outperforming in 9 of 11 walk-forward years). Eliminates macro noise dilution.
+

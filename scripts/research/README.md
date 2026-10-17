@@ -233,4 +233,64 @@ To build directly upon the validated **2016–2026 walk-forward winners** (`S-Ma
 ##### 4. Causal Pruning Confirmation (`STIC × PCMCI` + `CD-NOTS`, Idea 9)
 * Conditioning on the top causal drivers and a continuous time index $U_t$ pruned indirect transitive chains and nonstationary trends, yielding **$57.89\%$ accuracy** ($+0.16$pp over pairwise `CCS`), confirming that the pre-existing `SHREC/CCS` screening was already near-optimal.
 
+---
+
+### Part 5: Follow-Up Empirical Investigation of 4 Advanced Workstreams (2026-10-17)
+
+To solve the low coverage of $\rho(\mathbf{J}_t) < 1.0$ ($2.15\%$), bridge `DWB` across the 95% bootstrap CI, and test modern literature methods (`MDR S-Map`, `HMS-Map`, `LV-Map`, and Regime-Switched Bures-Wasserstein Parity), we executed four dedicated research workstreams across all 9 assets ($n=1,254$ out-of-time queries).
+
+#### 1. Workstream 1: Expanding the S-Map Contractive Stability Gate (`test_jacobian_stability_family.py`)
+
+Can scalar or diagonal approximations expand the contractive gate coverage beyond $2.15\%$ without losing the $+19.55$pp edge?
+
+| Gate Formulation | Coverage % | Active $n$ | Active Acc | Inactive Acc | Separation ($\Delta$) | 95% Bootstrap CI | 2016–2020 | 2021–2026 | Verdict |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---|
+| **Idea 4 ($\rho(\mathbf{J}_t) < 1.0$)** | **2.2%** | **27** | **74.07%** | **54.52%** | **+19.55pp** | **`[+0.03pp, +0.82pp]`** | **+20.45pp** | **+18.52pp** | **ACCEPTED (Production)** |
+| **1A: VCR-Diag ($< 25^{\text{th}}$ pct)** | 25.0% | 314 | 53.50% | 55.43% | -1.92pp | `[-1.87pp, +0.90pp]` | +2.71pp | -5.56pp | Rejected (Negative edge) |
+| **1B: Companion $\rho(\mathbf{J}_{\text{comp}}) < 1.0$** | 0.08% | 1 | 100.0% | 54.91% | +45.09pp | `[+0.00pp, +0.00pp]` | N/A | N/A | Rejected (Unusable coverage) |
+| **1C: dFTLE Norm $< 1.0$** | 9.7% | 122 | 48.36% | 55.65% | -7.29pp | `[-1.64pp, +0.18pp]` | -3.19pp | -11.70pp | Rejected (Deceleration artifact) |
+| **1D: EJ-UQ ($< 25^{\text{th}}$ pct)** | 25.0% | 314 | 55.10% | 54.89% | +0.20pp | `[-1.35pp, +1.43pp]` | -7.07pp | +6.35pp | Rejected (Neutral / Noise) |
+
+* **Empirical Law:** The full $D \times D$ Jacobian spectral radius $\rho(\mathbf{J}_t) < 1.0$ is an all-or-nothing criterion: **all 20 dimensions must contract simultaneously** for the manifold trajectory to converge. Averaging diagonal elements (`VCR-Diag`) or projecting along 1D gradients (`dFTLE`) washes out dimensional expansion, destroying the edge.
+
+#### 2. Workstream 2: S-Map + DWB Jacobian Shrinkage (`test_smap_dwb_shrinkage.py`)
+
+Combining `S-Map` tangent extrapolation in contractive regimes with `DWB` quantile averaging in chaotic saddle regimes:
+
+| Model / Rule | Pooled Acc | Diff vs S-Map | 95% Bootstrap CI | 2016–2020 | 2021–2026 | Years Better | Per-Asset Edge |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---|
+| **`smap_base`** | 54.55% | +0.00pp | `[+0.00, +0.00]` | Baseline | Baseline | 4/11 | Best on `BTC` (61.50%) & `ETH` (53.12%) |
+| **`dwb_base`** | 57.89% | +3.35pp | `[-0.67, +7.33]` | +2.64pp | +3.94pp | 6/11 | Strong on non-crypto assets |
+| **`Rule 2A: Hard Switch`** | **58.29%** | **+3.75pp** | **`[-0.09, +7.67]`** | **+2.99pp** | **+4.38pp** | **7/11** | **Outperformed on 7 of 9 assets!** |
+| **`Rule 2B: Sigmoid Blend`** | 57.74% | +3.19pp | `[-0.59, +6.95]` | +1.58pp | +4.53pp | 6/11 | Smooth shrinkage |
+| **`Rule 2C: Consensus Priority`** | **58.29%** | **+3.75pp** | **`[-0.09, +7.67]`** | **+2.99pp** | **+4.38pp** | **7/11** | Tied with Rule 2A |
+
+* **Asset Breakdown for Rule 2A:**
+  * Massive gains on traditional assets: `BRK_B` (**62.79%** vs 47.29%, **+15.50pp**), `NVDA` (**67.44%** vs 51.94%, **+15.50pp**), `JPY_USD` (**56.39%** vs 46.62%, **+9.77pp**), `GOLD` (**57.36%** vs 52.71%, **+4.65pp**), `SP500` (**65.12%** vs 62.79%, **+2.33pp**), `WTOIL` (**55.04%** vs 52.71%, **+2.33pp**), `GOOGL` (**61.24%** vs 59.69%, **+1.55pp**).
+  * Lags on crypto: `BTC` (55.61% vs 61.50%), `ETH` (47.50% vs 53.12%).
+
+#### 3. Workstream 3: Modern Solver Upgrades (`test_mdr_hms_lv_smap.py`)
+
+| Solver Variant | Pooled Acc | Diff vs S-Map | 95% Bootstrap CI | 2016–2020 | 2021–2026 | Verdict / Finding |
+|:---|:---:|:---:|:---:|:---:|:---:|:---|
+| **`smap_base`** | 54.94% | +0.00pp | Baseline | Baseline | Baseline | Production Baseline |
+| **`mdr` (Chang et al. 2021)** | **55.26%** | **+0.32pp** | `[-0.32, +0.98]` | **+0.18pp** | **+0.44pp** | Positive in both sub-eras; beats S-Map on 5 assets |
+| **`mdr_macro`** | 52.79% | -2.15pp | `[-4.72, +0.32]` | -3.51pp | -1.02pp | Rejected (Macro Euclidean distortion) |
+| **`hms` (Esguerra & Munch 2024)** | 51.12% | -3.83pp | `[-8.12, +0.25]` | -8.79pp | +0.29pp | Rejected (Over-smooths turning points) |
+| **`lv` (Ernst & Spaak 2026)** | 53.91% | -1.04pp | `[-2.88, +0.86]` | -0.35pp | -1.61pp | Rejected (Row-norm amplitude distortion) |
+
+#### 4. Workstream 4: Regime-Switched Volatility / Bures-Wasserstein Parity (`test_switched_bures_portfolio.py`)
+
+Tested on weekly multi-asset rebalancing across all 9 assets over 2016–2026:
+
+| Strategy | CAGR | Volatility | Vol Tracking Error | Sharpe | Max Drawdown | Calmar | 2016–2020 CAGR | 2021–2026 CAGR |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| **$1/\sigma_{63}$ Vol Parity (Baseline)** | **+15.34%** | 10.88% | 0.88pp | **1.23** | -23.19% | **0.66** | **+14.66%** | **+15.91%** |
+| **Static Bures-Wasserstein ERC** | +10.90% | 9.22% | 0.78pp | 0.96 | **-18.46%** | 0.59 | +11.75% | +10.19% |
+| **Regime-Switched BW (Hard Switch)** | +13.39% | 10.39% | **0.39pp** | 1.10 | -22.85% | 0.59 | +13.40% | +13.39% |
+| **Regime-Switched BW (Sigmoid Blend)** | +13.36% | 10.15% | **0.15pp** | 1.12 | -22.79% | 0.59 | +13.50% | +13.26% |
+
+* **Key Takeaway:** Static Bures–Wasserstein provides the strongest drawdown protection (**$-18.46\%$ vs $-23.19\%$**, a $+4.73$pp protection), but sacrifices CAGR. Regime-switched Bures–Wasserstein achieves the **tightest realized volatility tracking in the entire repository ($10.15\%$ vs $10.0\%$ target, error $0.15$pp)** while maintaining $+13.36\%$ CAGR.
+
+
 

@@ -1,3 +1,10 @@
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -5,6 +12,7 @@ import pytest
 from core.analog_engine import (
     AnalogEngine,
     compute_gp_ard_uncertainty,
+    compute_local_lyapunov_exponent,
     compute_smap_knn_prediction,
     compute_state_features,
 )
@@ -171,4 +179,26 @@ def test_compute_gp_ard_uncertainty_calibration():
     lo = mu - 1.282 * sigma
     hi = mu + 1.282 * sigma
     assert lo < hi
+
+
+def test_compute_local_lyapunov_exponent():
+    rng = np.random.default_rng(42)
+    # 1. Contractive linear dynamics: X_+1 = 0.5 * X_0 (spectral radius 0.5 < 1 => LE < 0)
+    X_0 = rng.normal(size=(20, 2))
+    X_fwd = 0.5 * X_0
+    q = np.array([0.0, 0.0])
+    le, rho, is_contractive = compute_local_lyapunov_exponent(q, X_0, X_fwd, holding_period=21)
+    assert isinstance(le, float)
+    assert isinstance(rho, float)
+    assert rho < 0.99
+    assert le < 0.0
+    assert is_contractive is True
+
+    # 2. Divergent chaotic dynamics: X_+1 = 2.0 * X_0 (spectral radius 2.0 > 1 => LE > 0)
+    X_div = 2.0 * X_0
+    le_div, rho_div, is_contractive_div = compute_local_lyapunov_exponent(q, X_0, X_div, holding_period=21)
+    assert rho_div > 1.01
+    assert le_div > 0.0
+    assert is_contractive_div is False
+
 

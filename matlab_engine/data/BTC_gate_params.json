@@ -1,7 +1,7 @@
 {
   "asset": "BTC",
   "mode": "directions",
-  "tuned_at": "2026-10-14T19:27:58Z",
+  "tuned_at": "2026-10-18T14:20:53Z",
   "window": [
     "2013-04-11",
     "2026-09-22"
@@ -25,15 +25,15 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 190.5,
-    "trades": 351,
-    "win_rate_pct": 82.6,
+    "final_from_100": 128.0,
+    "trades": 394,
+    "win_rate_pct": 82.5,
     "hold_from_100": 99723.0
   },
   "defaults_backtest": {
-    "final_from_100": 73.7,
-    "trades": 356,
-    "win_rate_pct": 81.7,
+    "final_from_100": 56.8,
+    "trades": 398,
+    "win_rate_pct": 81.9,
     "hold_from_100": 99723.0
   },
   "check": {
@@ -42,14 +42,14 @@
       "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 1065.3,
-      "trades": 117,
-      "win_rate_pct": 81.2
+      "final_from_100": 1041.1,
+      "trades": 146,
+      "win_rate_pct": 81.5
     },
     "defaults_on_second_half": {
-      "final_from_100": 836.1,
-      "trades": 120,
-      "win_rate_pct": 80.0
+      "final_from_100": 936.6,
+      "trades": 148,
+      "win_rate_pct": 81.1
     }
   },
   "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half."

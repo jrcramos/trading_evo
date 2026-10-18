@@ -5,7 +5,8 @@
   Confidence:          65.4% (Agreement = 0.654, Threshold = 0.500)
   Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 25.2% (EXPANDING)
   Model Agreement:     9/21 active models agree (42.9%)
-  Tuned Gates:         LONG only | backtest $100 -> $249 (hold $2888), 64 trades, 67% won
+  Historical Accuracy: 59.2% out-of-sample (95% CI 47.0-70.1%, 66 independent trades; blind guess 63.3%, edge not statistically proven) | Backtest: 55.0% (PF: 1.16, Sharpe: 0.66)
+  Tuned Gates:         BOTH only | backtest $100 -> $118.3 (hold $2888), 132 trades, 65.9% won
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
   Advice Reason:       RISK GATE: Risk:Reward 1:0.78 is below the minimum 1:1.00.

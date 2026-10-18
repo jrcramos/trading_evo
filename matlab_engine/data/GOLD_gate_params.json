@@ -1,7 +1,7 @@
 {
   "asset": "GOLD",
   "mode": "directions",
-  "tuned_at": "2026-10-14T20:18:04Z",
+  "tuned_at": "2026-10-18T14:20:54Z",
   "window": [
     "2003-02-03",
     "2026-09-14"
@@ -25,15 +25,15 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 180.3,
-    "trades": 121,
-    "win_rate_pct": 55.4,
+    "final_from_100": 99.1,
+    "trades": 145,
+    "win_rate_pct": 53.1,
     "hold_from_100": 1126.6
   },
   "defaults_backtest": {
-    "final_from_100": 164.0,
-    "trades": 142,
-    "win_rate_pct": 56.3,
+    "final_from_100": 77.2,
+    "trades": 159,
+    "win_rate_pct": 54.1,
     "hold_from_100": 1126.6
   },
   "check": {
@@ -42,14 +42,14 @@
       "directions": "short"
     },
     "pick_on_second_half": {
-      "final_from_100": 83.7,
-      "trades": 13,
-      "win_rate_pct": 46.2
+      "final_from_100": 70.3,
+      "trades": 5,
+      "win_rate_pct": 20.0
     },
     "defaults_on_second_half": {
-      "final_from_100": 265.0,
-      "trades": 68,
-      "win_rate_pct": 57.4
+      "final_from_100": 124.7,
+      "trades": 85,
+      "win_rate_pct": 52.9
     }
   },
   "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half."

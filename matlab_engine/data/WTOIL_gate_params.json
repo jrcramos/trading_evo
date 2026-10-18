@@ -1,7 +1,7 @@
 {
   "asset": "WTOIL",
   "mode": "directions",
-  "tuned_at": "2026-10-14T21:01:11Z",
+  "tuned_at": "2026-10-18T14:20:55Z",
   "window": [
     "2003-01-27",
     "2026-09-14"
@@ -25,15 +25,15 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 114.3,
-    "trades": 96,
-    "win_rate_pct": 70.8,
+    "final_from_100": 62.3,
+    "trades": 114,
+    "win_rate_pct": 68.4,
     "hold_from_100": 127.2
   },
   "defaults_backtest": {
-    "final_from_100": 9.1,
-    "trades": 162,
-    "win_rate_pct": 63.6,
+    "final_from_100": 38.1,
+    "trades": 170,
+    "win_rate_pct": 65.9,
     "hold_from_100": 127.2
   },
   "check": {
@@ -42,14 +42,14 @@
       "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 148.8,
-      "trades": 21,
-      "win_rate_pct": 81.0
+      "final_from_100": 83.5,
+      "trades": 39,
+      "win_rate_pct": 69.2
     },
     "defaults_on_second_half": {
-      "final_from_100": 24.8,
-      "trades": 58,
-      "win_rate_pct": 63.8
+      "final_from_100": 106.6,
+      "trades": 66,
+      "win_rate_pct": 69.7
     }
   },
   "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half."

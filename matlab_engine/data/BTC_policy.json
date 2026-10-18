@@ -1,7 +1,7 @@
 {
   "asset_id": "BTC",
   "available": true,
-  "generated": "2026-10-14",
+  "generated": "2026-10-18",
   "period": [
     "2019-10-09",
     "2026-09-19"
@@ -10,220 +10,220 @@
   "min_risk_reward": 1.2,
   "breakeven_pct": 45.5,
   "timesfm_used": true,
-  "chosen_policy": "long_only+tfm",
+  "chosen_policy": "short_only",
   "confirmed": false,
   "enabled_long": true,
-  "enabled_short": false,
+  "enabled_short": true,
   "require_timesfm_agreement": false,
   "table": {
     "both": {
       "select": {
-        "accuracy_pct": 57.3,
-        "n": 105,
+        "accuracy_pct": 59.4,
+        "n": 117,
         "ci95": {
-          "low": 47.6,
-          "high": 66.2
+          "low": 49.9,
+          "high": 67.5
         },
-        "baseline_pct": 52.8,
-        "skill_pts": 4.5,
-        "edge_pts": 11.8
+        "baseline_pct": 55.1,
+        "skill_pts": 4.3,
+        "edge_pts": 13.9
       },
       "confirm": {
-        "accuracy_pct": 47.4,
-        "n": 95,
+        "accuracy_pct": 52.5,
+        "n": 68,
         "ci95": {
-          "low": 37.6,
-          "high": 57.3
-        },
-        "baseline_pct": 50.4,
-        "skill_pts": -3.0,
-        "edge_pts": 1.9
-      },
-      "full": {
-        "accuracy_pct": 52.6,
-        "n": 201,
-        "ci95": {
-          "low": 45.8,
-          "high": 59.5
+          "low": 41.2,
+          "high": 64.3
         },
         "baseline_pct": 51.4,
-        "skill_pts": 1.2,
-        "edge_pts": 7.1
+        "skill_pts": 1.1,
+        "edge_pts": 7.0
+      },
+      "full": {
+        "accuracy_pct": 56.9,
+        "n": 185,
+        "ci95": {
+          "low": 49.6,
+          "high": 63.7
+        },
+        "baseline_pct": 53.2,
+        "skill_pts": 3.7,
+        "edge_pts": 11.4
       }
     },
     "long_only": {
       "select": {
-        "accuracy_pct": 60.4,
-        "n": 78,
+        "accuracy_pct": 59.3,
+        "n": 109,
         "ci95": {
-          "low": 49.2,
-          "high": 70.4
+          "low": 50.2,
+          "high": 68.4
         },
         "baseline_pct": 55.9,
-        "skill_pts": 4.5,
-        "edge_pts": 14.9
+        "skill_pts": 3.4,
+        "edge_pts": 13.8
       },
       "confirm": {
-        "accuracy_pct": 50.1,
-        "n": 56,
+        "accuracy_pct": 54.2,
+        "n": 55,
         "ci95": {
-          "low": 37.3,
-          "high": 62.7
+          "low": 41.5,
+          "high": 67.0
         },
         "baseline_pct": 52.3,
-        "skill_pts": -2.2,
-        "edge_pts": 4.6
+        "skill_pts": 1.9,
+        "edge_pts": 8.7
       },
       "full": {
-        "accuracy_pct": 56.2,
-        "n": 134,
+        "accuracy_pct": 57.6,
+        "n": 165,
         "ci95": {
-          "low": 47.5,
-          "high": 64.1
+          "low": 49.9,
+          "high": 64.9
         },
         "baseline_pct": 54.1,
-        "skill_pts": 2.1,
-        "edge_pts": 10.7
+        "skill_pts": 3.5,
+        "edge_pts": 12.1
       }
     },
     "short_only": {
       "select": {
-        "accuracy_pct": 48.6,
-        "n": 27,
+        "accuracy_pct": 61.7,
+        "n": 8,
         "ci95": {
-          "low": 30.7,
-          "high": 66.0
+          "low": 30.6,
+          "high": 86.3
         },
         "baseline_pct": 44.1,
-        "skill_pts": 4.5,
-        "edge_pts": 3.1
+        "skill_pts": 17.6,
+        "edge_pts": 16.2
       },
       "confirm": {
-        "accuracy_pct": 43.3,
-        "n": 39,
+        "accuracy_pct": 45.7,
+        "n": 13,
         "ci95": {
-          "low": 29.3,
-          "high": 59.0
+          "low": 23.2,
+          "high": 70.9
         },
         "baseline_pct": 47.7,
-        "skill_pts": -4.4,
-        "edge_pts": -2.2
+        "skill_pts": -2.0,
+        "edge_pts": 0.2
       },
       "full": {
-        "accuracy_pct": 45.4,
-        "n": 67,
+        "accuracy_pct": 51.1,
+        "n": 21,
         "ci95": {
-          "low": 33.5,
-          "high": 56.6
+          "low": 32.4,
+          "high": 71.7
         },
         "baseline_pct": 45.9,
-        "skill_pts": -0.5,
-        "edge_pts": -0.1
+        "skill_pts": 5.2,
+        "edge_pts": 5.6
       }
     },
     "both+tfm": {
       "select": {
-        "accuracy_pct": 59.0,
-        "n": 47,
+        "accuracy_pct": 58.2,
+        "n": 55,
         "ci95": {
-          "low": 45.3,
-          "high": 72.4
+          "low": 45.0,
+          "high": 70.3
         },
-        "baseline_pct": 52.4,
-        "skill_pts": 6.6,
-        "edge_pts": 13.5
+        "baseline_pct": 54.5,
+        "skill_pts": 3.7,
+        "edge_pts": 12.7
       },
       "confirm": {
-        "accuracy_pct": 40.0,
-        "n": 53,
+        "accuracy_pct": 45.8,
+        "n": 44,
         "ci95": {
-          "low": 27.6,
-          "high": 53.1
-        },
-        "baseline_pct": 50.9,
-        "skill_pts": -10.9,
-        "edge_pts": -5.5
-      },
-      "full": {
-        "accuracy_pct": 49.0,
-        "n": 100,
-        "ci95": {
-          "low": 39.4,
-          "high": 58.7
+          "low": 31.7,
+          "high": 59.9
         },
         "baseline_pct": 51.7,
-        "skill_pts": -2.7,
-        "edge_pts": 3.5
+        "skill_pts": -5.9,
+        "edge_pts": 0.3
+      },
+      "full": {
+        "accuracy_pct": 52.8,
+        "n": 99,
+        "ci95": {
+          "low": 42.8,
+          "high": 62.1
+        },
+        "baseline_pct": 53.1,
+        "skill_pts": -0.3,
+        "edge_pts": 7.3
       }
     },
     "long_only+tfm": {
       "select": {
-        "accuracy_pct": 61.4,
-        "n": 33,
+        "accuracy_pct": 58.0,
+        "n": 49,
         "ci95": {
-          "low": 43.7,
-          "high": 75.3
+          "low": 43.3,
+          "high": 70.0
         },
         "baseline_pct": 55.9,
-        "skill_pts": 5.5,
-        "edge_pts": 15.9
+        "skill_pts": 2.1,
+        "edge_pts": 12.5
       },
       "confirm": {
-        "accuracy_pct": 40.9,
-        "n": 37,
+        "accuracy_pct": 47.6,
+        "n": 39,
         "ci95": {
-          "low": 26.3,
-          "high": 56.5
+          "low": 33.9,
+          "high": 63.8
         },
         "baseline_pct": 52.3,
-        "skill_pts": -11.4,
-        "edge_pts": -4.6
+        "skill_pts": -4.7,
+        "edge_pts": 2.1
       },
       "full": {
-        "accuracy_pct": 50.7,
-        "n": 70,
+        "accuracy_pct": 53.5,
+        "n": 87,
         "ci95": {
-          "low": 38.6,
-          "high": 61.4
+          "low": 43.6,
+          "high": 64.1
         },
         "baseline_pct": 54.1,
-        "skill_pts": -3.4,
-        "edge_pts": 5.2
+        "skill_pts": -0.6,
+        "edge_pts": 8.0
       }
     },
     "short_only+tfm": {
       "select": {
-        "accuracy_pct": 53.1,
-        "n": 14,
+        "accuracy_pct": 61.0,
+        "n": 6,
         "ci95": {
-          "low": 26.8,
-          "high": 73.2
+          "low": 30.0,
+          "high": 90.3
         },
         "baseline_pct": 44.1,
-        "skill_pts": 9.0,
-        "edge_pts": 7.6
+        "skill_pts": 16.9,
+        "edge_pts": 15.5
       },
       "confirm": {
-        "accuracy_pct": 37.6,
-        "n": 16,
+        "accuracy_pct": 34.0,
+        "n": 6,
         "ci95": {
-          "low": 18.5,
-          "high": 61.4
+          "low": 9.7,
+          "high": 70.0
         },
         "baseline_pct": 47.7,
-        "skill_pts": -10.1,
-        "edge_pts": -7.9
+        "skill_pts": -13.7,
+        "edge_pts": -11.5
       },
       "full": {
-        "accuracy_pct": 44.7,
-        "n": 29,
+        "accuracy_pct": 46.2,
+        "n": 12,
         "ci95": {
-          "low": 28.4,
-          "high": 62.5
+          "low": 25.4,
+          "high": 74.6
         },
         "baseline_pct": 45.9,
-        "skill_pts": -1.2,
-        "edge_pts": -0.8
+        "skill_pts": 0.3,
+        "edge_pts": 0.7
       }
     }
   }

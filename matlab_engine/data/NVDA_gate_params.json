@@ -1,7 +1,7 @@
 {
   "asset": "NVDA",
   "mode": "directions",
-  "tuned_at": "2026-10-14T20:39:50Z",
+  "tuned_at": "2026-10-18T14:20:55Z",
   "window": [
     "2001-06-12",
     "2026-09-14"
@@ -25,15 +25,15 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 150.0,
-    "trades": 163,
-    "win_rate_pct": 71.8,
+    "final_from_100": 237.8,
+    "trades": 213,
+    "win_rate_pct": 75.1,
     "hold_from_100": 56511.9
   },
   "defaults_backtest": {
-    "final_from_100": 53.5,
-    "trades": 169,
-    "win_rate_pct": 69.8,
+    "final_from_100": 84.8,
+    "trades": 219,
+    "win_rate_pct": 73.5,
     "hold_from_100": 56511.9
   },
   "check": {
@@ -42,14 +42,14 @@
       "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 1046.9,
-      "trades": 88,
-      "win_rate_pct": 76.1
+      "final_from_100": 1400.3,
+      "trades": 137,
+      "win_rate_pct": 78.8
     },
     "defaults_on_second_half": {
-      "final_from_100": 1017.4,
-      "trades": 89,
-      "win_rate_pct": 75.3
+      "final_from_100": 1360.9,
+      "trades": 138,
+      "win_rate_pct": 78.3
     }
   },
   "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half."

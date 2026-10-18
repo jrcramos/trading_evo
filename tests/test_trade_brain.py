@@ -188,3 +188,13 @@ def test_the_api_validates_its_parameters_and_passes_them_on(monkeypatch):
     assert client.get("/api/portfolio/trade-brain?target_vol=0.9").status_code == 422
     assert client.get("/api/portfolio/trade-brain?capital=-5").status_code == 422
     assert client.get("/api/portfolio/trade-brain?since=yesterday").status_code == 422
+
+
+def test_bw_semicov_and_orc_fragility_scaler():
+    close = _closes(n=300, vols=(0.01, 0.02, 0.015), seed=11)
+    classes = {c: "stock" for c in close.columns}
+    brain = TradeBrain(classes, BrainConfig(target_vol=0.10, max_gross=1.0, bw_semicov_scaler=True, orc_fragility_brake=True))
+    w = brain.target_weights(close)
+    assert (w >= -1e-12).all().all()
+    assert (w.sum(axis=1) <= 1.0 + 1e-9).all()
+    assert w.iloc[-1].sum() > 0.0

@@ -28,18 +28,20 @@ def main(argv: List[str]) -> None:
     log = logging.getLogger("OmniKNN-Refresh")
     assets = [a.upper() for a in argv] or ASSETS
 
-    from core.validation import write_sizing_inputs
+    from scripts.research.refresh_honest_wf_and_backtests import refresh_single_asset_wf_and_backtest
 
     for aid in assets:
-        res = write_sizing_inputs(aid)
+        res = refresh_single_asset_wf_and_backtest(aid)
         if not res:
             log.warning(f"{aid}: no KNN export yet (run its MATLAB backtest first)")
             continue
-        s = res["sizing_inputs"]
-        wf = res.get("walk_forward") or {}
+        val = res.get("validation", {})
+        s = val.get("sizing_inputs", {})
+        wf = val.get("walk_forward", {})
         acc = (wf.get("accuracy") or {}).get("accuracy_pct")
         log.info(f"{aid}: walk-forward {acc}% vs direction-blind {wf.get('baseline_same_mix_pct')}% | "
-                 f"p_win long {s['p_win_long']} short {s['p_win_short']} | edge proven: {s['edge_proven']}")
+                 f"p_win long {s.get('p_win_long')} short {s.get('p_win_short')} | edge proven: {s.get('edge_proven')} | "
+                 f"BT Sharpe: {res.get('bt_sharpe')} | BT CAGR: {res.get('bt_cagr_pct')}%")
 
     from core import timesfm_backtest
 

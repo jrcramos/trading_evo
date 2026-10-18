@@ -88,8 +88,10 @@ function metrics = simulate_model_trades(pred_dirs, actual_returns, forecast_len
         metrics.sortino = metrics.sharpe * 1.5; % Fallback when no downside
     end
     
-    % Equity Curve & Max Drawdown (Continuous Compounding for Log Returns)
-    equity = exp(cumsum(trade_returns));
+    % Equity Curve & Max Drawdown (Overlapping cohort scaling: 1/forecast_len per daily signal)
+    cohort_scale = 1.0 / max(1.0, double(forecast_len));
+    scaled_trade_returns = trade_returns * cohort_scale;
+    equity = exp(cumsum(scaled_trade_returns));
     metrics.total_return = (equity(end) - 1) * 100;
     
     peaks = cummax(equity);
@@ -120,7 +122,7 @@ function metrics = simulate_model_trades(pred_dirs, actual_returns, forecast_len
         liq_mask = (trade_actual .* (-trade_preds)) >= liq_threshold;
         lev_r(liq_mask) = -1.0; % Total margin loss
         
-        lev_equity = exp(cumsum(min(max(lev_r, -4.0), 4.0)));
+        lev_equity = exp(cumsum(min(max(lev_r * cohort_scale, -4.0), 4.0)));
         lev_peaks  = cummax(lev_equity);
         lev_dd     = max((lev_peaks - lev_equity) ./ lev_peaks);
         

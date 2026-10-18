@@ -46,17 +46,104 @@ REASON_NOT_HELD = {
 }
 
 
+def _matrix_sqrt(A: np.ndarray) -> np.ndarray:
+    vals, vecs = np.linalg.eigh(0.5 * (A + A.T))
+    vals = np.maximum(vals, 1e-8)
+    return vecs @ np.diag(np.sqrt(vals)) @ vecs.T
+
+
+def _matrix_inv_sqrt(A: np.ndarray) -> np.ndarray:
+    vals, vecs = np.linalg.eigh(0.5 * (A + A.T))
+    vals = np.maximum(vals, 1e-8)
+    return vecs @ np.diag(1.0 / np.sqrt(vals)) @ vecs.T
+
+
+def bures_wasserstein_barycenter(
+    cov_matrices: List[np.ndarray],
+    weights: List[float],
+    max_iter: int = 12,
+    tol: float = 1e-6,
+) -> np.ndarray:
+    """Riemannian fixed-point iteration for the Bures-Wasserstein barycenter on SPD(p)."""
+    M = len(cov_matrices)
+    w = np.array(weights, dtype=float) / np.sum(weights)
+    p = cov_matrices[0].shape[0]
+
+    Sigma = np.zeros((p, p))
+    for m in range(M):
+        Sigma += w[m] * cov_matrices[m]
+
+    for _ in range(max_iter):
+        Sigma_sqrt = _matrix_sqrt(Sigma)
+        Sigma_inv_sqrt = _matrix_inv_sqrt(Sigma)
+
+        sum_inner = np.zeros((p, p))
+        for m in range(M):
+            inner = Sigma_sqrt @ cov_matrices[m] @ Sigma_sqrt
+            sum_inner += w[m] * _matrix_sqrt(inner)
+
+        Sigma_next = Sigma_inv_sqrt @ (sum_inner @ sum_inner) @ Sigma_inv_sqrt
+        Sigma_next = 0.5 * (Sigma_next + Sigma_next.T)
+
+        diff = np.linalg.norm(Sigma_next - Sigma, ord="fro") / (np.linalg.norm(Sigma, ord="fro") + 1e-9)
+        Sigma = Sigma_next
+        if diff < tol:
+            break
+
+    return Sigma
+
+
+def compute_downside_semicovariance(returns: np.ndarray) -> np.ndarray:
+    """Downside semicovariance matrix: r^- = min(r, 0)."""
+    r_neg = np.minimum(returns, 0.0)
+    T, p = r_neg.shape
+    if T < 2:
+        return np.eye(p) * 1e-4
+    cov = (r_neg.T @ r_neg) / float(T)
+    cov_sym = 0.5 * (cov + cov.T)
+    return cov_sym + 1e-6 * np.eye(p)
+
+
+def compute_cross_asset_ricci_fragility(corr_mat: np.ndarray) -> float:
+    """
+    Computes discrete Ollivier-Ricci / systemic absorption fragility across the
+    cross-asset correlation graph with metric d_{ij} = sqrt(2 * (1 - rho_{ij})).
+    Returns a fragility multiplier in [0.72, 1.00].
+    """
+    p = corr_mat.shape[0]
+    if p < 2:
+        return 1.0
+    corr_clipped = np.clip(np.nan_to_num(corr_mat, nan=0.0), -0.99, 0.99)
+    np.fill_diagonal(corr_clipped, 1.0)
+    eig_corr = np.linalg.eigvalsh(corr_clipped)
+    absorption_ratio = float(np.max(eig_corr) / p)
+    if absorption_ratio > 0.42:
+        return max(0.72, 1.0 - 1.2 * (absorption_ratio - 0.42))
+    return 1.0
+
+
 @dataclass
 class BrainConfig:
     target_vol: float = 0.10
     vol_lookback: int = 63
     max_gross: float = 1.0
     trend_filter: bool = False             # defensive mode: hold an asset only above its 200-day average and up over 12 months
+    bw_semicov_scaler: bool = False        # decoupled Bures-Wasserstein downside semicovariance book scaler (Test 3B)
+    orc_fragility_brake: bool = False      # cross-asset Ollivier-Ricci / absorption fragility brake (Test 3C)
     include: Tuple[str, ...] = ()          # asset ids held even if their class is not (e.g. GOLD, a futures series)
     exclude: Tuple[str, ...] = ()          # asset ids never held
 
     def cache_key(self) -> Tuple:
-        return (self.target_vol, self.vol_lookback, self.max_gross, self.trend_filter, tuple(sorted(self.include)), tuple(sorted(self.exclude)))
+        return (
+            self.target_vol,
+            self.vol_lookback,
+            self.max_gross,
+            self.trend_filter,
+            self.bw_semicov_scaler,
+            self.orc_fragility_brake,
+            tuple(sorted(self.include)),
+            tuple(sorted(self.exclude)),
+        )
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -93,10 +180,33 @@ class TradeBrain:
             w = w.where(uptrend, 0.0)                                 # out-of-trend assets go to cash rather than being reallocated
         w = w.reindex(columns=close.columns).fillna(0.0)
 
-        # Scale toward the volatility target using the unscaled book's trailing realised volatility
-        book = (w.shift(1) * rets.fillna(0.0)).sum(axis=1)
-        realized = book.rolling(cfg.vol_lookback, min_periods=40).std() * np.sqrt(252)
-        w = w.mul((cfg.target_vol / realized).clip(upper=10.0).fillna(0.0), axis=0)
+        # Scale toward the volatility target using either the Bures-Wasserstein downside semicovariance scaler or trailing book std
+        if cfg.bw_semicov_scaler and len(risky) >= 2:
+            rets_risky = rets[risky].fillna(0.0).values
+            w_risky = w[risky].values
+            horizons = [21, 63, 126]
+            cov_weights = [0.5, 0.3, 0.2]
+            scale_series = pd.Series(0.0, index=close.index)
+            for idx in range(len(close)):
+                if idx < 126 or np.sum(w_risky[idx]) <= 1e-8:
+                    continue
+                cov_list = [
+                    compute_downside_semicovariance(rets_risky[idx - h + 1 : idx + 1]) * 252.0 * 2.0
+                    for h in horizons
+                ]
+                Sigma_bw = bures_wasserstein_barycenter(cov_list, cov_weights)
+                w_vec = w_risky[idx]
+                port_vol = float(np.sqrt(max(w_vec @ Sigma_bw @ w_vec, 1e-8)))
+                mult = min(cfg.target_vol / port_vol, 10.0)
+                if cfg.orc_fragility_brake:
+                    corr_63 = np.corrcoef(rets_risky[idx - 62 : idx + 1], rowvar=False)
+                    mult *= compute_cross_asset_ricci_fragility(corr_63)
+                scale_series.iloc[idx] = mult
+            w = w.mul(scale_series, axis=0)
+        else:
+            book = (w.shift(1) * rets.fillna(0.0)).sum(axis=1)
+            realized = book.rolling(cfg.vol_lookback, min_periods=40).std() * np.sqrt(252)
+            w = w.mul((cfg.target_vol / realized).clip(upper=10.0).fillna(0.0), axis=0)
         gross = w.abs().sum(axis=1)
         return w.div(np.maximum(gross / cfg.max_gross, 1.0), axis=0)
 

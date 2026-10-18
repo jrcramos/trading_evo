@@ -294,10 +294,20 @@ class SignalNotifier:
 
         # Historical Accuracy validation badge if available
         acc = signal_data.get("historical_accuracy", {})
-        if acc and acc.get("available") and acc.get("directional_accuracy_pct", 0) > 0:
+        if acc and acc.get("available") and (acc.get("walk_forward_accuracy_pct") is not None or acc.get("directional_accuracy_pct", 0) > 0):
+            wf_acc = acc.get("walk_forward_accuracy_pct")
+            ci = acc.get("walk_forward_ci95") or {}
+            ci_str = f" [95% CI {ci.get('low')}-{ci.get('high')}%]" if ci.get("low") is not None else ""
+            trades_str = f" on {acc.get('walk_forward_independent_trades')} trades" if acc.get("walk_forward_independent_trades") is not None else ""
+            base_str = f" (blind guess {acc.get('walk_forward_baseline_pct')}%)" if acc.get("walk_forward_baseline_pct") is not None else ""
+            lines = []
+            if wf_acc is not None:
+                lines.append(f"**Walk-Forward OOS:** `{wf_acc:.1f}%`{ci_str}{trades_str}{base_str}")
+            if acc.get("directional_accuracy_pct", 0) > 0:
+                lines.append(f"**Realistic Backtest:** `{acc['directional_accuracy_pct']:.1f}%` Win | **PF:** `{acc['profit_factor']:.2f}` | **Sharpe:** `{acc['sharpe']:.2f}` ({acc.get('active_trades', 0)} trades)")
             fields.append({
                 "name": "🎯 Causal Walk-Forward Validation",
-                "value": f"**Accuracy:** `{acc['directional_accuracy_pct']:.1f}%` | **Profit Factor:** `{acc['profit_factor']:.2f}` | **Sharpe:** `{acc['sharpe']:.2f}` ({acc.get('active_trades', 0)} trades)",
+                "value": "\n".join(lines),
                 "inline": False,
             })
 

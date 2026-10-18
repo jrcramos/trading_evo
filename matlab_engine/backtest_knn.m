@@ -768,8 +768,8 @@ try
     pt_count = 0;
     for k_pt = 1:step_eq:length(test_idx)
         pt_row = test_rows(k_pt);
-        cum_ret_so_far = sum(actual_cum_return(test_idx(1:k_pt)) .* (pred_dir_test_active_vote(1:k_pt) ~= 0));
-        eq_val = round(10000 * exp(cum_ret_so_far * 0.5), 2);
+        cum_ret_so_far = sum(actual_cum_return(test_idx(1:k_pt)) .* pred_dir_test_active_vote(1:k_pt));
+        eq_val = round(10000 * exp(cum_ret_so_far / max(1, forecast_len)), 2);
         d_str = datestr(curr_opentimes(min(pt_row, numel(curr_opentimes))), 'yyyy-mm-dd');
         bench_val = round(10000 * curr_p(pt_row) / curr_p(test_rows(1)), 2);
         pt_count = pt_count + 1;

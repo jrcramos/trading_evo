@@ -129,7 +129,7 @@ else % Scenario 2: full reset
     % Per-asset tuned gates (core/gate_tuner.py) from the walk-forward files written above, BEFORE the card, so this run's
     % card already uses the new tuning (the Python research refresh afterwards re-tunes from the same files: same result).
     try
-        [st_gt, out_gt] = system(sprintf('cd .. && python -m core.gate_tuner %s', asset_name));
+        [st_gt, out_gt] = system(sprintf('cd .. && python -m scripts.research.refresh_honest_wf_and_backtests %s && python -m core.gate_tuner %s', asset_name, asset_name));
         gt_lines = strsplit(strtrim(out_gt), newline);
         if st_gt == 0
             fprintf('[Tuned gates] %s\n', strtrim(gt_lines{end}));

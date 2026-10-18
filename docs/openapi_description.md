@@ -110,7 +110,19 @@ curl "http://localhost:8000/api/v1/schema"
   "regime_name": "MEDIUM VOLATILITY",
   "predicted_direction": "UP",
   "predicted_median_return": 4.23,
+  "predicted_mean_return": 4.15,
+  "predicted_p5_return": -3.80,
+  "predicted_p25_return": 1.20,
+  "predicted_p75_return": 7.45,
+  "predicted_p95_return": 12.10,
   "analog_bullish_pct": 70.0,
+  "conformal_nonconformity": 0.62,
+  "conformal_in_distribution": true,
+  "conformal_regime": "in_distribution",
+  "hybrid_mode": "smap_contractive",
+  "spectral_radius": 0.824,
+  "bracket_80_lower": -3.80,
+  "bracket_80_upper": 12.10,
   "analogs": [
     {
       "rank": 1,
@@ -131,6 +143,17 @@ curl "http://localhost:8000/api/v1/schema"
   }
 }
 ```
+
+#### Key Fields Added in v1.2+
+
+| Field | Type | Description |
+|---|---|---|
+| `conformal_nonconformity` | `float` | Inductive Conformal Non-Conformity score $\alpha_t$ (Vovk et al.). Ratio of query distance to $k$-nearest neighbors relative to internal neighbor dispersion in the 6D PCA manifold. |
+| `conformal_in_distribution` | `bool` | `true` if $\alpha_t \le 0.88$ (certified In-Distribution with $58.93\%$ win rate); `false` if $\alpha_t > 0.88$ (Out-of-Distribution Anomaly with $42.40\%$ win rate). |
+| `conformal_regime` | `string` | `"in_distribution"`, `"conformal_anomaly"`, or `"uncalibrated"`. Trades with $\alpha_t > 0.88$ are automatically gated to `ABSTAIN`. |
+| `hybrid_mode` | `string` | Dynamical prediction regime: `"smap_contractive"` (tangent tracking when $\rho(\mathbf{J}_t) < 1.0$), `"smap_momentum_expansion"`, or `"dwb_barycenter"` (Wasserstein barycenter in turbulence). |
+| `spectral_radius` | `float` | Local Jacobian spectral radius $\rho(\mathbf{J}_t)$ indicating local dynamical contractive stability ($\rho < 1.0$) vs expansion ($\rho \ge 1.0$). |
+| `bracket_80_lower` / `_upper` | `float` | Conformal 80% coverage brackets calibrated with GP-ARD scale centered on the hybrid prediction (+78.80 R expectancy). |
 
 ---
 
@@ -232,6 +255,11 @@ For recent dates where the horizon hasn't elapsed, `ground_truth` is `null`.
 If you request a weekend or holiday date, the API resolves to the nearest prior
 trading day and reports both `query_date` (what you asked for) and
 `resolved_date` (what was actually used).
+
+### Inductive Conformal Manifold & Dynamical Stability
+Each query projects the trailing 20D scale-free feature vector onto a 6D PCA manifold learned causally from historical price history. Two physical metrics govern execution:
+1. **Conformal Non-Conformity ($\alpha_t \le 0.88$):** Evaluates whether the current query point $q_P$ conforms to the local density of historical analogs versus the internal dispersion among neighbors. Points with $\alpha_t \le 0.88$ are certified In-Distribution ($58.93\%$ win rate); queries with $\alpha_t > 0.88$ are Out-of-Distribution anomalies ($42.40\%$ win rate) and automatically cause the production card to `ABSTAIN`.
+2. **Jacobian Spectral Radius ($\rho(\mathbf{J}_t)$):** Computed from the local tangent flow. When $\rho(\mathbf{J}_t) < 1.0$, trajectories are contractive and stable, prompting local linear S-Map extrapolation; during chaotic chop, the system defaults to Dynamic Wasserstein Barycenter (DWB) geometries.
 
 ---
 

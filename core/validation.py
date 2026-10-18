@@ -147,31 +147,73 @@ def _tune_thresholds(
     train: pd.DataFrame, grid: Sequence[float], min_signals: int, min_coverage: float
 ) -> Optional[List[float]]:
     """
-    Pick one confidence threshold per volatility regime using ONLY `train` (one bar per horizon so the
-    search does not chase the same market move ~21 times). Each regime is tuned independently on the
-    Wilson lower bound of its hit rate, which penalises small-sample lucky thresholds.
+    Pick one confidence threshold per volatility regime using ONLY `train`, scored across all phase
+    offsets with effective sample size n_eff = n / HORIZON (so the search neither chases the same market
+    move 21 times nor throws away 95.2% of the bars by looking at a single phase offset). Each regime is
+    tuned independently on the Wilson lower bound of its hit rate on n_eff.
     Returns [t_regime1, t_regime2, t_regime3] or None when the train slice is too thin.
     """
-    thin = train.iloc[::HORIZON]
-    if len(thin) < 3 * min_signals:
+    if len(train) < 3 * min_signals * HORIZON:
         return None
     out: List[float] = []
     for reg in (1, 2, 3):
-        sub = thin[thin["regime"] == reg]
+        sub = train[train["regime"] == reg]
+        n_sub_eff = max(len(sub) / HORIZON, 1.0)
         best_t, best_lb = None, -1.0
         for t in grid:
             act = sub[sub["confidence"] >= t]
-            n = len(act)
-            if n < min_signals or n < min_coverage * max(len(sub), 1):
+            n_raw = len(act)
+            n_eff = int(round(n_raw / HORIZON))
+            if n_eff < min_signals or n_eff < min_coverage * n_sub_eff:
                 continue
-            wins = int((act["raw_dir"] == act["actual_dir"]).sum())
-            lb = wilson_interval(wins, n)["low"]
+            hit_rate = float((act["raw_dir"] == act["actual_dir"]).mean())
+            wins_eff = int(round(hit_rate * n_eff))
+            lb = wilson_interval(wins_eff, n_eff)["low"]
             if lb > best_lb:
                 best_lb, best_t = lb, t
         # A regime with no threshold that clears the bar stays inactive rather than falling back to
         # a guess: the honest answer is "no measurable edge here".
         out.append(best_t if best_t is not None else float("inf"))
     return out
+
+
+def _tune_thresholds_per_side(
+    train: pd.DataFrame, conf_grid: Sequence[float]
+) -> Dict[tuple, tuple]:
+    """
+    Strictly causal per-(regime, direction) threshold tuning on `train` (before `cut - HORIZON`).
+    Evaluates across all phase offsets with effective sample size n_eff = n / HORIZON and tunes
+    (confidence_threshold, coherence_threshold) independently for Long (+1) and Short (-1) in each
+    volatility regime (1, 2, 3). Any (regime, direction) pair that fails to clear 52.0% accuracy on
+    at least 6 independent training signals stays inactive (inf, inf) in the out-of-sample fold.
+    """
+    coh_grid = [0.0, 0.30, 0.45, 0.60] if "coherence" in train.columns else [0.0]
+    gate_map: Dict[tuple, tuple] = {}
+    for reg in (1, 2, 3):
+        for side in (1, -1):
+            sub = train[(train["regime"] == reg) & (train["raw_dir"] == side)]
+            best_pair = (float("inf"), float("inf"))
+            best_score = -1.0
+            for c_th in conf_grid:
+                for h_th in coh_grid:
+                    if "coherence" in sub.columns and h_th > 0:
+                        act = sub[(sub["confidence"] >= c_th) & (sub["coherence"] >= h_th)]
+                    else:
+                        act = sub[sub["confidence"] >= c_th]
+                    n_eff = len(act) / HORIZON
+                    if n_eff < 6:
+                        continue
+                    acc = float((act["raw_dir"] == act["actual_dir"]).mean()) * 100.0
+                    if acc < 52.0:
+                        continue
+                    wins_eff = int(round(acc / 100.0 * n_eff))
+                    lb = wilson_interval(wins_eff, max(1, int(round(n_eff))))["low"]
+                    score = acc + 0.5 * lb
+                    if score > best_score:
+                        best_score = score
+                        best_pair = (float(c_th), float(h_th))
+            gate_map[(reg, side)] = best_pair
+    return gate_map
 
 
 def up_rate(df: pd.DataFrame, horizon: int = HORIZON) -> Optional[float]:
@@ -214,22 +256,42 @@ def walk_forward_validation(
     fold_size = max((n - first_cut) // n_folds, HORIZON * 2)
     folds: List[Dict[str, Any]] = []
     oos_parts: List[pd.DataFrame] = []
+    use_per_side = "coherence" in df.columns
     cut = first_cut
     while cut + HORIZON < n:
         test = df.iloc[cut : min(cut + fold_size, n)]
         train = df.iloc[: max(cut - HORIZON, 0)]
-        th = _tune_thresholds(train, grid, min_signals, min_coverage)
-        if th is None:
-            th = [float("inf")] * 3   # too little history to tune: no evidence, so abstain in this block
         if not test.empty:
-            thr = test["regime"].map({1: th[0], 2: th[1], 3: th[2]}).astype(float)
-            scored = test.assign(wf_dir=np.where(test["confidence"] >= thr, test["raw_dir"], 0))
+            if use_per_side:
+                gate_map = _tune_thresholds_per_side(train, grid)
+                wf_dir = np.zeros(len(test), dtype=int)
+                reg_v = test["regime"].values
+                raw_v = test["raw_dir"].values
+                conf_v = test["confidence"].values
+                coh_v = test["coherence"].values
+                for i in range(len(test)):
+                    c_th, h_th = gate_map.get((int(reg_v[i]), int(raw_v[i])), (float("inf"), float("inf")))
+                    if conf_v[i] >= c_th and coh_v[i] >= h_th:
+                        wf_dir[i] = int(raw_v[i])
+                scored = test.assign(wf_dir=wf_dir)
+                th_list = [
+                    None if math.isinf(min(gate_map[(r, 1)][0], gate_map[(r, -1)][0])) else min(gate_map[(r, 1)][0], gate_map[(r, -1)][0])
+                    for r in (1, 2, 3)
+                ]
+            else:
+                th = _tune_thresholds(train, grid, min_signals, min_coverage)
+                if th is None:
+                    th = [float("inf")] * 3
+                thr = test["regime"].map({1: th[0], 2: th[1], 3: th[2]}).astype(float)
+                scored = test.assign(wf_dir=np.where(test["confidence"] >= thr, test["raw_dir"], 0))
+                th_list = [None if math.isinf(x) else x for x in th]
+
             sc = non_overlapping_accuracy(scored, "wf_dir")
             folds.append(
                 {
                     "start": test["date"].iloc[0].strftime("%Y-%m-%d"),
                     "end": test["date"].iloc[-1].strftime("%Y-%m-%d"),
-                    "thresholds": [None if math.isinf(x) else x for x in th],
+                    "thresholds": th_list,
                     "signals": _score(scored, "wf_dir")["n"],
                     "accuracy_pct": sc.get("accuracy_pct") if sc.get("available") else None,
                 }

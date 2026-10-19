@@ -3,28 +3,28 @@
   "asset_id": "BTC",
   "bars": 5084,
   "base_rate_up_pct": 56.1,
-  "naive_active_accuracy_pct": 55.5,
+  "naive_active_accuracy_pct": 55.3,
   "raw_vote": {
     "available": true,
-    "accuracy_pct": 55.3,
+    "accuracy_pct": 55.0,
     "independent_trades": 242,
     "ci95": {
-      "low": 49.1,
-      "high": 61.5
+      "low": 48.7,
+      "high": 61.1
     },
     "offset_min_pct": 49.2,
-    "offset_max_pct": 63.2
+    "offset_max_pct": 62.4
   },
   "active_vote": {
     "available": true,
-    "accuracy_pct": 55.6,
-    "independent_trades": 139,
+    "accuracy_pct": 55.3,
+    "independent_trades": 136,
     "ci95": {
-      "low": 47.1,
-      "high": 63.4
+      "low": 46.8,
+      "high": 63.3
     },
-    "offset_min_pct": 47.5,
-    "offset_max_pct": 60.2
+    "offset_min_pct": 48.9,
+    "offset_max_pct": 60.4
   },
   "fixed_blocks": {
     "available": true,
@@ -161,8 +161,8 @@
       },
       {
         "start": "2019-10-15",
-        "signals": 17,
-        "accuracy_pct": 35.3
+        "signals": 14,
+        "accuracy_pct": 28.6
       },
       {
         "start": "2020-01-14",
@@ -176,8 +176,8 @@
       },
       {
         "start": "2020-07-14",
-        "signals": 21,
-        "accuracy_pct": 90.5
+        "signals": 23,
+        "accuracy_pct": 95.7
       },
       {
         "start": "2020-10-13",
@@ -186,18 +186,18 @@
       },
       {
         "start": "2021-01-12",
-        "signals": 15,
-        "accuracy_pct": 86.7
+        "signals": 13,
+        "accuracy_pct": 84.6
       },
       {
         "start": "2021-04-13",
-        "signals": 18,
-        "accuracy_pct": 11.1
+        "signals": 16,
+        "accuracy_pct": 6.2
       },
       {
         "start": "2021-07-13",
         "signals": 7,
-        "accuracy_pct": 57.1
+        "accuracy_pct": 85.7
       },
       {
         "start": "2021-10-12",
@@ -206,13 +206,13 @@
       },
       {
         "start": "2022-01-11",
-        "signals": 17,
-        "accuracy_pct": 52.9
+        "signals": 15,
+        "accuracy_pct": 66.7
       },
       {
         "start": "2022-04-12",
-        "signals": 22,
-        "accuracy_pct": 77.3
+        "signals": 17,
+        "accuracy_pct": 100.0
       },
       {
         "start": "2022-07-12",
@@ -226,23 +226,23 @@
       },
       {
         "start": "2023-01-10",
-        "signals": 17,
-        "accuracy_pct": 76.5
+        "signals": 15,
+        "accuracy_pct": 73.3
       },
       {
         "start": "2023-04-11",
+        "signals": 3,
+        "accuracy_pct": 0.0
+      },
+      {
+        "start": "2023-07-11",
         "signals": 5,
         "accuracy_pct": 20.0
       },
       {
-        "start": "2023-07-11",
-        "signals": 17,
-        "accuracy_pct": 52.9
-      },
-      {
         "start": "2023-10-10",
-        "signals": 22,
-        "accuracy_pct": 95.5
+        "signals": 21,
+        "accuracy_pct": 100.0
       },
       {
         "start": "2024-01-09",
@@ -251,13 +251,13 @@
       },
       {
         "start": "2024-04-09",
-        "signals": 1,
+        "signals": 3,
         "accuracy_pct": 100.0
       },
       {
         "start": "2024-07-09",
-        "signals": 4,
-        "accuracy_pct": 25.0
+        "signals": 9,
+        "accuracy_pct": 55.6
       },
       {
         "start": "2024-10-08",
@@ -267,64 +267,64 @@
       {
         "start": "2025-01-07",
         "signals": 25,
-        "accuracy_pct": 28.0
+        "accuracy_pct": 32.0
       },
       {
         "start": "2025-04-08",
-        "signals": 5,
+        "signals": 8,
         "accuracy_pct": 100.0
       },
       {
         "start": "2025-07-08",
-        "signals": 14,
-        "accuracy_pct": 21.4
+        "signals": 16,
+        "accuracy_pct": 31.2
       },
       {
         "start": "2025-10-07",
-        "signals": 9,
+        "signals": 16,
         "accuracy_pct": 0.0
       },
       {
         "start": "2026-01-06",
-        "signals": 19,
+        "signals": 24,
         "accuracy_pct": 0.0
       },
       {
         "start": "2026-04-07",
-        "signals": 23,
-        "accuracy_pct": 78.3
+        "signals": 25,
+        "accuracy_pct": 80.0
       },
       {
         "start": "2026-07-07",
-        "signals": 8,
-        "accuracy_pct": 75.0
+        "signals": 11,
+        "accuracy_pct": 72.7
       }
     ]
   },
   "calibration": [
     {
-      "conf_low": 0.444,
-      "conf_high": 0.785,
-      "n": 35,
-      "hit_rate_pct": 51.4
-    },
-    {
-      "conf_low": 0.788,
-      "conf_high": 0.957,
+      "conf_low": 0.26,
+      "conf_high": 0.8,
       "n": 35,
       "hit_rate_pct": 42.9
     },
     {
-      "conf_low": 0.957,
+      "conf_low": 0.803,
+      "conf_high": 0.96,
+      "n": 34,
+      "hit_rate_pct": 52.9
+    },
+    {
+      "conf_low": 0.982,
       "conf_high": 0.99,
       "n": 34,
-      "hit_rate_pct": 67.6
+      "hit_rate_pct": 64.7
     },
     {
       "conf_low": 0.99,
       "conf_high": 1.0,
-      "n": 35,
-      "hit_rate_pct": 48.6
+      "n": 34,
+      "hit_rate_pct": 44.1
     }
   ],
   "walk_forward": {
@@ -336,95 +336,95 @@
         "end": "2021-07-04",
         "thresholds": [
           0.2,
-          0.9,
-          0.7
+          0.95,
+          0.85
         ],
-        "signals": 453,
-        "accuracy_pct": 64.4
+        "signals": 407,
+        "accuracy_pct": 63.9
       },
       {
         "start": "2021-07-05",
         "end": "2023-03-31",
         "thresholds": [
-          0.25,
-          0.95,
-          0.65
+          0.2,
+          0.9,
+          0.75
         ],
-        "signals": 311,
-        "accuracy_pct": 57.6
+        "signals": 297,
+        "accuracy_pct": 56.7
       },
       {
         "start": "2023-04-01",
         "end": "2024-12-25",
         "thresholds": [
-          0.45,
+          0.3,
           0.95,
-          0.7
+          0.8
         ],
-        "signals": 246,
-        "accuracy_pct": 55.1
+        "signals": 206,
+        "accuracy_pct": 60.5
       },
       {
         "start": "2024-12-26",
         "end": "2026-09-21",
         "thresholds": [
-          0.75,
-          0.95,
-          0.95
+          0.2,
+          0.9,
+          0.75
         ],
-        "signals": 268,
-        "accuracy_pct": 52.0
+        "signals": 312,
+        "accuracy_pct": 49.0
       }
     ],
     "oos_bars": 2540,
-    "oos_signals": 1278,
-    "coverage_pct": 50.3,
+    "oos_signals": 1222,
+    "coverage_pct": 48.1,
     "accuracy": {
       "available": true,
-      "accuracy_pct": 58.3,
-      "independent_trades": 61,
+      "accuracy_pct": 57.6,
+      "independent_trades": 58,
       "ci95": {
-        "low": 46.5,
-        "high": 70.5
+        "low": 44.1,
+        "high": 68.8
       },
-      "offset_min_pct": 46.9,
-      "offset_max_pct": 68.4
+      "offset_min_pct": 49.1,
+      "offset_max_pct": 66.7
     },
     "raw_vote_baseline": {
       "available": true,
-      "accuracy_pct": 54.0,
+      "accuracy_pct": 54.3,
       "independent_trades": 121,
       "ci95": {
-        "low": 44.9,
-        "high": 62.4
+        "low": 45.7,
+        "high": 63.1
       },
-      "offset_min_pct": 43.8,
+      "offset_min_pct": 44.6,
       "offset_max_pct": 61.2
     },
     "long_calls": {
       "available": true,
-      "accuracy_pct": 59.3,
-      "independent_trades": 55,
+      "accuracy_pct": 58.2,
+      "independent_trades": 54,
       "ci95": {
-        "low": 46.8,
-        "high": 71.9
+        "low": 44.2,
+        "high": 69.7
       },
       "offset_min_pct": 50.0,
-      "offset_max_pct": 67.3
+      "offset_max_pct": 68.0
     },
     "short_calls": {
       "available": true,
-      "accuracy_pct": 49.2,
-      "independent_trades": 6,
+      "accuracy_pct": 50.0,
+      "independent_trades": 5,
       "ci95": {
-        "low": 18.8,
-        "high": 81.2
+        "low": 23.1,
+        "high": 88.2
       },
       "offset_min_pct": 20.0,
-      "offset_max_pct": 75.0
+      "offset_max_pct": 80.0
     },
     "always_long_pct": 54.2,
-    "baseline_same_mix_pct": 53.3,
+    "baseline_same_mix_pct": 53.6,
     "note": "Thresholds re-tuned on data before each cutoff (21-bar embargo) and scored only on the later block. Feature/ensemble selection upstream saw the asset's train and validation years, which are spread over the whole history (only its test years were never used), so this still slightly overstates live performance."
   },
   "note": "naive_active_accuracy counts every overlapping bar and uses thresholds tuned on the same history: treat it as an upper bound. walk_forward is the honest figure (thresholds tuned before each cutoff, scored only afterwards).",
@@ -444,14 +444,14 @@
     "bars": 1462,
     "active_vote": {
       "available": true,
-      "accuracy_pct": 56.8,
+      "accuracy_pct": 58.0,
       "independent_trades": 39,
       "ci95": {
-        "low": 41.0,
-        "high": 70.7
+        "low": 43.4,
+        "high": 72.9
       },
-      "offset_min_pct": 42.9,
-      "offset_max_pct": 66.7
+      "offset_min_pct": 41.5,
+      "offset_max_pct": 67.5
     },
     "always_long": {
       "available": true,
@@ -468,35 +468,35 @@
   },
   "sizing_inputs": {
     "source": "walk_forward",
-    "p_win_long": 0.5795,
-    "p_win_short": 0.4459,
+    "p_win_long": 0.5731,
+    "p_win_short": 0.4458,
     "long": {
-      "p_win": 0.5795,
+      "p_win": 0.5731,
       "base_rate_pct": 56.1,
-      "point_estimate_pct": 59.3,
-      "lower_95_pct": 46.8,
-      "independent_trades": 55,
+      "point_estimate_pct": 58.2,
+      "lower_95_pct": 44.2,
+      "independent_trades": 54,
       "edge_proven": false
     },
     "short": {
-      "p_win": 0.4459,
+      "p_win": 0.4458,
       "base_rate_pct": 43.9,
-      "point_estimate_pct": 49.2,
-      "lower_95_pct": 18.8,
-      "independent_trades": 6,
+      "point_estimate_pct": 50.0,
+      "lower_95_pct": 23.1,
+      "independent_trades": 5,
       "edge_proven": false
     },
-    "p_win": 0.5632,
-    "point_estimate_pct": 58.3,
-    "lower_95_pct": 46.5,
-    "independent_trades": 61,
-    "baseline_same_mix_pct": 53.3,
+    "p_win": 0.5597,
+    "point_estimate_pct": 57.6,
+    "lower_95_pct": 44.1,
+    "independent_trades": 58,
+    "baseline_same_mix_pct": 53.6,
     "base_rate_up_pct": 56.1,
     "edge_proven": false
   },
   "edge_status": {
     "level": "unproven",
     "label": "Unproven",
-    "reason": "walk-forward 58.3% beats a direction-blind caller (53.3%) and always long (54.2%), but the 95% lower bound (46.5%) does not clear 54.2% (61 independent trades)"
+    "reason": "walk-forward 57.6% beats a direction-blind caller (53.6%) and always long (54.2%), but the 95% lower bound (44.1%) does not clear 54.2% (58 independent trades)"
   }
 }

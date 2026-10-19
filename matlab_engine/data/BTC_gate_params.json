@@ -1,7 +1,7 @@
 {
   "asset": "BTC",
   "mode": "directions",
-  "tuned_at": "2026-10-18T14:20:53Z",
+  "tuned_at": "2026-10-19T17:16:45Z",
   "window": [
     "2013-04-11",
     "2026-09-22"
@@ -26,15 +26,15 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 128.0,
-    "trades": 394,
-    "win_rate_pct": 82.5,
+    "final_from_100": 1509.8,
+    "trades": 433,
+    "win_rate_pct": 82.0,
     "hold_from_100": 99723.0
   },
   "defaults_backtest": {
-    "final_from_100": 56.8,
-    "trades": 398,
-    "win_rate_pct": 81.9,
+    "final_from_100": 738.7,
+    "trades": 437,
+    "win_rate_pct": 81.5,
     "hold_from_100": 99723.0
   },
   "check": {
@@ -43,15 +43,16 @@
       "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 1041.1,
-      "trades": 146,
-      "win_rate_pct": 81.5
+      "final_from_100": 2806.3,
+      "trades": 178,
+      "win_rate_pct": 80.9
     },
     "defaults_on_second_half": {
-      "final_from_100": 936.6,
-      "trades": 148,
-      "win_rate_pct": 81.1
+      "final_from_100": 2511.1,
+      "trades": 179,
+      "win_rate_pct": 80.4
     }
   },
-  "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half. | 2026-10-19: min_agree 6 of 7 (history: same return per trade, 1.8x the trades); backtest figures above were computed with 7 of 7."
+  "picked_on": "validation + test years of permutation 9 (1362 rows)",
+  "note": "Directions traded, picked on the validation + test years of the asset's picked year permutation (see picked_on) with the global gates; backtest = all walk-forward rows; 'check' shows a pick made on the first half, scored on the second half."
 }

@@ -241,6 +241,9 @@ class OmniKNNPipeline:
             # LONG / SHORT needs all seven to agree. Both are written to matlab_engine/data/fan_settings.json before every MATLAB run.
             "timescale_fan_enabled": True,
             "timescale_agreement_gate": True,
+            # How many of the 7 KNNs must point the same way as the call (4-7). 6 since 2026-10-19: walk-forward history showed the 6-of-7 calls
+            # earn the same as the 7-of-7 ones with 1.8x as many trades. Written to each asset's gate file by core/gate_tuner.py.
+            "timescale_min_agree": 6,
             # Minimum risk:reward of a fan-bracket trade (take-profit fan P95 / stop fan P5); written to fan_settings.json as min_rr.
             "fan_min_risk_reward": 1.0,
             # Take-profit cap of a fan-bracket trade in % from the entry (0 = off); written to fan_settings.json as tp_cap_pct.

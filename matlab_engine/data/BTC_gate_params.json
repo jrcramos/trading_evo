@@ -11,7 +11,8 @@
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
-    "directions": "long"
+    "directions": "long",
+    "min_agree": 6
   },
   "global_gates": {
     "conf_gate_by_regime": [
@@ -21,7 +22,7 @@
     ],
     "min_rr": 1.0,
     "tp_cap_pct": 5.0,
-    "min_agree": 7,
+    "min_agree": 6,
     "directions": "both"
   },
   "backtest": {
@@ -52,5 +53,5 @@
       "win_rate_pct": 81.1
     }
   },
-  "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half."
+  "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half. | 2026-10-19: min_agree 6 of 7 (history: same return per trade, 1.8x the trades); backtest figures above were computed with 7 of 7."
 }

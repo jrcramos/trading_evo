@@ -358,3 +358,11 @@ def test_compute_conformal_nonconformity_and_gating():
     assert isinstance(res["conformal_in_distribution"], bool)
     assert res["conformal_regime"] in ("in_distribution", "conformal_anomaly")
 
+
+
+def test_gate_tuner_min_agree_follows_the_settings():
+    from core.gate_tuner import base_params
+    assert base_params({})["min_agree"] == 6                                   # default since 2026-10-19
+    assert base_params({"timescale_min_agree": 7})["min_agree"] == 7
+    assert base_params({"timescale_min_agree": 2})["min_agree"] == 4          # clamped to 4-7
+    assert base_params({"timescale_agreement_gate": False})["min_agree"] == 1  # switching the gate off still switches it off

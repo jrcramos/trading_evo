@@ -290,6 +290,8 @@ def main(stream_path):
     names, DL, CH = ideas(DIR, FLG)
     names_p, DLp, CHp = ideas(DIRp, FLGp)
     log(f"ideas: {len(names)} real + {len(names_p)} placebo")
+    np.savez_compressed(WORK / "mega_ideas_matrix.npz", names=np.array(names), DL=DL, CH=CH, names_p=np.array(names_p), DLp=DLp, CHp=CHp,
+                        asset=rows.asset.values, date=rows.date.values.astype("datetime64[D]").astype(str), dirn=dirn, ret=ret)
 
     # --------------------------------------------------------------------------------------- statistics
     blk = (pd.DatetimeIndex(rows.date).values.astype("datetime64[D]").astype(np.int64) // 21)

@@ -90,6 +90,29 @@ def znorm_rows(x: np.ndarray, L: int) -> np.ndarray:
     return out
 
 
+def split_years(aid: str) -> dict:
+    """The asset's PICKED train / validation / test years (core/year_splits.py, the user's method: one fixed seed per asset, the same
+    10 permutations forever, verified on every load). Years newer than the permutation file are train years. Every research script must
+    use these sets for train / validation / test decisions, never its own year blocks."""
+    from core import year_splits
+    obj = year_splits.ensure(aid)
+    p = year_splits.picked(aid)
+    if p is None:
+        raise RuntimeError(f"{aid}: no picked year permutation yet (run its Scenario 2 first)")
+    p = year_splits.with_new_years(p, obj, year_splits.asset_years(aid)["all"])
+    return {"train": list(p["train"]), "validation": list(p["validation"]), "test": list(p["test"])}
+
+
+def year_roles(dates, aid: str) -> np.ndarray:
+    """'train' / 'validation' / 'test' for each date (by calendar year) under the asset's picked permutation."""
+    s = split_years(aid)
+    y = pd.DatetimeIndex(dates).year
+    out = np.full(len(y), "train", dtype=object)
+    out[np.isin(y, s["validation"])] = "validation"
+    out[np.isin(y, s["test"])] = "test"
+    return out
+
+
 def test_indices(a: AssetData, warm: int = 504) -> np.ndarray:
     n = len(a.p)
     ok = (a.dates >= TEST_START) & (np.arange(n) >= warm) & (np.arange(n) < n - H)

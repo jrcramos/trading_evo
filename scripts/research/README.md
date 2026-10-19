@@ -9,6 +9,12 @@ Protocol, shared by all of them: causal features only; feature selection uses da
 search only sees bars whose 21-day outcome was already known; accuracy is scored on non-overlapping 21-day trades and always
 compared with "always long" (and, where relevant, a direction-blind caller).
 
+**Train / validation / test years (user rule, 2026-10-19): every script uses each asset's PICKED year permutation** from
+`core/year_splits.py` via `_novel_common.split_years(aid)` / `year_roles(dates, aid)` (one fixed seed per asset, the same 10 permutations
+forever, verified on every load; years newer than the file are train years). Never invent year blocks such as 2016-2020 vs 2021-2026 for
+picking or validating: pick on train, choose with validation, score test, as in the app. Results made before 2026-10-19 (Parts 1-10, the
+2026-10-17/18 suites and the 2026-10-19 rounds) used consecutive blocks instead and must be read with that in mind.
+
 Scripts:
 
 * `lb_sweep.py`

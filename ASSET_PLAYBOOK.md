@@ -48,6 +48,9 @@ range card stays on the KNN band until you retrain.
    policy. One MATLAB job at a time. The first Full Reset also generates the asset's 10 fixed train / validation / test year permutations from
    its own years (`matlab_engine/data/<ID>_year_splits.json`), trains once per permutation and keeps the one with the lowest validation + test
    direction error; it is used for every later training of the asset and is never re-drawn (README: "How every model is trained").
+   The permutations and the pick are FIXED FOREVER: one seed per asset (`core/year_splits.py` `seed_for`), verified on every load
+   (`SplitMismatch` if the file changed); years after the file are train years. Commit `<ID>_year_splits.json` and add the asset's pick to
+   `PICKED` in `tests/test_year_splits_fixed.py`.
 4. **Next normal run** (Scenario 1, or the daily auto-run) refits the meta and regime models with the new asset (research refresh).
 5. **Optional, the MoE range:** add the ID to `core/moe_data.py` `ASSETS` (append it at the end), then retrain:
    `python -m core.moe_train` (about 85 minutes on the GPU; `--report-only` rewrites only the evidence report in about 5 minutes).

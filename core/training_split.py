@@ -33,9 +33,14 @@ def write_perm(perm: Optional[Dict[str, Any]], data_dir: Optional[Path] = None) 
 
 
 def write_for_asset(asset: str, data_dir: Optional[Path] = None) -> Optional[Path]:
-    """Before any MATLAB run of the asset: its permutations exist (generated on first use) and the picked one, if any, is written."""
-    year_splits.ensure(asset, data_dir)
-    return write_perm(year_splits.picked(asset, data_dir), data_dir)
+    """Before any MATLAB run of the asset: its permutations exist (generated on first use, verified against the asset's fixed seed
+    otherwise) and the picked one, if any, is written. Years newer than the permutation file (e.g. 2027) are written as TRAIN years, so
+    they are trained on and never silently dropped; the held-out years never change."""
+    obj = year_splits.ensure(asset, data_dir)
+    perm = year_splits.picked(asset, data_dir)
+    if perm is not None:
+        perm = year_splits.with_new_years(perm, obj, year_splits.asset_years(asset, data_dir)["all"])
+    return write_perm(perm, data_dir)
 
 
 def heldout_years(asset: str, data_dir: Optional[Path] = None) -> Dict[str, List[int]]:

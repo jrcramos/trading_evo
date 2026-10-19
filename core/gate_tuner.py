@@ -210,7 +210,25 @@ def tune_asset(asset: str, data_dir: Optional[Path] = None, write: bool = True) 
     data_dir = Path(data_dir or DATA_DIR)
     base = base_params()
     p = prepare(asset, data_dir, caps=[base["tp_cap_pct"]])
-    best, res = best_direction(p, base)
+    # The user's method (core/year_splits.py): the directions are picked on the VALIDATION + TEST years of the asset's picked year
+    # permutation (lowest error there), never on its own blocks; all rows only when those years hold too few trades or no pick exists.
+    held, pick_on = None, "all walk-forward rows (no picked year permutation)"
+    try:
+        from core import year_splits
+        perm = year_splits.picked(asset, data_dir)
+    except Exception as e:                      # a changed permutation file must stop the tuning, not be silently ignored
+        if type(e).__name__ == "SplitMismatch":
+            raise
+        perm = None
+    if perm is not None:
+        yrs = pd.to_datetime(pd.Series(p["dates"])).dt.year.to_numpy()
+        held = np.isin(yrs, list(perm["validation"]) + list(perm["test"]))
+        if any(evaluate(p, dict(base, directions=dr), held)["trades"] >= MIN_TRADES for dr in DIRECTIONS):
+            pick_on = f"validation + test years of permutation {perm['index']} ({int(held.sum())} rows)"
+        else:
+            held, pick_on = None, f"all walk-forward rows (the held-out years of permutation {perm['index']} have too few trades)"
+    best, _ = best_direction(p, base, held)
+    res = evaluate(p, dict(base, directions=best))
     default_res = evaluate(p, base)
     mid = np.sort(p["dates"])[p["n"] // 2]
     h1, h2 = p["dates"] < mid, p["dates"] >= mid
@@ -233,8 +251,9 @@ def tune_asset(asset: str, data_dir: Optional[Path] = None, write: bool = True) 
         "backtest": _summary(res, p["hold"]),
         "defaults_backtest": _summary(default_res, p["hold"]),
         "check": check,
-        "note": ("Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made "
-                 "on the first half, scored on the second half."),
+        "picked_on": pick_on,
+        "note": ("Directions traded, picked on the validation + test years of the asset's picked year permutation (see picked_on) with "
+                 "the global gates; backtest = all walk-forward rows; 'check' shows a pick made on the first half, scored on the second half."),
     }
     if write:
         path = data_dir / f"{asset}_gate_params.json"

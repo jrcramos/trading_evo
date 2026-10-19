@@ -39,6 +39,6 @@ Persistence check (Bajgrowicz-Scaillet): rank correlation of discovery vs confir
 
 Real ideas did no better than placebos on any line. The high discovery/confirmation correlation is structural (removing trades from a stream
 that is mostly profitable longs costs P&L in both halves), and the placebos show it too. The best discovery ideas were S&P 500 trend vetoes on
-shorts (t about 2.0 in 2016-2020); all of them turned negative in 2021-2026. Verdict: nothing to implement; the live stream is not improved by
+shorts (t about 2.0 in 2016-2020); most turned negative in 2021-2026 and the rest were small and not significant (t at most 1.1). Verdict: nothing to implement; the live stream is not improved by
 any single technical, calendar, macro or cross-asset filter in this universe.
 Outputs: scripts/research/_work/mega_ideas_real.csv, mega_ideas_placebo.csv, mega_ideas_console.txt (git-ignored).

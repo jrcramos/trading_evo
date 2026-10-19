@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -330,6 +330,119 @@ def conformal_non_conformity_gate(
         "threshold": round(threshold, 4),
         "abstain_quantile": abstain_quantile,
     }
+
+
+def regime_conditioned_drift_posterior(
+    k_up: int,
+    total_votes: int,
+    current_volatility: float,
+    historical_volatilities: np.ndarray,
+    prior_weight: float = 15.0,
+    low_vol_base_rate: float = 0.65,
+    high_vol_base_rate: float = 0.45,
+    normal_base_rate: float = 0.55,
+    long_threshold: float = 0.52,
+    short_threshold: float = 0.44,
+) -> Dict[str, Any]:
+    """
+    Volatility-Regime Conditioned Beta Drift Prior (MathWorks Finance 2026 - Idea 8).
+    Dynamically adjusts the Bayesian drift prior base rate based on the asset's realized volatility tercile:
+      - Low Volatility regime: Strong bull drift prior (default 65% base rate)
+      - High Volatility regime: Choppy / mean-reverting / crisis prior (default 45% base rate)
+      - Normal Volatility regime: Structural equity/crypto baseline (default 55% base rate)
+    """
+    h_vols = np.array(historical_volatilities, dtype=float)
+    h_vols = h_vols[~np.isnan(h_vols)]
+
+    if len(h_vols) >= 50:
+        q_low, q_high = float(np.quantile(h_vols, 0.33)), float(np.quantile(h_vols, 0.67))
+        if current_volatility < q_low:
+            regime = "low_vol"
+            cond_base_rate = low_vol_base_rate
+        elif current_volatility > q_high:
+            regime = "high_vol"
+            cond_base_rate = high_vol_base_rate
+        else:
+            regime = "normal_vol"
+            cond_base_rate = normal_base_rate
+    else:
+        regime = "uncalibrated"
+        cond_base_rate = normal_base_rate
+
+    res = bayesian_drift_posterior(
+        k_up=k_up,
+        total_votes=total_votes,
+        historical_base_rate=cond_base_rate,
+        prior_weight=prior_weight,
+        long_threshold=long_threshold,
+        short_threshold=short_threshold,
+    )
+    res["vol_regime"] = regime
+    res["current_vol"] = round(float(current_volatility), 5)
+    return res
+
+
+def asymmetric_skew_take_profit_barrier(
+    direction: int,
+    analog_trajectories: np.ndarray,
+    sigma_21: float,
+    base_tp_mult: float = 1.5,
+    skew_tp_mult: float = 2.5,
+    skew_threshold: float = 0.80,
+    base_sl_mult: float = 1.0,
+) -> Dict[str, Any]:
+    """
+    Asymmetric Skew-Target Take-Profit Expansion (MathWorks Finance 2026 - Idea 12).
+    Evaluates Fisher-Pearson sample skewness of the forward analog terminal distribution.
+    If the position is LONG and analogs exhibit fat positive skewness (> skew_threshold),
+    expands the Take-Profit barrier to capture convex right-tail windfalls while keeping stop-loss tight.
+    """
+    trajs = np.array(analog_trajectories, dtype=float)
+    base_tp = max(base_tp_mult * sigma_21, 0.03)
+    base_sl = max(base_sl_mult * sigma_21, 0.02)
+
+    if trajs.ndim != 2 or trajs.shape[1] == 0:
+        return {"tp_barrier": round(base_tp, 4), "sl_barrier": round(base_sl, 4), "expanded": False, "skewness": 0.0}
+
+    fwd_ends = trajs[-1, :] if trajs.shape[0] < trajs.shape[1] else trajs[:, -1]
+    m_end = float(np.mean(fwd_ends))
+    s_end = float(np.std(fwd_ends) + 1e-6)
+    skewness = float(np.mean((fwd_ends - m_end) ** 3) / (s_end ** 3))
+
+    is_expanded = (direction == 1 and skewness > skew_threshold)
+    tp_barrier = max(skew_tp_mult * sigma_21, 0.05) if is_expanded else base_tp
+
+    return {
+        "tp_barrier": round(float(tp_barrier), 4),
+        "sl_barrier": round(float(base_sl), 4),
+        "expanded": is_expanded,
+        "skewness": round(skewness, 3),
+        "reward_to_risk": round(tp_barrier / max(base_sl, 1e-4), 2),
+    }
+
+
+def rolling_brier_ensemble_weights(
+    historical_brier_errors: np.ndarray,
+    half_life_discount: float = 0.90,
+    recent_forecast_probs: Optional[np.ndarray] = None,
+    realized_outcome: Optional[float] = None,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Rolling Brier Calibration Reliability Weighting (MathWorks Finance 2026 - Idea 9).
+    Computes ensemble model weights inversely proportional to each model's exponentially smoothed Brier score.
+    Returns (ensemble_weights, updated_brier_errors).
+    """
+    brier = np.array(historical_brier_errors, dtype=float)
+    if recent_forecast_probs is not None and realized_outcome is not None:
+        p_vec = np.array(recent_forecast_probs, dtype=float)
+        y_scalar = float(realized_outcome)
+        new_errors = (p_vec - y_scalar) ** 2
+        brier = half_life_discount * brier + (1.0 - half_life_discount) * new_errors
+
+    inv_brier = 1.0 / np.maximum(brier, 0.02)
+    weights = inv_brier / np.sum(inv_brier)
+    return weights, brier
+
 
 
 

@@ -2,19 +2,19 @@
   "asset_id": "ETH",
   "forecast_len": 21,
   "total_tested_cycles": 3412,
-  "active_trades": 1647,
-  "abstain_trades": 1765,
-  "coverage_pct": 48.3,
-  "directional_accuracy_pct": 53.98,
-  "win_rate_pct": 53.98,
+  "active_trades": 1632,
+  "abstain_trades": 1780,
+  "coverage_pct": 47.8,
+  "directional_accuracy_pct": 54.11,
+  "win_rate_pct": 54.11,
   "profit_factor": 1.13,
   "sharpe": 0.52,
-  "sortino": 0.37,
-  "net_return_pct": 144.27,
-  "cagr": 6.82,
+  "sortino": 0.36,
+  "net_return_pct": 141.28,
+  "cagr": 6.72,
   "max_drawdown_pct": 73.1,
   "starting_capital": 10000,
-  "final_equity": 24426.63,
+  "final_equity": 24127.88,
   "equity_curve": [
     {
       "date": "2017-05-22",
@@ -173,261 +173,291 @@
     },
     {
       "date": "2022-02-21",
-      "equity": 10907.18,
+      "equity": 10855.52,
       "benchmark": 130125.37
     },
     {
       "date": "2022-04-18",
-      "equity": 11403.85,
+      "equity": 11886.21,
       "benchmark": 139628.7
     },
     {
       "date": "2022-06-13",
-      "equity": 12137.65,
+      "equity": 12651.04,
       "benchmark": 55002.96
     },
     {
       "date": "2022-08-08",
-      "equity": 11985.57,
+      "equity": 12560.27,
       "benchmark": 84165.05
     },
     {
       "date": "2022-10-03",
-      "equity": 11821.8,
+      "equity": 12044.3,
       "benchmark": 63994.37
     },
     {
       "date": "2022-11-28",
-      "equity": 11132.82,
+      "equity": 11464.23,
       "benchmark": 61060.72
     },
     {
       "date": "2023-01-23",
-      "equity": 10738.28,
+      "equity": 11083.8,
       "benchmark": 78108.96
     },
     {
       "date": "2023-03-20",
-      "equity": 11667.73,
+      "equity": 11934.29,
       "benchmark": 87942.05
     },
     {
       "date": "2023-05-15",
-      "equity": 12513.34,
+      "equity": 12737.16,
       "benchmark": 89956.35
     },
     {
       "date": "2023-07-10",
-      "equity": 12634.59,
+      "equity": 13123.95,
       "benchmark": 92171.79
     },
     {
       "date": "2023-09-04",
-      "equity": 12051.2,
+      "equity": 12404.34,
       "benchmark": 78813.2
     },
     {
       "date": "2023-10-30",
-      "equity": 12372.92,
+      "equity": 12816.14,
       "benchmark": 94624.32
     },
     {
       "date": "2023-12-25",
-      "equity": 13718.67,
+      "equity": 14280.8,
       "benchmark": 114670.61
     },
     {
       "date": "2024-02-19",
-      "equity": 14809.62,
+      "equity": 15314.01,
       "benchmark": 163895.22
     },
     {
       "date": "2024-04-15",
-      "equity": 13454.69,
+      "equity": 13987.98,
       "benchmark": 151966.01
     },
     {
       "date": "2024-06-10",
-      "equity": 13800.92,
+      "equity": 14417.23,
       "benchmark": 169576.52
     },
     {
       "date": "2024-08-05",
-      "equity": 11151.37,
+      "equity": 11148.56,
       "benchmark": 127266.32
     },
     {
       "date": "2024-09-30",
-      "equity": 11800.99,
+      "equity": 11890.0,
       "benchmark": 121751.73
     },
     {
       "date": "2024-11-25",
-      "equity": 15452.61,
+      "equity": 15162.4,
       "benchmark": 182447.94
     },
     {
       "date": "2025-01-20",
-      "equity": 14033.87,
+      "equity": 13939.64,
       "benchmark": 147778.92
     },
     {
       "date": "2025-03-17",
-      "equity": 15740.75,
+      "equity": 16167.8,
       "benchmark": 92809.36
     },
     {
       "date": "2025-05-12",
-      "equity": 14928.33,
+      "equity": 15806.41,
       "benchmark": 124952.29
     },
     {
       "date": "2025-07-07",
-      "equity": 19570.03,
+      "equity": 21071.29,
       "benchmark": 160773.93
     },
     {
       "date": "2025-09-01",
-      "equity": 25577.06,
+      "equity": 27006.34,
       "benchmark": 216449.37
     },
     {
       "date": "2025-10-27",
-      "equity": 23601.27,
+      "equity": 26180.16,
       "benchmark": 172239.06
     },
     {
       "date": "2025-12-22",
-      "equity": 23990.46,
+      "equity": 26870.21,
       "benchmark": 148389.77
     },
     {
       "date": "2026-02-16",
-      "equity": 20847.08,
+      "equity": 23453.69,
       "benchmark": 96283.39
     },
     {
       "date": "2026-04-13",
-      "equity": 22483.25,
+      "equity": 24333.39,
       "benchmark": 113297.18
     },
     {
       "date": "2026-06-08",
-      "equity": 22670.91,
+      "equity": 22133.56,
       "benchmark": 81579.34
     },
     {
       "date": "2026-08-03",
-      "equity": 23480.25,
+      "equity": 22861.77,
       "benchmark": 97466.34
     }
   ],
   "recent_trades": [
     {
+      "date": "2025-08-28",
+      "regime": 3,
+      "direction": "LONG",
+      "confidence": 99.0,
+      "threshold": 55.0,
+      "pnl_pct": 1.96,
+      "dollar_pnl": 196.0,
+      "result": "WIN"
+    },
+    {
+      "date": "2025-09-13",
+      "regime": 2,
+      "direction": "LONG",
+      "confidence": 65.6,
+      "threshold": 55.0,
+      "pnl_pct": -4.34,
+      "dollar_pnl": -434.0,
+      "result": "LOSS"
+    },
+    {
+      "date": "2025-09-23",
+      "regime": 1,
+      "direction": "LONG",
+      "confidence": 99.0,
+      "threshold": 55.0,
+      "pnl_pct": 1.01,
+      "dollar_pnl": 101.0,
+      "result": "WIN"
+    },
+    {
+      "date": "2025-09-27",
+      "regime": 2,
+      "direction": "LONG",
+      "confidence": 99.0,
+      "threshold": 55.0,
+      "pnl_pct": -5.17,
+      "dollar_pnl": -517.0,
+      "result": "LOSS"
+    },
+    {
+      "date": "2025-10-08",
+      "regime": 2,
+      "direction": "LONG",
+      "confidence": 79.6,
+      "threshold": 55.0,
+      "pnl_pct": -11.13,
+      "dollar_pnl": -1113.0,
+      "result": "LOSS"
+    },
+    {
       "date": "2025-11-13",
       "regime": 3,
       "direction": "SHORT",
-      "confidence": 95.7,
+      "confidence": 99.0,
       "threshold": 55.0,
       "pnl_pct": 6.71,
       "dollar_pnl": 671.0,
       "result": "WIN"
     },
     {
-      "date": "2025-12-11",
+      "date": "2025-12-24",
       "regime": 2,
       "direction": "LONG",
-      "confidence": 69.8,
+      "confidence": 77.6,
       "threshold": 55.0,
-      "pnl_pct": -11.4,
-      "dollar_pnl": -1140.0,
-      "result": "LOSS"
+      "pnl_pct": 11.43,
+      "dollar_pnl": 1143.0,
+      "result": "WIN"
     },
     {
-      "date": "2025-12-31",
+      "date": "2026-01-13",
       "regime": 1,
       "direction": "LONG",
-      "confidence": 90.0,
+      "confidence": 94.4,
       "threshold": 55.0,
-      "pnl_pct": -1.21,
-      "dollar_pnl": -121.0,
+      "pnl_pct": -27.69,
+      "dollar_pnl": -2769.0,
       "result": "LOSS"
     },
     {
-      "date": "2026-01-04",
-      "regime": 1,
-      "direction": "LONG",
-      "confidence": 90.0,
-      "threshold": 55.0,
-      "pnl_pct": -5.83,
-      "dollar_pnl": -583.0,
-      "result": "LOSS"
-    },
-    {
-      "date": "2026-01-18",
+      "date": "2026-01-20",
       "regime": 1,
       "direction": "LONG",
       "confidence": 99.0,
       "threshold": 55.0,
-      "pnl_pct": -45.92,
-      "dollar_pnl": -4592.0,
+      "pnl_pct": -41.53,
+      "dollar_pnl": -4153.0,
       "result": "LOSS"
     },
     {
-      "date": "2026-01-22",
-      "regime": 2,
-      "direction": "LONG",
-      "confidence": 99.0,
-      "threshold": 55.0,
-      "pnl_pct": -42.85,
-      "dollar_pnl": -4285.0,
-      "result": "LOSS"
-    },
-    {
-      "date": "2026-02-10",
+      "date": "2026-02-08",
       "regime": 3,
       "direction": "SHORT",
-      "confidence": 98.5,
+      "confidence": 99.0,
       "threshold": 55.0,
-      "pnl_pct": 3.69,
-      "dollar_pnl": 369.0,
+      "pnl_pct": 6.19,
+      "dollar_pnl": 619.0,
       "result": "WIN"
     },
     {
-      "date": "2026-02-28",
-      "regime": 2,
-      "direction": "LONG",
-      "confidence": 66.9,
+      "date": "2026-02-12",
+      "regime": 3,
+      "direction": "SHORT",
+      "confidence": 99.0,
       "threshold": 55.0,
-      "pnl_pct": 10.59,
-      "dollar_pnl": 1059.0,
-      "result": "WIN"
-    },
-    {
-      "date": "2026-03-04",
-      "regime": 2,
-      "direction": "LONG",
-      "confidence": 74.5,
-      "threshold": 55.0,
-      "pnl_pct": 8.36,
-      "dollar_pnl": 836.0,
-      "result": "WIN"
-    },
-    {
-      "date": "2026-03-13",
-      "regime": 2,
-      "direction": "LONG",
-      "confidence": 76.6,
-      "threshold": 55.0,
-      "pnl_pct": -0.79,
-      "dollar_pnl": -79.0,
+      "pnl_pct": -9.15,
+      "dollar_pnl": -915.0,
       "result": "LOSS"
+    },
+    {
+      "date": "2026-02-19",
+      "regime": 3,
+      "direction": "SHORT",
+      "confidence": 99.0,
+      "threshold": 55.0,
+      "pnl_pct": -4.87,
+      "dollar_pnl": -487.0,
+      "result": "LOSS"
+    },
+    {
+      "date": "2026-03-11",
+      "regime": 2,
+      "direction": "LONG",
+      "confidence": 65.5,
+      "threshold": 55.0,
+      "pnl_pct": 3.26,
+      "dollar_pnl": 326.0,
+      "result": "WIN"
     },
     {
       "date": "2026-03-19",
       "regime": 2,
       "direction": "LONG",
-      "confidence": 85.9,
+      "confidence": 75.9,
       "threshold": 55.0,
       "pnl_pct": -0.61,
       "dollar_pnl": -61.0,
@@ -437,80 +467,50 @@
       "date": "2026-03-23",
       "regime": 2,
       "direction": "LONG",
-      "confidence": 90.0,
+      "confidence": 80.0,
       "threshold": 55.0,
       "pnl_pct": 6.56,
       "dollar_pnl": 656.0,
       "result": "WIN"
     },
     {
-      "date": "2026-04-01",
+      "date": "2026-04-03",
       "regime": 2,
       "direction": "LONG",
-      "confidence": 79.0,
+      "confidence": 72.8,
       "threshold": 55.0,
-      "pnl_pct": 10.08,
-      "dollar_pnl": 1008.0,
+      "pnl_pct": 12.53,
+      "dollar_pnl": 1253.0,
       "result": "WIN"
     },
     {
-      "date": "2026-04-05",
-      "regime": 2,
+      "date": "2026-05-15",
+      "regime": 1,
       "direction": "LONG",
-      "confidence": 58.7,
+      "confidence": 99.0,
       "threshold": 55.0,
-      "pnl_pct": 11.58,
-      "dollar_pnl": 1158.0,
-      "result": "WIN"
-    },
-    {
-      "date": "2026-04-16",
-      "regime": 2,
-      "direction": "LONG",
-      "confidence": 73.8,
-      "threshold": 55.0,
-      "pnl_pct": -0.37,
-      "dollar_pnl": -37.0,
+      "pnl_pct": -25.38,
+      "dollar_pnl": -2538.0,
       "result": "LOSS"
     },
     {
-      "date": "2026-05-17",
+      "date": "2026-05-19",
       "regime": 1,
       "direction": "LONG",
-      "confidence": 96.9,
+      "confidence": 99.0,
       "threshold": 55.0,
-      "pnl_pct": -32.89,
-      "dollar_pnl": -3289.0,
+      "pnl_pct": -23.06,
+      "dollar_pnl": -2306.0,
       "result": "LOSS"
     },
     {
-      "date": "2026-05-26",
-      "regime": 1,
-      "direction": "SHORT",
-      "confidence": 81.6,
-      "threshold": 55.0,
-      "pnl_pct": 16.24,
-      "dollar_pnl": 1624.0,
-      "result": "WIN"
-    },
-    {
-      "date": "2026-05-30",
-      "regime": 1,
-      "direction": "SHORT",
-      "confidence": 78.9,
-      "threshold": 55.0,
-      "pnl_pct": 16.21,
-      "dollar_pnl": 1621.0,
-      "result": "WIN"
-    },
-    {
-      "date": "2026-06-03",
+      "date": "2026-06-04",
       "regime": 1,
       "direction": "SHORT",
       "confidence": 99.0,
       "threshold": 55.0,
-      "pnl_pct": 10.93,
-      "dollar_pnl": 1093.0,
+      "pnl_pct": 11.19,
+      "dollar_pnl": 1119.0,
       "result": "WIN"
     },
     {
@@ -524,43 +524,43 @@
       "result": "LOSS"
     },
     {
-      "date": "2026-06-20",
+      "date": "2026-06-22",
       "regime": 3,
-      "direction": "SHORT",
-      "confidence": 96.4,
-      "threshold": 55.0,
-      "pnl_pct": -4.83,
-      "dollar_pnl": -483.0,
-      "result": "LOSS"
-    },
-    {
-      "date": "2026-06-27",
-      "regime": 1,
       "direction": "SHORT",
       "confidence": 99.0,
       "threshold": 55.0,
-      "pnl_pct": -15.5,
-      "dollar_pnl": -1550.0,
+      "pnl_pct": -5.77,
+      "dollar_pnl": -577.0,
       "result": "LOSS"
     },
     {
-      "date": "2026-07-28",
+      "date": "2026-07-25",
       "regime": 1,
       "direction": "LONG",
       "confidence": 99.0,
       "threshold": 55.0,
-      "pnl_pct": 1.14,
-      "dollar_pnl": 114.0,
+      "pnl_pct": 1.09,
+      "dollar_pnl": 109.0,
       "result": "WIN"
     },
     {
-      "date": "2026-08-01",
+      "date": "2026-07-29",
       "regime": 1,
       "direction": "LONG",
       "confidence": 99.0,
       "threshold": 55.0,
-      "pnl_pct": 30.16,
-      "dollar_pnl": 3016.0,
+      "pnl_pct": -0.18,
+      "dollar_pnl": -18.0,
+      "result": "LOSS"
+    },
+    {
+      "date": "2026-08-02",
+      "regime": 1,
+      "direction": "LONG",
+      "confidence": 99.0,
+      "threshold": 55.0,
+      "pnl_pct": 27.39,
+      "dollar_pnl": 2739.0,
       "result": "WIN"
     },
     {

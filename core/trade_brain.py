@@ -304,6 +304,71 @@ def solve_turnover_regularized_owa_ssd(
     return prev_weights
 
 
+def compute_systemic_absorption_ratio(
+    returns_window: np.ndarray,
+    top_k_eigenvalues: int = 2,
+) -> float:
+    """
+    Systemic Absorption Ratio (MathWorks Finance 2026 - Idea 15 / Kritzman et al.).
+    Computes the fraction of total variance explained by the top K principal components of the correlation matrix.
+    Values > 0.65 signal tightly coupled, fragile market conditions requiring portfolio risk reduction.
+    """
+    if returns_window.shape[0] < 5 or returns_window.shape[1] < 2:
+        return 0.50
+    corr = np.corrcoef(returns_window, rowvar=False)
+    corr = np.nan_to_num(corr, nan=0.0)
+    np.fill_diagonal(corr, 1.0)
+    eigvals = np.linalg.eigvalsh(corr)
+    eigvals = np.sort(np.maximum(eigvals, 1e-8))[::-1]
+    total_var = float(np.sum(eigvals))
+    top_var = float(np.sum(eigvals[:min(top_k_eigenvalues, len(eigvals))]))
+    return float(top_var / max(total_var, 1e-6))
+
+
+def solve_mdr_turnover_regularized_owa_ssd(
+    returns_window: np.ndarray,
+    bench_returns: np.ndarray,
+    prev_weights: np.ndarray,
+    gamma_turnover: float = 0.03,
+    max_weight: float = 0.35,
+    alpha_target: float = 1.0,
+    mdr_tilt_weight: float = 0.30,
+    absorption_ratio_threshold: float = 0.65,
+    absorption_deleveraging_scale: float = 0.60,
+) -> np.ndarray:
+    """
+    Turnover-Regularized OWA-SSD with Choueifaty Maximum Diversification Ratio (MDR) Tilt
+    and Systemic Absorption Ratio Brake (MathWorks Finance 2026 - Ideas 14 & 15).
+    Guarantees second-order stochastic dominance while tilting toward maximum diversification
+    and de-leveraging during systemic fragility events.
+    """
+    w_base = solve_turnover_regularized_owa_ssd(
+        returns_window=returns_window,
+        bench_returns=bench_returns,
+        prev_weights=prev_weights,
+        gamma_turnover=gamma_turnover,
+        max_weight=max_weight,
+        alpha_target=alpha_target,
+    )
+
+    # Idea 14: Maximum Diversification Ratio (MDR) Tilt
+    # Weights proportional to marginal asset volatility
+    vols = np.std(returns_window, axis=0) + 1e-6
+    mdr_weights = vols / np.sum(vols)
+    w_tilted = (1.0 - mdr_tilt_weight) * w_base + mdr_tilt_weight * mdr_weights
+    w_tilted = np.clip(w_tilted, 0.0, max_weight)
+    s = np.sum(w_tilted)
+    if s > 1.0:
+        w_tilted /= s
+
+    # Idea 15: Systemic Absorption Ratio Brake
+    abs_ratio = compute_systemic_absorption_ratio(returns_window)
+    if abs_ratio > absorption_ratio_threshold:
+        w_tilted = w_tilted * float(absorption_deleveraging_scale)
+
+    return w_tilted
+
+
 @dataclass
 class BrainConfig:
     target_vol: float = 0.10

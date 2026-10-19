@@ -200,6 +200,7 @@ A KNN vote has to survive several gates; the card prints the first one that stop
 |---|---|
 | *Low model consensus / confidence below trading threshold.* | The confidence is under the regime's threshold, or the analogs' endpoints disagree (coherence under the regime's bar). |
 | *Conformal Anomaly Gate: alpha_t > 0.88* | The market state does not conform to historical analog geometry (Out-of-Distribution anomaly, historical win rate $42.40\%$). Safely abstained to avoid negative expectancy. |
+| *Model Agreement Gate* | A SHORT stands only when the S-Map call and the analog median point the same way; otherwise the card says `ABSTAIN (Model Disagreement)`. Walk-forward 2016-2026: confirmed shorts fell 60.3% of the time (+0.68% per trade), unconfirmed ones only 48.4%. Longs are never touched. Switch: `agree_gate_enabled` in app_settings.json (default on). |
 | *Trajectory is Bearish-Biased / Bullish-Biased … Skip LONG / SHORT trade.* | The vote is LONG (SHORT) but the median 21-day path is more than 0.5% against it. The vote can be 100% and still abstain. |
 | *RISK GATE: Risk:Reward 1:x is below the minimum 1:1.20.* | Not enough reward for the stop (minimum is a setting). |
 | *RISK GATE: Stop-Loss would be hit AFTER liquidation…* | At the chosen leverage the position would be liquidated before the stop; lower the leverage setting. |

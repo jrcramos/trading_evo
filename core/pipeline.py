@@ -940,6 +940,7 @@ class OmniKNNPipeline:
         self._apply_short_policy(signal, asset_id)
         self._apply_trend_filter(signal, asset_id)
         self._apply_conformal_gate(signal, asset_id, df=df)
+        self._apply_agree_gate(signal)
         self._annotate_position_limits(signal)
         return signal
 
@@ -1152,6 +1153,8 @@ class OmniKNNPipeline:
             signal["conformal_regime"] = regime
             signal["spectral_radius"] = res.get("spectral_radius", 1.0)
             signal["hybrid_mode"] = res.get("hybrid_mode", "unknown")
+            signal["analog_smap_return"] = res.get("predicted_smap_return")
+            signal["analog_median_return"] = res.get("predicted_median_return")
 
             # Format conformal diagnosis line for trade card
             if in_dist:
@@ -1194,6 +1197,41 @@ class OmniKNNPipeline:
             signal["card_text"] = card_text
         except Exception as e:
             logger.warning(f"Conformal gate check failed for {asset_id} ({e}); keeping base signal")
+
+    def _apply_agree_gate(self, signal: Dict[str, Any]) -> None:
+        """
+        Model-agreement gate for SHORTs (adopted 2026-10-19 on history, no shadow period).
+        A SHORT stands only when the S-Map call and the plain analog median point the same way; otherwise it is turned into an ABSTAIN.
+        Walk-forward 2016-2026 (9 assets, n=1,254 non-overlapping 21-day trades): of the champion's 211 shorts, 95 were not confirmed
+        (the market fell only 48.4% after them, mean long P&L +3.1%); the 116 confirmed shorts fell 60.3% of the time and earned +0.68%
+        per trade (vs -1.04% for all 211). Picked on 2016-2020 alone it still improved 2021-2026 (P&L +0.60% per trade, accuracy +0.15pp);
+        turning the unconfirmed shorts into ABSTAIN lifts mean P&L per trade by +0.24% (+0.16 / +0.30 in the two eras).
+        Switch: app_settings.json `agree_gate_enabled` (default on). Longs are never touched.
+        """
+        if not self.settings.get("agree_gate_enabled", True):
+            return
+        cur_dir = str(signal.get("direction", "")).upper()
+        if cur_dir != "SHORT":
+            return
+        smap, med = signal.get("analog_smap_return"), signal.get("analog_median_return")
+        if not isinstance(smap, (int, float)) or not isinstance(med, (int, float)):
+            return
+        agree = (smap >= 0) == (med >= 0)
+        signal["model_agreement"] = bool(agree)
+        if agree:
+            return
+        signal["raw_matlab_direction"] = signal.get("raw_matlab_direction") or cur_dir
+        signal["direction"] = "ABSTAIN"
+        signal["status"] = "NO_TRADE"
+        signal["status_badge"] = "ABSTAIN (Model Disagreement)"
+        signal["governance_note"] = (
+            f"Model Agreement Gate: the S-Map call ({smap:+.2f}%) and the analog median ({med:+.2f}%) disagree. "
+            f"Unconfirmed shorts fell only 48.4% of the time in walk-forward; abstained."
+        )
+        card = signal.get("card_text", "")
+        card = re.sub(r"ACTIONABLE ADVICE:\s+SHORT", "ACTIONABLE ADVICE:   ABSTAIN (Model Disagreement: S-Map vs analog median)", card)
+        signal["card_text"] = card
+        logger.info(f"Model agreement gate: SHORT -> ABSTAIN (S-Map {smap:+.2f}% vs median {med:+.2f}%)")
 
     def _write_daily_funding(self, asset_id: str) -> None:
         """Point MATLAB's card at this asset's funding rate (it reads one value from data/app_settings.txt per run)."""

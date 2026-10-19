@@ -457,3 +457,30 @@ def test_manual_close_books_the_trade_net_of_costs_and_frees_the_position(journa
     assert next(r for r in journal.get_records(limit=None) if r["id"] == tid)["status"].startswith("CLOSED_WIN")
     with pytest.raises(ValueError):
         journal.close_trade_manually(tid, exit_price=90.0)             # already closed
+
+
+def _agree_pl(enabled=True):
+    return SimpleNamespace(settings={"agree_gate_enabled": enabled})
+
+
+def test_agree_gate_abstains_unconfirmed_shorts_only():
+    sig = _short_signal(); sig.update(analog_smap_return=-1.2, analog_median_return=0.8)
+    OmniKNNPipeline._apply_agree_gate(_agree_pl(), sig)
+    assert sig["direction"] == "ABSTAIN" and sig["status"] == "NO_TRADE" and sig["raw_matlab_direction"] == "SHORT"
+    assert sig["status_badge"] == "ABSTAIN (Model Disagreement)" and "ABSTAIN (Model Disagreement" in sig["card_text"]
+
+    kept = _short_signal(); kept.update(analog_smap_return=-1.2, analog_median_return=-0.4)
+    OmniKNNPipeline._apply_agree_gate(_agree_pl(), kept)
+    assert kept["direction"] == "SHORT" and kept["model_agreement"] is True
+
+    lng = _short_signal(); lng.update(direction="LONG", analog_smap_return=1.0, analog_median_return=-1.0)
+    OmniKNNPipeline._apply_agree_gate(_agree_pl(), lng)
+    assert lng["direction"] == "LONG"                                    # longs are never touched
+
+    off = _short_signal(); off.update(analog_smap_return=-1.2, analog_median_return=0.8)
+    OmniKNNPipeline._apply_agree_gate(_agree_pl(False), off)
+    assert off["direction"] == "SHORT"                                   # switch off -> no change
+
+    missing = _short_signal()
+    OmniKNNPipeline._apply_agree_gate(_agree_pl(), missing)
+    assert missing["direction"] == "SHORT"                               # no analog numbers -> leave the signal alone

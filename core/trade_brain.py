@@ -338,7 +338,7 @@ def solve_mdr_turnover_regularized_owa_ssd(
 ) -> np.ndarray:
     """
     Turnover-Regularized OWA-SSD with Choueifaty Maximum Diversification Ratio (MDR) Tilt
-    and Systemic Absorption Ratio Brake (MathWorks Finance 2026 - Ideas 14 & 15).
+    and Systemic Absorption Ratio Brake (after the MathWorks Finance Conference 2026 talks).
     Guarantees second-order stochastic dominance while tilting toward maximum diversification
     and de-leveraging during systemic fragility events.
     """

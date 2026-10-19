@@ -4,10 +4,6 @@ The margin of a call is multiplied by `trend_size_up` (default 1.5) when the cal
 daily close above its 200-day average, SHORT below it) and by `trend_size_down` (default 0.5) when it goes AGAINST it. The calls, stops
 and take-profits do not change, only the size. trade_signal.m does this on every card; this module repeats the rule for signal files
 written before it existed (core/pipeline.py::_position_size).
-
-Evidence (scratch/papers_2026-10-12, battery.py H5 and dial_test.py): one of 58 variants tried on the app's calls, so it was picked from a
-large search and has no fresh hold-out; the forward ledger is the real test. Replay 2020-26: pooled log growth 10.2 vs 5.9; one account
-from $1,000 at 30% / 10% margin: $73k vs $20k, max drawdown -47% vs -52%, MAR 1.88 vs 1.08.
 """
 
 from __future__ import annotations
@@ -345,7 +341,7 @@ def regime_conditioned_drift_posterior(
     short_threshold: float = 0.44,
 ) -> Dict[str, Any]:
     """
-    Volatility-Regime Conditioned Beta Drift Prior (MathWorks Finance 2026 - Idea 8).
+    Volatility-Regime Conditioned Beta Drift Prior (after the MathWorks Finance Conference 2026 talks).
     Dynamically adjusts the Bayesian drift prior base rate based on the asset's realized volatility tercile:
       - Low Volatility regime: Strong bull drift prior (default 65% base rate)
       - High Volatility regime: Choppy / mean-reverting / crisis prior (default 45% base rate)
@@ -392,7 +388,7 @@ def asymmetric_skew_take_profit_barrier(
     base_sl_mult: float = 1.0,
 ) -> Dict[str, Any]:
     """
-    Asymmetric Skew-Target Take-Profit Expansion (MathWorks Finance 2026 - Idea 12).
+    Asymmetric Skew-Target Take-Profit Expansion (after the MathWorks Finance Conference 2026 talks).
     Evaluates Fisher-Pearson sample skewness of the forward analog terminal distribution.
     If the position is LONG and analogs exhibit fat positive skewness (> skew_threshold),
     expands the Take-Profit barrier to capture convex right-tail windfalls while keeping stop-loss tight.
@@ -428,7 +424,7 @@ def rolling_brier_ensemble_weights(
     realized_outcome: Optional[float] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
-    Rolling Brier Calibration Reliability Weighting (MathWorks Finance 2026 - Idea 9).
+    Rolling Brier Calibration Reliability Weighting (after the MathWorks Finance Conference 2026 talks).
     Computes ensemble model weights inversely proportional to each model's exponentially smoothed Brier score.
     Returns (ensemble_weights, updated_brier_errors).
     """

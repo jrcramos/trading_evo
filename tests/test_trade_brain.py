@@ -59,7 +59,7 @@ def test_a_series_with_no_history_yet_gets_no_weight():
 
 def test_weights_are_held_for_the_whole_week():
     close = _closes()
-    brain = TradeBrain(CLASSES)
+    brain = TradeBrain(CLASSES, BrainConfig(no_trade_buffer=0.0))        # the raw rule; the band is tested below
     tw = brain.target_weights(close)
     wk = brain.weekly(tw)
     for _, g in wk.iloc[200:].groupby(wk.index[200:].to_period("W-FRI")):
@@ -198,3 +198,18 @@ def test_bw_semicov_and_orc_fragility_scaler():
     assert (w >= -1e-12).all().all()
     assert (w.sum(axis=1) <= 1.0 + 1e-9).all()
     assert w.iloc[-1].sum() > 0.0
+
+
+def test_no_trade_band_leaves_small_moves_alone_and_takes_big_ones():
+    close = _closes()
+    raw = TradeBrain(CLASSES, BrainConfig(no_trade_buffer=0.0))
+    banded = TradeBrain(CLASSES, BrainConfig(no_trade_buffer=0.02))
+    tw = raw.target_weights(close)
+    wr, wb = raw.weekly(tw), banded.weekly(tw)
+    turn_raw = wr.diff().abs().sum().sum()
+    turn_band = wb.diff().abs().sum().sum()
+    assert turn_band < turn_raw                                          # fewer, bigger trades
+    assert (wb.diff().abs().max(axis=1).iloc[1:].replace(0, np.nan).dropna() > 0.02 - 1e-12).all()   # every move that happens exceeds the band
+    assert np.allclose(banded.weekly(wb).values, wb.values)              # idempotent
+    off = TradeBrain(CLASSES, BrainConfig(no_trade_buffer=0.0)).weekly(tw)
+    assert np.allclose(off.values, wr.values)

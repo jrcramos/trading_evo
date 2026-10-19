@@ -34,7 +34,8 @@ def test_matlab_signal_loading_all_assets():
         assert sig is not None, f"Failed to load signal for {asset_id}"
         assert sig["asset_id"] == asset_id
         assert sig["direction"] in ["LONG", "SHORT", "ABSTAIN"]
-        assert sig["status_badge"] in ["LONG", "SHORT", "ABSTAIN"]
+        # A card is LONG / SHORT / ABSTAIN, or the position-limit badges when a trade is already open or the limit is reached
+        assert sig["status_badge"].split(" ")[0] in ["LONG", "SHORT", "ABSTAIN", "HOLD", "NOT"]
         assert sig["confidence"] >= 0.0 and sig["confidence"] <= 100.0
         assert sig["entry_price"] > 0.0
         assert "take_profit" in sig and "stop_loss" in sig

@@ -14,7 +14,7 @@ data up to that date's close (tests/test_trade_brain.py recomputes them on trunc
 
 This is a backtested research tool, not financial advice. The hub's own assets are survivors (they are in the hub because they did
 well), so a backtest on them is flattered; compare the Trade Brain with "same assets, no risk control", not with the market, and see
-the survivor-free method check (scripts/research/trade_brain_method_check.py).
+the survivor-free method check (its result file, if present).
 """
 
 from __future__ import annotations

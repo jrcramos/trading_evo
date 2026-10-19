@@ -1120,6 +1120,22 @@ class OmniKNNPipeline:
                 d = df["Date"].values if "Date" in df.columns else np.arange(len(p))
                 df_use = df
 
+            # Score the same CLOSED bar the card was made from (its feature_date), never today's still-forming bar: the forming bar
+            # moves with the live price, so the gate flipped during the day (BTC 2026-10-19: alpha 0.77 on the card's bar, 2.61 on the
+            # forming bar -> the LONG card showed as ABSTAIN after a page reload).
+            # Same rule as the KNN and the Trade Brain: a bar dated today (UTC) is still forming and is never scored.
+            d = np.array([str(x)[:10] for x in d])
+            fd = str(signal.get("feature_date") or "")[:10]
+            today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            if fd and (d <= fd).any():
+                n_keep = int(np.where(d <= fd)[0][-1]) + 1
+            elif signal.get("last_bar_partial") or (len(d) and d[-1] >= today_utc):
+                n_keep = len(p) - 1
+            else:
+                n_keep = len(p)
+            p, d, df_use = p[:n_keep], d[:n_keep], df_use.iloc[:n_keep]
+            signal["conformal_bar_date"] = str(d[-1]) if len(d) else None
+
             if len(p) < 150:
                 return
 

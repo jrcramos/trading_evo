@@ -1,7 +1,7 @@
 """
 Query / candidate dataset of the mixture of experts: one row per (asset, bar) with the analog candidates (pooled library), the
 pair features, the candidates' outcomes and, when known, the realised outcome. The same container serves the research walk-forward
-(scripts/research/moe/), the production training (core/moe_train.py) and the live reading (one row per asset, outcome unknown).
+(research, removed 2026-10-19), the production training (core/moe_train.py) and the live reading (one row per asset, outcome unknown).
 """
 
 from __future__ import annotations

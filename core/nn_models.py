@@ -1,9 +1,9 @@
 """
-Network definitions for the pretrained global model (research, see scripts/research/global_nn/).
+Network definitions for the pretrained global model (training: scripts/training/global_nn/).
 
 One shared network for every series: it sees the last 256 daily log returns of an asset (value-only, like TimesFM), normalises
 the window the way TimesFM's RevIN does, and outputs P(the asset rises over the next 21 bars). The same definitions are used for
-training (scripts/research/global_nn/train_eval.py) and for inference (core/nn_engine.py), so a saved state_dict loads in both.
+training (scripts/training/global_nn/train_eval.py) and for inference (core/nn_engine.py), so a saved state_dict loads in both.
 """
 
 from __future__ import annotations

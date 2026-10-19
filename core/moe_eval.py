@@ -1,6 +1,6 @@
 """
 Out-of-time evidence for the mixture of experts: scores the walk-forward curves (the same ones the gate was fit on) and writes the small report
-the app shows next to every reading (matlab_engine/data/moe_report.json). The research confirmation (scripts/research/moe/confirm_report.py)
+the app shows next to every reading (matlab_engine/data/moe_report.json). The former research confirmation (removed 2026-10-19)
 computes the same numbers with the own-asset KNN replica as the reference; this version derives the reference from the pooled candidate lists
 (the own-asset candidates of view v2, K = 20, weights 1/d), so a yearly retrain can regenerate the file without the research datasets.
 """

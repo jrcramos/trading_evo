@@ -494,3 +494,21 @@ def test_swap_advice_handles_the_real_card_spacing():
     assert "SHORT" not in out.split("ACTIONABLE ADVICE:")[1].split("\n")[0]
     assert swap_advice("ACTIONABLE ADVICE: LONG", "LONG", "ABSTAIN (Below 200d SMA)") == "ACTIONABLE ADVICE: ABSTAIN (Below 200d SMA)"
     assert swap_advice(card, "LONG", "ABSTAIN") == card                   # other direction: unchanged
+
+
+def test_conformal_gate_scores_the_cards_closed_bar_not_the_forming_one():
+    """2026-10-19 bug: the gate re-scored today's still-forming bar, so a LONG card flipped to ABSTAIN on a page reload."""
+    import numpy as np
+    from core.analog_engine import AnalogEngine
+    from core.pipeline import OmniKNNPipeline
+    eng = AnalogEngine()
+    p, d, df = eng._load_price_data("GOLD")
+    n = len(p) - 1                                                      # pretend the last bar is still forming
+    want = eng.compute_analogs_for_date(prices=p[:n], dates=d[:n], target_idx=n - 1, lookback=28, forecast_len=21, n_top=10,
+                                        include_trajectories=False, engine_mode="pca_cluster", highs=df["High"].values[:n],
+                                        lows=df["Low"].values[:n], volumes=df["Volume"].values[:n], asset_id="GOLD")
+    sig = {"direction": "LONG", "status": "ACTIVE_TRADE", "feature_date": str(d[n - 1]), "card_text": "  ACTIONABLE ADVICE:   LONG\n"}
+    OmniKNNPipeline._apply_conformal_gate(SimpleNamespace(), sig, "GOLD")
+    assert sig["conformal_bar_date"] == str(d[n - 1])
+    assert abs(sig["conformal_nonconformity"] - round(float(want["conformal_nonconformity"]), 3)) < 1e-9
+    assert sig["direction"] == ("LONG" if want["conformal_in_distribution"] else "ABSTAIN")

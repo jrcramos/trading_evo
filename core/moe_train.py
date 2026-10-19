@@ -1,5 +1,5 @@
 """
-Training and application of the mixture of experts (canonical implementation; scripts/research/moe/ calls the same functions).
+Training and application of the mixture of experts (canonical implementation).
 
     fit_bundle(ds, rows)           fit every trainable expert on the given rows
     predict_bundle(bundle, ds)     the 21 experts' quantile curves [n, 21, 4, 19] for any rows

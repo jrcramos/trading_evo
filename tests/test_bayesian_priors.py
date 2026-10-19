@@ -81,3 +81,37 @@ def test_optimize_path_dependent_barriers():
     assert res["sl_dist"] > 0.02
     assert res["reward_to_risk"] >= 1.0
 
+
+def test_asymmetric_short_convexity_sizing():
+    from core.trend_sizing import asymmetric_short_convexity_sizing
+    np.random.seed(42)
+    # Long trade is not penalized
+    res_long = asymmetric_short_convexity_sizing(base_margin=0.30, direction="LONG", analog_trajectories=np.random.randn(21, 20)*0.01)
+    assert res_long["margin"] == 0.30
+    assert res_long["constrained"] is False
+
+    # Short trade where analogs have massive upside excursions (short squeeze risk)
+    trajs = np.random.randn(21, 25) * 0.01
+    trajs[-1, :5] = 0.25 # 5 massive upside outliers (+25%)
+    res_short = asymmetric_short_convexity_sizing(base_margin=0.30, direction="SHORT", analog_trajectories=trajs, gamma_squeeze=0.50)
+    assert res_short["margin"] < 0.30
+    assert res_short["constrained"] is True
+    assert res_short["squeeze_skew"] > 1.0
+
+
+def test_conformal_non_conformity_gate():
+    from core.trend_sizing import conformal_non_conformity_gate
+    # Normal regime: top-K correlations match typical calibration
+    calib = np.linspace(0.40, 0.85, 50)
+    good_corrs = np.array([0.75, 0.72, 0.70])
+    res_pass = conformal_non_conformity_gate(good_corrs, calib, abstain_quantile=0.15)
+    assert res_pass["action"] == "PASS"
+    assert res_pass["is_alien"] is False
+
+    # Black Swan / Alien regime: top-K correlations are terrible (e.g. 0.20)
+    alien_corrs = np.array([0.22, 0.20, 0.18])
+    res_abstain = conformal_non_conformity_gate(alien_corrs, calib, abstain_quantile=0.15)
+    assert res_abstain["action"] == "ABSTAIN"
+    assert res_abstain["is_alien"] is True
+
+

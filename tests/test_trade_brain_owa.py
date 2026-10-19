@@ -56,3 +56,20 @@ def test_solve_turnover_regularized_owa_ssd():
     assert np.all(w_reg >= -1e-6)
     assert np.isclose(np.sum(w_reg), 1.0, atol=1e-3)
 
+
+def test_trade_brain_no_trade_buffer():
+    dates = pd.date_range("2024-01-01", periods=150, freq="B")
+    np.random.seed(123)
+    p1 = 100 * np.exp(np.cumsum(np.random.randn(150) * 0.01))
+    p2 = 100 * np.exp(np.cumsum(np.random.randn(150) * 0.015))
+    close = pd.DataFrame({"STOCK1": p1, "STOCK2": p2}, index=dates)
+
+    cfg = BrainConfig(target_vol=0.10, vol_lookback=40, owa_ssd=True, no_trade_buffer=0.03)
+    brain = TradeBrain(classes={"STOCK1": "stock", "STOCK2": "stock"}, cfg=cfg)
+
+    weights = brain.target_weights(close)
+    assert isinstance(weights, pd.DataFrame)
+    assert weights.shape == close.shape
+    assert (weights.abs().sum(axis=1) <= 1.0 + 1e-6).all()
+
+

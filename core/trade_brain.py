@@ -195,6 +195,8 @@ def solve_owa_ssd_weights(
     try:
         res = linprog(c, A_ub=np.array(A_ub), b_ub=np.array(b_ub), bounds=bounds, method="highs")
         if res.success:
+            w_opt = np.maximum(res.x[:N], 0.0)
+            s = np.sum(w_opt)
             return w_opt if s <= 1.0 else w_opt / s
     except Exception:
         pass
@@ -312,6 +314,7 @@ class BrainConfig:
     orc_fragility_brake: bool = False      # cross-asset Ollivier-Ricci / absorption fragility brake (Test 3C)
     owa_ssd: bool = False                  # OWA Second-Order Stochastic Dominance optimizer (Cesarone / Roma Tre 2026)
     owa_turnover_penalty: float = 0.0      # L1 turnover penalty in OWA-SSD (e.g. 0.03 to reduce weekly rebalance churn)
+    no_trade_buffer: float = 0.0           # Donker-Litterman tracking-error buffer bandwidth (e.g. 0.02 to avoid micro-trades)
     include: Tuple[str, ...] = ()          # asset ids held even if their class is not (e.g. GOLD, a futures series)
     exclude: Tuple[str, ...] = ()          # asset ids never held
 
@@ -325,6 +328,7 @@ class BrainConfig:
             self.orc_fragility_brake,
             self.owa_ssd,
             self.owa_turnover_penalty,
+            self.no_trade_buffer,
             tuple(sorted(self.include)),
             tuple(sorted(self.exclude)),
         )
@@ -368,11 +372,21 @@ class TradeBrain:
                     win_r = rets_risky.iloc[max(0, i - lookback + 1) : i + 1].values
                     win_b = bench_ret[max(0, i - lookback + 1) : i + 1]
                     if cfg.owa_turnover_penalty > 0.0:
-                        last_w = solve_turnover_regularized_owa_ssd(
+                        target_w = solve_turnover_regularized_owa_ssd(
                             win_r, win_b, last_w, gamma_turnover=cfg.owa_turnover_penalty
                         )
                     else:
-                        last_w = solve_owa_ssd_weights(win_r, win_b)
+                        target_w = solve_owa_ssd_weights(win_r, win_b)
+
+                    if cfg.no_trade_buffer > 0.0:
+                        w_cand = target_w.copy()
+                        for r_idx in range(len(risky)):
+                            if abs(w_cand[r_idx] - last_w[r_idx]) <= cfg.no_trade_buffer:
+                                w_cand[r_idx] = last_w[r_idx]
+                        s_c = np.sum(w_cand)
+                        last_w = w_cand if s_c <= 1.0 else w_cand / s_c
+                    else:
+                        last_w = target_w
                 w_arr[i] = last_w
             w = pd.DataFrame(w_arr, index=close.index, columns=risky)
         else:

@@ -264,4 +264,73 @@ def optimize_path_dependent_barriers(
     }
 
 
+def asymmetric_short_convexity_sizing(
+    base_margin: float,
+    direction: str,
+    analog_trajectories: np.ndarray,
+    gamma_squeeze: float = 0.40,
+) -> Dict[str, Any]:
+    """
+    Penalizes short position sizes when historical analogs exhibit elevated upside squeeze skewness.
+    Protects capital from the adverse convex de-leveraging/re-leveraging mechanics inherent to short positions.
+    """
+    d = 1 if str(direction).upper() == "LONG" else -1 if str(direction).upper() == "SHORT" else 0
+    if d != -1:
+        return {"margin": base_margin, "constrained": False, "squeeze_skew": 0.0, "penalty_factor": 1.0}
+
+    trajs = np.array(analog_trajectories, dtype=float)
+    if trajs.ndim != 2 or trajs.shape[1] == 0:
+        return {"margin": base_margin, "constrained": False, "squeeze_skew": 0.0, "penalty_factor": 1.0}
+
+    # Evaluate terminal forward excursions
+    fwd_ends = trajs[-1, :] if trajs.shape[0] < trajs.shape[1] else trajs[:, -1]
+    upside_excursions = np.maximum(fwd_ends, 0.0)
+    mean_up = float(np.mean(upside_excursions))
+    std_up = float(np.std(upside_excursions) + 1e-6)
+
+    # Positive tail skewness represents upside squeeze risk
+    squeeze_skew = float(np.mean((upside_excursions - mean_up) ** 3) / (std_up ** 3))
+    penalty_factor = 1.0 / (1.0 + gamma_squeeze * max(0.0, squeeze_skew))
+    asym_margin = float(np.clip(base_margin * penalty_factor, 0.02, base_margin))
+
+    return {
+        "margin": round(asym_margin, 4),
+        "constrained": asym_margin < base_margin,
+        "squeeze_skew": round(squeeze_skew, 3),
+        "penalty_factor": round(penalty_factor, 3),
+        "base_margin": base_margin,
+    }
+
+
+def conformal_non_conformity_gate(
+    top_k_correlations: np.ndarray,
+    historical_calibration_correlations: np.ndarray,
+    abstain_quantile: float = 0.15,
+) -> Dict[str, Any]:
+    """
+    Evaluates whether current top-K analog match quality falls into the alien/unprecedented tail of calibration history.
+    Triggers an ABSTAIN decision (100% cash) when market physics do not conform to any historical pattern.
+    """
+    k_corrs = np.array(top_k_correlations, dtype=float)
+    current_match_quality = float(np.mean(k_corrs)) if len(k_corrs) > 0 else 0.0
+
+    calib = np.array(historical_calibration_correlations, dtype=float)
+    if len(calib) >= 20:
+        threshold = float(np.quantile(calib, abstain_quantile))
+    else:
+        threshold = 0.35
+
+    is_alien = current_match_quality < threshold
+    action = "ABSTAIN" if is_alien else "PASS"
+
+    return {
+        "action": action,
+        "is_alien": is_alien,
+        "current_match_quality": round(current_match_quality, 4),
+        "threshold": round(threshold, 4),
+        "abstain_quantile": abstain_quantile,
+    }
+
+
+
 

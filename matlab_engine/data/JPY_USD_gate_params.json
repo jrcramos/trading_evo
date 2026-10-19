@@ -1,12 +1,12 @@
 {
   "asset": "JPY_USD",
   "mode": "directions",
-  "tuned_at": "2026-10-18T14:20:55Z",
+  "tuned_at": "2026-10-19T20:35:55Z",
   "window": [
     "1999-03-11",
-    "2026-09-14"
+    "2026-09-17"
   ],
-  "rows": 7120,
+  "rows": 7123,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
@@ -26,32 +26,33 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 152.5,
-    "trades": 37,
-    "win_rate_pct": 56.8,
-    "hold_from_100": 132.9
+    "final_from_100": 108.2,
+    "trades": 61,
+    "win_rate_pct": 52.5,
+    "hold_from_100": 132.5
   },
   "defaults_backtest": {
-    "final_from_100": 71.4,
-    "trades": 83,
-    "win_rate_pct": 48.2,
-    "hold_from_100": 132.9
+    "final_from_100": 52.4,
+    "trades": 129,
+    "win_rate_pct": 50.4,
+    "hold_from_100": 132.5
   },
   "check": {
-    "split_date": "2013-01-09",
+    "split_date": "2013-01-10",
     "first_half_pick": {
       "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 141.6,
-      "trades": 20,
-      "win_rate_pct": 70.0
+      "final_from_100": 162.9,
+      "trades": 39,
+      "win_rate_pct": 64.1
     },
     "defaults_on_second_half": {
-      "final_from_100": 115.0,
-      "trades": 37,
-      "win_rate_pct": 56.8
+      "final_from_100": 122.0,
+      "trades": 65,
+      "win_rate_pct": 56.9
     }
   },
-  "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half. | 2026-10-19: min_agree 6 of 7 (history: same return per trade, 1.8x the trades); backtest figures above were computed with 7 of 7."
+  "picked_on": "validation + test years of permutation 4 (2258 rows)",
+  "note": "Directions traded, picked on the validation + test years of the asset's picked year permutation (see picked_on) with the global gates; backtest = all walk-forward rows; 'check' shows a pick made on the first half, scored on the second half."
 }

@@ -1,17 +1,17 @@
 {
   "asset": "BTC",
   "mode": "directions",
-  "tuned_at": "2026-10-19T18:13:07Z",
+  "tuned_at": "2026-10-19T21:26:44Z",
   "window": [
     "2013-04-11",
-    "2026-09-22"
+    "2026-09-27"
   ],
-  "rows": 4913,
+  "rows": 4918,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
-    "directions": "long",
+    "directions": "both",
     "min_agree": 6
   },
   "global_gates": {
@@ -26,31 +26,31 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 1672.5,
-    "trades": 448,
-    "win_rate_pct": 81.2,
-    "hold_from_100": 99723.0
+    "final_from_100": 146.5,
+    "trades": 414,
+    "win_rate_pct": 78.5,
+    "hold_from_100": 98460.4
   },
   "defaults_backtest": {
-    "final_from_100": 847.1,
-    "trades": 456,
-    "win_rate_pct": 80.7,
-    "hold_from_100": 99723.0
+    "final_from_100": 146.5,
+    "trades": 414,
+    "win_rate_pct": 78.5,
+    "hold_from_100": 98460.4
   },
   "check": {
-    "split_date": "2020-01-01",
+    "split_date": "2020-01-04",
     "first_half_pick": {
       "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 5352.5,
-      "trades": 195,
-      "win_rate_pct": 80.0
+      "final_from_100": 349.5,
+      "trades": 188,
+      "win_rate_pct": 76.1
     },
     "defaults_on_second_half": {
-      "final_from_100": 4507.1,
-      "trades": 199,
-      "win_rate_pct": 79.4
+      "final_from_100": 376.2,
+      "trades": 190,
+      "win_rate_pct": 75.8
     }
   },
   "picked_on": "validation + test years of permutation 9 (1362 rows)",

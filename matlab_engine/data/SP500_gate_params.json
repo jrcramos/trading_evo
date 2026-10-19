@@ -1,12 +1,12 @@
 {
   "asset": "SP500",
   "mode": "directions",
-  "tuned_at": "2026-10-18T14:20:54Z",
+  "tuned_at": "2026-10-19T20:25:35Z",
   "window": [
     "1930-05-28",
-    "2026-09-14"
+    "2026-09-17"
   ],
-  "rows": 24171,
+  "rows": 24174,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
@@ -26,32 +26,33 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 54.7,
-    "trades": 295,
-    "win_rate_pct": 56.9,
-    "hold_from_100": 32015.8
+    "final_from_100": 85.6,
+    "trades": 397,
+    "win_rate_pct": 57.4,
+    "hold_from_100": 31416.9
   },
   "defaults_backtest": {
-    "final_from_100": 4.3,
-    "trades": 343,
-    "win_rate_pct": 55.1,
-    "hold_from_100": 32015.8
+    "final_from_100": 22.0,
+    "trades": 493,
+    "win_rate_pct": 56.0,
+    "hold_from_100": 31416.9
   },
   "check": {
-    "split_date": "1978-10-02",
+    "split_date": "1978-10-04",
     "first_half_pick": {
       "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 48.4,
-      "trades": 143,
-      "win_rate_pct": 55.2
+      "final_from_100": 78.2,
+      "trades": 179,
+      "win_rate_pct": 59.8
     },
     "defaults_on_second_half": {
-      "final_from_100": 52.7,
-      "trades": 145,
-      "win_rate_pct": 55.2
+      "final_from_100": 99.9,
+      "trades": 186,
+      "win_rate_pct": 60.8
     }
   },
-  "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half. | 2026-10-19: min_agree 6 of 7 (history: same return per trade, 1.8x the trades); backtest figures above were computed with 7 of 7."
+  "picked_on": "validation + test years of permutation 2 (7298 rows)",
+  "note": "Directions traded, picked on the validation + test years of the asset's picked year permutation (see picked_on) with the global gates; backtest = all walk-forward rows; 'check' shows a pick made on the first half, scored on the second half."
 }

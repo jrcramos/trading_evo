@@ -1,17 +1,17 @@
 {
   "asset": "GOLD",
   "mode": "directions",
-  "tuned_at": "2026-10-18T14:20:54Z",
+  "tuned_at": "2026-10-19T20:30:29Z",
   "window": [
     "2003-02-03",
-    "2026-09-14"
+    "2026-09-17"
   ],
-  "rows": 5932,
+  "rows": 5935,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
-    "directions": "long",
+    "directions": "both",
     "min_agree": 6
   },
   "global_gates": {
@@ -26,32 +26,33 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 99.1,
-    "trades": 145,
-    "win_rate_pct": 53.1,
-    "hold_from_100": 1126.6
+    "final_from_100": 281.5,
+    "trades": 195,
+    "win_rate_pct": 57.4,
+    "hold_from_100": 1127.6
   },
   "defaults_backtest": {
-    "final_from_100": 77.2,
-    "trades": 159,
-    "win_rate_pct": 54.1,
-    "hold_from_100": 1126.6
+    "final_from_100": 281.5,
+    "trades": 195,
+    "win_rate_pct": 57.4,
+    "hold_from_100": 1127.6
   },
   "check": {
-    "split_date": "2014-11-25",
+    "split_date": "2014-11-26",
     "first_half_pick": {
-      "directions": "short"
+      "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 70.3,
-      "trades": 5,
-      "win_rate_pct": 20.0
+      "final_from_100": 461.5,
+      "trades": 100,
+      "win_rate_pct": 61.0
     },
     "defaults_on_second_half": {
-      "final_from_100": 124.7,
-      "trades": 85,
-      "win_rate_pct": 52.9
+      "final_from_100": 406.1,
+      "trades": 105,
+      "win_rate_pct": 60.0
     }
   },
-  "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half. | 2026-10-19: min_agree 6 of 7 (history: same return per trade, 1.8x the trades); backtest figures above were computed with 7 of 7."
+  "picked_on": "validation + test years of permutation 8 (1757 rows)",
+  "note": "Directions traded, picked on the validation + test years of the asset's picked year permutation (see picked_on) with the global gates; backtest = all walk-forward rows; 'check' shows a pick made on the first half, scored on the second half."
 }

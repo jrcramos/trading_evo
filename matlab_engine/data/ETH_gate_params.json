@@ -1,12 +1,12 @@
 {
   "asset": "ETH",
   "mode": "directions",
-  "tuned_at": "2026-10-18T14:20:54Z",
+  "tuned_at": "2026-10-19T20:39:41Z",
   "window": [
     "2017-11-08",
-    "2026-09-22"
+    "2026-09-27"
   ],
-  "rows": 3241,
+  "rows": 3246,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
@@ -26,32 +26,33 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 13.5,
-    "trades": 173,
-    "win_rate_pct": 79.2,
-    "hold_from_100": 811.9
+    "final_from_100": 23.0,
+    "trades": 221,
+    "win_rate_pct": 80.1,
+    "hold_from_100": 783.3
   },
   "defaults_backtest": {
-    "final_from_100": 13.5,
-    "trades": 173,
-    "win_rate_pct": 79.2,
-    "hold_from_100": 811.9
+    "final_from_100": 23.0,
+    "trades": 221,
+    "win_rate_pct": 80.1,
+    "hold_from_100": 783.3
   },
   "check": {
-    "split_date": "2022-04-16",
+    "split_date": "2022-04-19",
     "first_half_pick": {
       "directions": "both"
     },
     "pick_on_second_half": {
-      "final_from_100": 127.5,
-      "trades": 64,
-      "win_rate_pct": 76.6
+      "final_from_100": 41.1,
+      "trades": 84,
+      "win_rate_pct": 72.6
     },
     "defaults_on_second_half": {
-      "final_from_100": 127.5,
-      "trades": 64,
-      "win_rate_pct": 76.6
+      "final_from_100": 41.1,
+      "trades": 84,
+      "win_rate_pct": 72.6
     }
   },
-  "note": "Directions traded, picked on this asset's walk-forward history with the global gates; 'check' shows a pick made on the first half, scored on the second half. | 2026-10-19: min_agree 6 of 7 (history: same return per trade, 1.8x the trades); backtest figures above were computed with 7 of 7."
+  "picked_on": "validation + test years of permutation 7 (1095 rows)",
+  "note": "Directions traded, picked on the validation + test years of the asset's picked year permutation (see picked_on) with the global gates; backtest = all walk-forward rows; 'check' shows a pick made on the first half, scored on the second half."
 }

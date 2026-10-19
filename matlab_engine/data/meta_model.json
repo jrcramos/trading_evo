@@ -6,45 +6,45 @@
     "base_up"
   ],
   "mean": [
-    0.2188995750964009,
-    0.06010694769146658,
-    0.0674045858995304
+    0.431197016224908,
+    0.06011048377551708,
+    0.06740765055744385
   ],
   "std": [
-    0.7165134060660916,
-    0.14391541313776776,
-    0.027289444243470094
+    0.6548952043596582,
+    0.143921667739876,
+    0.027288633835177295
   ],
   "coef": [
-    0.059158538714946675,
-    -0.09425349923267802,
-    0.12171208148905209
+    0.06993877925410978,
+    -0.09525361223109413,
+    0.12154032129033766
   ],
-  "intercept": 0.3852528837585016,
+  "intercept": 0.3851423039061265,
   "decision_margin": 0.03,
   "tfm_context": 512,
-  "trained_through": "2026-09-23",
-  "rows": 23092,
+  "trained_through": "2026-09-28",
+  "rows": 23094,
   "walk_forward": {
     "meta_model": {
       "accuracy_pct": 59.4,
-      "independent_trades": 3171,
+      "independent_trades": 3155,
       "ci95": {
-        "low": 57.6,
-        "high": 61.0
+        "low": 57.7,
+        "high": 61.1
       }
     },
     "knn_raw_vote": {
-      "accuracy_pct": 53.7,
-      "independent_trades": 3210,
+      "accuracy_pct": 56.6,
+      "independent_trades": 3211,
       "ci95": {
-        "low": 52.0,
-        "high": 55.5
+        "low": 54.9,
+        "high": 58.3
       }
     },
     "timesfm_alone": {
       "accuracy_pct": 53.1,
-      "independent_trades": 3210,
+      "independent_trades": 3211,
       "ci95": {
         "low": 51.3,
         "high": 54.8
@@ -52,7 +52,7 @@
     },
     "trend_following": {
       "accuracy_pct": 55.7,
-      "independent_trades": 3210,
+      "independent_trades": 3211,
       "ci95": {
         "low": 54.0,
         "high": 57.4
@@ -60,7 +60,7 @@
     },
     "always_long": {
       "accuracy_pct": 59.5,
-      "independent_trades": 3210,
+      "independent_trades": 3211,
       "ci95": {
         "low": 57.8,
         "high": 61.2

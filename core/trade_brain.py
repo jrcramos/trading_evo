@@ -195,12 +195,111 @@ def solve_owa_ssd_weights(
     try:
         res = linprog(c, A_ub=np.array(A_ub), b_ub=np.array(b_ub), bounds=bounds, method="highs")
         if res.success:
+            return w_opt if s <= 1.0 else w_opt / s
+    except Exception:
+        pass
+    return np.full(N, 1.0 / N)
+
+
+def solve_turnover_regularized_owa_ssd(
+    returns_window: np.ndarray,
+    bench_returns: np.ndarray,
+    prev_weights: np.ndarray,
+    gamma_turnover: float = 0.03,
+    max_weight: float = 0.45,
+    alpha_target: float = 1.0,
+) -> np.ndarray:
+    """
+    Solves OWA Second-Order Stochastic Dominance (Cesarone 2026) with L1 turnover penalty.
+    Minimizes transaction churn and slippage drag while preserving stochastic dominance over benchmark.
+    """
+    T, N = returns_window.shape
+    cuts = [int(T * frac) for frac in (0.05, 0.10, 0.20, 0.50)]
+    valid_cuts = [k for k in cuts if k < T]
+    if not valid_cuts or valid_cuts[-1] != T:
+        valid_cuts.append(T)
+    num_cuts = len(valid_cuts)
+
+    # Variables: w [N], y [T], z [num_cuts], u [num_cuts * T], v [N] (L1 turnover slacks)
+    n_vars = N + T + num_cuts + num_cuts * T + N
+
+    c = np.zeros(n_vars)
+    mean_ret = np.mean(returns_window, axis=0)
+    c[:N] = -alpha_target * mean_ret
+
+    cut_weights = np.array([1.0 / np.sqrt(k) for k in valid_cuts])
+    cut_weights /= np.sum(cut_weights)
+
+    for c_idx, k in enumerate(valid_cuts):
+        z_pos = N + T + c_idx
+        c[z_pos] = cut_weights[c_idx]
+        for t in range(T):
+            u_pos = N + T + num_cuts + c_idx * T + t
+            c[u_pos] = cut_weights[c_idx] * (1.0 / k)
+
+    v_start = N + T + num_cuts + num_cuts * T
+    c[v_start : v_start + N] = float(gamma_turnover)
+
+    A_ub = []
+    b_ub = []
+
+    # 1. Shortfall definition: -R_t w - y_t <= -r_{B, t}
+    for t in range(T):
+        row = np.zeros(n_vars)
+        row[:N] = -returns_window[t, :]
+        row[N + t] = -1.0
+        A_ub.append(row)
+        b_ub.append(-bench_returns[t])
+
+    # 2. Tail cut constraints: y_t - z_k - u_{k, t} <= 0
+    for c_idx in range(num_cuts):
+        z_pos = N + T + c_idx
+        for t in range(T):
+            u_pos = N + T + num_cuts + c_idx * T + t
+            row = np.zeros(n_vars)
+            row[N + t] = 1.0
+            row[z_pos] = -1.0
+            row[u_pos] = -1.0
+            A_ub.append(row)
+            b_ub.append(0.0)
+
+    # 3. Budget constraint: sum w_i <= 1
+    row_budget = np.zeros(n_vars)
+    row_budget[:N] = 1.0
+    A_ub.append(row_budget)
+    b_ub.append(1.0)
+
+    # 4. L1 Turnover constraints: w_i - v_i <= w_prev_i and -w_i - v_i <= -w_prev_i
+    for i in range(N):
+        row1 = np.zeros(n_vars)
+        row1[i] = 1.0
+        row1[v_start + i] = -1.0
+        A_ub.append(row1)
+        b_ub.append(float(prev_weights[i]))
+
+        row2 = np.zeros(n_vars)
+        row2[i] = -1.0
+        row2[v_start + i] = -1.0
+        A_ub.append(row2)
+        b_ub.append(-float(prev_weights[i]))
+
+    bounds = (
+        [(0.0, max_weight) for _ in range(N)]
+        + [(0.0, None) for _ in range(T)]
+        + [(None, None) for _ in range(num_cuts)]
+        + [(0.0, None) for _ in range(num_cuts * T)]
+        + [(0.0, None) for _ in range(N)]
+    )
+
+    try:
+        res = linprog(c, A_ub=np.array(A_ub), b_ub=np.array(b_ub), bounds=bounds, method="highs")
+        if res.success:
             w_opt = np.maximum(res.x[:N], 0.0)
             s = np.sum(w_opt)
             return w_opt if s <= 1.0 else w_opt / s
     except Exception:
         pass
-    return np.full(N, 1.0 / N)
+    return prev_weights
 
 
 @dataclass
@@ -212,6 +311,7 @@ class BrainConfig:
     bw_semicov_scaler: bool = False        # decoupled Bures-Wasserstein downside semicovariance book scaler (Test 3B)
     orc_fragility_brake: bool = False      # cross-asset Ollivier-Ricci / absorption fragility brake (Test 3C)
     owa_ssd: bool = False                  # OWA Second-Order Stochastic Dominance optimizer (Cesarone / Roma Tre 2026)
+    owa_turnover_penalty: float = 0.0      # L1 turnover penalty in OWA-SSD (e.g. 0.03 to reduce weekly rebalance churn)
     include: Tuple[str, ...] = ()          # asset ids held even if their class is not (e.g. GOLD, a futures series)
     exclude: Tuple[str, ...] = ()          # asset ids never held
 
@@ -224,6 +324,7 @@ class BrainConfig:
             self.bw_semicov_scaler,
             self.orc_fragility_brake,
             self.owa_ssd,
+            self.owa_turnover_penalty,
             tuple(sorted(self.include)),
             tuple(sorted(self.exclude)),
         )
@@ -266,7 +367,12 @@ class TradeBrain:
                 if dt in week_ends and i >= lookback:
                     win_r = rets_risky.iloc[max(0, i - lookback + 1) : i + 1].values
                     win_b = bench_ret[max(0, i - lookback + 1) : i + 1]
-                    last_w = solve_owa_ssd_weights(win_r, win_b)
+                    if cfg.owa_turnover_penalty > 0.0:
+                        last_w = solve_turnover_regularized_owa_ssd(
+                            win_r, win_b, last_w, gamma_turnover=cfg.owa_turnover_penalty
+                        )
+                    else:
+                        last_w = solve_owa_ssd_weights(win_r, win_b)
                 w_arr[i] = last_w
             w = pd.DataFrame(w_arr, index=close.index, columns=risky)
         else:

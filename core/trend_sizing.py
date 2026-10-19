@@ -193,3 +193,75 @@ def empirical_bayes_shrinkage(
     }
 
 
+def optimize_path_dependent_barriers(
+    trajectories: np.ndarray,
+    direction: int,
+    sigma_21: float,
+    tp_multipliers: Tuple[float, ...] = (1.0, 1.25, 1.5, 1.75, 2.0, 2.5),
+    sl_multipliers: Tuple[float, ...] = (0.75, 1.0, 1.25, 1.5),
+    stop_out_penalty: float = 0.20,
+) -> Dict[str, Any]:
+    """
+    Evaluates candidate (TP, SL) barriers over intra-trade analog trajectories [H, K].
+    Optimizes the trade barrier pair to maximize expected path payoff minus premature stop-out risk.
+    """
+    trajs = np.array(trajectories, dtype=float)
+    if trajs.ndim != 2 or trajs.shape[1] == 0:
+        return {"tp_dist": max(1.5 * sigma_21, 0.03), "sl_dist": max(1.0 * sigma_21, 0.02), "optimized": False}
+
+    if trajs.shape[0] < trajs.shape[1]:
+        H_steps, K = trajs.shape
+    else:
+        trajs = trajs.T
+        H_steps, K = trajs.shape
+
+    dir_trajs = direction * trajs  # [H, K]
+    best_score = -1e9
+    best_tp = max(1.5 * sigma_21, 0.03)
+    best_sl = max(1.0 * sigma_21, 0.02)
+    best_stop_prob = 0.20
+    best_exp_payoff = 0.0
+
+    for tp_m in tp_multipliers:
+        cand_tp = max(tp_m * sigma_21, 0.025)
+        for sl_m in sl_multipliers:
+            cand_sl = max(sl_m * sigma_21, 0.02)
+
+            payoffs = np.zeros(K)
+            for k in range(K):
+                path = dir_trajs[:, k]
+                hit_tp = np.where(path >= cand_tp)[0]
+                hit_sl = np.where(path <= -cand_sl)[0]
+
+                first_tp = hit_tp[0] if len(hit_tp) > 0 else 999
+                first_sl = hit_sl[0] if len(hit_sl) > 0 else 999
+
+                if first_tp < first_sl:
+                    payoffs[k] = cand_tp
+                elif first_sl < first_tp:
+                    payoffs[k] = -cand_sl
+                else:
+                    payoffs[k] = path[-1]
+
+            stop_prob = float(np.mean(payoffs < 0))
+            mean_payoff = float(np.mean(payoffs))
+            score = mean_payoff - stop_out_penalty * stop_prob
+
+            if score > best_score:
+                best_score = score
+                best_tp = cand_tp
+                best_sl = cand_sl
+                best_stop_prob = stop_prob
+                best_exp_payoff = mean_payoff
+
+    return {
+        "tp_dist": round(best_tp, 4),
+        "sl_dist": round(best_sl, 4),
+        "expected_payoff": round(best_exp_payoff, 4),
+        "expected_stop_pct": round(best_stop_prob * 100.0, 1),
+        "reward_to_risk": round(best_tp / max(best_sl, 1e-4), 2),
+        "optimized": True,
+    }
+
+
+

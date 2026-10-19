@@ -66,3 +66,18 @@ def test_empirical_bayes_shrinkage_sample_size_dynamics():
     assert res_small["shrunk_win_rate"] < res_large["shrunk_win_rate"]
     assert res_small["shrunk_win_rate"] < 0.75  # Clamped down from 83.3%
     assert res_large["shrunk_win_rate"] > 0.75  # Real track record respected
+
+
+def test_optimize_path_dependent_barriers():
+    from core.trend_sizing import optimize_path_dependent_barriers
+    np.random.seed(42)
+    # 21 steps x 25 analog trajectories
+    H, K = 21, 25
+    trajs = np.cumsum(np.random.randn(H, K) * 0.005 + 0.001, axis=0) # Upward trending paths
+    res = optimize_path_dependent_barriers(trajectories=trajs, direction=1, sigma_21=0.04)
+
+    assert res["optimized"] is True
+    assert res["tp_dist"] > 0.02
+    assert res["sl_dist"] > 0.02
+    assert res["reward_to_risk"] >= 1.0
+

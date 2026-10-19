@@ -484,3 +484,13 @@ def test_agree_gate_abstains_unconfirmed_shorts_only():
     missing = _short_signal()
     OmniKNNPipeline._apply_agree_gate(_agree_pl(), missing)
     assert missing["direction"] == "SHORT"                               # no analog numbers -> leave the signal alone
+
+
+def test_swap_advice_handles_the_real_card_spacing():
+    from core.pipeline import swap_advice
+    card = "x\n  ACTIONABLE ADVICE:   SHORT ▼\n  y"                       # MATLAB pads the colon with three spaces
+    out = swap_advice(card, "SHORT", "ABSTAIN (Shorts Off)")
+    assert "ACTIONABLE ADVICE:   ABSTAIN (Shorts Off) ▼" in out or "ACTIONABLE ADVICE:   ABSTAIN (Shorts Off)" in out
+    assert "SHORT" not in out.split("ACTIONABLE ADVICE:")[1].split("\n")[0]
+    assert swap_advice("ACTIONABLE ADVICE: LONG", "LONG", "ABSTAIN (Below 200d SMA)") == "ACTIONABLE ADVICE: ABSTAIN (Below 200d SMA)"
+    assert swap_advice(card, "LONG", "ABSTAIN") == card                   # other direction: unchanged

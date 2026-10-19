@@ -138,6 +138,12 @@ def _to_float_or_none(val: Any) -> Optional[float]:
     return f if f == f and abs(f) != float("inf") else None
 
 
+def swap_advice(card_text: str, from_dir: str, new_text: str) -> str:
+    """Rewrite the card's ACTIONABLE ADVICE line from `from_dir` to `new_text`. The MATLAB card pads the colon with three spaces
+    ("ACTIONABLE ADVICE:   LONG"), so match any run of spaces; a plain str.replace with one space silently did nothing."""
+    return re.sub(r"(ACTIONABLE ADVICE:[ ]+)" + re.escape(from_dir) + r"(?![A-Za-z_])", lambda m: m.group(1) + new_text, card_text or "")
+
+
 class OmniKNNPipeline:
     """
     100% Native MATLAB Quantitative Pipeline Orchestrator.
@@ -861,7 +867,7 @@ class OmniKNNPipeline:
                         signal["status_badge"] = "ABSTAIN (TimesFM Protected)"
                         signal["governance_note"] = "Contrarian Short Trap Filtered: TimesFM 3.0 foundation model detected macro bullish expansion. Safely abstained."
                         if "ACTIONABLE ADVICE:" in signal.get("card_text", ""):
-                            signal["card_text"] = signal["card_text"].replace("ACTIONABLE ADVICE: SHORT", "ACTIONABLE ADVICE: ABSTAIN (Protected by TimesFM)")
+                            signal["card_text"] = swap_advice(signal["card_text"], "SHORT", "ABSTAIN (Protected by TimesFM)")
                     elif direction_str == "LONG" and blend_res.get("agreement") == "CONTRARIAN_LONG_CONFLICT":
                         if "kelly_sizing" in signal and tfm_cfg.get("adjust_sizing_on_conflict", False):
                             orig_usd = signal["kelly_sizing"].get("recommended_position_usd", 0.0)
@@ -896,7 +902,7 @@ class OmniKNNPipeline:
                                         signal["status_badge"] = "ABSTAIN (TimesFM Protected)"
                                         signal["governance_note"] = "Contrarian Short Trap Filtered: TimesFM 3.0 foundation model detected macro bullish expansion. Safely abstained."
                                         if "ACTIONABLE ADVICE:" in signal.get("card_text", ""):
-                                            signal["card_text"] = signal["card_text"].replace("ACTIONABLE ADVICE: SHORT", "ACTIONABLE ADVICE: ABSTAIN (Protected by TimesFM)")
+                                            signal["card_text"] = swap_advice(signal["card_text"], "SHORT", "ABSTAIN (Protected by TimesFM)")
                                     elif direction_str == "LONG" and blend_res.get("agreement") == "CONTRARIAN_LONG_CONFLICT":
                                         if "kelly_sizing" in signal and tfm_cfg.get("adjust_sizing_on_conflict", False):
                                             orig_usd = signal["kelly_sizing"].get("recommended_position_usd", 0.0)
@@ -1028,7 +1034,7 @@ class OmniKNNPipeline:
             signal["status_badge"] = "ABSTAIN (Shorts Off)"
             signal["governance_note"] = "Shorts are switched off (Settings > shorts policy): no asset has a proven short-side edge."
             if "ACTIONABLE ADVICE:" in signal.get("card_text", ""):
-                signal["card_text"] = signal["card_text"].replace("ACTIONABLE ADVICE: SHORT", "ACTIONABLE ADVICE: ABSTAIN (Shorts Off)")
+                signal["card_text"] = swap_advice(signal["card_text"], "SHORT", "ABSTAIN (Shorts Off)")
             return
         try:
             scale = min(max(float(self.settings.get("short_probe_scale", 0.5)), 0.05), 1.0)
@@ -1089,9 +1095,7 @@ class OmniKNNPipeline:
                     f"is below its 200-day SMA ({sma200:.2f})."
                 )
                 if "ACTIONABLE ADVICE:" in signal.get("card_text", ""):
-                    signal["card_text"] = signal["card_text"].replace(
-                        "ACTIONABLE ADVICE: LONG", "ACTIONABLE ADVICE: ABSTAIN (Below 200d SMA)"
-                    )
+                    signal["card_text"] = swap_advice(signal["card_text"], "LONG", "ABSTAIN (Below 200d SMA)")
                 logger.info(f"Trend filter activated for {asset_id}: close {current_close:.2f} < SMA200 {sma200:.2f} -> ABSTAIN")
         except Exception as e:
             logger.warning(f"Trend filter check failed for {asset_id} ({e}); ignoring")
@@ -1187,11 +1191,7 @@ class OmniKNNPipeline:
                     f"Conformal Anomaly Gate: Non-conformity score alpha_t = {alpha_nc:.2f} > 0.88 "
                     f"(Out-of-Distribution state with 42.4% historical win rate). Safely abstained."
                 )
-                if f"ACTIONABLE ADVICE: {cur_dir}" in card_text:
-                    card_text = card_text.replace(
-                        f"ACTIONABLE ADVICE: {cur_dir}",
-                        f"ACTIONABLE ADVICE: ABSTAIN (Conformal Anomaly alpha_t={alpha_nc:.2f} > 0.88)"
-                    )
+                card_text = swap_advice(card_text, cur_dir, f"ABSTAIN (Conformal Anomaly alpha_t={alpha_nc:.2f} > 0.88)")
                 logger.info(f"Conformal anomaly gate activated for {clean_id}: alpha_t={alpha_nc:.2f} > 0.88 -> ABSTAIN")
 
             signal["card_text"] = card_text
@@ -1229,7 +1229,7 @@ class OmniKNNPipeline:
             f"Unconfirmed shorts fell only 48.4% of the time in walk-forward; abstained."
         )
         card = signal.get("card_text", "")
-        card = re.sub(r"ACTIONABLE ADVICE:\s+SHORT", "ACTIONABLE ADVICE:   ABSTAIN (Model Disagreement: S-Map vs analog median)", card)
+        card = swap_advice(card, "SHORT", "ABSTAIN (Model Disagreement: S-Map vs analog median)")
         signal["card_text"] = card
         logger.info(f"Model agreement gate: SHORT -> ABSTAIN (S-Map {smap:+.2f}% vs median {med:+.2f}%)")
 

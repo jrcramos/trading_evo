@@ -292,7 +292,7 @@ def optimize_risk_parity_allocation(
     apply_trend_filter: bool = True,
 ) -> Dict[str, Any]:
     """
-    Allocates capital across candidate signals using Idea 21: Inverse-Volatility Risk Parity
+    Allocates capital across candidate signals using Inverse-Volatility Risk Parity
     with Macro Trend Governance (Close > SMA200).
     Respects per-trade risk caps, leverage margin utilization, and portfolio heat budgets.
     """
@@ -406,7 +406,7 @@ def build_allocation(
     open_positions: journal records of trades that are already open. They are not re-sized, but the risk they already
                     carry (stop-out loss, margin, correlation with the new candidates) is deducted from the budgets, so
                     running the allocation again the next day cannot hand out a fresh heat budget on top of them.
-    allocation_mode: 'kelly' (default fractional-Kelly solver) or 'risk_parity' (Idea 21 inverse-volatility
+    allocation_mode: 'kelly' (default fractional-Kelly solver) or 'risk_parity' (inverse-volatility
                      allocation governed by Close > SMA200 macro trend filter).
     """
     funding_pct = daily_funding_pct * HORIZON_DAYS      # the crypto rate; other assets use their own, below

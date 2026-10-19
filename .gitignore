@@ -93,3 +93,6 @@ data_cache/moe_oos_curves.npz
 
 # per-permutation MATLAB work folders of core/permutation_search.py
 matlab_engine/_perm_work/
+
+# global network training cache (scripts/training/global_nn)
+scripts/training/global_nn/_work/

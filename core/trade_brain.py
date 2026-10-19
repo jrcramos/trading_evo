@@ -309,7 +309,7 @@ def compute_systemic_absorption_ratio(
     top_k_eigenvalues: int = 2,
 ) -> float:
     """
-    Systemic Absorption Ratio (MathWorks Finance 2026 - Idea 15 / Kritzman et al.).
+    Systemic Absorption Ratio (Kritzman et al.).
     Computes the fraction of total variance explained by the top K principal components of the correlation matrix.
     Values > 0.65 signal tightly coupled, fragile market conditions requiring portfolio risk reduction.
     """
@@ -351,7 +351,7 @@ def solve_mdr_turnover_regularized_owa_ssd(
         alpha_target=alpha_target,
     )
 
-    # Idea 14: Maximum Diversification Ratio (MDR) Tilt
+    # Maximum Diversification Ratio (MDR) tilt
     # Weights proportional to marginal asset volatility
     vols = np.std(returns_window, axis=0) + 1e-6
     mdr_weights = vols / np.sum(vols)
@@ -361,7 +361,7 @@ def solve_mdr_turnover_regularized_owa_ssd(
     if s > 1.0:
         w_tilted /= s
 
-    # Idea 15: Systemic Absorption Ratio Brake
+    # Systemic absorption ratio brake
     abs_ratio = compute_systemic_absorption_ratio(returns_window)
     if abs_ratio > absorption_ratio_threshold:
         w_tilted = w_tilted * float(absorption_deleveraging_scale)
@@ -375,8 +375,8 @@ class BrainConfig:
     vol_lookback: int = 63
     max_gross: float = 1.0
     trend_filter: bool = False             # defensive mode: hold an asset only above its 200-day average and up over 12 months
-    bw_semicov_scaler: bool = False        # decoupled Bures-Wasserstein downside semicovariance book scaler (Test 3B)
-    orc_fragility_brake: bool = False      # cross-asset Ollivier-Ricci / absorption fragility brake (Test 3C)
+    bw_semicov_scaler: bool = False        # decoupled Bures-Wasserstein downside semicovariance book scaler
+    orc_fragility_brake: bool = False      # cross-asset Ollivier-Ricci / absorption fragility brake
     owa_ssd: bool = False                  # OWA Second-Order Stochastic Dominance optimizer (Cesarone / Roma Tre 2026)
     owa_turnover_penalty: float = 0.0      # L1 turnover penalty in OWA-SSD (e.g. 0.03 to reduce weekly rebalance churn)
     no_trade_buffer: float = 0.02          # no-trade band: a position whose weight moves by no more than this is left alone (0 = off)
@@ -502,8 +502,7 @@ class TradeBrain:
     def weekly(self, w: pd.DataFrame) -> pd.DataFrame:
         """Weights as actually held: decided on the last trading day of each week, carried until the next one. With a no-trade band
         (`cfg.no_trade_buffer`, default 2% since 2026-10-19) a position whose weight would move by no more than the band is left as it was
-        (the OWA-SSD optimizer applies its own band). Walk-forward 2016-2026, defensive mode: CAGR 15.8% -> 16.8%, Sharpe 1.41 -> 1.45,
-        turnover -11%, better in 2016-2020 and in 2021-2026 (Sharpe gain +0.04, 95% CI -0.03..+0.11)."""
+        (the OWA-SSD optimizer applies its own band)."""
         wk = self.weekly_raw(w)
         b = float(self.cfg.no_trade_buffer or 0.0)
         if b <= 0.0 or self.cfg.owa_ssd or wk.empty:

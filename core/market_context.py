@@ -189,10 +189,7 @@ def load_panel(refresh: bool = True, max_age_hours: float = MAX_AGE_HOURS, path:
     return pd.read_csv(path, index_col=0, parse_dates=True)
 
 
-# Causal macroeconomic drivers per asset discovered and validated via continuous-time SHREC
-# (spectral manifold diffusion coordinates) and Sugihara rank-weighted convergent cross-mapping (CCS)
-# with phase-randomized surrogate testing (p <= 0.05 / M).
-# Validated on 2016-2026 walk-forward out-of-time tests: +2.93pp accuracy gain over unpruned macro regression.
+# Macro drivers per asset used by the hybrid predictor (fixed list, chosen with SHREC / convergent cross-mapping screening).
 CAUSAL_DRIVERS_BY_ASSET: Dict[str, List[str]] = {
     "BTC": ["vix_chg21"],
     "ETH": ["vix_chg21"],

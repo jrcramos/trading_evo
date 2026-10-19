@@ -41,7 +41,7 @@ PREDICTION_RESPONSE_SCHEMA = {
         "range_note": {"type": "string"},
         "range": {"type": "object", "description": "present when range_source is moe: p5..p95 in %, anchor_date / anchor_price, trained_through, and (with include_trajectories) 21-point price paths"},
         "analog_bullish_pct": {"type": "number"},
-        "conformal_nonconformity": {"type": "number", "description": "Inductive Conformal Non-Conformity score alpha_t (Vovk et al.). <= 0.88 indicates In-Distribution (58.9% win rate). > 0.88 indicates Anomaly (42.4% win rate)."},
+        "conformal_nonconformity": {"type": "number", "description": "Inductive Conformal Non-Conformity score alpha_t (Vovk et al.). <= 0.88 indicates In-Distribution; > 0.88 indicates an out-of-distribution anomaly (gated to ABSTAIN)."},
         "conformal_in_distribution": {"type": "boolean", "description": "True if alpha_t <= 0.88, False if Out-of-Distribution Anomaly"},
         "conformal_regime": {"type": "string", "enum": ["in_distribution", "conformal_anomaly", "uncalibrated"]},
         "hybrid_mode": {"type": "string", "description": "Active dynamical regime (smap_contractive, smap_orc_limit_cycle, smap_momentum_expansion, dwb_barycenter)"},

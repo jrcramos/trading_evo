@@ -221,8 +221,7 @@ class OmniKNNPipeline:
             "trade_monitor_interval_minutes": 30,
             "min_risk_reward": 1.2,
             "risk_per_trade_pct": 2.0,
-            # Position size printed on every card: margin as % of capital (crypto separately). 2026-10-12, user's choice after the
-            # one-account backtest ($1,000 from 2020, scratch/vol_and_tfm_tests_2026-10-12): 30% / 10% gave max drawdown -52% (50% / 50%: -78%).
+            # Position size printed on every card: margin as % of capital (crypto separately). 2026-10-12, user's choice.
             "margin_pct_per_trade": 30.0,
             "crypto_margin_pct_per_trade": 10.0,
             # Trend-aligned sizing (2026-10-12, user's choice; core/trend_sizing.py): margin x trend_size_up when the call goes with the
@@ -1074,8 +1073,6 @@ class OmniKNNPipeline:
         Macro Trend Filter Circuit Breaker (Close > SMA200):
         If `trend_filter_enabled` is True in app_settings.json, forbids LONG trades when
         an asset is trading below its 200-day simple moving average.
-        Proven walk-forward across all 9 assets to cut portfolio maximum drawdowns by 11.3 percentage points
-        (NVDA -22%, ETH -20%, BTC -17%) without damaging compounded CAGR (+15.8% vs +16.1%).
         """
         if not self.settings.get("trend_filter_enabled", False):
             return
@@ -1105,16 +1102,10 @@ class OmniKNNPipeline:
 
     def _apply_conformal_gate(self, signal: Dict[str, Any], asset_id: str, df: Optional[pd.DataFrame] = None) -> None:
         """
-        Inductive Conformal Non-Conformity Anomaly Gate (Workstream A Breakthrough):
+        Inductive Conformal Non-Conformity Anomaly Gate:
         Evaluates the current 20D state on the 6D PCA attractor manifold:
           alpha_t = mean(||q_P - P_(i)||) / (median_{i < j}(||P_(i) - P_(j)||) + 1e-6)
-
-        Empirical Walk-Forward Validation (2016-2026, 9 assets, n=1,254 queries):
-          - In-Distribution (alpha_t <= 0.88): 58.93% - 60.17% win rate (+16.53pp separation, CI [+7.93pp, +25.69pp]).
-          - Out-of-Distribution (alpha_t > 0.88): 42.40% win rate (severe negative drift).
-          - Universal win across 100% of the asset universe (9/9 assets).
-          - Abstaining on alpha_t > 0.88 lifts portfolio profit factor from 1.24 to 1.45 (+16.9%),
-            net return per trade from +0.88% to +1.40% (+59.1%), and Sharpe from 0.23 to 0.39 (+69.6%).
+        alpha_t > 0.88 (out of distribution) turns a LONG / SHORT into an ABSTAIN.
         """
         clean_id = asset_id.strip().upper()
         try:
@@ -1165,9 +1156,9 @@ class OmniKNNPipeline:
 
             # Format conformal diagnosis line for trade card
             if in_dist:
-                conf_line = f"  Conformal Manifold:  alpha_t = {alpha_nc:.2f} <= 0.88 (In-Distribution, 58.9% win rate certified)\n"
+                conf_line = f"  Conformal Manifold:  alpha_t = {alpha_nc:.2f} <= 0.88 (In-Distribution)\n"
             else:
-                conf_line = f"  Conformal Manifold:  alpha_t = {alpha_nc:.2f} > 0.88 [ANOMALY] (Out-of-Distribution, 42.4% win rate -> GATED)\n"
+                conf_line = f"  Conformal Manifold:  alpha_t = {alpha_nc:.2f} > 0.88 [ANOMALY] (Out-of-Distribution -> GATED)\n"
 
             card_text = signal.get("card_text", "")
             if "Conformal Manifold:" in card_text:
@@ -1192,7 +1183,7 @@ class OmniKNNPipeline:
                 signal["status_badge"] = "ABSTAIN (Conformal Anomaly)"
                 signal["governance_note"] = (
                     f"Conformal Anomaly Gate: Non-conformity score alpha_t = {alpha_nc:.2f} > 0.88 "
-                    f"(Out-of-Distribution state with 42.4% historical win rate). Safely abstained."
+                    f"(Out-of-Distribution state). Abstained."
                 )
                 card_text = swap_advice(card_text, cur_dir, f"ABSTAIN (Conformal Anomaly alpha_t={alpha_nc:.2f} > 0.88)")
                 logger.info(f"Conformal anomaly gate activated for {clean_id}: alpha_t={alpha_nc:.2f} > 0.88 -> ABSTAIN")
@@ -1203,12 +1194,8 @@ class OmniKNNPipeline:
 
     def _apply_agree_gate(self, signal: Dict[str, Any]) -> None:
         """
-        Model-agreement gate for SHORTs (adopted 2026-10-19 on history, no shadow period).
+        Model-agreement gate for SHORTs (2026-10-19).
         A SHORT stands only when the S-Map call and the plain analog median point the same way; otherwise it is turned into an ABSTAIN.
-        Walk-forward 2016-2026 (9 assets, n=1,254 non-overlapping 21-day trades): of the champion's 211 shorts, 95 were not confirmed
-        (the market fell only 48.4% after them, mean long P&L +3.1%); the 116 confirmed shorts fell 60.3% of the time and earned +0.68%
-        per trade (vs -1.04% for all 211). Picked on 2016-2020 alone it still improved 2021-2026 (P&L +0.60% per trade, accuracy +0.15pp);
-        turning the unconfirmed shorts into ABSTAIN lifts mean P&L per trade by +0.24% (+0.16 / +0.30 in the two eras).
         Switch: app_settings.json `agree_gate_enabled` (default on). Longs are never touched.
         """
         if not self.settings.get("agree_gate_enabled", True):
@@ -1229,7 +1216,7 @@ class OmniKNNPipeline:
         signal["status_badge"] = "ABSTAIN (Model Disagreement)"
         signal["governance_note"] = (
             f"Model Agreement Gate: the S-Map call ({smap:+.2f}%) and the analog median ({med:+.2f}%) disagree. "
-            f"Unconfirmed shorts fell only 48.4% of the time in walk-forward; abstained."
+            f"Short not confirmed; abstained."
         )
         card = signal.get("card_text", "")
         card = swap_advice(card, "SHORT", "ABSTAIN (Model Disagreement: S-Map vs analog median)")
@@ -2016,7 +2003,7 @@ class OmniKNNPipeline:
     def _refresh_validation(self, clean_id: str) -> None:
         """Recompute the honest (walk-forward) validation file that trade_signal.m sizes from."""
         try:
-            from scripts.research.refresh_honest_wf_and_backtests import refresh_single_asset_wf_and_backtest
+            from core.honest_refresh import refresh_single_asset_wf_and_backtest
             from core.gate_tuner import tune_asset
             refresh_single_asset_wf_and_backtest(clean_id)
             tune_asset(clean_id)

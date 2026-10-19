@@ -2,8 +2,6 @@
 
 [![MATLAB Engine](https://img.shields.io/badge/KNN%20Core-MATLAB%20R2025b-ED6B23?style=flat-square&logo=mathworks)]()
 [![Ensemble](https://img.shields.io/badge/Models-63--KNN%20Ensemble-6366F1?style=flat-square)]()
-[![Analog Engine](https://img.shields.io/badge/Analog%20Engine-ORC%20%7C%20MDR%20%7C%20S--Map%20Hybrid%20(60.53%25)-blueviolet?style=flat-square)]()
-[![Conformal Gate](https://img.shields.io/badge/Conformal%20Gate-%CE%B1_t%20%E2%89%A4%200.88%20(%2B16.53pp%20Sep)-success?style=flat-square)]()
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20FastAPI%20Web%20Terminal-38BDF8?style=flat-square)]()
 [![Alerts](https://img.shields.io/badge/Broadcast-Discord%20Rich%20Embeds-5865F2?style=flat-square&logo=discord)]()
 [![Evidence](https://img.shields.io/badge/Evidence-Honest%20Walk--Forward-F59E0B?style=flat-square)]()
@@ -148,7 +146,7 @@ The header cards summarise the day: how many signals are active, how many abstai
   Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 11.8% (EXPANDING)
   Model Agreement:     21/21 active models agree (100.0%)
   Historical Accuracy: 54.8% out-of-sample (95% CI 41.2-66.8%, 29 independent trades; blind guess 52.7%)
-  Conformal Manifold:  alpha_t = 0.62 <= 0.88 (In-Distribution, 58.9% win rate certified)
+  Conformal Manifold:  alpha_t = 0.62 <= 0.88 (In-Distribution)
 
   ACTIONABLE ADVICE:   LONG ▲
   Advice Reason:       Meets all risk management, conformal manifold, and trend alignment parameters.
@@ -185,7 +183,7 @@ The header cards summarise the day: how many signals are active, how many abstai
 | **Raw Model Consensus / Confidence / Agreement** | What the 21 models of the *current regime* voted, and the vote share. **Confidence is a vote share, not a probability of winning** (it saturates at 100%). *Threshold* is the regime's own abstention bar. |
 | **Regime** | LOW / MEDIUM / HIGH volatility: the tercile of the bar's 21-day volatility within the asset's trailing 756 bars. Each regime has its own 21 models and threshold. |
 | **Historical Accuracy** | The *honest* walk-forward figure with its 95% interval and the direction-blind benchmark. This is the number to trust, not the tuned backtest. |
-| **Conformal Manifold (`alpha_t`)** | Inductive Conformal Non-Conformity metric (Vovk et al.). Compares query point distance to neighbors against internal neighbor dispersion in the 6D PCA manifold. $\alpha_t \le 0.88$ certifies In-Distribution ($58.93\%$ win rate); $\alpha_t > 0.88$ identifies Out-of-Distribution anomalies ($42.40\%$ win rate) and automatically gates the trade to `ABSTAIN`. |
+| **Conformal Manifold (`alpha_t`)** | Inductive Conformal Non-Conformity metric (Vovk et al.). Compares query point distance to neighbors against internal neighbor dispersion in the 6D PCA manifold. $\alpha_t \le 0.88$ means In-Distribution; $\alpha_t > 0.88$ marks an Out-of-Distribution anomaly and gates the trade to `ABSTAIN`. |
 | **Actionable Advice / Advice Reason** | The decision *after* the gates, and why. |
 | **Entry / Take-Profit / Stop-Loss** | Entry is the last price in the data when the card was made. Take-profit is the **median** of the 21-day analog fan (at least 1% from entry); stop-loss is the adverse **tail** of the fan (at least 1% from entry). They are fixed prices the journal and the monitor use. |
 | **Funding / Kelly / Liquidation** | Cost of carrying a leveraged long for 21 days (0.03% a day; shorts are not credited), position sizes from the *walk-forward* win probability shrunk toward the base rate, and the liquidation price at the chosen leverage. |
@@ -199,9 +197,9 @@ A KNN vote has to survive several gates; the card prints the first one that stop
 | Message on the card | What it means |
 |---|---|
 | *Low model consensus / confidence below trading threshold.* | The confidence is under the regime's threshold, or the analogs' endpoints disagree (coherence under the regime's bar). |
-| *Conformal Anomaly Gate: alpha_t > 0.88* | The market state does not conform to historical analog geometry (Out-of-Distribution anomaly, historical win rate $42.40\%$). Safely abstained to avoid negative expectancy. |
-| *Model Agreement Gate* | A SHORT stands only when the S-Map call and the analog median point the same way; otherwise the card says `ABSTAIN (Model Disagreement)`. Walk-forward 2016-2026: confirmed shorts fell 60.3% of the time (+0.68% per trade), unconfirmed ones only 48.4%. Longs are never touched. Switch: `agree_gate_enabled` in app_settings.json (default on). |
-| *Timescale gate (6 of 7)* | A LONG / SHORT needs 6 of the 7 KNNs (daily, weekly, 2- to 6-bar) to point the same way (was 7 of 7 until 2026-10-19). Walk-forward history (9 assets, 1930-2026, 16,794 calls vs 9,417): the extra 6-of-7 calls earn the same per trade as the market's own drift on those days, positive in every period (CI above zero), hit rate 58.8% vs 58.1%; 1.8x the trades. The R:R gate stays at 1.0 on the uncapped fan (the 2026-10-07 grid showed every looser capped-TP gate lost). Setting: `timescale_min_agree` (4-7, default 6). |
+| *Conformal Anomaly Gate: alpha_t > 0.88* | The market state does not conform to historical analog geometry (Out-of-Distribution anomaly). Abstained. |
+| *Model Agreement Gate* | A SHORT stands only when the S-Map call and the analog median point the same way; otherwise the card says `ABSTAIN (Model Disagreement)`. Longs are never touched. Switch: `agree_gate_enabled` in app_settings.json (default on). |
+| *Timescale gate (6 of 7)* | A LONG / SHORT needs 6 of the 7 KNNs (daily, weekly, 2- to 6-bar) to point the same way (7 of 7 until 2026-10-19). Setting: `timescale_min_agree` (4-7, default 6). The R:R gate stays at 1.0 on the uncapped fan. |
 | *Trajectory is Bearish-Biased / Bullish-Biased … Skip LONG / SHORT trade.* | The vote is LONG (SHORT) but the median 21-day path is more than 0.5% against it. The vote can be 100% and still abstain. |
 | *RISK GATE: Risk:Reward 1:x is below the minimum 1:1.20.* | Not enough reward for the stop (minimum is a setting). |
 | *RISK GATE: Stop-Loss would be hit AFTER liquidation…* | At the chosen leverage the position would be liquidated before the stop; lower the leverage setting. |
@@ -229,7 +227,7 @@ A KNN vote has to survive several gates; the card prints the first one that stop
                                       │
             ┌─────────────────────────┴──────────────────────────────┐
             ▼                                                        ▼
-  MATLAB R2025b KNN Engine (Consensus Voice)               Python Analog Engine (60.53% Pooled Hybrid)
+  MATLAB R2025b KNN Engine (Consensus Voice)               Python Analog Engine (hybrid predictor)
   · rolling-rank volatility regimes                        · 20D scale-free feature embeddings
   · 63-model ensemble (21 models/regime)                   · 6D PCA attractor manifold projection
   · Spearman analog vote & confidence                      · Optimal Reciprocal Candidates (ORC) pruning
@@ -239,7 +237,7 @@ A KNN vote has to survive several gates; the card prints the first one that stop
                                       │
                                       ▼
              Inductive Conformal Non-Conformity Anomaly Gate (α_t ≤ 0.88)
-               (Rejects OOD anomalies at 42.4% win rate; lifts in-distribution to 58.9%)
+               (out-of-distribution states -> ABSTAIN)
                                       │
                                       ▼
            Risk & Governance Gates: R:R · per-asset policy · position limits
@@ -261,9 +259,9 @@ A model's nearest analogs give it a direction (their forward returns, weighted b
 The **confidence** is one of three statistics chosen per regime when the thresholds are calibrated (vote magnitude, the weight share of models that agree, or both multiplied; calibration balances precision against coverage).
 The call stands only if it clears that regime's confidence threshold *and* its analog-coherence threshold (how well the analogs' own 21-day endpoints agree); otherwise the answer is ABSTAIN.
 
-**The Python Analog Engine** (`core/analog_engine.py`). A high-precision manifold learning engine operating on 20D scale-free feature embeddings projected onto a 6D PCA manifold. It uses Optimal Reciprocal Candidates (ORC) mutual consistency pruning and a local dynamical S-Map / Dynamic Wasserstein Barycenter (DWB) hybrid algorithm. When the local Jacobian spectral radius $\rho(\mathbf{J}_t) < 1.0$ (contractive stability) or momentum expansion occurs, it tracks local state tangents; in turbulent regimes it falls back to Wasserstein barycentric geometry, reaching **60.53% pooled accuracy** across 1,254 out-of-time walk-forward queries.
+**The Python Analog Engine** (`core/analog_engine.py`). A high-precision manifold learning engine operating on 20D scale-free feature embeddings projected onto a 6D PCA manifold. It uses Optimal Reciprocal Candidates (ORC) mutual consistency pruning and a local dynamical S-Map / Dynamic Wasserstein Barycenter (DWB) hybrid algorithm. When the local Jacobian spectral radius $\rho(\mathbf{J}_t) < 1.0$ (contractive stability) or momentum expansion occurs, it tracks local state tangents; in turbulent regimes it falls back to Wasserstein barycentric geometry.
 
-**The Inductive Conformal Non-Conformity Gate** (`core/analog_engine.py`, `core/pipeline.py`). For every query, the engine computes the inductive non-conformity metric $\alpha_t = \frac{\frac{1}{k}\sum_{i=1}^k \|q_P - P_{(i)}\|}{\text{median}_{i < j} \|P_{(i)} - P_{(j)}\| + 1\times 10^{-6}}$ against the 6D attractor manifold. When $\alpha_t \le 0.88$, the market state conforms to historical analog geometry ($58.93\%$ win rate); when $\alpha_t > 0.88$, it detects an Out-of-Distribution anomaly ($42.40\%$ win rate) and automatically gates the card to `ABSTAIN (Conformal Anomaly)`, boosting net trade expectancy by $+59.1\%$.
+**The Inductive Conformal Non-Conformity Gate** (`core/analog_engine.py`, `core/pipeline.py`). For every query, the engine computes the inductive non-conformity metric $\alpha_t = \frac{\frac{1}{k}\sum_{i=1}^k \|q_P - P_{(i)}\|}{\text{median}_{i < j} \|P_{(i)} - P_{(j)}\| + 1\times 10^{-6}}$ against the 6D attractor manifold. When $\alpha_t > 0.88$ the state is out of distribution and the card is gated to `ABSTAIN (Conformal Anomaly)`.
 
 **The forecast fan.** The matched analogs' 21-day forward paths give a median (**P50**) and mean path, anchored at the last closed bar; the card's take-profit is the KNN P50 end point. Since 2026-10-02 the fan's **outer lines (P5, P25, P75, P95) are the mixture-of-experts range** (below), not the analog paths' own percentiles, and the stop-loss is the adverse tail of that range: the lowest point of the P5 path for a long, the highest of the P95 path for a short, at least 1% away. The analogs' own band is still saved in the signal (`knn_predicted_p*`) and logged next to the range in the forward ledger. Switch the replacement off with `"moe_range_enabled": false` in `config/app_settings.json` (no web control).
 
@@ -272,7 +270,7 @@ The call stands only if it clears that regime's confidence threshold *and* its a
 | Voice | What it is | Allowed to |
 |---|---|---|
 | **KNN analog vote** (MATLAB) | The 63-model ensemble above | **Make the LONG / SHORT call** |
-| **Python Analog Engine & Conformal Gate** (`core/analog_engine.py`, `core/pipeline.py`) | 20D scale-free / 6D PCA manifold with S-Map/DWB hybrid (60.53% acc) and Conformal Non-Conformity Gate $\alpha_t \le 0.88$ | **Gate out OOD anomalies to ABSTAIN**; provides hybrid return and ARD conformal brackets |
+| **Python Analog Engine & Conformal Gate** (`core/analog_engine.py`, `core/pipeline.py`) | 20D scale-free / 6D PCA manifold with S-Map/DWB hybrid and Conformal Non-Conformity Gate $\alpha_t \le 0.88$ | **Gate out OOD anomalies to ABSTAIN**; provides hybrid return and ARD conformal brackets |
 | **Market-context model** (`core/regime_model.py`) | One small logistic model on cross-asset context (volatility indices, yield curve, credit, dollar, copper/gold, rotation; every input lagged one day; refit yearly) | Tag a day *Favorable* (long-only); shown with its track record; does not gate |
 | **TimesFM 3.0** (`core/timesfm_engine.py`) | Google's 200M-parameter zero-shot forecaster, 512-bar context | Information, plus the per-asset policy below. Its own switch to veto or size trades (`timesfm.govern_signals` and `governance_validated`) is **off** |
 | **Pretrained network** (`core/nn_engine.py`) | GRU + patch-transformer, four models, trained on 1,086 public series (9.4 million daily returns, from 1926), frozen and applied onward | Information only; its reading is logged for the forward test |
@@ -318,48 +316,19 @@ best orthogonal candidates; macro series (10-year yield, dollar index, TIPS, oil
 
 **How every model is trained (since 2026-10-13, the user's method).** All data of the price file is used, for training and for the live analog search (SP500 back to 1927; BTC extended with Bitstamp history to 2011, ETH with Bitfinex history to 2016, `core/prehistory.py`). Each asset has 10 FIXED permutations of its own years into train / validation / test (about 70 / 15 / 15%, drawn once, held-out years never adjacent; `matlab_engine/data/<ASSET>_year_splits.json`, `core/year_splits.py`; a new asset gets its own on its first run). The first Full Reset of an asset trains once per permutation (`core/permutation_search.py`, `matlab_engine/perm_train.m`): features are screened and thresholds calibrated on train years, validation years guide the model selection, test years are never used, and no held-out bar is ever a neighbour (`matlab_engine/yearsplit_masks.m`). The permutation with the lowest combined validation + test direction error is picked and kept for good: every later Full Reset, test and refinement of that asset uses it. A first Full Reset therefore trains ten times, one permutation after another in one MATLAB (measured 2026-10-14: GOLD about 2 min per permutation, SP500 15-30 min as the laptop heats up, about 4 hours for its ten); every later Full Reset trains once, on the picked years. The winner's model, walk-forward export and Backtest-tab file replace the asset's files. The asset's validation reports `holdout_years` (accuracy on the picked validation + test years); since those years chose the permutation, read it as optimistic: the days after the pick are the untouched check.
 
-**The year permutations NEVER change (user rule, 2026-10-19).** Each asset has ONE fixed seed (`core/year_splits.py` `seed_for`: 20261013 + crc32(asset) % 1,000,000; BTC 21251931, ETH 20424224, SP500 20320661, GOLD 21080250, JPY_USD 20300426, NVDA 20418924, GOOGL 20736448, BRK_B 20597296, WTOIL 21137294). That seed and the year lists stored in `<ASSET>_year_splits.json` define the asset's 10 permutations. Every training, test and rebuild loads the file through `year_splits.ensure()`, which re-derives the 10 permutations from the seed and REFUSES to continue (`SplitMismatch`) if the file differs or carries another seed. The picked permutation (BRK_B 5, BTC 9, ETH 7, GOLD 8, GOOGL 5, JPY_USD 4, NVDA 5, SP500 2, WTOIL 10) is permanent. Years that start after the file was made (2027 onwards) are always TRAIN years (`with_new_years`, written to `yearsplit.txt` by `core/training_split.py`); held-out years never move. Everything that decides on train / validation / test uses this split: MATLAB training (`yearsplit.txt`), the honest-validation hold-out score, the Scenario 2 direction tuner (`core/gate_tuner.py`: long / short / both picked on the validation + test years, field `picked_on`), and every research script (`scripts/research/_novel_common.py` `split_years` / `year_roles`). `tests/test_year_splits_fixed.py` pins the seeds, the permutations and the picks: if anything changes them, the tests fail. The JSON files are committed to git; never delete or regenerate them.
+**The year permutations NEVER change (user rule, 2026-10-19).** Each asset has ONE fixed seed (`core/year_splits.py` `seed_for`: 20261013 + crc32(asset) % 1,000,000; BTC 21251931, ETH 20424224, SP500 20320661, GOLD 21080250, JPY_USD 20300426, NVDA 20418924, GOOGL 20736448, BRK_B 20597296, WTOIL 21137294). That seed and the year lists stored in `<ASSET>_year_splits.json` define the asset's 10 permutations. Every training, test and rebuild loads the file through `year_splits.ensure()`, which re-derives the 10 permutations from the seed and REFUSES to continue (`SplitMismatch`) if the file differs or carries another seed. The picked permutation (BRK_B 5, BTC 9, ETH 7, GOLD 8, GOOGL 5, JPY_USD 4, NVDA 5, SP500 2, WTOIL 10) is permanent. Years that start after the file was made (2027 onwards) are always TRAIN years (`with_new_years`, written to `yearsplit.txt` by `core/training_split.py`); held-out years never move. Everything that decides on train / validation / test uses this split: MATLAB training (`yearsplit.txt`), the honest-validation hold-out score, the Scenario 2 direction tuner (`core/gate_tuner.py`: long / short / both picked on the validation + test years, field `picked_on`), and every research script (`core/year_splits.py` `split_years` / `year_roles`). `tests/test_year_splits_fixed.py` pins the seeds, the permutations and the picks: if anything changes them, the tests fail. The JSON files are committed to git; never delete or regenerate them.
 
 ---
 
 ## 📊 Track record
 
-Earlier backtest results were reset on 2026-10-07 and are no longer quoted here. Following the 2026-10-18 mathematical audit and empirical benchmark suite (evaluating $n=1,254$ independent 21-day walk-forward queries across all 9 assets from 2016 to 2026), the platform's verified record comprises:
-
-### 1. Refreshed Walk-Forward Scorecard (All 21 Phase Offsets, Causal & Net of Costs)
-
-Audited with cohort allocation scaling ($1/\text{forecast\_len}$ to eliminate overlapping compounding artifacts) and 21-phase-offset threshold tuning:
-
-| Asset | S-Map/DWB Hybrid Acc (`Test 8D`) | Previous Walk-Forward | **Refreshed Walk-Forward (All 21 Offsets)** | Win Rate by Side | Backtest CAGR | Sharpe | Max Drawdown |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **`SP500`** | **63.57%** | 56.9% | **65.5%** (+8.6pp) | Long: 65.5% | +2.42% | 0.77 | -69.3% |
-| **`BRK_B`** | **63.57%** | 57.5% | **62.4%** (+4.9pp) | Long: 62.4% | +3.95% | 1.65 | -17.2% |
-| **`NVDA`** | **65.12%** | 59.0% | **61.2%** (+2.2pp) | Long: 61.2% | +14.67% | 1.59 | -47.4% |
-| **`GOOGL`** | **61.24%** | 50.0% | **59.2%** (+9.2pp) | Long: 59.2% | +2.86% | 0.66 | -36.5% |
-| **`ETH`** | **56.25%** | 58.9% | **58.7%** | Short: **73.4%** | +6.82% | 0.52 | -73.1% |
-| **`BTC`** | **62.57%** | 52.5% | **57.1%** (+4.6pp) | Both: 57.1% | +30.32% | 2.01 | -45.6% |
-| **`WTOIL`** | **58.14%** | 47.9% | **56.5%** (+8.6pp) | Active: 57.3% | +11.56% | 1.49 | -54.2% |
-| **`GOLD`** | **57.36%** | 53.1% | **56.2%** (+3.1pp) | Long: 56.2% | +4.24% | 1.62 | -27.5% |
-| **`JPY_USD`** | **57.14%** | 53.6% | **54.8%** | Long: **65.4%** | +0.84% | 0.56 | -16.3% |
-
-### 2. Inductive Conformal Non-Conformity Gate ($\alpha_t \le 0.88$) Lift
-
-In walk-forward simulation ($n=1,245$ active trades across 2016–2026, net of all 8 bps transaction costs and 3 bps daily funding):
-
-| Metric | Ungated Production Baseline | **Conformal Gated ($\alpha_t \le 0.88$)** | Net Lift | 95% Bootstrap CI |
-|:---|:---:|:---:|:---:|:---:|
-| **Win Rate** | 53.25% | **56.00%** | **+2.75pp** | `[+0.42pp, +5.11pp]` |
-| **Profit Factor** | 1.24 | **1.45** | **+16.9%** | `[+1.12, +1.84]` |
-| **Mean Net Return / Trade** | +0.88% | **+1.40%** | **+59.1%** | `[+0.32%, +2.48%]` |
-| **Annualized Sharpe Ratio** | 0.23 | **0.39** | **+69.6%** | `[+0.18, +0.61]` |
-| **In-Distribution Win Rate** ($\alpha_t \le 0.88$) | — | **58.93%** ($n=1,128$) | **+16.53pp Separation** | `[+7.93pp, +25.69pp]` |
-| **Out-of-Distribution Anomaly** ($\alpha_t > 0.88$) | — | **42.40%** ($n=126$) | **Safely Gated to ABSTAIN** | — |
-
-* **Universality:** Every single asset in the universe (9 of 9, 100%) experienced a positive win rate and profit factor lift when abstaining on $\alpha_t > 0.88$.
-* **Ongoing Verification:**
-  * **Trade journal** (Live P&L and Performance tabs): every actionable card, booked net of costs and compared with holding the asset.
-  * **Forward ledger** (`journal/forward_ledger.csv`, `GET /api/forward-ledger`): daily recording of all model voices, resolved after 21 bars.
-  * **Research harnesses** (`scripts/research/`): master verification scripts (`test_exotic_literature_suite.py`, `test_conformal_abstention_economic_eval.py`, `test_asset_physics_upgrade.py`).
+All earlier research results and backtest tables were removed on 2026-10-19 (full research reset: they had been made on year blocks of
+their own, not on each asset's fixed year permutation). What to trust now:
+* **Honest validation per asset** (Forecast tab, `<ASSET>_honest_validation.json`): walk-forward accuracy and the score on the held-out
+  years of the asset's picked year permutation.
+* **Trade journal** (Live P&L and Performance tabs): every actionable card, booked net of costs and compared with holding the asset.
+* **Forward ledger** (`journal/forward_ledger.csv`, `GET /api/forward-ledger`): daily recording of all model voices, resolved after 21 bars.
+* New research follows `scripts/research/README.md` (train / validation / test years from `core.year_splits.split_years` only).
 
 ---
 

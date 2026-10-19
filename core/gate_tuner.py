@@ -4,11 +4,8 @@ LONG and SHORT, LONG only, or SHORT only - by which made the most money on that 
 trade_signal.m uses it on every card. Every other gate stays at the app's global settings (KNN confidence check, the fan's minimum
 R:R, the take-profit cap, the all-7 agreement gate).
 
-Why only the direction: the same day the tuner also chose the confidence check per volatility regime, the minimum R:R, the take-profit
-cap and the KNN agreement count (11,520 combinations). Re-picked each January from the years before and traded the next year (2020-2026,
-nine assets), that full tuner lost to the defaults (pooled log growth -0.28 vs +6.73) under every picking rule tried; tuning one
-setting at a time, only the direction beat the defaults (+7.65; confidence +5.86, take-profit cap +5.58, agreement +5.52, min R:R
-+5.32). scripts/research/direction_tuning_check.py repeats that check.
+Only the direction is tuned (user decision 2026-10-07); since 2026-10-19 it is picked on the validation + test years of the asset's picked
+year permutation (core/year_splits.py), see tune_asset.
 
 Replay: the asset's walk-forward rows (<ASSET>_oos_predictions.csv joined to the weekly and stride walk-forward files): the daily KNN
 vote, its gated call, the six slower KNNs' 21-bar bands (the fan P5 / P95 is their average; the live fan also averages the daily

@@ -149,7 +149,7 @@ curl "http://localhost:8000/api/v1/schema"
 | Field | Type | Description |
 |---|---|---|
 | `conformal_nonconformity` | `float` | Inductive Conformal Non-Conformity score $\alpha_t$ (Vovk et al.). Ratio of query distance to $k$-nearest neighbors relative to internal neighbor dispersion in the 6D PCA manifold. |
-| `conformal_in_distribution` | `bool` | `true` if $\alpha_t \le 0.88$ (certified In-Distribution with $58.93\%$ win rate); `false` if $\alpha_t > 0.88$ (Out-of-Distribution Anomaly with $42.40\%$ win rate). |
+| `conformal_in_distribution` | `bool` | `true` if $\alpha_t \le 0.88$ (In-Distribution); `false` if $\alpha_t > 0.88$ (Out-of-Distribution anomaly). |
 | `conformal_regime` | `string` | `"in_distribution"`, `"conformal_anomaly"`, or `"uncalibrated"`. Trades with $\alpha_t > 0.88$ are automatically gated to `ABSTAIN`. |
 | `hybrid_mode` | `string` | Dynamical prediction regime: `"smap_contractive"` (tangent tracking when $\rho(\mathbf{J}_t) < 1.0$), `"smap_momentum_expansion"`, or `"dwb_barycenter"` (Wasserstein barycenter in turbulence). |
 | `spectral_radius` | `float` | Local Jacobian spectral radius $\rho(\mathbf{J}_t)$ indicating local dynamical contractive stability ($\rho < 1.0$) vs expansion ($\rho \ge 1.0$). |
@@ -258,7 +258,7 @@ trading day and reports both `query_date` (what you asked for) and
 
 ### Inductive Conformal Manifold & Dynamical Stability
 Each query projects the trailing 20D scale-free feature vector onto a 6D PCA manifold learned causally from historical price history. Two physical metrics govern execution:
-1. **Conformal Non-Conformity ($\alpha_t \le 0.88$):** Evaluates whether the current query point $q_P$ conforms to the local density of historical analogs versus the internal dispersion among neighbors. Points with $\alpha_t \le 0.88$ are certified In-Distribution ($58.93\%$ win rate); queries with $\alpha_t > 0.88$ are Out-of-Distribution anomalies ($42.40\%$ win rate) and automatically cause the production card to `ABSTAIN`.
+1. **Conformal Non-Conformity ($\alpha_t \le 0.88$):** Evaluates whether the current query point $q_P$ conforms to the local density of historical analogs versus the internal dispersion among neighbors. Points with $\alpha_t \le 0.88$ are In-Distribution; queries with $\alpha_t > 0.88$ are Out-of-Distribution anomalies and cause the production card to `ABSTAIN`.
 2. **Jacobian Spectral Radius ($\rho(\mathbf{J}_t)$):** Computed from the local tangent flow. When $\rho(\mathbf{J}_t) < 1.0$, trajectories are contractive and stable, prompting local linear S-Map extrapolation; during chaotic chop, the system defaults to Dynamic Wasserstein Barycenter (DWB) geometries.
 
 ---

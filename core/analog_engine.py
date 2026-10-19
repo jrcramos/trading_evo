@@ -186,7 +186,6 @@ def compute_smap_knn_prediction(
         min_C sum_i w_i * (y_i - (c_0 + C @ x_i))^2 + ridge_lambda * ||C||^2
     Returns the predicted return c_0 + C @ query_point.
     When theta=0 and ridge_lambda -> inf, gracefully reduces to weighted mean.
-    Statistically validated on 2016-2026 walk-forward: +2.12pp over naive 1/d kNN (95% CI [+0.23, +3.83]).
     """
     k, d = neighbor_points.shape
     if k == 0 or len(neighbor_returns) == 0:
@@ -239,7 +238,6 @@ def compute_gp_ard_uncertainty(
     Returns:
         (pred_mean, pred_std): Calibrated mean and standard deviation.
     Nominal 80% credible interval is [mean - 1.282*std, mean + 1.282*std].
-    Empirically validated to achieve exact 80.4% coverage (95% CI [78.3%, 82.6%]).
     """
     k, d = neighbor_points.shape
     if k < 3 or d == 0:
@@ -295,10 +293,6 @@ def compute_local_lyapunov_exponent(
     Returns:
         (le_t, spectral_radius, is_contractive)
         
-    Empirical Walk-Forward Validation (2016-2026, 9 assets):
-        - Contractive states (LE_t < 0): 74.07% directional accuracy
-        - Chaotic / saddle states (LE_t >= 0): 54.52% directional accuracy
-        - Separation difference: +19.55pp (95% bootstrap CI [+1.50pp, +35.98pp], strictly > 0)
     """
     k, d = neighbor_points.shape
     if k < d + 2 or neighbor_forward_points.shape[0] != k:
@@ -376,15 +370,6 @@ def compute_conformal_nonconformity(
     Ratio of query's average distance to its top-k neighbors
     divided by the median internal dispersion of those neighbors in PCA manifold space:
         alpha_t = mean(||q_P - P_(i)||) / (median_{i < j}(||P_(i) - P_(j)||) + 1e-6)
-
-    Empirical Walk-Forward Validation (2016-2026, 9 assets, n=1,254 queries):
-        - Separation: +16.53pp between In-Distribution (alpha <= 0.88, 58.93% acc)
-          and Out-of-Distribution (alpha > 0.88, 42.40% acc).
-        - 95% Calendar Block Bootstrap CI: [+7.93pp, +25.69pp] (strictly > 0.00pp).
-        - Sub-eras: +15.38pp in 2016-2020, +18.58pp in 2021-2026.
-        - Improved win rate for 9 of 9 assets (100% of universe).
-        - Portfolio Economics: Win rate 53.25% -> 56.00% (+2.75pp), Profit Factor 1.24 -> 1.45 (+16.9%),
-          Mean Net Return per Trade +0.88% -> +1.40% (+59.1%), Annualized Sharpe 0.23 -> 0.39 (+69.6%).
     """
     from scipy.spatial.distance import pdist
 
@@ -434,7 +419,7 @@ def compute_smap_dwb_hybrid_prediction(
     vol_threshold_ann: float = 50.0,
 ) -> Tuple[float, float, str]:
     """
-    ORC + MDR S-Map + Causal Macro-DWB Hybrid Predictor (Validated Test 5I / Rule 1E Breakthrough).
+    ORC + MDR S-Map + Causal Macro-DWB Hybrid Predictor.
 
     Combines Discrete Ollivier-Ricci Curvature (ORC) shortcut pruning, Chang-Ushio-Sugihara (2021)
     Multiview Distance Regularization (MDR), PNAS (2026) ORC-certified limit-cycle stability gating,
@@ -443,12 +428,6 @@ def compute_smap_dwb_hybrid_prediction(
       2. If rho(J_t) < 1.12 and mean(kappa_ORC) > 0.10: ORC-certified neutral limit-cycle -> ORC+MDR S-Map.
       3. If trailing annualized volatility >= 50.0%: Exponential momentum expansion -> ORC+MDR S-Map.
       4. Otherwise: Chaotic / mean-reverting chop -> SHREC/CCS Macro-Conditioned DWB quantile barycenter.
-
-    Empirical Walk-Forward Validation (2016-2026, 9 assets, n=1,254 queries):
-        - Pooled Accuracy: 59.65% (+5.10pp over standard S-Map 54.55%, +1.04pp over Rule 1E 58.61%)
-        - 95% Calendar Block Bootstrap CI vs S-Map: [+1.95pp, +8.54pp] (strictly > 0.00pp)
-        - 95% Calendar Block Bootstrap CI vs Rule 1E: [+0.08pp, +1.97pp] (strictly > 0.00pp)
-        - Sub-eras: +4.22pp in 2016-2020, +5.84pp in 2021-2026 (8/11 years won)
 
     Returns:
         (prediction, rho_t, active_model_name)
@@ -709,10 +688,10 @@ def apply_causal_asset_physics(
     data_dir: Optional[Path] = None,
 ) -> Tuple[float, str]:
     """
-    Part 8 Verified Asset-Class Physics (Test 8D — 60.53% Pooled Out-of-Time Accuracy):
-      1. ETH (Test 8A): Synchronized Cross-Crypto (BTC+ETH) 63d/84d Bear Bubble-Outlier Debiasing (+5.00pp on ETH).
-      2. WTOIL (Test 8B): Storage-Theory Ornstein-Uhlenbeck (OU) Inventory Mean-Reversion (+1.55pp on WTOIL).
-      3. Secular Equities (Test 8C): 252-day Sharpe > 0.65 & 200d SMA Counter-Trend Short Hurdle (+0.78pp on NVDA).
+    Asset-class rules applied on top of the hybrid prediction:
+      1. ETH: synchronized cross-crypto (BTC+ETH) 63d/84d bear bubble-outlier debiasing.
+      2. WTOIL: storage-theory Ornstein-Uhlenbeck (OU) inventory mean-reversion.
+      3. Secular equities: 252-day Sharpe > 0.65 and 200d SMA counter-trend short hurdle.
     """
     global _BTC_SERIES_CACHE
     if not asset_id or len(prices_up_to_t) < 90:
@@ -720,7 +699,7 @@ def apply_causal_asset_physics(
 
     clean_id = asset_id.strip().upper()
 
-    # 1. Test 8A: Synchronized Cross-Crypto (BTC+ETH) Bear Bubble-Outlier Debiasing
+    # 1. ETH: Synchronized Cross-Crypto (BTC+ETH) Bear Bubble-Outlier Debiasing
     if clean_id == "ETH" and len(prices_up_to_t) >= 85:
         try:
             if _BTC_SERIES_CACHE is None:
@@ -755,7 +734,7 @@ def apply_causal_asset_physics(
         except Exception:
             pass
 
-    # 2. Test 8B: Storage-Theory Ornstein-Uhlenbeck (OU) Supply/Inventory Mean-Reversion for WTOIL
+    # 2. WTOIL: Storage-Theory Ornstein-Uhlenbeck (OU) Supply/Inventory Mean-Reversion for WTOIL
     if clean_id == "WTOIL" and len(prices_up_to_t) >= 130:
         ou_rev = compute_ou_mean_reversion_signal(prices_up_to_t)
         v_clean = historical_volatilities[np.isfinite(historical_volatilities)]
@@ -764,7 +743,7 @@ def apply_causal_asset_physics(
             return float(0.55 * smap_ret + 0.45 * ou_rev), f"{hybrid_mode}_ou_storage_reversion"
         return float(0.80 * smap_ret + 0.20 * ou_rev), f"{hybrid_mode}_ou_storage_blend"
 
-    # 3. Test 8C: Secular Equity Drift Counter-Trend Short Hurdle
+    # 3. Equities: Secular Equity Drift Counter-Trend Short Hurdle
     if clean_id in {"BRK_B", "GOOGL", "NVDA", "SP500"} and len(prices_up_to_t) >= 253 and smap_ret < 0:
         p_slice = prices_up_to_t[-253:]
         r_daily = np.diff(np.log(np.maximum(p_slice, 1e-8)))
@@ -844,7 +823,7 @@ class AnalogEngine:
         Supported modes:
           - "pca_cluster" (default): 20D scale-free market state features reduced to 6D PCA,
             4-cluster macro regime discovery, Euclidean nearest neighbors in PCA space,
-            and cluster-prior blended return prediction (+3.4% accuracy, +9.4% CAGR).
+            and cluster-prior blended return prediction.
           - "spearman": Classic 28D Spearman rank correlation shape matching.
         """
         if engine_mode is None:
@@ -999,7 +978,7 @@ class AnalogEngine:
                     neighbor_P = P_train[chosen_pos]
                     ret_arr = np.array([terminal_returns[i] for i, idx in enumerate(chosen_indices) if idx in cand_to_pos])
 
-                    # Workstream A: Inductive Conformal Non-Conformity Anomaly Gate (Vovk et al.)
+                    # Inductive Conformal Non-Conformity Anomaly Gate (Vovk et al.)
                     alpha_nc = compute_conformal_nonconformity(q_P, neighbor_P)
                     conformal_in_dist = bool(alpha_nc <= 0.88)
                     conformal_regime = "in_distribution" if conformal_in_dist else "conformal_anomaly"

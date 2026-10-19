@@ -14,7 +14,7 @@ FIXED FOREVER (user rule, 2026-10-19): one seed per asset (seed_for: BASE_SEED +
 stored in the file define the 10 permutations. Every load (ensure) re-derives them from that seed and those years and REFUSES to continue
 if the file differs (SplitMismatch), so a training, test or rebuild can never run on a changed split. Years that appear after the file was
 made (e.g. 2027) are always TRAIN years (roles / with_new_years); the held-out years never change. The files are committed to git.
-Research scripts get the same years through scripts/research/_novel_common.py (split_years / year_roles).
+Every research script must take its years from split_years(asset) / year_roles(dates, asset) below (the same split as the app).
 """
 
 from __future__ import annotations
@@ -149,6 +149,27 @@ def roles(asset: str, data_dir: Optional[Path] = None, years_now: Optional[List[
     out = {int(y): "train" for y in p["train"]}
     out.update({int(y): "validation" for y in p["validation"]})
     out.update({int(y): "test" for y in p["test"]})
+    return out
+
+
+def split_years(asset: str, data_dir: Optional[Path] = None) -> Dict[str, List[int]]:
+    """The asset's PICKED train / validation / test years, years newer than the file added to train. The ONLY source of train /
+    validation / test years for research and tuning: never invent year blocks."""
+    obj = ensure(asset, data_dir)
+    p = picked(asset, data_dir)
+    if p is None:
+        raise RuntimeError(f"{asset}: no picked year permutation yet (run its Scenario 2 first)")
+    p = with_new_years(p, obj, asset_years(asset, data_dir)["all"])
+    return {"train": list(p["train"]), "validation": list(p["validation"]), "test": list(p["test"])}
+
+
+def year_roles(dates, asset: str, data_dir: Optional[Path] = None) -> np.ndarray:
+    """'train' / 'validation' / 'test' for each date (by calendar year) under the asset's picked permutation."""
+    s = split_years(asset, data_dir)
+    y = pd.DatetimeIndex(dates).year
+    out = np.full(len(y), "train", dtype=object)
+    out[np.isin(y, s["validation"])] = "validation"
+    out[np.isin(y, s["test"])] = "test"
     return out
 
 

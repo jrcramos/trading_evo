@@ -28,7 +28,7 @@ def main(argv: List[str]) -> None:
     log = logging.getLogger("OmniKNN-Refresh")
     assets = [a.upper() for a in argv] or ASSETS
 
-    from scripts.research.refresh_honest_wf_and_backtests import refresh_single_asset_wf_and_backtest
+    from core.honest_refresh import refresh_single_asset_wf_and_backtest
 
     for aid in assets:
         res = refresh_single_asset_wf_and_backtest(aid)

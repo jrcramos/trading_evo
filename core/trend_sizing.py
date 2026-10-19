@@ -108,3 +108,88 @@ def chance_constrained_sizing(
         "note": f"CC-Drawdown: {clamped*100:.1f}% margin (worst adverse {worst_acceptable_adverse*100:.1f}%)" if is_constrained else "CC-Drawdown within budget",
     }
 
+
+def bayesian_drift_posterior(
+    k_up: int,
+    total_votes: int,
+    historical_base_rate: float = 0.55,
+    prior_weight: float = 15.0,
+    long_threshold: float = 0.52,
+    short_threshold: float = 0.44,
+) -> Dict[str, Any]:
+    """
+    Computes Beta-Binomial conjugate posterior probability of upward forward return.
+    Eliminates low-conviction counter-trend trades by forcing shorts to overcome the structural drift prior.
+    """
+    base_rate = float(np.clip(historical_base_rate, 0.35, 0.75))
+    alpha0 = prior_weight * base_rate
+    beta0 = prior_weight * (1.0 - base_rate)
+
+    denom = total_votes + prior_weight
+    p_up_post = (k_up + alpha0) / max(denom, 1e-6)
+
+    if p_up_post >= long_threshold:
+        action = "LONG"
+    elif p_up_post <= short_threshold:
+        action = "SHORT"
+    else:
+        action = "FLAT"
+
+    return {
+        "p_up_post": round(float(p_up_post), 4),
+        "action": action,
+        "k_up": int(k_up),
+        "total_votes": int(total_votes),
+        "raw_consensus": round(k_up / max(total_votes, 1), 4),
+        "base_rate": round(base_rate, 4),
+        "prior_weight": prior_weight,
+    }
+
+
+def minnesota_volatility_shrinkage(
+    analog_sigma: float,
+    historical_baseline_sigma: float,
+    prior_weight: float = 0.35,
+) -> float:
+    """
+    Applies Doan-Litterman-Sims (Minnesota) style prior shrinkage to analog trajectory dispersion.
+    Pulls erratic analog dispersion toward unconditional long-term historical volatility.
+    """
+    w = float(np.clip(prior_weight, 0.0, 1.0))
+    s_analog2 = max(float(analog_sigma) ** 2, 1e-8)
+    s_prior2 = max(float(historical_baseline_sigma) ** 2, 1e-8)
+    shrunk_sigma = np.sqrt((1.0 - w) * s_analog2 + w * s_prior2)
+    return float(shrunk_sigma)
+
+
+def empirical_bayes_shrinkage(
+    asset_win_rate: float,
+    asset_trades_count: int,
+    cross_asset_mean_win_rate: float = 0.56,
+    cross_asset_variance: float = 0.008,
+) -> Dict[str, Any]:
+    """
+    Empirical Bayes (James-Stein) shrinkage of asset-specific win rate toward cross-asset ensemble grand mean.
+    Prevents over-leveraging on small-sample hot streaks and premature shutdown on cold streaks.
+    """
+    p_hat = float(np.clip(asset_win_rate, 0.01, 0.99))
+    n = max(int(asset_trades_count), 1)
+    
+    # Within-asset binomial variance of proportion
+    s2_i = (p_hat * (1.0 - p_hat)) / n
+    tau2 = max(0.0005, float(cross_asset_variance))
+    
+    shrinkage_b = s2_i / (s2_i + tau2)
+    shrinkage_b = float(np.clip(shrinkage_b, 0.05, 0.90))
+    
+    shrunk_p = (1.0 - shrinkage_b) * p_hat + shrinkage_b * cross_asset_mean_win_rate
+    
+    return {
+        "shrunk_win_rate": round(float(shrunk_p), 4),
+        "raw_win_rate": round(p_hat, 4),
+        "shrinkage_factor": round(shrinkage_b, 4),
+        "grand_mean": round(float(cross_asset_mean_win_rate), 4),
+        "sample_size": n,
+    }
+
+

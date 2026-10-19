@@ -59,3 +59,52 @@ def label(direction: str, ts: Dict[str, Any], mult: float) -> str:
     with_trend = (1 if str(direction).upper() == "LONG" else -1) * ts["side"] > 0
     return (f"{str(direction).upper()} {'above' if ts['side'] > 0 else 'below'} its 200-day average ({ts['dist_pct']:+.1f}%): "
             f"{'WITH' if with_trend else 'AGAINST'} the trend, margin x{mult:g}")
+
+
+def chance_constrained_sizing(
+    trajectories: np.ndarray,
+    direction: str,
+    leverage: float = 4.0,
+    base_margin: float = 0.30,
+    dd_limit: float = 0.05,
+    alpha_risk: float = 0.10,
+) -> Dict[str, Any]:
+    """
+    Computes chance-constrained drawdown-budgeted margin size (Alejandra Peña-Ordieres, MathWorks Finance Conference 2026).
+    Enforces that P(intra-trade analog drawdown > dd_limit) <= alpha_risk.
+    """
+    trajs = np.array(trajectories, dtype=float)
+    if trajs.ndim != 2 or trajs.shape[1] == 0:
+        return {"margin": base_margin, "constrained": False, "reason": "insufficient analog paths"}
+
+    if trajs.shape[0] < trajs.shape[1]:
+        H_steps, K = trajs.shape
+    else:
+        trajs = trajs.T
+        H_steps, K = trajs.shape
+
+    d = 1 if str(direction).upper() == "LONG" else -1 if str(direction).upper() == "SHORT" else 0
+    if d == 0:
+        return {"margin": 0.0, "constrained": False, "reason": "neutral/abstain"}
+
+    path_returns = d * trajs
+    min_excursions = np.min(path_returns, axis=0) # [K]
+    adverse = -np.minimum(min_excursions, 0.0) * float(leverage)
+    worst_acceptable_adverse = float(np.quantile(adverse, 1.0 - alpha_risk))
+
+    if worst_acceptable_adverse <= 1e-4:
+        return {"margin": base_margin, "constrained": False, "worst_adverse_pct": 0.0}
+
+    m_star = float(dd_limit / worst_acceptable_adverse)
+    clamped = float(np.clip(m_star, 0.02, base_margin * 1.5))
+    is_constrained = clamped < base_margin
+
+    return {
+        "margin": round(clamped, 4),
+        "constrained": is_constrained,
+        "worst_adverse_pct": round(worst_acceptable_adverse * 100.0, 2),
+        "dd_limit_pct": round(dd_limit * 100.0, 1),
+        "alpha_risk": alpha_risk,
+        "note": f"CC-Drawdown: {clamped*100:.1f}% margin (worst adverse {worst_acceptable_adverse*100:.1f}%)" if is_constrained else "CC-Drawdown within budget",
+    }
+

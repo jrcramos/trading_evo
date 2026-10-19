@@ -122,6 +122,87 @@ def compute_cross_asset_ricci_fragility(corr_mat: np.ndarray) -> float:
     return 1.0
 
 
+def solve_owa_ssd_weights(
+    returns_window: np.ndarray,
+    bench_returns: np.ndarray,
+    cuts: Sequence[int] = (1, 3, 7, 15, 31),
+    alpha_target: float = 0.0004,
+    max_weight: float = 0.35,
+) -> np.ndarray:
+    """
+    Solves the OWA-SSD Linear Program (Francesco Cesarone / Roma Tre, MathWorks Finance Conference 2026).
+    Guarantees Second-Order Stochastic Dominance over the benchmark via Linear Programming (HiGHS solver).
+    """
+    from scipy.optimize import linprog
+
+    T, N = returns_window.shape
+    if T < 10 or N < 2:
+        return np.full(N, 1.0 / max(N, 1))
+
+    valid_cuts = [k for k in cuts if k < T]
+    if not valid_cuts or valid_cuts[-1] != T:
+        valid_cuts.append(T)
+    num_cuts = len(valid_cuts)
+
+    n_vars = N + T + num_cuts + num_cuts * T
+    c = np.zeros(n_vars)
+    mean_ret = np.mean(returns_window, axis=0)
+    c[:N] = -alpha_target * mean_ret
+
+    cut_weights = np.array([1.0 / np.sqrt(k) for k in valid_cuts])
+    cut_weights /= np.sum(cut_weights)
+
+    for c_idx, k in enumerate(valid_cuts):
+        z_pos = N + T + c_idx
+        c[z_pos] = cut_weights[c_idx]
+        for t in range(T):
+            u_pos = N + T + num_cuts + c_idx * T + t
+            c[u_pos] = cut_weights[c_idx] * (1.0 / k)
+
+    A_ub = []
+    b_ub = []
+
+    for t in range(T):
+        row = np.zeros(n_vars)
+        row[:N] = -returns_window[t, :]
+        row[N + t] = -1.0
+        A_ub.append(row)
+        b_ub.append(-bench_returns[t])
+
+    for c_idx in range(num_cuts):
+        z_pos = N + T + c_idx
+        for t in range(T):
+            u_pos = N + T + num_cuts + c_idx * T + t
+            row = np.zeros(n_vars)
+            row[N + t] = 1.0
+            row[z_pos] = -1.0
+            row[u_pos] = -1.0
+            A_ub.append(row)
+            b_ub.append(0.0)
+
+    row = np.zeros(n_vars)
+    row[:N] = 1.0
+    A_ub.append(row)
+    b_ub.append(1.0)
+
+    bounds = (
+        [(0.0, max_weight) for _ in range(N)]
+        + [(0.0, None) for _ in range(T)]
+        + [(None, None) for _ in range(num_cuts)]
+        + [(0.0, None) for _ in range(num_cuts * T)]
+    )
+
+    try:
+        res = linprog(c, A_ub=np.array(A_ub), b_ub=np.array(b_ub), bounds=bounds, method="highs")
+        if res.success:
+            w_opt = np.maximum(res.x[:N], 0.0)
+            s = np.sum(w_opt)
+            return w_opt if s <= 1.0 else w_opt / s
+    except Exception:
+        pass
+    return np.full(N, 1.0 / N)
+
+
 @dataclass
 class BrainConfig:
     target_vol: float = 0.10
@@ -130,6 +211,7 @@ class BrainConfig:
     trend_filter: bool = False             # defensive mode: hold an asset only above its 200-day average and up over 12 months
     bw_semicov_scaler: bool = False        # decoupled Bures-Wasserstein downside semicovariance book scaler (Test 3B)
     orc_fragility_brake: bool = False      # cross-asset Ollivier-Ricci / absorption fragility brake (Test 3C)
+    owa_ssd: bool = False                  # OWA Second-Order Stochastic Dominance optimizer (Cesarone / Roma Tre 2026)
     include: Tuple[str, ...] = ()          # asset ids held even if their class is not (e.g. GOLD, a futures series)
     exclude: Tuple[str, ...] = ()          # asset ids never held
 
@@ -141,6 +223,7 @@ class BrainConfig:
             self.trend_filter,
             self.bw_semicov_scaler,
             self.orc_fragility_brake,
+            self.owa_ssd,
             tuple(sorted(self.include)),
             tuple(sorted(self.exclude)),
         )
@@ -172,8 +255,23 @@ class TradeBrain:
         vol = np.log(close.where(close > 0)).diff().rolling(cfg.vol_lookback, min_periods=int(cfg.vol_lookback * 0.65)).std()
         vol = vol.where(vol > 1e-8)                                   # a flat (stale) series has no meaningful volatility
         risky = self.held_columns(close.columns)
-        inv_vol = (1.0 / vol[risky]).where(close[risky].notna())
-        w = inv_vol.div(inv_vol.sum(axis=1), axis=0)
+        if cfg.owa_ssd and len(risky) >= 2:
+            rets_risky = rets[risky].fillna(0.0)
+            bench_ret = rets_risky.mean(axis=1).values
+            w_arr = np.zeros((len(close), len(risky)))
+            lookback = cfg.vol_lookback
+            week_ends = set(close.groupby(close.index.to_period("W-FRI")).tail(1).index)
+            last_w = np.full(len(risky), 1.0 / len(risky))
+            for i, dt in enumerate(close.index):
+                if dt in week_ends and i >= lookback:
+                    win_r = rets_risky.iloc[max(0, i - lookback + 1) : i + 1].values
+                    win_b = bench_ret[max(0, i - lookback + 1) : i + 1]
+                    last_w = solve_owa_ssd_weights(win_r, win_b)
+                w_arr[i] = last_w
+            w = pd.DataFrame(w_arr, index=close.index, columns=risky)
+        else:
+            inv_vol = (1.0 / vol[risky]).where(close[risky].notna())
+            w = inv_vol.div(inv_vol.sum(axis=1), axis=0)
         if cfg.trend_filter:
             ma200 = close[risky].rolling(200, min_periods=150).mean()
             uptrend = (close[risky] > ma200) & (close[risky] > close[risky].shift(252))

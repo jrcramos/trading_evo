@@ -196,11 +196,11 @@ def test_journal_concurrent_writes():
 def test_journal_evaluate_tp_sl_and_expiry_logic(tmp_path):
     journal = TradeJournal(db_path=tmp_path / "eval.db", txt_path=tmp_path / "eval.txt")
 
-    # 1. Short trade with SL above entry and TP below entry (should stay ACTIVE if price between TP and SL)
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     active_short = {
         "asset_id": "BTC",
-        "date": "2026-09-22",
-        "exit_date": "2026-10-13",
+        "date": today_str,
+        "exit_date": "2099-01-01",
         "direction": "SHORT",
         "entry_price": 85728.81,
         "take_profit": 78338.64,

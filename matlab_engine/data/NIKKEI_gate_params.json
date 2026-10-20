@@ -1,0 +1,58 @@
+{
+  "asset": "NIKKEI",
+  "mode": "directions",
+  "tuned_at": "2026-10-20T08:27:10Z",
+  "window": [
+    "1968-01-29",
+    "2026-08-31"
+  ],
+  "rows": 6027,
+  "leverage": 4,
+  "margin_fraction": 0.5,
+  "trade": true,
+  "params": {
+    "directions": "long",
+    "min_agree": 6
+  },
+  "global_gates": {
+    "conf_gate_by_regime": [
+      true,
+      true,
+      true
+    ],
+    "min_rr": 1.0,
+    "tp_cap_pct": 5.0,
+    "min_agree": 6,
+    "directions": "both"
+  },
+  "backtest": {
+    "final_from_100": 115.3,
+    "trades": 261,
+    "win_rate_pct": 60.2,
+    "hold_from_100": 5283.0
+  },
+  "defaults_backtest": {
+    "final_from_100": 73.4,
+    "trades": 270,
+    "win_rate_pct": 58.9,
+    "hold_from_100": 5283.0
+  },
+  "check": {
+    "split_date": "1997-07-15",
+    "first_half_pick": {
+      "directions": "long"
+    },
+    "pick_on_second_half": {
+      "final_from_100": 36.3,
+      "trades": 153,
+      "win_rate_pct": 57.5
+    },
+    "defaults_on_second_half": {
+      "final_from_100": 36.8,
+      "trades": 154,
+      "win_rate_pct": 57.8
+    }
+  },
+  "picked_on": "validation + test years of permutation 4 (1842 rows)",
+  "note": "Directions traded, picked on the validation + test years of the asset's picked year permutation (see picked_on) with the global gates; backtest = all walk-forward rows; 'check' shows a pick made on the first half, scored on the second half."
+}

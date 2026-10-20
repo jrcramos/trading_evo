@@ -1,0 +1,58 @@
+{
+  "asset": "US10Y",
+  "mode": "directions",
+  "tuned_at": "2026-10-19T22:15:07Z",
+  "window": [
+    "2003-02-18",
+    "2026-09-17"
+  ],
+  "rows": 5909,
+  "leverage": 4,
+  "margin_fraction": 0.5,
+  "trade": true,
+  "params": {
+    "directions": "both",
+    "min_agree": 6
+  },
+  "global_gates": {
+    "conf_gate_by_regime": [
+      true,
+      true,
+      true
+    ],
+    "min_rr": 1.0,
+    "tp_cap_pct": 5.0,
+    "min_agree": 6,
+    "directions": "both"
+  },
+  "backtest": {
+    "final_from_100": 64.8,
+    "trades": 55,
+    "win_rate_pct": 43.6,
+    "hold_from_100": 91.8
+  },
+  "defaults_backtest": {
+    "final_from_100": 64.8,
+    "trades": 55,
+    "win_rate_pct": 43.6,
+    "hold_from_100": 91.8
+  },
+  "check": {
+    "split_date": "2014-12-16",
+    "first_half_pick": {
+      "directions": "long"
+    },
+    "pick_on_second_half": {
+      "final_from_100": 77.6,
+      "trades": 21,
+      "win_rate_pct": 33.3
+    },
+    "defaults_on_second_half": {
+      "final_from_100": 85.8,
+      "trades": 31,
+      "win_rate_pct": 45.2
+    }
+  },
+  "picked_on": "validation + test years of permutation 3 (2008 rows)",
+  "note": "Directions traded, picked on the validation + test years of the asset's picked year permutation (see picked_on) with the global gates; backtest = all walk-forward rows; 'check' shows a pick made on the first half, scored on the second half."
+}

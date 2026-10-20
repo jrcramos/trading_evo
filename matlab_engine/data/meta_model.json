@@ -6,64 +6,64 @@
     "base_up"
   ],
   "mean": [
-    0.431197016224908,
-    0.06011048377551708,
-    0.06740765055744385
+    0.40032105143774055,
+    0.04953943251081323,
+    0.06378859990864222
   ],
   "std": [
-    0.6548952043596582,
-    0.143921667739876,
-    0.027288633835177295
+    0.6746817766162524,
+    0.14636588788314056,
+    0.02890896181282004
   ],
   "coef": [
-    0.06993877925410978,
-    -0.09525361223109413,
-    0.12154032129033766
+    0.09187711737005079,
+    -0.08339945198542333,
+    0.12841161288015687
   ],
-  "intercept": 0.3851423039061265,
+  "intercept": 0.33835126345795286,
   "decision_margin": 0.03,
   "tfm_context": 512,
   "trained_through": "2026-09-28",
-  "rows": 23094,
+  "rows": 28016,
   "walk_forward": {
     "meta_model": {
-      "accuracy_pct": 59.4,
-      "independent_trades": 3155,
+      "accuracy_pct": 58.9,
+      "independent_trades": 3606,
       "ci95": {
-        "low": 57.7,
-        "high": 61.1
+        "low": 57.3,
+        "high": 60.5
       }
     },
     "knn_raw_vote": {
-      "accuracy_pct": 56.6,
-      "independent_trades": 3211,
+      "accuracy_pct": 56.4,
+      "independent_trades": 3914,
       "ci95": {
-        "low": 54.9,
-        "high": 58.3
+        "low": 54.8,
+        "high": 57.9
       }
     },
     "timesfm_alone": {
-      "accuracy_pct": 53.1,
-      "independent_trades": 3211,
+      "accuracy_pct": 52.0,
+      "independent_trades": 3914,
       "ci95": {
-        "low": 51.3,
-        "high": 54.8
+        "low": 50.4,
+        "high": 53.5
       }
     },
     "trend_following": {
-      "accuracy_pct": 55.7,
-      "independent_trades": 3211,
+      "accuracy_pct": 55.2,
+      "independent_trades": 3914,
       "ci95": {
-        "low": 54.0,
-        "high": 57.4
+        "low": 53.6,
+        "high": 56.8
       }
     },
     "always_long": {
-      "accuracy_pct": 59.5,
-      "independent_trades": 3211,
+      "accuracy_pct": 58.3,
+      "independent_trades": 3914,
       "ci95": {
-        "low": 57.8,
-        "high": 61.2
+        "low": 56.8,
+        "high": 59.9
       }
     }
   },

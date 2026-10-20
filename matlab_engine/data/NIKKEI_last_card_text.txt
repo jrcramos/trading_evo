@@ -1,0 +1,40 @@
+========================================================================
+  TRADE SIGNAL CARD — 2026-10-15
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘
+  Confidence:          62.8% (Agreement = 0.628, Threshold = 0.650)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 39.3% (STABLE)
+  Model Agreement:     13/21 active models agree (61.9%)
+  Historical Accuracy: 58.3% out-of-sample (95% CI 50.8-65.1%, 179 independent trades; blind guess 56.0%, edge not statistically proven) | Backtest: 58.0% (PF: 1.30, Sharpe: 1.17)
+  Tuned Gates:         LONG only | backtest $100 -> $115.3 (hold $5283), 261 trades, 60.2% won
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       Low model consensus / confidence below trading threshold.
+
+  Entry Price:     $65,324.29  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move (Blended 70/30): +2.18% asset (+8.71% leveraged) over 21 days
+    • OmniKNN Consensus:         +1.86%
+    • TimesFM Forecast:          +2.91% (UP)
+  Forecast Range:  $57,076 (P5) -> $73,853 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        +2.91% (UP)
+  Forward Realized Volatility:    39.3% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +2.18%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  Weekly KNN (Fridays):    +9.8% mean / +6.0% median, 90% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar -1.4%, 3-bar +1.4%, 4-bar +1.1%, 5-bar -0.8%, 6-bar +1.2% (part of the fan average)
+  Timescale agreement:     5 of 7 KNNs point up (tuned gate: a LONG / SHORT needs 6 of 7)
+  STATUS:          NO TRADE — Model abstains (low confidence)
+  HORIZON:         Exit by 2026-11-05 if neither TP nor SL is hit
+========================================================================

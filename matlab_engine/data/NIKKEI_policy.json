@@ -1,0 +1,214 @@
+{
+  "asset_id": "NIKKEI",
+  "available": true,
+  "generated": "2026-10-20",
+  "period": [
+    "1997-01-06",
+    "2026-09-02"
+  ],
+  "split_date": "2011-11-07",
+  "min_risk_reward": 1.2,
+  "breakeven_pct": 45.5,
+  "timesfm_used": true,
+  "chosen_policy": "both",
+  "confirmed": true,
+  "enabled_long": true,
+  "enabled_short": true,
+  "require_timesfm_agreement": false,
+  "table": {
+    "both": {
+      "select": {
+        "accuracy_pct": 50.9,
+        "n": 75,
+        "ci95": {
+          "low": 39.6,
+          "high": 61.7
+        },
+        "baseline_pct": 50.2,
+        "skill_pts": 0.7,
+        "edge_pts": 5.4
+      },
+      "confirm": {
+        "accuracy_pct": 62.9,
+        "n": 105,
+        "ci95": {
+          "low": 53.3,
+          "high": 71.5
+        },
+        "baseline_pct": 62.2,
+        "skill_pts": 0.7,
+        "edge_pts": 17.4
+      },
+      "full": {
+        "accuracy_pct": 57.8,
+        "n": 180,
+        "ci95": {
+          "low": 50.5,
+          "high": 64.8
+        },
+        "baseline_pct": 56.2,
+        "skill_pts": 1.6,
+        "edge_pts": 12.3
+      }
+    },
+    "long_only": {
+      "select": {
+        "accuracy_pct": 50.9,
+        "n": 75,
+        "ci95": {
+          "low": 39.6,
+          "high": 61.7
+        },
+        "baseline_pct": 50.2,
+        "skill_pts": 0.7,
+        "edge_pts": 5.4
+      },
+      "confirm": {
+        "accuracy_pct": 62.7,
+        "n": 104,
+        "ci95": {
+          "low": 52.9,
+          "high": 71.2
+        },
+        "baseline_pct": 62.3,
+        "skill_pts": 0.4,
+        "edge_pts": 17.2
+      },
+      "full": {
+        "accuracy_pct": 57.7,
+        "n": 179,
+        "ci95": {
+          "low": 50.2,
+          "high": 64.5
+        },
+        "baseline_pct": 56.2,
+        "skill_pts": 1.5,
+        "edge_pts": 12.2
+      }
+    },
+    "short_only": {
+      "select": {
+        "accuracy_pct": null,
+        "n": 0,
+        "baseline_pct": null,
+        "skill_pts": null,
+        "edge_pts": null
+      },
+      "confirm": {
+        "accuracy_pct": 100.0,
+        "n": 1,
+        "ci95": {
+          "low": 20.7,
+          "high": 100.0
+        },
+        "baseline_pct": 37.7,
+        "skill_pts": 62.3,
+        "edge_pts": 54.5
+      },
+      "full": {
+        "accuracy_pct": 100.0,
+        "n": 1,
+        "ci95": {
+          "low": 20.7,
+          "high": 100.0
+        },
+        "baseline_pct": 43.8,
+        "skill_pts": 56.2,
+        "edge_pts": 54.5
+      }
+    },
+    "both+tfm": {
+      "select": {
+        "accuracy_pct": 50.5,
+        "n": 39,
+        "ci95": {
+          "low": 36.2,
+          "high": 66.1
+        },
+        "baseline_pct": 50.2,
+        "skill_pts": 0.3,
+        "edge_pts": 5.0
+      },
+      "confirm": {
+        "accuracy_pct": 59.6,
+        "n": 59,
+        "ci95": {
+          "low": 46.6,
+          "high": 70.9
+        },
+        "baseline_pct": 62.3,
+        "skill_pts": -2.7,
+        "edge_pts": 14.1
+      },
+      "full": {
+        "accuracy_pct": 55.9,
+        "n": 98,
+        "ci95": {
+          "low": 46.3,
+          "high": 65.5
+        },
+        "baseline_pct": 56.2,
+        "skill_pts": -0.3,
+        "edge_pts": 10.4
+      }
+    },
+    "long_only+tfm": {
+      "select": {
+        "accuracy_pct": 50.5,
+        "n": 39,
+        "ci95": {
+          "low": 36.2,
+          "high": 66.1
+        },
+        "baseline_pct": 50.2,
+        "skill_pts": 0.3,
+        "edge_pts": 5.0
+      },
+      "confirm": {
+        "accuracy_pct": 59.6,
+        "n": 59,
+        "ci95": {
+          "low": 46.6,
+          "high": 70.9
+        },
+        "baseline_pct": 62.3,
+        "skill_pts": -2.7,
+        "edge_pts": 14.1
+      },
+      "full": {
+        "accuracy_pct": 55.9,
+        "n": 98,
+        "ci95": {
+          "low": 46.3,
+          "high": 65.5
+        },
+        "baseline_pct": 56.2,
+        "skill_pts": -0.3,
+        "edge_pts": 10.4
+      }
+    },
+    "short_only+tfm": {
+      "select": {
+        "accuracy_pct": null,
+        "n": 0,
+        "baseline_pct": null,
+        "skill_pts": null,
+        "edge_pts": null
+      },
+      "confirm": {
+        "accuracy_pct": null,
+        "n": 0,
+        "baseline_pct": null,
+        "skill_pts": null,
+        "edge_pts": null
+      },
+      "full": {
+        "accuracy_pct": null,
+        "n": 0,
+        "baseline_pct": null,
+        "skill_pts": null,
+        "edge_pts": null
+      }
+    }
+  }
+}

@@ -107,6 +107,50 @@
       "tick_decimals": 2,
       "currency": "USD",
       "default_leverage": 2
+    },
+    {
+      "id": "US10Y",
+      "name": "10-Year US Treasury Note Futures",
+      "symbol": "ZN=F",
+      "category": "Commodity",
+      "fallback_symbol": null,
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 5
+    },
+    {
+      "id": "EUR_USD",
+      "name": "EUR / USD Forex",
+      "symbol": "EURUSD=X",
+      "category": "Forex",
+      "fallback_symbol": null,
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 10
+    },
+    {
+      "id": "COPPER",
+      "name": "Copper Futures",
+      "symbol": "HG=F",
+      "category": "Commodity",
+      "fallback_symbol": null,
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 3
+    },
+    {
+      "id": "NIKKEI",
+      "name": "Nikkei 225 Index",
+      "symbol": "^N225",
+      "category": "Index",
+      "fallback_symbol": null,
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 1
     }
   ]
 }

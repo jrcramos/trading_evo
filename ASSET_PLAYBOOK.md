@@ -25,6 +25,7 @@ Backtest / Optimization asset dropdowns, the journal filter, the Trade Brain por
 | `matlab_engine/data/<ID>_1d.csv` | price history (written by the first data refresh) | required |
 | `matlab_engine/data/<ID>_knn_model.mat` | the asset's KNN ensemble (written by Scenario 2) | required |
 | `core/timesfm_backtest.py` `ASSETS` | TimesFM backtest, meta model, regime model, research refresh | required |
+| `core/gate_tuner.py` `ASSETS` | Scenario 2 direction tuning (all-assets runs) | required |
 | `core/trade_costs.py` `NON_CRYPTO_FUNDING_PCT` | daily funding for a held LONG (crypto uses the settings rate instead) | required unless crypto |
 | `core/risk_limits.py` `CLUSTERS` | correlated group for the max-2-per-direction rule | recommended |
 | `core/portfolio_analytics.py` `BENCHMARK_CONFIGS` | benchmark chip on the portfolio chart | optional |
@@ -41,7 +42,7 @@ range card stays on the KNN band until you retrain.
 
 1. **Web app → + Add Asset.** ID (short, upper case, e.g. `WTOIL`), Yahoo symbol (`CL=F`), category, default leverage. This writes the
    registry and starts the background feature screening / threshold calibration.
-2. **Code lists** (one line each): `core/timesfm_backtest.py` `ASSETS`; `core/trade_costs.py` funding (skip for crypto);
+2. **Code lists** (one line each): `core/timesfm_backtest.py` `ASSETS`; `core/gate_tuner.py` `ASSETS`; `core/trade_costs.py` funding (skip for crypto);
    `core/risk_limits.py` group; optionally `core/portfolio_analytics.py` benchmark, the four static `<select>`s in `web/index.html` and the
    `app.js` lists above.
 3. **Web app → run Scenario 2 for the asset** (full reset). It fetches the prices, builds `<ID>_knn_model.mat`, the honest validation and the
@@ -87,3 +88,4 @@ Nothing here should be done while a trade on the asset is open: close it first (
 |---|---|---|
 | 2026-10-05 | WTOIL added | registry, `timesfm_backtest`, `trade_costs`, `risk_limits` (`energy`), benchmarks; not in the MoE or the static web selects |
 | 2026-10-06 | MSTR removed | backup `backups/mstr_removal_20261006_154624.zip`; journal 19 rows, ledger 5 rows; MoE retrain needed afterwards |
+| 2026-10-19 | US10Y (ZN=F), EUR_USD (EURUSD=X), COPPER (HG=F), NIKKEI (^N225) added | registry via + Add Asset (US10Y as Commodity: the form has no bond category); `timesfm_backtest` and `gate_tuner` lists, funding (EUR_USD 0.01, others 0.02), `risk_limits` groups (fx += EUR_USD; new `rates`, `industrial_metals`, `intl_equity`), the four static web selects (+ WTOIL, which was missing), `tunedAssets`; no roll adjustment (ZN / HG roll jumps are small); not in the MoE |

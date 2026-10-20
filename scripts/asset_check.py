@@ -75,6 +75,8 @@ def checks(aid: str) -> List[Tuple[str, str, Optional[bool], str]]:
          "web app: run Scenario 2 (full reset) for the asset"))
     add(("REQUIRED", "core/timesfm_backtest.py ASSETS (TimesFM backtest, meta model, regime model, research refresh)",
          aid in (_py_literal("core/timesfm_backtest.py", "ASSETS") or []), "add / remove the ID in the list"))
+    add(("REQUIRED", "core/gate_tuner.py ASSETS (Scenario 2 direction tuning, research refresh)",
+         aid in (_py_literal("core/gate_tuner.py", "ASSETS") or []), "add / remove the ID in the list"))
     funding = _py_literal("core/trade_costs.py", "NON_CRYPTO_FUNDING_PCT") or {}
     add(("REQUIRED" if not crypto else "INFO", "core/trade_costs.py NON_CRYPTO_FUNDING_PCT (daily funding; crypto uses the settings rate)",
          (aid in funding) if not crypto else None, "add the asset's %/day long funding"))

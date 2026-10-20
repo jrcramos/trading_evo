@@ -1485,7 +1485,7 @@ function populateAssetSelects() {
 function updateTuningBadge(assetId) {
   const badge = document.getElementById('asset-tuning-status-badge');
   if (!badge) return;
-  const tunedAssets = ['BTC', 'ETH', 'NVDA', 'SP500', 'GOLD', 'JPY_USD', 'GOOGL', 'BRK_B', 'WTOIL'];
+  const tunedAssets = ['BTC', 'ETH', 'NVDA', 'SP500', 'GOLD', 'JPY_USD', 'GOOGL', 'BRK_B', 'WTOIL', 'US10Y', 'EUR_USD', 'COPPER', 'NIKKEI'];
   if (tunedAssets.includes(assetId)) {
     badge.textContent = `Model: ${assetId} Native Tuned (63 Models)`;
     badge.style.color = 'var(--emerald)';

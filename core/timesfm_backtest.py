@@ -40,7 +40,7 @@ logger = logging.getLogger("OmniKNN-TimesFM-Backtest")
 CONTEXTS = (128, 512)     # 128 = what the live bridge uses today; 512 = longer context for comparison
 STRIDE = 3                # forecast every 3rd bar -> 7 independent phase offsets per 21-day horizon
 BATCH = 64
-ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "NVDA", "SP500", "BRK_B", "WTOIL"]
+ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "NVDA", "SP500", "BRK_B", "WTOIL", "US10Y", "EUR_USD", "COPPER", "NIKKEI"]
 
 
 def tfm_oos_path(asset_id: str, data_dir: Optional[Path] = None) -> Path:

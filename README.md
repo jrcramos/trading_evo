@@ -37,7 +37,7 @@ portfolio page** that forecasts nothing.
 The first time an asset is predicted (a new asset, or one with no model), it gets a Full Reset automatically: it trains once per year permutation and keeps the best one (see *How every model is trained*; GOLD about 25 minutes, SP500 about 4 hours on this PC). After that a daily run takes a minute or two per asset.
 Discord is optional: add webhooks under **Settings & Alerts** when you want cards and closure alerts posted.
 
-The nine assets: **BTC, ETH, SP500 (^GSPC), GOLD (GC=F), JPY_USD (JPY=X), NVDA, GOOGL, BRK_B, WTOIL (CL=F)**. Add more with **+ Add Asset** in the header (checklist: [`ASSET_PLAYBOOK.md`](ASSET_PLAYBOOK.md)); a new asset is trained
+The thirteen assets: **BTC, ETH, SP500 (^GSPC), GOLD (GC=F), JPY_USD (JPY=X), NVDA, GOOGL, BRK_B, WTOIL (CL=F), US10Y (ZN=F, 10-year Treasury note futures), EUR_USD (EURUSD=X), COPPER (HG=F), NIKKEI (^N225)**. Add more with **+ Add Asset** in the header (checklist: [`ASSET_PLAYBOOK.md`](ASSET_PLAYBOOK.md)); a new asset is trained
 automatically in the background.
 
 | Tab | What it is for |

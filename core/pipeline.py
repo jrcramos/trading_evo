@@ -716,6 +716,9 @@ class OmniKNNPipeline:
             "asset_name": asset_info.get("name", asset_id),
             "symbol": asset_info.get("symbol", asset_id),
             "date": start_d_str,
+            # The closed bar the card was computed from: the conformal / agreement gates score exactly this bar (not a later one).
+            "feature_date": s.get("feature_date"),
+            "last_bar_partial": s.get("last_bar_partial"),
             "entry_price": entry_pr,
             "take_profit": round(tp_val, 2),
             "stop_loss": round(sl_val, 2),

@@ -1,14 +1,15 @@
-% trade_signal.m
-% Production Trade Signal Advisor
-% Loads the latest forecast signal from data/last_signal.mat (produced by
-% future_forecast_knn.m) and outputs an actionable Trade Card with entry,
-% take-profit, stop-loss, risk/reward, and confidence metrics.
-% Also appends each signal to the trade journal CSV.
-
-clearvars -except asset_name scenario; 
-if ~exist('asset_name', 'var')
+function signal = trade_signal(asset_name, scenario)
+% TRADE_SIGNAL  Production trade signal advisor: the trade card of one asset.
+%
+%   signal = trade_signal(asset_name, scenario)
+%
+% Loads data/<ASSET>_last_signal.mat (future_forecast_knn.m) and builds the actionable card (entry, take-profit, stop-loss, risk:reward,
+% position size, gates), saves it back with the card fields and appends it to data/trade_journal.txt. A function since 2026-10-23 (it
+% was a script that cleared and shared the caller's workspace); called with no arguments it still reads asset_name / scenario from the
+% base workspace, as the MATLAB batch command did.
+if nargin < 1 || isempty(asset_name)
     try
-        asset_name = evalin('base', 'asset_name');
+        asset_name = evalin('base', 'asset_name');   % batch form: "asset_name = 'ETH'; <this function>"
     catch
         asset_name = 'BTC';
     end
@@ -26,7 +27,8 @@ end
 if ~exist(signal_file, 'file')
     error('No signal file found for %s. Run the forecast pipeline first (run_pipeline.m).', asset_name);
 end
-load(signal_file, 'signal');
+S_sig = load(signal_file, 'signal');
+signal = S_sig.signal;
 signal.asset = asset_name;
 
 % =========================================================================
@@ -1316,7 +1318,9 @@ signal.tp_cap_pct = tp_cap_pct;
 signal.tp_fan_price = tp_fan_price;                          % the uncapped fan take-profit (P95 LONG / P5 SHORT)
 signal.fan_scale = fan_scale;                                % entry_price / anchor_price: the card's levels are the fan rescaled to the entry
 
-if evalin('base', "exist('scenario', 'var')")
+if nargin >= 2 && ~isempty(scenario)
+    scenario_val = scenario;
+elseif evalin('base', "exist('scenario', 'var')")
     scenario_val = evalin('base', 'scenario');
 else
     scenario_val = 1;
@@ -1382,6 +1386,7 @@ if matlab_may_post
     end
 else
     fprintf('[Discord] MATLAB posting disabled (Python hub dispatches signals).\n');
+end
 end
 
 % =========================================================================

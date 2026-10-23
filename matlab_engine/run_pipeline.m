@@ -88,10 +88,10 @@ if scenario == 1
     end
     
     fprintf('\n--- Step 2/3: Generating live 21-day future forecast ---\n');
-    run_isolated('future_forecast_knn', asset_name, 1);
+    future_forecast_knn(asset_name);
     
     fprintf('\n--- Step 3/3: Generating Trade Signal Card ---\n');
-    run_isolated('trade_signal', asset_name, 1);
+    trade_signal(asset_name, 1);
     
     fprintf('\n========================================================================\n');
     fprintf('  SCENARIO 1 COMPLETED SUCCESSFULLY in %.1f seconds!\n', toc(tic_id));
@@ -141,10 +141,10 @@ else % Scenario 2: full reset
     end
 
     fprintf('\n--- Step 5/6: Generating live 21-day future forecast ---\n');
-    run_isolated('future_forecast_knn', asset_name, 2);
+    future_forecast_knn(asset_name);
     
     fprintf('\n--- Step 6/6: Generating Trade Signal Card ---\n');
-    run_isolated('trade_signal', asset_name, 2);
+    trade_signal(asset_name, 2);
     
     fprintf('\n========================================================================\n');
     fprintf('  SCENARIO 2 COMPLETED SUCCESSFULLY in %.1f seconds!\n', toc(tic_id));

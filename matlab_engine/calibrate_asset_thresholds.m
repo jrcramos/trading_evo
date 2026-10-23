@@ -344,13 +344,11 @@ end
 
 % Execute out-of-sample backtest to update JSON
 fprintf('  Verifying with causal backtest_knn.m...\n');
-assignin('base', 'asset_name', asset_name);
-assignin('base', 'test_fraction', 0.20);
-eval('backtest_knn');
+bt = backtest_knn(asset_name, 0.20);
 
 fprintf('========================================================================\n');
 fprintf('  CALIBRATION COMPLETED FOR %s: Acc=%.2f%% | PF=%.2f\n', ...
-    asset_name, dir_acc_test_active_vote, tm_active_test.profit_factor);
+    asset_name, bt.dir_acc_test_active_vote, bt.profit_factor);
 fprintf('========================================================================\n\n');
 
 end

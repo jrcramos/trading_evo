@@ -1252,7 +1252,7 @@ class OmniKNNPipeline:
         m_dir_str = str(MATLAB_DIR).replace("\\", "/")
 
         if scenario == 1:
-            batch_cmd = f"cd('{m_dir_str}'); asset_name = '{asset_clean}'; scenario = 1; future_forecast_knn; trade_signal; exit;"
+            batch_cmd = f"cd('{m_dir_str}'); future_forecast_knn('{asset_clean}'); trade_signal('{asset_clean}', 1); exit;"
         elif scenario == 2:
             batch_cmd = f"cd('{m_dir_str}'); run_pipeline('{asset_clean}', 2); exit;"
         else:
@@ -1744,7 +1744,7 @@ class OmniKNNPipeline:
         json_path = MATLAB_DATA_DIR / f"{clean_id}_backtest.json"
         if force_rerun or not json_path.exists():
             m_dir_str = str(MATLAB_DIR).replace("\\", "/")
-            batch_cmd = f"cd('{m_dir_str}'); asset_name = '{clean_id}'; test_fraction = {test_fraction}; backtest_knn; exit;"
+            batch_cmd = f"cd('{m_dir_str}'); backtest_knn('{clean_id}', {test_fraction}); exit;"
             proc = None
             _MATLAB_RUN_LOCK.acquire()  # each MATLAB job opens an 8-worker parfor pool: never run two at once
             try:

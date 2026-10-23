@@ -1,5 +1,12 @@
-% backtest_knn.m
-% Causal KNN Analog Forecasting Backtest with Dynamic Volatility Scaling
+function bt = backtest_knn(asset_name, test_fraction)
+% BACKTEST_KNN  Causal KNN analog forecasting backtest with dynamic volatility scaling (the walk-forward export of one asset).
+%
+%   bt = backtest_knn(asset_name, test_fraction)
+%
+% Writes data/<ASSET>_oos_predictions.csv and data/<ASSET>_backtest.json. test_fraction (default 0.20) is the final share of the history
+% reported as held out. Returns bt.dir_acc_test_active_vote (%) and bt.profit_factor of the held-out block. A function since 2026-10-23
+% (it was a script that cleared and shared the caller's workspace: calibrate_asset_thresholds.m read these two numbers out of it);
+% called with no arguments it still reads asset_name / test_fraction from the base workspace, as the MATLAB batch command did.
 all_figs = findall(groot, 'Type', 'figure');
 if ~isempty(all_figs)
     for f_idx = 1:length(all_figs)
@@ -8,12 +15,18 @@ if ~isempty(all_figs)
         end
     end
 end
-clearvars -except asset_name scenario test_fraction; % Preserve pipeline variables
-if ~exist('asset_name', 'var')
+if nargin < 1 || isempty(asset_name)
     try
-        asset_name = evalin('base', 'asset_name');
+        asset_name = evalin('base', 'asset_name');   % batch form: "asset_name = 'ETH'; <this function>"
     catch
         asset_name = 'BTC';
+    end
+end
+if nargin < 2
+    try
+        test_fraction = evalin('base', 'test_fraction');
+    catch
+        test_fraction = [];
     end
 end
 if isempty(asset_name), asset_name = 'BTC'; end
@@ -30,44 +43,27 @@ if ~exist(model_file, 'file')
     fprintf('Model file %s not found for %s. Auto-training now...\n', model_file, asset_name);
     assignin('base', 'asset_name', asset_name);
     assignin('base', 'scenario', 2);
-    eval('train_knn');
-    eval('phase10_grid_search_thresholds');
+    run_script('train_knn');                        % scripts: each in its own workspace, so they cannot clear this one
+    run_script('phase10_grid_search_thresholds');
 end
 fprintf('Loading KNN parameters for %s from %s...\n', asset_name, model_file);
-has_ensemble = false;
-has_regime_info = false;
-try
-    load(model_file, 'seq_len', 'forecast_len', 'K', 'best_dist', 'weight_mode');
-    % Check if ensemble_models exists in model file
-    vars = who('-file', model_file);
-    if any(strcmp(vars, 'ensemble_models'))
-        load(model_file, 'ensemble_models');
-        has_ensemble = true;
-    end
-    if any(strcmp(vars, 'regime_ensemble_results'))
-        load(model_file, 'regime_ensemble_results');
-        has_regime_info = ~isempty(regime_ensemble_results);
-    end
-catch
-    load(model_file, 'seq_len', 'forecast_len', 'K', 'best_dist');
-end
-if ~exist('weight_mode', 'var')
-    weight_mode = 'inverse';
-end
+mdl = load_knn_model(model_file);
+seq_len = mdl.seq_len;
+forecast_len = mdl.forecast_len;
+K = mdl.K;
+best_dist = mdl.best_dist;
+has_ensemble = mdl.has_ensemble;
+has_regime_info = mdl.has_regime_info;
+ensemble_models = mdl.ensemble_models;
+regime_ensemble_results = mdl.regime_ensemble_results;
+weight_mode = mdl.weight_mode;
 
 if has_ensemble
     num_models = numel(ensemble_models);
     fprintf('  Ensemble Mode: seq_len=%d | K=%d | distance=%s | forecast_len=%d | %d models loaded.\n', ...
         seq_len, K, best_dist, forecast_len, num_models);
 else
-    try
-        load(model_file, 'opt_feat_indices');
-    catch
-        opt_feat_indices = [14, 12, 10];
-    end
-    if ~exist('opt_feat_indices', 'var')
-        opt_feat_indices = [14, 12, 10];
-    end
+    opt_feat_indices = mdl.opt_feat_indices;
     fprintf('  Single Model Mode: seq_len=%d | K=%d | distance=%s | forecast_len=%d | num_features=%d\n', ...
         seq_len, K, best_dist, forecast_len, length(opt_feat_indices));
 end
@@ -831,6 +827,13 @@ catch ME_bt_json
 end
 
 close_pool();   % leave no parallel pool open after this asset
+bt = struct('dir_acc_test_active_vote', dir_acc_test_active_vote, 'profit_factor', tm_active_test.profit_factor);
+end
+
+function run_script(name)
+% Run a MATLAB script in this function's own workspace (the training scripts clear their workspace).
+eval(name);
+end
 
 function out = ternary(cond, a, b)
     if cond, out = a; else, out = b; end

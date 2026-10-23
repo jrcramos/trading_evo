@@ -1,5 +1,11 @@
-% future_forecast_knn.m
-% Causal Recursive Out-of-Sample Forecasting with Dynamic Volatility Scaling
+function signal = future_forecast_knn(asset_name)
+% FUTURE_FORECAST_KNN  Today's 21-bar forecast for one asset: the daily KNN vote, the timescale KNNs, the fan, the chart, the signal file.
+%
+%   signal = future_forecast_knn(asset_name)
+%
+% Causal recursive out-of-sample forecasting with dynamic volatility scaling. Writes data/<ASSET>_last_signal.mat / .json and
+% data/<ASSET>_forecast.png and returns the signal. A function since 2026-10-23 (it was a script that cleared and shared the caller's
+% workspace); called with no argument it still reads asset_name from the base workspace, as the MATLAB batch command did.
 all_figs = findall(groot, 'Type', 'figure');
 if ~isempty(all_figs)
     for f_idx = 1:length(all_figs)
@@ -8,10 +14,9 @@ if ~isempty(all_figs)
         end
     end
 end
-clearvars -except t_start asset_name scenario
-if ~exist('asset_name', 'var')
+if nargin < 1 || isempty(asset_name)
     try
-        asset_name = evalin('base', 'asset_name');
+        asset_name = evalin('base', 'asset_name');   % batch form: "asset_name = 'ETH'; <this function>"
     catch
         asset_name = 'BTC';
     end
@@ -27,37 +32,22 @@ if ~exist(model_file, 'file')
     model_file = 'knn_model.mat';
 end
 fprintf('Loading KNN parameters for %s from %s...\n', asset_name, model_file);
-has_ensemble = false;
-has_regime_info = false;
-try
-    load(model_file, 'seq_len', 'forecast_len', 'K', 'best_dist');
-    % Check if ensemble_models exists in model_file
-    vars = who('-file', model_file);
-    if any(strcmp(vars, 'ensemble_models'))
-        load(model_file, 'ensemble_models');
-        has_ensemble = true;
-    end
-    if any(strcmp(vars, 'regime_ensemble_results'))
-        load(model_file, 'regime_ensemble_results');
-        has_regime_info = ~isempty(regime_ensemble_results);
-    end
-catch
-    load(model_file, 'seq_len', 'forecast_len', 'K', 'best_dist');
-end
+mdl = load_knn_model(model_file);
+seq_len = mdl.seq_len;
+forecast_len = mdl.forecast_len;
+K = mdl.K;
+best_dist = mdl.best_dist;
+has_ensemble = mdl.has_ensemble;
+has_regime_info = mdl.has_regime_info;
+ensemble_models = mdl.ensemble_models;
+regime_ensemble_results = mdl.regime_ensemble_results;
 
 if has_ensemble
     num_models = numel(ensemble_models);
     fprintf('  Ensemble Mode: seq_len=%d | K=%d | distance=%s | forecast_len=%d | %d models loaded.\n', ...
         seq_len, K, best_dist, forecast_len, num_models);
 else
-    try
-        load(model_file, 'opt_feat_indices');
-    catch
-        opt_feat_indices = [14, 12, 10];
-    end
-    if ~exist('opt_feat_indices', 'var')
-        opt_feat_indices = [14, 12, 10];
-    end
+    opt_feat_indices = mdl.opt_feat_indices;
     fprintf('  Single Model Mode: seq_len=%d | K=%d | distance=%s | forecast_len=%d | num_features=%d\n', ...
         seq_len, K, best_dist, forecast_len, length(opt_feat_indices));
 end
@@ -979,6 +969,7 @@ catch ME_ind
 end
 
 close_pool();   % leave no parallel pool open after this asset
+end
 
 % =========================================================================
 % Local Helper Functions

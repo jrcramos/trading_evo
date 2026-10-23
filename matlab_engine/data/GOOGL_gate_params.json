@@ -1,7 +1,7 @@
 {
   "asset": "GOOGL",
   "mode": "directions",
-  "tuned_at": "2026-10-23T12:22:32Z",
+  "tuned_at": "2026-10-23T14:01:52Z",
   "window": [
     "2007-01-10",
     "2026-09-17"
@@ -21,31 +21,31 @@
       true
     ],
     "min_rr": 1.0,
-    "tp_cap_pct": 5.0,
+    "tp_cap_pct": 0.0,
     "min_agree": 6,
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 20.1,
-    "trades": 252,
-    "win_rate_pct": 61.1,
+    "final_from_100": 9.8,
+    "trades": 195,
+    "win_rate_pct": 50.3,
     "hold_from_100": 2780.6
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 115.3,
-      "trades": 79,
-      "win_rate_pct": 60.8
+      "final_from_100": 78.4,
+      "trades": 63,
+      "win_rate_pct": 52.4
     },
     "long": {
-      "final_from_100": 217.3,
-      "trades": 69,
-      "win_rate_pct": 65.2
+      "final_from_100": 190.9,
+      "trades": 54,
+      "win_rate_pct": 59.3
     },
     "short": {
-      "final_from_100": 53.1,
+      "final_from_100": 47.6,
       "trades": 10,
-      "win_rate_pct": 30.0
+      "win_rate_pct": 20.0
     }
   },
   "replay_on": "validation + test years of permutation 5 (1512 rows)",

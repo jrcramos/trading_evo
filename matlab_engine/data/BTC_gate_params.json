@@ -1,7 +1,7 @@
 {
   "asset": "BTC",
   "mode": "directions",
-  "tuned_at": "2026-10-23T12:22:30Z",
+  "tuned_at": "2026-10-23T14:01:51Z",
   "window": [
     "2013-04-11",
     "2026-09-27"
@@ -21,31 +21,31 @@
       true
     ],
     "min_rr": 1.0,
-    "tp_cap_pct": 5.0,
+    "tp_cap_pct": 0.0,
     "min_agree": 6,
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 97.9,
-    "trades": 462,
-    "win_rate_pct": 78.6,
+    "final_from_100": 39947.5,
+    "trades": 202,
+    "win_rate_pct": 55.0,
     "hold_from_100": 98460.4
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 331.2,
-      "trades": 154,
-      "win_rate_pct": 81.2
+      "final_from_100": 1310.7,
+      "trades": 59,
+      "win_rate_pct": 54.2
     },
     "long": {
-      "final_from_100": 302.3,
-      "trades": 152,
-      "win_rate_pct": 80.9
+      "final_from_100": 2900.6,
+      "trades": 57,
+      "win_rate_pct": 54.4
     },
     "short": {
-      "final_from_100": 88.9,
+      "final_from_100": 60.9,
       "trades": 3,
-      "win_rate_pct": 66.7
+      "win_rate_pct": 33.3
     }
   },
   "replay_on": "validation + test years of permutation 9 (1362 rows)",

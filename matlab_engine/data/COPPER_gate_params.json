@@ -1,7 +1,7 @@
 {
   "asset": "COPPER",
   "mode": "directions",
-  "tuned_at": "2026-10-23T12:22:33Z",
+  "tuned_at": "2026-10-23T14:01:53Z",
   "window": [
     "2003-01-31",
     "2026-09-17"
@@ -21,31 +21,31 @@
       true
     ],
     "min_rr": 1.0,
-    "tp_cap_pct": 5.0,
+    "tp_cap_pct": 0.0,
     "min_agree": 6,
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 21.1,
-    "trades": 297,
-    "win_rate_pct": 56.6,
+    "final_from_100": 111.1,
+    "trades": 229,
+    "win_rate_pct": 50.7,
     "hold_from_100": 825.1
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 281.4,
-      "trades": 108,
-      "win_rate_pct": 58.3
+      "final_from_100": 470.3,
+      "trades": 81,
+      "win_rate_pct": 48.1
     },
     "long": {
-      "final_from_100": 317.2,
-      "trades": 85,
-      "win_rate_pct": 63.5
+      "final_from_100": 649.9,
+      "trades": 65,
+      "win_rate_pct": 56.9
     },
     "short": {
-      "final_from_100": 83.5,
-      "trades": 29,
-      "win_rate_pct": 44.8
+      "final_from_100": 86.2,
+      "trades": 27,
+      "win_rate_pct": 33.3
     }
   },
   "replay_on": "validation + test years of permutation 7 (1990 rows)",

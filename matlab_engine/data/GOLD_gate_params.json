@@ -1,7 +1,7 @@
 {
   "asset": "GOLD",
   "mode": "directions",
-  "tuned_at": "2026-10-23T12:22:31Z",
+  "tuned_at": "2026-10-23T14:01:52Z",
   "window": [
     "2003-02-03",
     "2026-09-17"
@@ -21,31 +21,31 @@
       true
     ],
     "min_rr": 1.0,
-    "tp_cap_pct": 5.0,
+    "tp_cap_pct": 0.0,
     "min_agree": 6,
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 681.5,
-    "trades": 288,
-    "win_rate_pct": 59.7,
+    "final_from_100": 1307.0,
+    "trades": 250,
+    "win_rate_pct": 55.2,
     "hold_from_100": 1127.6
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 279.9,
-      "trades": 85,
-      "win_rate_pct": 62.4
+      "final_from_100": 188.8,
+      "trades": 75,
+      "win_rate_pct": 57.3
     },
     "long": {
-      "final_from_100": 196.7,
-      "trades": 73,
-      "win_rate_pct": 60.3
+      "final_from_100": 131.9,
+      "trades": 63,
+      "win_rate_pct": 54.0
     },
     "short": {
-      "final_from_100": 113.2,
-      "trades": 16,
-      "win_rate_pct": 68.8
+      "final_from_100": 107.1,
+      "trades": 15,
+      "win_rate_pct": 66.7
     }
   },
   "replay_on": "validation + test years of permutation 8 (1757 rows)",

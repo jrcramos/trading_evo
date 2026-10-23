@@ -1,7 +1,7 @@
 {
   "asset": "SP500",
   "mode": "directions",
-  "tuned_at": "2026-10-23T12:22:31Z",
+  "tuned_at": "2026-10-23T14:01:51Z",
   "window": [
     "1930-05-28",
     "2026-09-17"
@@ -21,31 +21,31 @@
       true
     ],
     "min_rr": 1.0,
-    "tp_cap_pct": 5.0,
+    "tp_cap_pct": 0.0,
     "min_agree": 6,
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 0.0,
-    "trades": 579,
-    "win_rate_pct": 53.7,
+    "final_from_100": 0.5,
+    "trades": 536,
+    "win_rate_pct": 51.7,
     "hold_from_100": 31416.9
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 22.5,
-      "trades": 183,
-      "win_rate_pct": 58.5
+      "final_from_100": 75.3,
+      "trades": 167,
+      "win_rate_pct": 58.7
     },
     "long": {
-      "final_from_100": 190.3,
-      "trades": 133,
-      "win_rate_pct": 63.2
+      "final_from_100": 301.0,
+      "trades": 124,
+      "win_rate_pct": 64.5
     },
     "short": {
-      "final_from_100": 13.9,
-      "trades": 56,
-      "win_rate_pct": 46.4
+      "final_from_100": 24.8,
+      "trades": 49,
+      "win_rate_pct": 42.9
     }
   },
   "replay_on": "validation + test years of permutation 2 (7298 rows)",

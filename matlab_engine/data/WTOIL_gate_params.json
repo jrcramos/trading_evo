@@ -1,7 +1,7 @@
 {
   "asset": "WTOIL",
   "mode": "directions",
-  "tuned_at": "2026-10-23T12:22:33Z",
+  "tuned_at": "2026-10-23T14:01:53Z",
   "window": [
     "2003-01-27",
     "2026-09-17"
@@ -21,31 +21,31 @@
       true
     ],
     "min_rr": 1.0,
-    "tp_cap_pct": 5.0,
+    "tp_cap_pct": 0.0,
     "min_agree": 6,
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 6.2,
-    "trades": 238,
-    "win_rate_pct": 68.1,
+    "final_from_100": 260.9,
+    "trades": 167,
+    "win_rate_pct": 56.9,
     "hold_from_100": 137.0
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 610.5,
-      "trades": 61,
-      "win_rate_pct": 77.0
+      "final_from_100": 1552.6,
+      "trades": 44,
+      "win_rate_pct": 65.9
     },
     "long": {
-      "final_from_100": 665.5,
-      "trades": 33,
-      "win_rate_pct": 84.8
+      "final_from_100": 1164.9,
+      "trades": 26,
+      "win_rate_pct": 76.9
     },
     "short": {
-      "final_from_100": 113.5,
-      "trades": 31,
-      "win_rate_pct": 71.0
+      "final_from_100": 157.4,
+      "trades": 23,
+      "win_rate_pct": 60.9
     }
   },
   "replay_on": "validation + test years of permutation 10 (1763 rows)",

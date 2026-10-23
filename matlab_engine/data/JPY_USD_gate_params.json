@@ -1,7 +1,7 @@
 {
   "asset": "JPY_USD",
   "mode": "directions",
-  "tuned_at": "2026-10-23T12:22:32Z",
+  "tuned_at": "2026-10-23T14:01:52Z",
   "window": [
     "1999-03-11",
     "2026-09-17"
@@ -21,21 +21,21 @@
       true
     ],
     "min_rr": 1.0,
-    "tp_cap_pct": 5.0,
+    "tp_cap_pct": 0.0,
     "min_agree": 6,
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 64.8,
-    "trades": 230,
-    "win_rate_pct": 49.6,
+    "final_from_100": 72.5,
+    "trades": 229,
+    "win_rate_pct": 49.8,
     "hold_from_100": 132.5
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 129.1,
-      "trades": 80,
-      "win_rate_pct": 52.5
+      "final_from_100": 160.8,
+      "trades": 79,
+      "win_rate_pct": 53.2
     },
     "long": {
       "final_from_100": 119.0,
@@ -43,9 +43,9 @@
       "win_rate_pct": 46.7
     },
     "short": {
-      "final_from_100": 105.3,
-      "trades": 58,
-      "win_rate_pct": 53.4
+      "final_from_100": 108.5,
+      "trades": 57,
+      "win_rate_pct": 52.6
     }
   },
   "replay_on": "validation + test years of permutation 4 (2261 rows)",

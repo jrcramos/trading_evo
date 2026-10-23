@@ -1,7 +1,7 @@
 {
   "asset": "US10Y",
   "mode": "directions",
-  "tuned_at": "2026-10-23T12:22:33Z",
+  "tuned_at": "2026-10-23T14:01:53Z",
   "window": [
     "2003-02-18",
     "2026-09-17"
@@ -21,12 +21,12 @@
       true
     ],
     "min_rr": 1.0,
-    "tp_cap_pct": 5.0,
+    "tp_cap_pct": 0.0,
     "min_agree": 6,
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 43.9,
+    "final_from_100": 44.3,
     "trades": 180,
     "win_rate_pct": 45.6,
     "hold_from_100": 91.8

@@ -1,7 +1,7 @@
 {
   "asset": "EUR_USD",
   "mode": "directions",
-  "tuned_at": "2026-10-23T12:22:33Z",
+  "tuned_at": "2026-10-23T14:01:53Z",
   "window": [
     "2006-03-24",
     "2026-09-17"
@@ -21,21 +21,21 @@
       true
     ],
     "min_rr": 1.0,
-    "tp_cap_pct": 5.0,
+    "tp_cap_pct": 0.0,
     "min_agree": 6,
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 84.6,
-    "trades": 173,
-    "win_rate_pct": 45.1,
+    "final_from_100": 66.6,
+    "trades": 171,
+    "win_rate_pct": 45.0,
     "hold_from_100": 93.2
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 105.2,
-      "trades": 57,
-      "win_rate_pct": 52.6
+      "final_from_100": 102.8,
+      "trades": 56,
+      "win_rate_pct": 53.6
     },
     "long": {
       "final_from_100": 100.5,
@@ -43,9 +43,9 @@
       "win_rate_pct": 52.6
     },
     "short": {
-      "final_from_100": 123.2,
-      "trades": 44,
-      "win_rate_pct": 56.8
+      "final_from_100": 120.4,
+      "trades": 43,
+      "win_rate_pct": 58.1
     }
   },
   "replay_on": "validation + test years of permutation 4 (1765 rows)",

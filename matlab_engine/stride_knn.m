@@ -7,7 +7,7 @@ function out = stride_knn(closes, anchor_idx, k, opts)
 %   anchor_idx  the last CLOSED daily bar; the forecast starts at its close. Everything after it is discarded before any
 %               other step, so the result cannot depend on later data (the walk-forward calls this very function).
 %   k           stride in bars: the pattern is the close of every k-th bar counting back from the anchor
-%   opts        optional struct: L (13), K (20), sep (21), min_lib (504), h (21), light (skip the analog list),
+%   opts        optional struct: L (13), K (20), sep (21), min_lib (504), h (21), light (skip the analog list and analog_paths),
 %               dn (datenums of the bars, only used to date the analog list), cache (from STRIDE_KNN_CACHE: the
 %               z-normalised windows and stride volatility of every end bar, built once by the walk-forward; row i uses only
 %               closes up to bar i, so it is causal, and the result is identical to the uncached call - tested)
@@ -40,7 +40,7 @@ lc(~isfinite(lc)) = NaN;                             % a non-positive close make
 out = struct('k', k, 'available', false, 'note', '', 'L', L, 'K', 0, 'n_library', 0, 'anchor_price', anchor_price, ...
     'path_mean', [], 'path_median', [], 'path_p5', [], 'path_p25', [], 'path_p75', [], 'path_p95', [], ...
     'ret_mean_pct', NaN, 'ret_median_pct', NaN, 'ret_p5_pct', NaN, 'ret_p25_pct', NaN, 'ret_p75_pct', NaN, 'ret_p95_pct', NaN, ...
-    'direction', 'n/a', 'analogs_up_pct', NaN, 'vol_scale_median', NaN, 'top', {{}});
+    'direction', 'n/a', 'analogs_up_pct', NaN, 'vol_scale_median', NaN, 'top', {{}}, 'analog_paths', [], 'analog_weights', []);
 
 back = (L:-1:0) * k;                                 % offsets of the L+1 stride closes before an end bar
 if ~isfinite(lc(end)) || N <= back(1) + h
@@ -130,6 +130,8 @@ if ~opts.light
             'next_ret_pct', (exp(lc(pick(j) + h) - lc(pick(j))) - 1) * 100);
     end
     out.top = top;
+    out.analog_paths = P;                            % each analog's price path on the 21 forecast bars (the chart draws them)
+    out.analog_weights = w(:)';
 end
 end
 

@@ -727,30 +727,36 @@ future_x = last_real_date + (1:length(predicted_prices_all));
 fx0 = [last_real_date, future_x];
 a0 = real_btc_prices(feat_bar);
 
-% 1. Plot individual analog paths in the background (suppress legend to keep it clean)
-for f = 1:num_forecasts
-    block_idx = (f-1)*forecast_len + (1:forecast_len);
-    block_x = future_x(block_idx);
-    
-    if f == 1
-        start_date = last_real_date;
-        start_pr = real_btc_prices(feat_bar);
-    else
-        start_date = future_x((f-1)*forecast_len);
-        start_pr = predicted_prices_all((f-1)*forecast_len);
+% 1. The analogs of the KNNs, in the background, tinted like each KNN's own line: daily grey (its 20 heaviest of the pooled
+% analogs of all its models), weekly light orange, 2- to 6-bar light pink (20 each, so 100: the fan gives them 5 of its 7 shares).
+% With the fan on, these are the analogs whose lines the fan averages.
+n_show = 20;
+an_sets = {};
+d_paths = all_price_paths_by_block{1};
+[~, d_ord] = sort(all_price_paths_weights{1}(:), 'descend');
+an_sets(end+1, :) = {d_paths(d_ord(1:min(n_show, end)), :), [0.65, 0.65, 0.65], ...
+    sprintf('Daily KNN analogs (%d heaviest of %d)', min(n_show, size(d_paths, 1)), size(d_paths, 1))};
+if isfield(multiscale, 'weekly') && multiscale.weekly.available && size(multiscale.weekly.analog_paths, 2) == forecast_len
+    an_sets(end+1, :) = {multiscale.weekly.analog_paths, [0.98, 0.78, 0.55], ...
+        sprintf('Weekly KNN analogs (%d)', size(multiscale.weekly.analog_paths, 1))};
+end
+s_paths = [];
+for ms_k = 2:6
+    ms_f = sprintf('s%d', ms_k);
+    if isfield(multiscale, ms_f) && multiscale.(ms_f).available && size(multiscale.(ms_f).analog_paths, 2) == forecast_len
+        s_paths = [s_paths; multiscale.(ms_f).analog_paths]; %#ok<AGROW>
     end
-    
-    x_coords = [start_date, block_x];
-    all_paths = all_price_paths_by_block{f};
-    num_paths = size(all_paths, 1);
-    
-    for j = 1:num_paths
-        y_coords = [start_pr, all_paths(j, :)];
-        if f == 1 && j == 1
-            plot(x_coords, y_coords, 'Color', [0.65, 0.65, 0.65], 'LineWidth', 0.85, ...
-                'DisplayName', sprintf('Daily KNN analogs (%d paths of the daily ensemble only)', num_paths));
+end
+if ~isempty(s_paths)
+    an_sets(end+1, :) = {s_paths, [0.93, 0.70, 0.85], sprintf('2-6 bar KNN analogs (%d)', size(s_paths, 1))};
+end
+for si = size(an_sets, 1):-1:1                         % 2- to 6-bar first, daily last so it stays on top
+    P_set = an_sets{si, 1};
+    for j = 1:size(P_set, 1)
+        if j == 1
+            plot(fx0, [a0, P_set(j, :)], 'Color', an_sets{si, 2}, 'LineWidth', 0.7, 'DisplayName', an_sets{si, 3});
         else
-            plot(x_coords, y_coords, 'Color', [0.65, 0.65, 0.65], 'LineWidth', 0.85, 'HandleVisibility', 'off');
+            plot(fx0, [a0, P_set(j, :)], 'Color', an_sets{si, 2}, 'LineWidth', 0.7, 'HandleVisibility', 'off');
         end
     end
 end
@@ -852,6 +858,10 @@ else
             sprintf('Consensus: %s (%d blocks of %d days)', first_block_consensus, num_forecasts, forecast_len) }, ...
             'FontSize', 10);
 end
+% Fit the y axis to the price history and the fan with a margin; the few most extreme analogs may run off the edge.
+y_lo = min([real_btc_prices(plot_start:end); predicted_p5_all(:)]);
+y_hi = max([real_btc_prices(plot_start:end); predicted_p95_all(:)]);
+ylim([y_lo - 0.25 * (y_hi - y_lo), y_hi + 0.25 * (y_hi - y_lo)]);
 xlabel('Date');
 ylabel('Price (USD)');
 legend('Location', 'northwest', 'NumColumns', 2, 'FontSize', 8, 'Box', 'on', 'Color', [1 1 1 0.9]);

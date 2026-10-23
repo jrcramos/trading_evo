@@ -13,7 +13,7 @@ function out = multiscale_knn(dn, closes, anchor_idx, scale, fc_dn, opts)
 %               'monthly' : one bar per calendar month, the close of its last trading day
 %   fc_dn       datenums of the forecast bars (the app passes the 21 bars after the anchor)
 %   opts        optional struct: every_day (true when the asset has a bar for every calendar day, i.e. crypto), L, K, min_lib,
-%               max_h, n_top, light (true: skip the date strings and the analog list; every number is the same)
+%               max_h, n_top, light (true: skip the date strings, the analog list and analog_paths; every number is the same)
 %
 % Method:
 %   1. Resample to weekly / monthly closes. A week ends on the anchor's weekday, so the anchor's week is always finished. The
@@ -64,7 +64,7 @@ out = struct('scale', scale, 'available', false, 'note', '', 'L', L, 'K', 0, 'H'
     'direction', 'n/a', 'analogs_up_pct', NaN, 'vol_scale_median', NaN, 'top', {{}}, ...
     'knot_p5', [], 'knot_p25', [], 'knot_p75', [], 'knot_p95', [], ...
     'path_p5', [], 'path_p25', [], 'path_p75', [], 'path_p95', [], ...
-    'ret_p5_pct', NaN, 'ret_p25_pct', NaN, 'ret_p75_pct', NaN, 'ret_p95_pct', NaN);
+    'ret_p5_pct', NaN, 'ret_p25_pct', NaN, 'ret_p75_pct', NaN, 'ret_p95_pct', NaN, 'analog_paths', [], 'analog_weights', []);
 
 if ~opts.light, out.anchor_date = datestr(anchor_dn, 'yyyy-mm-dd'); end
 if ~isfinite(anchor_price) || anchor_price <= 0 || isempty(fc_dn) || any(fc_dn <= anchor_dn)
@@ -202,6 +202,13 @@ path_q(5, :) = max(path_q(5, :), path_q(4, :));
 end_a = zeros(k_use, 1);
 for j = 1:k_use
     end_a(j) = exp(pchip(xk, [y log(P(j, :))], fc_dn(end)));
+end
+if ~opts.light                                       % each analog's own path on the forecast bars (the chart draws them)
+    out.analog_paths = zeros(k_use, numel(fc_dn));
+    for j = 1:k_use
+        out.analog_paths(j, :) = exp(pchip(xk, [y log(P(j, :))], fc_dn));
+    end
+    out.analog_weights = w(:)';
 end
 
 out.available = true;

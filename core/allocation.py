@@ -532,8 +532,8 @@ def build_allocation(
             "optimizer_converged": sol.get("converged", True),
         },
         "assumptions": (
-            "Win probabilities are per direction, from WALK-FORWARD accuracy (thresholds re-tuned before each "
-            "cutoff) shrunk toward the asset's base rate for that direction. Where the model does not beat that "
+            "Win probabilities are per direction, from the accuracy on the asset's HELD-OUT years (MATLAB's own calls on "
+            "the validation + test years of its year permutation) shrunk toward the asset's base rate for that direction. Where the model does not beat that "
             "base rate with 95% confidence, the position is capped at a small probe size. "
             "Sizes are an aid, not advice; the stop is never tightened to fit the size."
         ),

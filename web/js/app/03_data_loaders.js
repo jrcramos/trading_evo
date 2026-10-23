@@ -170,7 +170,7 @@ function updateHeaderStats() {
     avgAccEl.textContent = countAcc > 0 ? `${(sumAcc / countAcc).toFixed(1)}%` : '--%';
   }
   const avgAccSub = document.getElementById('stat-avg-accuracy-sub');
-  if (avgAccSub) avgAccSub.textContent = countAcc > 0 ? `${provenCount} of ${countAcc} assets beat their baseline with confidence` : 'Out-of-sample; compare with always-long';
+  if (avgAccSub) avgAccSub.textContent = countAcc > 0 ? `${provenCount} of ${countAcc} assets beat their baseline with confidence` : 'Held-out years; compare with always-long';
 }
 
 

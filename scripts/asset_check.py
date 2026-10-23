@@ -57,7 +57,7 @@ def _html_select_values(select_id: str) -> List[str]:
 
 
 def _js_array(name_hint: str) -> List[str]:
-    js = (ROOT / "web" / "js" / "app.js").read_text(encoding="utf-8")
+    js = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "web" / "js" / "app").glob("*.js")))   # the client app (web/js/app/)
     m = re.search(name_hint + r"[^\[]*\[([^\]]*)\]", js)
     return re.findall(r"'([A-Z0-9_]+)'", m.group(1)) if m else []
 
@@ -73,10 +73,9 @@ def checks(aid: str) -> List[Tuple[str, str, Optional[bool], str]]:
     add(("REQUIRED", "price file matlab_engine/data/<ID>_1d.csv", (DATA / f"{aid}_1d.csv").exists(), "created by the first data refresh / run"))
     add(("REQUIRED", "KNN model matlab_engine/data/<ID>_knn_model.mat", (DATA / f"{aid}_knn_model.mat").exists(),
          "web app: run Scenario 2 (full reset) for the asset"))
-    add(("REQUIRED", "core/timesfm_backtest.py ASSETS (TimesFM backtest, meta model, regime model, research refresh)",
-         aid in (_py_literal("core/timesfm_backtest.py", "ASSETS") or []), "add / remove the ID in the list"))
-    add(("REQUIRED", "core/gate_tuner.py ASSETS (Scenario 2 direction tuning, research refresh)",
-         aid in (_py_literal("core/gate_tuner.py", "ASSETS") or []), "add / remove the ID in the list"))
+    # core/timesfm_backtest.py and core/gate_tuner.py read their ASSETS from the registry (core/app_settings.py) since 2026-10-23
+    add(("INFO", "core/timesfm_backtest.py / core/gate_tuner.py ASSETS (follow the registry entry)", aid in reg,
+         "nothing to edit: they read config/assets.json"))
     funding = _py_literal("core/trade_costs.py", "NON_CRYPTO_FUNDING_PCT") or {}
     add(("REQUIRED" if not crypto else "INFO", "core/trade_costs.py NON_CRYPTO_FUNDING_PCT (daily funding; crypto uses the settings rate)",
          (aid in funding) if not crypto else None, "add the asset's %/day long funding"))
@@ -97,9 +96,8 @@ def checks(aid: str) -> List[Tuple[str, str, Optional[bool], str]]:
              same, "python -m core.moe_train (until then the app refuses the model and shows the KNN band)"))
     for sel in ("studio-asset-select", "sb-asset-select", "cfg-backup-asset", "perf-asset-filter"):
         add(("OPTIONAL", f'web/index.html static <select id="{sel}"> option', aid in _html_select_values(sel), "add / remove the <option> line"))
-    add(("OPTIONAL", 'web/js/app.js tunedAssets ("Native Tuned" badge)', aid in _js_array("const tunedAssets"), "add / remove the ID"))
-    add(("OPTIONAL", "web/js/app.js equityTickers (Equities preset; equities only)", aid in _js_array("const equityTickers"), "add / remove the ID"))
-    add(("OPTIONAL", "web/js/app.js default benchmark chips", aid in _js_array(r"_activeBenchmarks = new Set\("), "add / remove the ID"))
+    add(("OPTIONAL", "web/js/app/ equityTickers (Equities preset; equities only)", aid in _js_array("const equityTickers"), "add / remove the ID"))
+    add(("OPTIONAL", "web/js/app/ default benchmark chips", aid in _js_array(r"_activeBenchmarks = new Set\("), "add / remove the ID"))
     try:
         con = sqlite3.connect(f"file:{(ROOT / 'journal' / 'trade_journal.db').as_posix()}?mode=ro", uri=True)
         n = con.execute("select count(*) from signals where upper(asset_id)=?", (aid,)).fetchone()[0]

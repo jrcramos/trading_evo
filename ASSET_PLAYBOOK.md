@@ -24,14 +24,14 @@ Backtest / Optimization asset dropdowns, the journal filter, the Trade Brain por
 | `config/assets.json` | the registry (ID, Yahoo symbol, category, default leverage) | required |
 | `matlab_engine/data/<ID>_1d.csv` | price history (written by the first data refresh) | required |
 | `matlab_engine/data/<ID>_knn_model.mat` | the asset's KNN ensemble (written by Scenario 2) | required |
-| `core/timesfm_backtest.py` `ASSETS` | TimesFM backtest, meta model, regime model, research refresh | required |
-| `core/gate_tuner.py` `ASSETS` | Scenario 2 direction tuning (all-assets runs) | required |
+| `core/timesfm_backtest.py` `ASSETS` | TimesFM backtest, meta model, regime model, research refresh | automatic: read from `config/assets.json` (`core/app_settings.py`) since 2026-10-23 |
+| `core/gate_tuner.py` `ASSETS` | Scenario 2 gate file (all-assets runs) | automatic: read from `config/assets.json` since 2026-10-23 |
 | `core/trade_costs.py` `NON_CRYPTO_FUNDING_PCT` | daily funding for a held LONG (crypto uses the settings rate instead) | required unless crypto |
 | `core/risk_limits.py` `CLUSTERS` | correlated group for the max-2-per-direction rule | recommended |
 | `core/portfolio_analytics.py` `BENCHMARK_CONFIGS` | benchmark chip on the portfolio chart | optional |
 | `core/moe_data.py` `ASSETS` | the mixture-of-experts range card; **changing it requires a MoE retrain** | optional |
 | `web/index.html` static selects `studio-asset-select`, `sb-asset-select`, `cfg-backup-asset`, `perf-asset-filter` | Studio, scoreboard, per-asset backup, performance filter | optional |
-| `web/js/app.js` `tunedAssets`, `equityTickers`, default benchmark set | "Native Tuned" badge, Equities preset, default chips | optional |
+| `web/js/app/` `equityTickers`, default benchmark set (the "Native Tuned" badge follows `config/assets.json` since 2026-10-23) | Equities preset, default chips | optional |
 | `matlab_engine/make_inputs.m`, `rebuild_ensemble.m` | asset-specific feature branches (`strcmp(asset_name, '<ID>')`), e.g. the macro-feature rules for GOLD / SP500 | only if the asset needs special features |
 
 The mixture of experts stores the asset list it was trained on (`models/moe/meta.json` → `meta.assets`). If that list differs from
@@ -42,7 +42,7 @@ range card stays on the KNN band until you retrain.
 
 1. **Web app → + Add Asset.** ID (short, upper case, e.g. `WTOIL`), Yahoo symbol (`CL=F`), category, default leverage. This writes the
    registry and starts the background feature screening / threshold calibration.
-2. **Code lists** (one line each): `core/timesfm_backtest.py` `ASSETS`; `core/gate_tuner.py` `ASSETS`; `core/trade_costs.py` funding (skip for crypto);
+2. **Code lists** (one line each): `core/trade_costs.py` funding (skip for crypto); (`core/timesfm_backtest.py` and `core/gate_tuner.py` follow the registry since 2026-10-23);
    `core/risk_limits.py` group; optionally `core/portfolio_analytics.py` benchmark, the four static `<select>`s in `web/index.html` and the
    `app.js` lists above.
 3. **Web app → run Scenario 2 for the asset** (full reset). It fetches the prices, builds `<ID>_knn_model.mat`, the honest validation and the

@@ -488,7 +488,7 @@ knn_trading_bots/
 │   ├── research_refresh.py         #   Everything Python-side that a Full Reset refreshes
 │   └── notifier.py, backup_manager.py, job_manager.py           # Discord, snapshots, background jobs
 ├── api/                            # FastAPI app and routers (market, pipeline, journal, portfolio, predict, system, auth, backups, analogs_export, websockets)
-├── web/                            # The web terminal: index.html, css/style.css, js/ (app, charts, drawings, modules/)
+├── web/                            # The web terminal: index.html, css/style.css, js/ (app/: the client app in 13 plain scripts, see web/js/app/README.md; charts, drawings)
 ├── config/                         # assets.json (registry), app_settings.json (git-ignored), jobs_state.json
 ├── journal/                        # trade_journal.db (SQLite), forward_ledger.csv, text logs
 ├── data_cache/, backups/           # Cached price history; zip snapshots

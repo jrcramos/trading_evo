@@ -2921,6 +2921,19 @@ for analog in data.get('analogs', [])[:3]:
   <!-- Scripts -->
   <script src="/static/js/charts.js?v=51"></script>
   <script src="/static/js/drawings.js?v=49"></script>
-  <script src="/static/js/app.js?v=60"></script>
+  <!-- The client app: plain scripts sharing globals, loaded in this order (split from js/app.js on 2026-10-23; see js/app/README.md) -->
+  <script src="/static/js/app/01_core.js?v=61"></script>
+  <script src="/static/js/app/02_api_explorer.js?v=61"></script>
+  <script src="/static/js/app/03_data_loaders.js?v=61"></script>
+  <script src="/static/js/app/04_forecast_card.js?v=61"></script>
+  <script src="/static/js/app/05_live_board.js?v=61"></script>
+  <script src="/static/js/app/06_horizons.js?v=61"></script>
+  <script src="/static/js/app/07_jobs.js?v=61"></script>
+  <script src="/static/js/app/08_backtest.js?v=61"></script>
+  <script src="/static/js/app/09_journal.js?v=61"></script>
+  <script src="/static/js/app/10_performance.js?v=61"></script>
+  <script src="/static/js/app/11_settings.js?v=61"></script>
+  <script src="/static/js/app/12_studio.js?v=61"></script>
+  <script src="/static/js/app/13_portfolio.js?v=61"></script>
 </body>
 </html>

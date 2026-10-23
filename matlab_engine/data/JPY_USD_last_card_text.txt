@@ -5,8 +5,8 @@
   Confidence:          100.0% (VoteMagnitude = 1.000, Threshold = 1.010)
   Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 5.0% (EXPANDING)
   Model Agreement:     21/21 active models agree (100.0%)
-  Historical Accuracy: 55.2% out-of-sample (95% CI 45.2-64.6%, 98 independent trades; blind guess 54.2%, edge not statistically proven) | Backtest: 54.8% (PF: 1.14, Sharpe: 0.52)
-  Tuned Gates:         LONG only | backtest $100 -> $135.5 (hold $132), 72 trades, 56.9% won
+  Historical Accuracy: 58.4% on held-out years (95% CI 48.0-67.8%, 91 independent trades; blind guess 50.2%, edge not statistically proven) | Backtest: 54.1% (PF: 1.20, Sharpe: 0.96)
+  Tuned Gates:         BOTH only | backtest $100 -> $72.5 (hold $132), 229 trades, 49.8% won
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
   Advice Reason:       Low model consensus / confidence below trading threshold.

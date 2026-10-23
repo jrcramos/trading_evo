@@ -26114,3 +26114,28 @@
 ========================================================================
 
 
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-10-23
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          60.8% (Agreement = 0.608, Threshold = 0.500)
+  Regime:              LOW VOLATILITY (Regime 1)
+  Model Agreement:     10/21 active models agree (47.6%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.81 is below the minimum 1:1.00.
+
+  Entry Price:     $81,600.01  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +2.5% asset (-10.0% leveraged) over 21 days
+  Forecast Range:  $66,851 (P5) -> $99,782 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.81 is below the minimum 1:1.00.
+
+  HORIZON:         Exit by 2026-11-13
+========================================================================
+
+

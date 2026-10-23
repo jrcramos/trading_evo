@@ -5,8 +5,8 @@
   Confidence:          95.5% (Agreement = 0.955, Threshold = 0.500)
   Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 6.3% (COMPRESSING)
   Model Agreement:     20/21 active models agree (95.2%)
-  Historical Accuracy: 50.8% out-of-sample (95% CI 39.1-62.3%, 67 independent trades; blind guess 47.8%, edge not statistically proven) | Backtest: 53.4% (PF: 1.27, Sharpe: 0.82)
-  Tuned Gates:         BOTH only | backtest $100 -> $55.4 (hold $92), 57 trades, 36.8% won
+  Historical Accuracy: 58.7% on held-out years (95% CI 48.3-67.7%, 96 independent trades; blind guess 50.1%, edge not statistically proven) | Backtest: 54.9% (PF: 1.40, Sharpe: 1.99)
+  Tuned Gates:         BOTH only | backtest $100 -> $44.3 (hold $92), 180 trades, 45.6% won
 
   ACTIONABLE ADVICE:   SHORT ▼
   Advice Reason:       Meets all risk management and trend alignment parameters.

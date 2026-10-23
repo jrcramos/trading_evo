@@ -131,7 +131,7 @@ close(fig_feat);
 
 N = size(X_all, 1);
 ys_tr = []; ys_ho = []; ys_sel = [];
-if yearsplit_active(), [ys_tr, ys_ho, ~, ys_sel] = yearsplit_masks(data, N, 21); end
+if yearsplit_active(), yearsplit_check(asset_name); [ys_tr, ys_ho, ~, ys_sel] = yearsplit_masks(data, N, 21); end
 
 % =========================================================================
 % Grid Search Parameters

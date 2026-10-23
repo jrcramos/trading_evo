@@ -506,22 +506,6 @@
                   <p class="k-sub" id="alloc-notes"></p>
                 </div>
               </div>
-
-              <!-- Fakeout Radar Widget -->
-              <div class="widget-box">
-                <div class="widget-header">
-                  <h4>⚠️ Liquidity Sweep & Fakeout Radar</h4>
-                  <span class="badge badge-neutral" id="fakeout-badge">NORMAL</span>
-                </div>
-                <div class="widget-body" id="fakeout-widget-body">
-                  <p class="fakeout-text" id="fakeout-desc">Analyzing order-flow traps and Bollinger Band reclaims...</p>
-                  <div class="fakeout-stats-row">
-                    <span id="fakeout-rsi">RSI(14): --</span>
-                    <span id="fakeout-bb-up">Upper BB: --</span>
-                    <span id="fakeout-bb-dn">Lower BB: --</span>
-                  </div>
-                </div>
-              </div>
             </div>
 
             <!-- Top Analogs Table -->
@@ -2255,7 +2239,7 @@
             <p class="guide-text">
               The KNN fan's outer lines (P5 / P95) are what many traders find most useful in a forecast. This engine asks whether that range can be made better by
               <strong>experts that are called according to volatility</strong>. Each expert gives a curve of 19 quantiles (5% ... 95%) of the 21-day return, measured in units of the asset's own volatility;
-              a gate mixes the curves. <strong>Since 2026-10-02 it is the range of the forecast fan</strong> (P5 / P25 / P75 / P95), and therefore of the card's stop-loss, the scalp levels and the
+              a gate mixes the curves. <strong>Since 2026-10-02 it is the range of the forecast fan</strong> (P5 / P25 / P75 / P95), and therefore of the card's stop-loss and the
               <em>Forecast Range</em> line; the previous KNN band stays on the chart as two thin grey dotted lines and in the card below it. The KNN still makes the LONG / SHORT call and sets the take-profit (its median).
             </p>
 

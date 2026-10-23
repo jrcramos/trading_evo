@@ -1485,7 +1485,7 @@ function populateAssetSelects() {
 function updateTuningBadge(assetId) {
   const badge = document.getElementById('asset-tuning-status-badge');
   if (!badge) return;
-  const tunedAssets = ['BTC', 'ETH', 'NVDA', 'SP500', 'GOLD', 'JPY_USD', 'GOOGL', 'BRK_B', 'WTOIL', 'US10Y', 'EUR_USD', 'COPPER', 'NIKKEI'];
+  const tunedAssets = (HubState.assets || []).map(a => String(a.id).toUpperCase());   // the registry (config/assets.json)
   if (tunedAssets.includes(assetId)) {
     badge.textContent = `Model: ${assetId} Native Tuned (63 Models)`;
     badge.style.color = 'var(--emerald)';
@@ -1719,10 +1719,10 @@ function renderAssetsGrid() {
       // green only when the edge is statistically proven; amber when merely above the blind-guess baseline
       const accColor = wf == null ? 'text-slate' : (acc.edge_proven ? 'text-emerald' : (base != null && wf > base ? 'text-amber' : 'text-rose'));
       accHtml = `
-        <div class="asset-accuracy-strip" title="Walk-forward: the daily KNN's direction calls, thresholds re-tuned only on data before each cutoff, scored on non-overlapping 21-day trades. Changes only after a Scenario 2.">
+        <div class="asset-accuracy-strip" title="Held-out years: the daily KNN's calls as MATLAB traded them (thresholds tuned on the TRAIN years only), scored on the validation + test years of this asset's picked year permutation, one trade per 21 days. Changes only after a Scenario 2.">
           <div class="acc-badge">
             <span class="acc-icon">🎯</span>
-            <span class="acc-title">Walk-forward accuracy</span>
+            <span class="acc-title">Held-out accuracy</span>
             <strong class="acc-value ${accColor}">${wf != null ? Number(wf).toFixed(1) + '%' : 'n/a'}</strong>
           </div>
           <div class="acc-meta">
@@ -2163,14 +2163,14 @@ function renderForecastSignal(signal) {
       metaAcc.className = `exec-val ${level === 'supported' ? 'text-emerald' : (level === 'no_edge' ? 'text-rose' : 'text-amber')}`;
       metaAcc.title = `Backtest on ${acc.active_trades} trades over the last 20% of history (PF: ${acc.profit_factor}); `
         + 'thresholds were tuned on earlier data, but the sample is small and one lucky stretch can dominate. '
-        + 'See Walk-Forward Accuracy for the honest figure.';
+        + 'See Held-out Accuracy for the honest figure.';
     }
     if (fcAccPill) {
       const wfTxt = (acc.walk_forward_accuracy_pct != null)
-        ? ` · Walk-forward ${Number(acc.walk_forward_accuracy_pct).toFixed(1)}% (${acc.walk_forward_independent_trades ?? '?'} trades)`
+        ? ` · Held-out ${Number(acc.walk_forward_accuracy_pct).toFixed(1)}% (${acc.walk_forward_independent_trades ?? '?'} trades)`
         : '';
       fcAccPill.textContent = `🎯 Backtest ${acc.directional_accuracy_pct.toFixed(1)}% (${acc.active_trades} trades)${wfTxt}`;
-      fcAccPill.title = 'Backtest = last 20% of history, thresholds tuned earlier. Walk-forward = thresholds re-tuned before each test block; the honest figure. Compare with a direction-blind caller before trusting either.';
+      fcAccPill.title = 'Backtest = last 20% of history. Held-out = MATLAB's own calls on the validation + test years of the asset's picked year permutation; the honest figure. Compare with a direction-blind caller before trusting either.';
     }
   } else {
     if (metaAcc) {
@@ -2283,25 +2283,7 @@ function renderForecastSignal(signal) {
 
   renderAllocationWidget();
 
-  // 6. Update Fakeout Radar
-  const fakeout = signal.fakeout_analysis || {};
-  const foBadge = document.getElementById('fakeout-badge');
-  const foDesc = document.getElementById('fakeout-desc');
-  if (foBadge) {
-    foBadge.textContent = fakeout.active ? fakeout.direction : 'NORMAL';
-    foBadge.className = `badge ${fakeout.active ? (fakeout.direction?.includes('BULLISH') ? 'badge-long' : 'badge-short') : 'badge-neutral'}`;
-  }
-  if (foDesc) {
-    foDesc.textContent = fakeout.description || 'Normal market structure.';
-  }
-  const elFoRsi = document.getElementById('fakeout-rsi');
-  if (elFoRsi) elFoRsi.textContent = `RSI(14): ${fakeout.rsi_14 || '--'}`;
-  const elFoBbUp = document.getElementById('fakeout-bb-up');
-  if (elFoBbUp) elFoBbUp.textContent = `Upper BB: $${(fakeout.upper_bb || 0).toLocaleString()}`;
-  const elFoBbDn = document.getElementById('fakeout-bb-dn');
-  if (elFoBbDn) elFoBbDn.textContent = `Lower BB: $${(fakeout.lower_bb || 0).toLocaleString()}`;
-
-  // 7. Update Top Analogs Table
+  // 6. Update Top Analogs Table
   const analogsTbody = document.getElementById('analogs-table-body');
   if (analogsTbody && signal.primary_analogs) {
     analogsTbody.innerHTML = '';

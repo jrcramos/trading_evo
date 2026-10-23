@@ -90,8 +90,8 @@ class NNEngine:
             import pandas as pd
 
             stale = bool(trained) and (pd.Timestamp.now(tz="UTC").tz_localize(None) - pd.Timestamp(trained)).days > MAX_AGE_DAYS
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"pretrained model age unknown (staleness not checked) ({type(e).__name__}: {e})")
         p = float(np.mean(members))
         return {
             "p_up": round(p, 4),

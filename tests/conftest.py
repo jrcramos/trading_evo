@@ -48,6 +48,53 @@ def _real_journal_must_not_change():
         )
 
 
+ROOT = JOURNAL_DIR.parent
+# Real files that tests were found writing on 2026-10-23 (the API, websocket, journal, TimesFM, security and settings tests go through
+# the live pipeline and data engine): price files refreshed from the network, signal / card / gate / validation files, the forward
+# ledger, the saved settings, the year split. They are snapshotted before the session and put back after it.
+PROTECTED = {
+    ROOT / "data_cache": ["*_1d.csv"],
+    ROOT / "matlab_engine" / "data": ["*_1d.csv", "*_last_signal.json", "*_last_card_text.txt", "*_backtest.json", "*_gate_params.json",
+                                      "*_honest_validation.json", "*_policy.json", "*_analog_history*.json", "app_settings.txt",
+                                      "yearsplit.txt", "fan_settings.json", "last_signal.json", "last_card_text.txt"],
+    ROOT / "journal": ["forward_ledger.csv"],
+    ROOT / "config": ["app_settings.json", "jobs_state.json"],
+}
+
+
+def _protected_files():
+    return {p for d, pats in PROTECTED.items() for pat in pats for p in d.glob(pat) if p.is_file()}
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _real_data_is_put_back(tmp_path_factory):
+    """Snapshot the real data files the tests are known to write and restore them after the session (set OMNIKNN_KEEP_TEST_WRITES=1 to
+    keep whatever the tests wrote, e.g. while the live app is writing at the same time)."""
+    import shutil
+    import sys
+
+    keep = os.environ.get("OMNIKNN_KEEP_TEST_WRITES") == "1"
+    store = tmp_path_factory.mktemp("real_data_snapshot")
+    before = {}
+    for i, p in enumerate(sorted(_protected_files())):
+        copy = store / f"{i}_{p.name}"
+        shutil.copy2(p, copy)
+        before[p] = copy
+    yield
+    if keep:
+        return
+    undone = []
+    for p, copy in before.items():
+        if not p.exists() or p.read_bytes() != copy.read_bytes():
+            shutil.copy2(copy, p)
+            undone.append(str(p.relative_to(ROOT)))
+    for p in sorted(_protected_files() - set(before)):
+        p.unlink()
+        undone.append(f"{p.relative_to(ROOT)} (created, removed)")
+    if undone:
+        print(f"\n[conftest] the tests wrote {len(undone)} real data file(s); put back: " + ", ".join(undone), file=sys.stderr)
+
+
 @pytest.fixture(autouse=True)
 def _no_trading_costs_unless_a_test_asks(monkeypatch):
     """Tests assert raw price moves; the cost model (core/trade_costs.py) has its own tests that switch it back on."""

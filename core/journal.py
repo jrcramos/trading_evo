@@ -325,8 +325,8 @@ class TradeJournal:
                             for k, v in extra_dict.items():
                                 if k not in rec:
                                     rec[k] = v
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.warning(f"journal record field not parsed ({type(e).__name__}: {e})")
                 records.append(rec)
             return records
         except Exception as e:
@@ -454,8 +454,8 @@ class TradeJournal:
                     try:
                         for k, v in json.loads(extra).items():
                             rec.setdefault(k, v)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.warning(f"journal record field not parsed ({type(e).__name__}: {e})")
                 pending.append(rec)
         except Exception as e:
             logger.warning(f"Could not load pending closure alerts: {e}")
@@ -644,8 +644,8 @@ class TradeJournal:
         if exit_date_target and signal_date and exit_date_target <= signal_date:
             try:
                 exit_date_target = (pd.to_datetime(signal_date) + pd.Timedelta(days=21)).strftime("%Y-%m-%d")
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning(f"exit date not derived from the signal date ({type(e).__name__}: {e})")
 
         # The holding period is 21 BARS (the horizon the model is validated on), so non-crypto assets run past the 21st
         # calendar day; see core/horizon.py. The exit date printed on older cards was 21 calendar days.

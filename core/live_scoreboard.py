@@ -178,8 +178,8 @@ def build_scoreboard(
         for p in open_list:
             key = f"{cluster_of(p.get('asset_id'))}/{str(p.get('direction')).upper()}"
             clusters[key] = clusters.get(key, 0) + 1
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
     open_assets = sorted({str(p.get("asset_id")).upper() for p in open_list})
 
     return {

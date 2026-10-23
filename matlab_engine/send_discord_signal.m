@@ -402,32 +402,6 @@ function success = send_rich_embed(s, webhook_url, bot_username, bot_avatar_url,
         fields = [fields, struct('name', sprintf('💰 Kelly Position Sizing (Capital = %s)', format_usd(s.capital)), 'value', k_val, 'inline', false)];
     end
 
-    % Optional limit-entry dip-buying setup
-    if isfield(s, 'dip_direction') && s.dip_direction ~= 0
-        dip_val = sprintf('• **Limit Entry:** `%s`\n• **Take-Profit:** `%s`\n• **Stop-Loss:** `%s`\n• **Risk:Reward:** `1 : %.2f`', ...
-            format_usd(s.dip_entry), format_usd(s.dip_tp), format_usd(s.dip_sl), s.dip_rr);
-        if isfield(s, 'dip_liq_price') && s.dip_liq_price > 0
-            dip_val = sprintf('%s\n• **Liquidation:** `%s`', dip_val, format_usd(s.dip_liq_price));
-        end
-        fields = [fields, struct('name', '💡 Optional Limit-Entry Dip Setup', 'value', dip_val, 'inline', false)];
-    end
-
-    % Optional range micro-scalp setup
-    if isfield(s, 'scalp_direction') && s.scalp_direction ~= 0
-        if has_tfm && isfield(tfm_val, 'filter_contrarian_short') && tfm_val.filter_contrarian_short && s.scalp_direction == -1
-            scalp_val = sprintf('• **Status:** ⚠️ **SHORT SCALP: COUNTER-TREND WARNING (information only)**\n• **TimesFM Momentum:** `%+.2f%% (%s)`\n• **Risk Advisory:** OmniKNN detects chop but TimesFM forecasts upward expansion. Shorting range lows runs against that lean; back-tests show the lean does not change short accuracy, so this is a caution, not a block.\n• **Recommended Bias:** Await range breakout or limit dip-buy.', ...
-                tfm_fc.predicted_return_pct, tfm_fc.predicted_direction);
-            fields = [fields, struct('name', '💡 Range Micro-Scalp (Protected)', 'value', scalp_val, 'inline', false)];
-        else
-            scalp_val = sprintf('• **Direction:** `%s`\n• **Take-Profit:** `%s`\n• **Stop-Loss:** `%s`\n• **Risk:Reward:** `1 : %.2f`', ...
-                ternary(s.scalp_direction == 1, 'LONG ▲', 'SHORT ▼'), format_usd(s.scalp_tp), format_usd(s.scalp_sl), s.scalp_rr);
-            if isfield(s, 'scalp_liq_price') && s.scalp_liq_price > 0
-                scalp_val = sprintf('%s\n• **Liquidation:** `%s`', scalp_val, format_usd(s.scalp_liq_price));
-            end
-            fields = [fields, struct('name', '💡 Optional Range-Bound Micro-Scalp', 'value', scalp_val, 'inline', false)];
-        end
-    end
-
     % TimesFM & Forward Volatility Validation
     if has_tfm
         tfm_f_val = sprintf('• **TimesFM 21d:** `%+.2f%% [%s]`\n• **Forward Volatility (21d):** `%.1f%% annualized (%s)`\n• **Consensus Agreement:** `%s`\n• **70/30 Blended Return:** `%+.2f%%`\n• **Conviction Multiplier:** `%.2fx`', ...

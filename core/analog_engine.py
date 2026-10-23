@@ -56,8 +56,8 @@ def _get_timesfm_config() -> Tuple[bool, float, bool]:
                     float(tfm.get("blend_weight", 0.30)),
                     bool(tfm.get("use_volatility_forecast", True)),
                 )
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning(f"TimesFM settings unreadable, defaults used ({type(e).__name__}: {e})")
     return False, 0.30, True
 
 
@@ -69,8 +69,8 @@ def _get_analog_engine_config() -> Dict[str, Any]:
             with open(p, "r", encoding="utf-8") as f:
                 d = json.load(f)
                 return d.get("analog_engine", {"mode": "pca_cluster", "n_components": 6, "n_clusters": 4})
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning(f"analog-engine settings unreadable, defaults used ({type(e).__name__}: {e})")
     return {"mode": "pca_cluster", "n_components": 6, "n_clusters": 4}
 
 
@@ -731,8 +731,8 @@ def apply_causal_asset_physics(
                     ):
                         debiased = -abs(smap_ret) if smap_ret != 0 else -1.0
                         return debiased, f"{hybrid_mode}_eth_btc_bear_debiased"
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"ETH/BTC bear debias skipped ({type(e).__name__}: {e})")
 
     # 2. WTOIL: Storage-Theory Ornstein-Uhlenbeck (OU) Supply/Inventory Mean-Reversion for WTOIL
     if clean_id == "WTOIL" and len(prices_up_to_t) >= 130:
@@ -1344,8 +1344,8 @@ class AnalogEngine:
             try:
                 from core.data_engine import DataEngine
                 live_price = DataEngine().get_live_price(clean_id)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
 
         if live_price and live_price > 0:
             today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -1822,8 +1822,8 @@ class AnalogEngine:
                 try:
                     from core.data_engine import DataEngine
                     live_price = DataEngine().get_live_price(clean_id)
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
             if live_price and live_price > 0:
                 today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
                 if len(dates) > 0 and str(dates[-1])[:10] == today_str:

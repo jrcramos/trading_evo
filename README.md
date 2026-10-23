@@ -133,9 +133,9 @@ If a card is blocked, the status says why: **HOLD (position already open)**, **N
 
 Signal chip (**LONG / SHORT / ⚪ ABSTAIN**), *Confidence*, **ENTRY / TP (P50) / SL (TAIL) / R:R** (dashes when abstaining), **walk-forward accuracy with the number of independent trades and the blind-guess figure beside it**,
 the tuned backtest figure (marked *optimistic*), the date made, and buttons for the Forecast, the Studio, the History and a Discord post.
-The header cards summarise the day: how many signals are active, how many abstain, the **average walk-forward accuracy** and how many of the nine assets beat their baseline with confidence.
+The header cards summarise the day: how many signals are active, how many abstain, the **average held-out accuracy** and how many of the nine assets beat their baseline with confidence.
 
-### The trade card, line by line (real card, JPY/USD 2026-09-30, abridged)
+### The trade card, line by line (real card, JPY/USD 2026-09-30, abridged; the *Daily Analogs*, *Historical Accuracy* and *Expected Move* lines are shown in the format of 2026-10-23 with illustrative numbers)
 
 ```
 ========================================================================
@@ -145,11 +145,12 @@ The header cards summarise the day: how many signals are active, how many abstai
   Confidence:          100.0% (Agreement = 1.000, Threshold = 0.590)
   Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 11.8% (EXPANDING)
   Model Agreement:     21/21 active models agree (100.0%)
-  Historical Accuracy: 54.8% out-of-sample (95% CI 41.2-66.8%, 29 independent trades; blind guess 52.7%)
-  Conformal Manifold:  alpha_t = 0.62 <= 0.88 (In-Distribution)
+  Daily Analogs:       126 analogs from only 31 distinct days in 11 months; 71% of their weight ends up
+  Historical Accuracy: 58.3% on held-out years (95% CI 47.1-68.6%, 75 independent trades; blind guess 55.2%)
+  Conformal Manifold:  alpha_t = 0.62 <= 0.88 (In-Distribution, information only)
 
   ACTIONABLE ADVICE:   LONG ▲
-  Advice Reason:       Meets all risk management, conformal manifold, and trend alignment parameters.
+  Advice Reason:       Meets all risk management and trend alignment parameters.
 
   Entry Price:     $157.40  (current close)
   Take-Profit:     $163.56  (+3.9% asset, +15.7% leveraged)
@@ -168,9 +169,8 @@ The header cards summarise the day: how many signals are active, how many abstai
   - Quarter Kelly 11.2% | Half Kelly 17.5% | Full Kelly 17.5%
   Liquidation:     $118.64  (-24.6% from entry, at 4x leverage with 0.5% MMR)
 
-  Expected Move (Blended 70/30): +2.91% asset (+11.66% leveraged) over 21 days
-    • OmniKNN Consensus:         +3.82%
-    • TimesFM Forecast:          +0.79% (UP)
+  Expected Move:   +3.8% asset (+15.3% leveraged) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +0.79% (UP), 70/30 blend with the fan +2.91% (information only)
   Forecast Range:  $158 (P5) -> $167 (P95)
   ...
   STATUS:          STRONG TRADE — Excellent risk/reward
@@ -182,12 +182,13 @@ The header cards summarise the day: how many signals are active, how many abstai
 |---|---|
 | **Raw Model Consensus / Confidence / Agreement** | What the 21 models of the *current regime* voted, and the vote share. **Confidence is a vote share, not a probability of winning** (it saturates at 100%). *Threshold* is the regime's own abstention bar. |
 | **Regime** | LOW / MEDIUM / HIGH volatility: the tercile of the bar's 21-day volatility within the asset's trailing 756 bars. Each regime has its own 21 models and threshold. |
-| **Historical Accuracy** | The *honest* walk-forward figure with its 95% interval and the direction-blind benchmark. This is the number to trust, not the tuned backtest. |
+| **Daily Analogs** | How many analogs the daily models used and from how many distinct days / months they come: the 21 models often share a few historical episodes, so "21 of 21 agree" can rest on little independent evidence. (Requiring analogs 21 bars apart was tested on 2026-10-23 and did worse on the validation years, no better on the test years.) |
+| **Historical Accuracy** | The *honest* figure: MATLAB's own calls (thresholds tuned on the TRAIN years) scored on the asset's **held-out years** (validation + test of its picked permutation), one per 21 bars, with its 95% interval and the direction-blind benchmark. Until 2026-10-23 it re-tuned thresholds of its own over time blocks. This is the number to trust, not the tuned backtest. |
 | **Conformal Manifold (`alpha_t`)** | Inductive Conformal Non-Conformity metric (Vovk et al.). Compares query point distance to neighbors against internal neighbor dispersion in the 6D PCA manifold. $\alpha_t \le 0.88$ means In-Distribution; $\alpha_t > 0.88$ marks an Out-of-Distribution anomaly; shown for information only (until 2026-10-23 it gated the trade to `ABSTAIN`). |
 | **Actionable Advice / Advice Reason** | The decision *after* the gates, and why. |
-| **Entry / Take-Profit / Stop-Loss** | Entry is the last price in the data when the card was made. Take-profit is the **median** of the 21-day analog fan (at least 1% from entry); stop-loss is the adverse **tail** of the fan (at least 1% from entry). They are fixed prices the journal and the monitor use. |
-| **Funding / Kelly / Liquidation** | Cost of carrying a leveraged long for 21 days (0.03% a day; shorts are not credited), position sizes from the *walk-forward* win probability shrunk toward the base rate, and the liquidation price at the chosen leverage. |
-| **Expected Move (Blended 70/30)** | 70% KNN + 30% TimesFM. **Display only**: it does not decide, size or filter anything. In the card text and Discord, "TimesFM" is Google's foundation model; the project's own pretrained network is shown separately on the Forecast panel. |
+| **Entry / Take-Profit / Stop-Loss** | Entry is the last price in the data when the card was made. The fan is built on the last *closed* bar; since 2026-10-23 every level is the fan **rescaled to the entry** (`fan_scale` = entry / last close), so the take-profit and stop keep the % distances and the risk:reward of the tested rule. Take-profit is the fan's P95 (P5 for a short), stop-loss its P5 path (P95), at least 1% from entry. They are fixed prices the journal and the monitor use. |
+| **Funding / Kelly / Liquidation** | Cost of carrying a leveraged long for 21 days (0.03% a day; shorts are not credited), position sizes from the win probability on the held-out years, shrunk toward the base rate, and the liquidation price at the chosen leverage. |
+| **Expected Move** | The forecast fan's mean at day 21 (what the levels come from). The TimesFM line under it (and its 70/30 blend with the fan) is **display only**: it does not decide, size or filter anything; until 2026-10-23 the blend was the headline. "TimesFM" is Google's foundation model; the project's own pretrained network is shown separately on the Forecast panel. |
 | **Conviction Multiplier** | Printed for information (how well TimesFM and the KNN agree). It does **not** change the position size. |
 
 ### Why a card says ABSTAIN
@@ -217,7 +218,7 @@ A KNN vote has to survive several gates; the card prints the first one that stop
 * **TimesFM** (purple bar) and **Pretrained network** (blue bar): their own forecast, labelled *information only*.
 * **Timescale KNNs** (amber bar; the amber line is the weekly KNN, the pink line the average of the five 2- to 6-bar KNNs, solid = mean, dotted = median, dots = the weekly KNN's predicted weekly closes; the thin grey lines are the daily KNN alone): each one's 21-bar mean, median and 90% band, how many of the seven point up, whether the fan is their average and whether the agreement gate is on, and **each one's walk-forward record for this asset** (none beats always long on direction by itself). The card has a line for the weekly KNN, one for the five stride KNNs and one for the agreement.
 * **Forecast range: mixture of experts** (the cyan-bordered card; since 2026-10-02 also **the fan's P5 / P25 / P75 / P95 lines**, the card's stop-loss and the *Forecast Range* line): where volatility-routed experts put the 5%, 25%, 50%, 75% and 95% points of the 21-day return. The card shows the **previous KNN band** next to it (also drawn as two thin grey dotted lines on the fan), the volatility regime it read, which experts it relied on, the analogs the trust network weighted most, and the out-of-time record (below). It is a **range, not a direction**: the LONG / SHORT call and the take-profit (the KNN median) are unchanged. If this run kept the KNN band (models missing, or the range did not match the card's bar) the card says so and why.
-* **Liquidity Sweep & Fakeout Radar** and **Kelly / Portfolio Capital Allocation** widgets: the allocation widget sizes all active signals jointly, counting open positions, their stops and the correlation between assets.
+* **Kelly / Portfolio Capital Allocation** widget (the fakeout radar and the card's optional dip / scalp / fakeout setups were removed on 2026-10-23: never tested): the allocation widget sizes all active signals jointly, counting open positions, their stops and the correlation between assets.
 
 ---
 
@@ -325,8 +326,8 @@ best orthogonal candidates; macro series (10-year yield, dollar index, TIPS, oil
 
 All earlier research results and backtest tables were removed on 2026-10-19 (full research reset: they had been made on year blocks of
 their own, not on each asset's fixed year permutation). What to trust now:
-* **Honest validation per asset** (Forecast tab, `<ASSET>_honest_validation.json`): walk-forward accuracy and the score on the held-out
-  years of the asset's picked year permutation, from MATLAB's own walk-forward votes (`<ASSET>_oos_predictions.csv`, written by
+* **Honest validation per asset** (Forecast tab, `<ASSET>_honest_validation.json`): the accuracy on the held-out years of the asset's
+  picked year permutation (`walk_forward`, method `heldout_years`, with `test_years_only`), from MATLAB's own walk-forward votes (`<ASSET>_oos_predictions.csv`, written by
   `backtest_knn.m`). Until 2026-10-23 `core/honest_refresh.py` first rewrote those votes with a hybrid of research models (the daily
   KNN's direction replaced on 7-37% of the days, trade / no trade changed on 17-35%), so the accuracy, the Kelly win rate, the policies
   and the tuned directions described a signal the live card never traded; it now only reads them.
@@ -514,7 +515,7 @@ python scripts/research/global_nn/train_final.py
 python -m core.moe_train
 ```
 
-**Tests** (200+; run them in a *copy* of the project, not the one you trade from: the app posts to Discord and reconciles the real journal, and `config/app_settings.json` holds live secrets):
+**Tests** (200+; run them in a *copy* of the project, not the one you trade from: the app posts to Discord and reconciles the real journal, and `config/app_settings.json` holds live secrets). Since 2026-10-23 `tests/conftest.py` snapshots the real files that some tests still write through the live pipeline (price files, signal / card / gate / validation files, the forward ledger, the saved settings, the year split) and puts them back after the run, printing what it undid:
 
 ```bash
 python -m pytest --ignore=tests/test_scheduler.py --ignore=tests/test_matlab_pipeline.py

@@ -176,8 +176,8 @@ class SignalNotifier:
             try:
                 th_part = card_text.split("Threshold =")[1].split(")")[0].strip()
                 th = float(th_part)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
         th_pct = th * 100 if 0 < th <= 1.0 else th
 
         regime_name = signal_data.get("regime_name", "UNKNOWN")
@@ -189,8 +189,8 @@ class SignalNotifier:
             if "Model Agreement:" in card_text:
                 try:
                     models_agree = card_text.split("Model Agreement:")[1].split("\n")[0].strip()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
             if not models_agree:
                 models_agree = signal_data.get("consensus_str", f"{conf:.1f}% Agreement")
             if models_pct == 0.0:
@@ -302,7 +302,7 @@ class SignalNotifier:
             base_str = f" (blind guess {acc.get('walk_forward_baseline_pct')}%)" if acc.get("walk_forward_baseline_pct") is not None else ""
             lines = []
             if wf_acc is not None:
-                lines.append(f"**Walk-Forward OOS:** `{wf_acc:.1f}%`{ci_str}{trades_str}{base_str}")
+                lines.append(f"**Held-out years:** `{wf_acc:.1f}%`{ci_str}{trades_str}{base_str}")
             if acc.get("directional_accuracy_pct", 0) > 0:
                 lines.append(f"**Realistic Backtest:** `{acc['directional_accuracy_pct']:.1f}%` Win | **PF:** `{acc['profit_factor']:.2f}` | **Sharpe:** `{acc['sharpe']:.2f}` ({acc.get('active_trades', 0)} trades)")
             fields.append({
@@ -333,15 +333,6 @@ class SignalNotifier:
                     f"🎯 **Model Agreement:** `{agree}` (Conviction Multiplier: `{tfm_val.get('confidence_multiplier', 1.0)}x`)"
                     f"{vol_info}"
                 ),
-                "inline": False,
-            })
-
-        # Fakeout warning if active
-        fakeout = signal_data.get("fakeout_analysis", {})
-        if fakeout.get("active"):
-            fields.append({
-                "name": "⚠️ Fakeout / Liquidity Radar",
-                "value": fakeout.get("description", "Potential sweep trap detected."),
                 "inline": False,
             })
 

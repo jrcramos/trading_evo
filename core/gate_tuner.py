@@ -33,14 +33,14 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+from core import app_settings
 from core.trade_costs import daily_funding_pct, get_costs
 
 logger = logging.getLogger("OmniKNN-GateTuner")
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "matlab_engine" / "data"
-SETTINGS_PATH = ROOT / "config" / "app_settings.json"
-ASSETS = ["BTC", "ETH", "SP500", "GOLD", "JPY_USD", "NVDA", "GOOGL", "BRK_B", "WTOIL", "US10Y", "EUR_USD", "COPPER", "NIKKEI"]
+ASSETS = app_settings.asset_ids()   # config/assets.json
 SLOW = ["wk", "s2", "s3", "s4", "s5", "s6"]
 H = 21
 MMR = 0.005
@@ -49,19 +49,17 @@ DIRECTIONS = ["both", "long", "short"]
 
 
 def _settings() -> Dict[str, Any]:
-    try:
-        return json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
+    return app_settings.load()
 
 
 def base_params(settings: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The global gates every direction is replayed with (the app's current settings)."""
-    s = _settings() if settings is None else settings
+    s = _settings() if settings is None else {**app_settings.DEFAULTS, **settings}
     return {"conf_gate_by_regime": [True, True, True],
-            "min_rr": float(s.get("fan_min_risk_reward", 1.0) or 1.0),
-            "tp_cap_pct": float(s.get("take_profit_cap_pct", 0.0) or 0.0),
-            "min_agree": min(max(int(s.get("timescale_min_agree", 6) or 6), 4), 7) if s.get("timescale_agreement_gate", True) else 1,
+            "min_rr": float(s["fan_min_risk_reward"] or app_settings.DEFAULTS["fan_min_risk_reward"]),
+            "tp_cap_pct": float(s["take_profit_cap_pct"] or 0.0),
+            "min_agree": min(max(int(s["timescale_min_agree"] or app_settings.DEFAULTS["timescale_min_agree"]), 4), 7)
+            if s["timescale_agreement_gate"] else 1,
             "directions": "both"}
 
 
@@ -136,7 +134,7 @@ def prepare(asset: str, data_dir: Optional[Path] = None, leverage: Optional[int]
     tp_fan = np.where(d > 0, np.maximum(p95, 1.0), np.minimum(p5, -1.0))
     sl = np.where(d > 0, np.minimum(p5, -1.0), np.maximum(p95, 1.0))
     rr = np.abs(tp_fan) / np.abs(sl)
-    lev = int(leverage or float(_settings().get("default_leverage", 4) or 4))
+    lev = int(leverage or float(_settings()["default_leverage"] or app_settings.DEFAULTS["default_leverage"]))
     L = np.array([_max_safe_leverage(sl[i] / 100, d[i], lev) for i in range(len(m))])
     costs = get_costs()
     side = costs["fee_pct_per_side"] + costs["slippage_pct_per_side"]

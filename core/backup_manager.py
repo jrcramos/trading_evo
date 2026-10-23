@@ -229,8 +229,8 @@ class BackupManager:
             if temp_zip_path.exists():
                 try:
                     temp_zip_path.unlink()
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
             logger.error(f"Failed to create backup: {e}")
             raise RuntimeError(f"Backup creation failed: {e}") from e
 

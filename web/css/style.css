@@ -1346,21 +1346,6 @@ body {
   display: block;
 }
 
-.fakeout-text {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-bottom: 8px;
-  line-height: 1.4;
-}
-
-.fakeout-stats-row {
-  display: flex;
-  gap: 14px;
-  font-size: 11px;
-  font-family: var(--font-mono);
-  color: var(--slate);
-}
-
 /* Analogs Table Section & Overlay Engine */
 .analogs-section {
   background: var(--bg-card);

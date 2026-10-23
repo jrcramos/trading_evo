@@ -84,7 +84,7 @@ def _prepare(mdir: Path, asset: str, perm: Dict[str, Any]) -> Path:
             continue
         if f.suffix in (".csv", ".json", ".txt") or (f.suffix == ".mat" and f.name.startswith(asset + "_")):
             shutil.copyfile(f, w / "data" / f.name)
-    training_split.write_perm(perm, w / "data")
+    training_split.write_perm(perm, w / "data", asset)
     return w
 
 
@@ -151,7 +151,7 @@ def run(asset: str, matlab_dir: Optional[Path] = None, step_callback: Optional[C
             if f.exists() and (p["index"] != best or key != "oos"):
                 f.unlink()
     shutil.rmtree(mdir / "_perm_work" / asset, ignore_errors=True)
-    training_split.write_perm(year_splits.picked(asset, ddir), ddir)
+    training_split.write_perm(year_splits.picked(asset, ddir), ddir, asset)
     if step_callback:
         step_callback("Permutation search", 1.0, f"{asset}: picked permutation {best}")
     return obj

@@ -24,6 +24,14 @@ from core.analog_engine import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _no_live_price(monkeypatch):
+    """The engine reads the price files read-only; asking the data engine for a live price refreshed the REAL price files (BTC
+    changed during a test run on 2026-10-23), so every test here runs on the stored bars only."""
+    from core import data_engine
+    monkeypatch.setattr(data_engine.DataEngine, "get_live_price", lambda self, asset_id: None)
+
+
 def test_compute_state_features_shape_and_validity():
     N = 250
     np.random.seed(42)

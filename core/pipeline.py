@@ -22,12 +22,13 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 try:
     from dotenv import load_dotenv
     load_dotenv(Path(__file__).resolve().parent.parent / ".env")
-except Exception:
+except Exception:  # python-dotenv is optional; the module logger does not exist yet at this point
     pass
 
 import numpy as np
 import pandas as pd
 
+from core import app_settings
 from core.data_engine import DataEngine, data_is_current, get_asset_by_id, load_assets_registry
 from core import trade_costs
 from core.journal import TradeJournal
@@ -207,50 +208,7 @@ class OmniKNNPipeline:
             except Exception as e:
                 logger.warning(f"Failed to persist generated api_key to {p}: {e}")
 
-        defaults = {
-            "capital": 1000.0,
-            "default_leverage": 3,
-            "discord_webhook_url": "",
-            "discord_active_signals_webhook_url": "",
-            "discord_closed_signals_webhook_url": "",
-            "discord_bot_name": "OmniKNN Trading Hub",
-            "discord_avatar_url": "",
-            "auto_run_enabled": False,
-            "auto_run_time": "18:00",
-            "trade_monitor_enabled": True,
-            "trade_monitor_interval_minutes": 30,
-            "min_risk_reward": 1.2,
-            "risk_per_trade_pct": 2.0,
-            # Position size printed on every card: margin as % of capital (crypto separately). 2026-10-12, user's choice.
-            "margin_pct_per_trade": 30.0,
-            "crypto_margin_pct_per_trade": 10.0,
-            # Trend-aligned sizing (2026-10-12, user's choice; core/trend_sizing.py): margin x trend_size_up when the call goes with the
-            # 200-day trend, x trend_size_down against it. Same calls, only the size changes.
-            "trend_sizing_enabled": True,
-            "trend_size_up": 1.5,
-            "trend_size_down": 0.5,
-            # Stacking limits (core/risk_limits.py): correlated assets count as one bet.
-            "max_open_per_cluster": 2,
-            # Shorts: "probe" sizes every
-            # SHORT whose walk-forward edge is unproven at `short_probe_scale` of its normal size, "off" abstains, and
-            # "normal" leaves the sizing untouched.
-            "shorts_mode": "probe",
-            "short_probe_scale": 0.5,
-            # The 7 KNNs (daily, weekly, 2- to 6-bar): the fan's mean, median and P5-P95 are their average, and a
-            # LONG / SHORT needs all seven to agree. Both are written to matlab_engine/data/fan_settings.json before every MATLAB run.
-            "timescale_fan_enabled": True,
-            "timescale_agreement_gate": True,
-            # How many of the 7 KNNs must point the same way as the call (4-7). 6 since 2026-10-19: walk-forward history showed the 6-of-7 calls
-            # earn the same as the 7-of-7 ones with 1.8x as many trades. Written to each asset's gate file by core/gate_tuner.py.
-            "timescale_min_agree": 6,
-            # Minimum risk:reward of a fan-bracket trade (take-profit fan P95 / stop fan P5); written to fan_settings.json as min_rr.
-            "fan_min_risk_reward": 1.0,
-            # Take-profit cap of a fan-bracket trade in % from the entry (0 = off); written to fan_settings.json as tp_cap_pct.
-            # Default off since 2026-10-23: with the +5% cap the replay won 54-80% of trades yet lost money (average loss 2-4x the average win); without it, better on both the validation and the test years.
-            "take_profit_cap_pct": 0.0,
-            # Per-asset tuned gates (core/gate_tuner.py, refreshed by every Scenario 2); written to fan_settings.json as tuned_gates.
-            "tuned_gates_enabled": True,
-        }
+        defaults = dict(app_settings.DEFAULTS)   # core/app_settings.py: every default in one place
         for k, v in defaults.items():
             if k not in data:
                 data[k] = v
@@ -357,8 +315,8 @@ class OmniKNNPipeline:
                     "edge_proven": (hv.get("sizing_inputs") or {}).get("edge_proven", False),
                     "edge_status": hv.get("edge_status") or edge_status(hv),
                 }
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
             tuned = None
             if self.settings.get("tuned_gates_enabled", True):
                 from core.gate_tuner import load_params
@@ -533,7 +491,7 @@ class OmniKNNPipeline:
                 base = accuracy_info.get("walk_forward_baseline_pct")
                 edge_note = "" if accuracy_info.get("edge_proven") else ", edge not statistically proven"
                 acc_line = (
-                    f"  Historical Accuracy: {wf_acc:.1f}% out-of-sample ({ci_str}, {n_tr} independent trades; "
+                    f"  Historical Accuracy: {wf_acc:.1f}% on held-out years ({ci_str}, {n_tr} independent trades; "
                     f"blind guess {base}%{edge_note}) | Backtest: {bt_acc:.1f}% (PF: {pf:.2f}, Sharpe: {sharpe:.2f})\n"
                 )
             else:
@@ -690,8 +648,8 @@ class OmniKNNPipeline:
         if raw_th == 0.0 and "Threshold =" in card_text:
             try:
                 raw_th = float(card_text.split("Threshold =")[1].split(")")[0].strip())
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning(f"abstention threshold not parsed from the card ({type(e).__name__}: {e})")
 
         num_agree = int(s.get("num_agree", 0))
         num_active = int(s.get("num_active", 0))
@@ -776,13 +734,6 @@ class OmniKNNPipeline:
                 "half_size": round(float(s.get("btc_size_half", 0.0)), 4),
                 "full_size": round(float(s.get("btc_size_full", 0.0)), 4),
             },
-            "fakeout_analysis": {
-                "active": bool(s.get("fo_active", False)),
-                "direction": s.get("fo_dir", "NORMAL"),
-                "description": "Dynamic Liquidity Sweep Active." if s.get("fo_active") else "Normal market structure (No liquidity fakeout detected).",
-                "upper_bb": p95[0] if p95 else entry_pr * 1.05,
-                "lower_bb": p5[0] if p5 else entry_pr * 0.95,
-            },
             "historical_accuracy": accuracy_info,
             "discord_dispatched": False,
             "leverage_hazard": lev_hazard,
@@ -839,8 +790,8 @@ class OmniKNNPipeline:
                     s["primary_analogs"] = computed_analogs
                     with open(json_path, "w", encoding="utf-8") as f:
                         json.dump(s, f, indent=2)
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"signal cache not written ({type(e).__name__}: {e})")
 
         if df is not None:
             tail_df = df.tail(60)
@@ -944,8 +895,8 @@ class OmniKNNPipeline:
                                             s["timesfm_volatility"] = signal.get("timesfm_volatility")
                                         with open(json_path, "w", encoding="utf-8") as f:
                                             json.dump(s, f, indent=2)
-                                    except Exception:
-                                        pass
+                                    except Exception as e:
+                                        logger.warning(f"signal cache not written ({type(e).__name__}: {e})")
                 except Exception as e:
                     logger.warning(f"TimesFM signal validation notice: {e}")
 
@@ -1359,13 +1310,13 @@ class OmniKNNPipeline:
                                     step_callback("Step 2/5: MATLAB Completed", 0.80, clean_l)
                                 else:
                                     step_callback("Step 2/5: Executing MATLAB Engine", 0.40, clean_l)
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
                 finally:
                     try:
                         pipe.close()
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
 
             t_out = threading.Thread(target=_stream_pipe, args=(proc.stdout, stdout_lines, False), daemon=True)
             t_err = threading.Thread(target=_stream_pipe, args=(proc.stderr, stderr_lines, True), daemon=True)
@@ -1404,8 +1355,8 @@ class OmniKNNPipeline:
             if proc:
                 try:
                     subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
             raise
         finally:
             if proc:
@@ -1820,8 +1771,8 @@ class OmniKNNPipeline:
                 if proc:
                     try:
                         subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
                 raise
             finally:
                 _MATLAB_RUN_LOCK.release()
@@ -1874,7 +1825,7 @@ class OmniKNNPipeline:
 
     def _prepare_range_override(self, clean_id: str, step_callback: Optional[Callable[[str, float, Optional[str]], None]] = None) -> None:
         """Write (or delete) matlab_engine/data/<ASSET>_range_override.json: the mixture-of-experts range that MATLAB's future_forecast_knn.m swaps
-        into the fan's P5 / P25 / P75 / P95, and with it the card's stop-loss, scalp levels and "Forecast Range". Never fails a run: without models, data
+        into the fan's P5 / P25 / P75 / P95, and with it the card's stop-loss and "Forecast Range". Never fails a run: without models, data
         or a matching bar MATLAB keeps the KNN band. Switch off with `moe_range_enabled: false` in config/app_settings.json. Also writes
         matlab_engine/data/fan_settings.json: with `timescale_fan_enabled` (default true) the fan's mean, median and band are the average of the
         KNNs (daily, weekly, 2- to 6-bar) and the mixture's range is shown for comparison only; with `timescale_agreement_gate` (default true)

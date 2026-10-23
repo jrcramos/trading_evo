@@ -1,0 +1,93 @@
+"""
+The app's settings in one place: config/app_settings.json (git-ignored, written by the Settings page) over DEFAULTS, and the asset list
+from config/assets.json.
+
+Every module that needs a setting reads it here (2026-10-23). Before, several modules read the JSON with defaults of their own, and they
+disagreed: the default leverage was 3 in the app, 4 in the gate tuner and 5 in MATLAB; the take-profit cap default lived in six places.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+logger = logging.getLogger("OmniKNN-Settings")
+
+ROOT = Path(__file__).resolve().parent.parent
+SETTINGS_PATH = ROOT / "config" / "app_settings.json"
+ASSETS_PATH = ROOT / "config" / "assets.json"
+
+DEFAULTS: Dict[str, Any] = {
+    "capital": 1000.0,
+    "default_leverage": 3,
+    "discord_webhook_url": "",
+    "discord_active_signals_webhook_url": "",
+    "discord_closed_signals_webhook_url": "",
+    "discord_bot_name": "OmniKNN Trading Hub",
+    "discord_avatar_url": "",
+    "auto_run_enabled": False,
+    "auto_run_time": "18:00",
+    "trade_monitor_enabled": True,
+    "trade_monitor_interval_minutes": 30,
+    "min_risk_reward": 1.2,
+    "risk_per_trade_pct": 2.0,
+    # Position size printed on every card: margin as % of capital (crypto separately). 2026-10-12, user's choice.
+    "margin_pct_per_trade": 30.0,
+    "crypto_margin_pct_per_trade": 10.0,
+    # Trend-aligned sizing (2026-10-12, user's choice; core/trend_sizing.py): margin x trend_size_up when the call goes with the
+    # 200-day trend, x trend_size_down against it. Same calls, only the size changes.
+    "trend_sizing_enabled": True,
+    "trend_size_up": 1.5,
+    "trend_size_down": 0.5,
+    # Stacking limits (core/risk_limits.py): correlated assets count as one bet.
+    "max_open_per_cluster": 2,
+    # Shorts: "probe" sizes every
+    # SHORT whose walk-forward edge is unproven at `short_probe_scale` of its normal size, "off" abstains, and
+    # "normal" leaves the sizing untouched.
+    "shorts_mode": "probe",
+    "short_probe_scale": 0.5,
+    # The 7 KNNs (daily, weekly, 2- to 6-bar): the fan's mean, median and P5-P95 are their average, and a
+    # LONG / SHORT needs all seven to agree. Both are written to matlab_engine/data/fan_settings.json before every MATLAB run.
+    "timescale_fan_enabled": True,
+    "timescale_agreement_gate": True,
+    # How many of the 7 KNNs must point the same way as the call (4-7). 6 since 2026-10-19: walk-forward history showed the 6-of-7 calls
+    # earn the same as the 7-of-7 ones with 1.8x as many trades. Written to each asset's gate file by core/gate_tuner.py.
+    "timescale_min_agree": 6,
+    # Minimum risk:reward of a fan-bracket trade (take-profit fan P95 / stop fan P5); written to fan_settings.json as min_rr.
+    "fan_min_risk_reward": 1.0,
+    # Take-profit cap of a fan-bracket trade in % from the entry (0 = off); written to fan_settings.json as tp_cap_pct.
+    # Default off since 2026-10-23: with the +5% cap the replay won 54-80% of trades yet lost money (average loss 2-4x the average win); without it, better on both the validation and the test years.
+    "take_profit_cap_pct": 0.0,
+    # Per-asset tuned gates (core/gate_tuner.py, refreshed by every Scenario 2); written to fan_settings.json as tuned_gates.
+    "tuned_gates_enabled": True,
+
+}
+
+
+def read_saved(path: Optional[Path] = None) -> Dict[str, Any]:
+    """The saved settings exactly as stored (no defaults); {} when the file is missing or unreadable."""
+    p = Path(path or SETTINGS_PATH)
+    if not p.exists():
+        return {}
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:
+        logger.warning(f"Cannot read {p.name} ({e}); using the defaults")
+        return {}
+
+
+def load(path: Optional[Path] = None) -> Dict[str, Any]:
+    """The saved settings over DEFAULTS."""
+    return {**DEFAULTS, **read_saved(path)}
+
+
+def asset_ids(path: Optional[Path] = None) -> List[str]:
+    """The registered assets (config/assets.json), in registry order."""
+    p = Path(path or ASSETS_PATH)
+    try:
+        return [str(a["id"]).upper() for a in json.loads(p.read_text(encoding="utf-8")).get("assets", []) if a.get("id")]
+    except Exception as e:
+        logger.warning(f"Cannot read {p.name} ({e}); no assets")
+        return []

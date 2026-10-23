@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import pandas as pd
 import numpy as np
+import pytest
 
 root_dir = Path(__file__).resolve().parent.parent
 if str(root_dir) not in sys.path:
@@ -16,22 +17,29 @@ if str(root_dir) not in sys.path:
 from core.data_engine import DataEngine, load_assets_registry, get_asset_by_id
 
 
-def test_data_engine_caching_and_sync():
-    engine = DataEngine()
+@pytest.fixture()
+def tmp_engine(tmp_path, monkeypatch):
+    """A data engine that downloads into temporary folders: these tests used to write the REAL data_cache/ and matlab_engine/data/."""
+    from core import data_engine as de_mod
+    monkeypatch.setattr(de_mod, "MATLAB_DATA_DIR", tmp_path / "matlab")
+    (tmp_path / "matlab").mkdir()
+    return DataEngine(cache_dir=tmp_path / "cache"), tmp_path / "matlab"
+
+
+def test_data_engine_caching_and_sync(tmp_engine):
+    engine, matlab_dir = tmp_engine
     df, asset_info = engine.get_asset_data("BTC")
     assert not df.empty
     assert len(df) > 100
     assert list(df.columns) == ["Open", "High", "Low", "Close", "Volume"]
 
-    # Verify CSV synced to both data_cache and matlab_engine/data
-    matlab_csv = Path(__file__).resolve().parent.parent / "matlab_engine" / "data" / "BTC_1d.csv"
-    matlab_usdt = Path(__file__).resolve().parent.parent / "matlab_engine" / "data" / "BTCUSDT_1d.csv"
-    assert matlab_csv.exists(), "BTC_1d.csv should exist in matlab_engine/data"
-    assert matlab_usdt.exists(), "BTCUSDT_1d.csv should exist in matlab_engine/data"
+    # Verify CSV synced to both the cache and the MATLAB data folder
+    assert (matlab_dir / "BTC_1d.csv").exists(), "BTC_1d.csv should exist in the MATLAB data folder"
+    assert (matlab_dir / "BTCUSDT_1d.csv").exists(), "BTCUSDT_1d.csv should exist in the MATLAB data folder"
 
 
-def test_market_summary():
-    engine = DataEngine()
+def test_market_summary(tmp_engine):
+    engine, _ = tmp_engine
     summary = engine.get_market_summary("BTC")
     assert summary["current_price"] > 0
     assert "change_24h_pct" in summary
@@ -40,8 +48,8 @@ def test_market_summary():
     assert summary["bars_count"] > 100
 
 
-def test_timeframe_history():
-    engine = DataEngine()
+def test_timeframe_history(tmp_engine):
+    engine, _ = tmp_engine
     for tf in ["1d", "7d", "30d", "1y", "all"]:
         h = engine.get_timeframe_history("BTC", timeframe=tf)
         assert h["asset_id"] == "BTC"
@@ -65,14 +73,6 @@ def test_sanitization_zero_volume():
     sanitized = engine._sanitize_dataframe(raw_df)
     assert not sanitized.empty
     assert (sanitized["Volume"] > 0).all(), "Zero volume should be replaced with pseudo-volume"
-
-
-if __name__ == "__main__":
-    test_data_engine_caching_and_sync()
-    test_market_summary()
-    test_timeframe_history()
-    test_sanitization_zero_volume()
-    print("ALL DATA ENGINE TESTS PASSED!")
 
 
 def test_data_is_current_catches_stale_and_gapped_history():

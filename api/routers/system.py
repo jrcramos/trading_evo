@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 
 from api.context import pipeline
 from api.schemas import SettingsUpdateRequest, WebhookTestRequest
+from core import app_settings
 from core.allocation import build_allocation
 from core.risk_limits import DEFAULT_MAX_PER_CLUSTER, check_new_position
 from core.data_engine import get_asset_by_id, load_assets_registry
@@ -57,7 +58,7 @@ def get_capital_allocation(
     """Joint, correlation-aware sizing of every active signal (see core/allocation.py)."""
     s = pipeline.settings
     cap = float(capital if capital is not None else s.get("capital", 1000.0))
-    lev = float(s.get("default_leverage", 3))
+    lev = float(s.get("default_leverage", app_settings.DEFAULTS["default_leverage"]))
     signals: Dict[str, Dict[str, Any]] = {}
     validations: Dict[str, Dict[str, Any]] = {}
     for asset in load_assets_registry():

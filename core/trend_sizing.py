@@ -12,8 +12,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+import logging
 import numpy as np
 import pandas as pd
+
+logger = logging.getLogger("OmniKNN-trend_sizing")
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"
 WINDOW = 200
@@ -37,8 +40,8 @@ def trend_side(asset: str, data_dir: Optional[Path] = None, today: Optional[str]
         sma = float(c[-WINDOW:].mean())
         out.update(side=int(np.sign(np.log(c[-1] / sma))), dist_pct=round((c[-1] / sma - 1) * 100, 2), sma=sma, close=float(c[-1]),
                    date=str(px["d"].iloc[-1]))
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning(f"trend side unknown, base size used ({type(e).__name__}: {e})")
     return out
 
 

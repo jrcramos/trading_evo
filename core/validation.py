@@ -232,6 +232,52 @@ def _same_mix_baseline(pooled: pd.DataFrame) -> Optional[float]:
     return round((long_share * up + (1 - long_share) * (1 - up)) * 100, 1)
 
 
+def heldout_vote_accuracy(df: pd.DataFrame, val_years: Sequence[int], test_years: Sequence[int]) -> Dict[str, Any]:
+    """
+    The card's out-of-sample figure (since 2026-10-23): MATLAB's own votes as traded - `active_dir`, gated by the thresholds that
+    calibrate_asset_thresholds.m tuned on the TRAIN years - scored on the VALIDATION + TEST years of the asset's picked year permutation
+    (core/year_splits.py), one bar per 21 (every phase offset averaged). Nothing is re-tuned here. Test years alone are reported too
+    (`test_years_only`): they never influenced anything except, with the validation years, the pick of the permutation.
+    Same keys as walk_forward_validation (which re-tuned its own thresholds over time blocks and is kept only for the research modules).
+    """
+    years = [int(y) for y in list(val_years) + list(test_years)]
+    if not years:
+        return {"available": False, "reason": "no picked year permutation yet (Scenario 2 picks it)"}
+    yr = pd.to_datetime(df["date"]).dt.year
+    sub = df[yr.isin(years)].reset_index(drop=True)
+    if sub.empty:
+        return {"available": False, "reason": "no exported bar falls in the held-out years"}
+    pooled = sub.assign(
+        wf_dir=sub["active_dir"].astype(int),
+        wf_long=np.where(sub["active_dir"] == 1, 1, 0),
+        wf_short=np.where(sub["active_dir"] == -1, -1, 0),
+        all_long=1,
+    )
+    acc = non_overlapping_accuracy(pooled, "wf_dir")
+    if not acc.get("available") or acc["independent_trades"] < MIN_WF_TRADES:
+        return {"available": False, "reason": f"the held-out years hold fewer than {MIN_WF_TRADES} independent signals: no measurable edge"}
+    test = pooled[pd.to_datetime(pooled["date"]).dt.year.isin([int(y) for y in test_years])]
+    return {
+        "available": True,
+        "method": "heldout_years",
+        "validation_years": [int(y) for y in val_years],
+        "test_years": [int(y) for y in test_years],
+        "oos_bars": int(len(pooled)),
+        "oos_signals": _score(pooled, "wf_dir")["n"],
+        "coverage_pct": round(_score(pooled, "wf_dir")["n"] / max(len(pooled), 1) * 100, 1),
+        "accuracy": acc,
+        "test_years_only": non_overlapping_accuracy(test, "wf_dir") if not test.empty else {"available": False},
+        "raw_vote_baseline": non_overlapping_accuracy(pooled, "raw_dir"),
+        "long_calls": non_overlapping_accuracy(pooled, "wf_long"),
+        "short_calls": non_overlapping_accuracy(pooled, "wf_short"),
+        "always_long_pct": non_overlapping_accuracy(pooled, "all_long").get("accuracy_pct"),
+        "baseline_same_mix_pct": _same_mix_baseline(pooled),
+        "note": ("MATLAB's votes with its TRAIN-year thresholds, scored on the validation + test years of the picked permutation; nothing "
+                 "re-tuned. The validation years guided the model selection and, with the test years, the pick of the permutation, so "
+                 "this is still slightly optimistic; test_years_only is the cleanest figure."),
+    }
+
+
 def walk_forward_validation(
     df: pd.DataFrame,
     train_frac: float = 0.5,
@@ -435,7 +481,7 @@ def edge_status(result: Dict[str, Any]) -> Dict[str, Any]:
     wf = result.get("walk_forward")
     if not wf or not wf.get("available"):
         return {"level": "no_edge", "label": "No measurable edge",
-                "reason": "walk-forward left too few signals to measure any edge"}
+                "reason": "the held-out years left too few signals to measure any edge"}
     block = wf["accuracy"]
     acc = float(block["accuracy_pct"])
     mix = float(wf.get("baseline_same_mix_pct") or 50.0)
@@ -445,13 +491,13 @@ def edge_status(result: Dict[str, Any]) -> Dict[str, Any]:
     against = f"a direction-blind caller ({mix}%) and always long ({hold}%)"
     if acc <= bar:
         return {"level": "no_edge", "label": "No edge",
-                "reason": f"walk-forward {acc}% does not beat {against} over {n} independent trades"}
+                "reason": f"held-out years {acc}% does not beat {against} over {n} independent trades"}
     if float(block["ci95"]["low"]) <= bar:
         return {"level": "unproven", "label": "Unproven",
-                "reason": f"walk-forward {acc}% beats {against}, but the 95% lower bound "
+                "reason": f"held-out years {acc}% beats {against}, but the 95% lower bound "
                           f"({block['ci95']['low']}%) does not clear {bar}% ({n} independent trades)"}
     return {"level": "supported", "label": "Edge supported",
-            "reason": f"walk-forward {acc}% with 95% lower bound {block['ci95']['low']}% above {against} ({n} independent trades)"}
+            "reason": f"held-out years {acc}% with 95% lower bound {block['ci95']['low']}% above {against} ({n} independent trades)"}
 
 
 def validate_asset(asset_id: str, data_dir: Optional[Path] = None) -> Dict[str, Any]:
@@ -461,6 +507,7 @@ def validate_asset(asset_id: str, data_dir: Optional[Path] = None) -> Dict[str, 
     raw = non_overlapping_accuracy(df, "raw_dir")
     active = non_overlapping_accuracy(df, "active_dir")
     naive = _score(df, "active_dir")
+    hy = heldout_years(asset_id, data_dir)
     result: Dict[str, Any] = {
         "available": True,
         "asset_id": asset_id.upper(),
@@ -472,14 +519,14 @@ def validate_asset(asset_id: str, data_dir: Optional[Path] = None) -> Dict[str, 
         "active_vote": active,
         "fixed_blocks": fixed_block_accuracy(df, "active_dir"),
         "calibration": confidence_calibration(df, "active_dir"),
-        "walk_forward": walk_forward_validation(df),
+        # The honest figure (key kept for its readers): MATLAB's own votes on the held-out years of the picked permutation.
+        "walk_forward": heldout_vote_accuracy(df, hy["validation"], hy["test"]),
         "note": (
-            "naive_active_accuracy counts every overlapping bar and uses thresholds tuned on the same "
-            "history: treat it as an upper bound. walk_forward is the honest figure (thresholds tuned "
-            "before each cutoff, scored only afterwards)."
+            "naive_active_accuracy counts every overlapping bar of the whole history: treat it as an upper bound. walk_forward is "
+            "the honest figure: MATLAB's votes on the validation + test years of the picked permutation (test_years_only: the "
+            "test years alone)."
         ),
     }
-    hy = heldout_years(asset_id, data_dir)
     ho = holdout_years_accuracy(df, hy["validation"] + hy["test"])
     if ho is not None:
         result["holdout_years"] = ho

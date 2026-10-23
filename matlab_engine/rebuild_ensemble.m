@@ -81,6 +81,7 @@ train_idx = 1 : train_end;
 val_idx   = (train_end + forecast_len + 1) : round(num_samples_max * select_end_frac);
 ys_sel = []; ys_ho = [];
 if yearsplit_active()
+    yearsplit_check(asset_name);
     [~, ys_ho, ys_sc, ys_sel] = yearsplit_masks(data, N, forecast_len);
     train_idx = find(ys_sc(1:num_samples_max))';
     val_idx = 1:num_samples_max;

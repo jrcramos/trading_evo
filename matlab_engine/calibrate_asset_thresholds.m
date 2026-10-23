@@ -76,6 +76,7 @@ is_tune = is_tune(:);
 is_heldout = ~is_tune;
 ys_ho = [];
 if yearsplit_active()
+    yearsplit_check(asset_name);
     [ys_tr, ys_ho] = yearsplit_masks(data, N, forecast_len);
     calc_idx = (forecast_len + 60) : num_samples;
     is_tune = ys_tr(calc_idx + seq_len - 1); is_tune = is_tune(:);

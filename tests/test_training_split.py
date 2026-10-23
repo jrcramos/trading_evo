@@ -52,7 +52,7 @@ def test_picked_permutation_is_written_for_matlab(tmp_path):
     txt = p.read_text()
     pk = year_splits.picked("TEST", tmp_path)
     assert txt == (f"train={','.join(map(str, pk['train']))}\nval={','.join(map(str, pk['validation']))}\n"
-                   f"test={','.join(map(str, pk['test']))}\n")
+                   f"test={','.join(map(str, pk['test']))}\nasset=TEST\n")          # stamped: yearsplit_check.m refuses another asset
     assert training_split.heldout_years("TEST", tmp_path) == {"validation": pk["validation"], "test": pk["test"]}
 
 

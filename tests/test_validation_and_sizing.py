@@ -70,7 +70,13 @@ def _synthetic_oos(tmp_path, edge=0.0, n=900, seed=1):
     pd.DataFrame(rows).to_csv(tmp_path / "SYN_oos_predictions.csv", index=False)
 
 
-def test_walk_forward_finds_no_edge_in_noise(tmp_path):
+def _years(monkeypatch, val, test):
+    """Give the synthetic asset a picked year permutation (the card's figure scores its validation + test years)."""
+    monkeypatch.setattr(validation, "heldout_years", lambda *a, **k: {"validation": list(val), "test": list(test)})
+
+
+def test_walk_forward_finds_no_edge_in_noise(tmp_path, monkeypatch):
+    _years(monkeypatch, [2019, 2021], [2020])
     _synthetic_oos(tmp_path, edge=0.0)
     res = validation.validate_asset("SYN", data_dir=tmp_path)
     # Tuning on noise must never yield a proven edge or a meaningful win probability.
@@ -78,11 +84,34 @@ def test_walk_forward_finds_no_edge_in_noise(tmp_path):
     assert res["sizing_inputs"]["p_win"] < 0.52
 
 
-def test_walk_forward_detects_real_edge(tmp_path):
+def test_walk_forward_detects_real_edge(tmp_path, monkeypatch):
+    _years(monkeypatch, [2019, 2021], [2020])
     _synthetic_oos(tmp_path, edge=0.40, n=1600)
     res = validation.validate_asset("SYN", data_dir=tmp_path)
     assert res["walk_forward"]["accuracy"]["accuracy_pct"] > 60
     assert res["sizing_inputs"]["p_win"] > 0.52
+
+
+def test_card_figure_is_matlabs_votes_on_the_heldout_years_nothing_retuned(tmp_path, monkeypatch):
+    _years(monkeypatch, [2019], [2020])
+    _synthetic_oos(tmp_path, edge=0.40, n=1600)
+    df = validation.load_predictions("SYN", tmp_path)
+    df.loc[df["confidence"] < 0.5, "active_dir"] = 0                    # MATLAB's own gate: these days are not traded
+    df.to_csv(tmp_path / "SYN_oos_predictions.csv", index=False)
+    wf = validation.validate_asset("SYN", data_dir=tmp_path)["walk_forward"]
+    df = validation.load_predictions("SYN", tmp_path)
+    held = df[df["date"].dt.year.isin([2019, 2020])].reset_index(drop=True)
+    assert wf["method"] == "heldout_years" and wf["validation_years"] == [2019] and wf["test_years"] == [2020]
+    assert wf["accuracy"] == validation.non_overlapping_accuracy(held, "active_dir")
+    assert wf["test_years_only"] == validation.non_overlapping_accuracy(held[held["date"].dt.year == 2020].reset_index(drop=True), "active_dir")
+    assert wf["oos_signals"] == int((held["active_dir"] != 0).sum())
+
+
+def test_no_picked_permutation_means_no_figure(tmp_path, monkeypatch):
+    _years(monkeypatch, [], [])
+    _synthetic_oos(tmp_path, edge=0.40, n=1600)
+    res = validation.validate_asset("SYN", data_dir=tmp_path)
+    assert res["walk_forward"]["available"] is False and res["sizing_inputs"]["edge_proven"] is False
 
 
 def _wf_result(acc, n, low, up_pct=50.0, mix=50.0):
@@ -122,7 +151,8 @@ def _drift_oos(tmp_path, up=0.70, n=1200, seed=3):
     pd.DataFrame(rows).to_csv(tmp_path / "DRF_oos_predictions.csv", index=False)
 
 
-def test_drift_is_not_mistaken_for_skill(tmp_path):
+def test_drift_is_not_mistaken_for_skill(tmp_path, monkeypatch):
+    _years(monkeypatch, [2016], [2017])
     _drift_oos(tmp_path)
     res = validation.validate_asset("DRF", data_dir=tmp_path)
     wf = res["walk_forward"]

@@ -27,7 +27,9 @@ import json
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-SETTINGS_PATH = Path(__file__).resolve().parent.parent / "config" / "app_settings.json"
+from core import app_settings
+
+SETTINGS_PATH = app_settings.SETTINGS_PATH
 DEFAULTS: Dict[str, float] = {"fee_pct_per_side": 0.05, "slippage_pct_per_side": 0.03, "daily_funding_pct": 0.03}
 
 # Daily funding for non-crypto assets, % of notional per day a LONG is held (the crypto rate is the settings value above).

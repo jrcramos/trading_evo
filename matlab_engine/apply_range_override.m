@@ -5,7 +5,7 @@ function [p5, p25, p75, p95, info] = apply_range_override(asset_name, anchor_dat
 % the 5%, 25%, 75% and 95% quantiles of a volatility-routed mixture of experts, anchored at the last CLOSED bar. Out of time (2016-2026) that
 % range scored 5.2% better than the KNN analog band and was calibrated about as well; see ASSET_OPTIMIZATION_PLAYBOOK.md. The KNN's own
 % median and mean paths (the direction call and the take-profit) are NOT touched, only the four band lines, and with them everything that
-% derives from the band: the stop-loss, the scalp levels, the "Forecast Range" line and the forecast picture.
+% derives from the band: the stop-loss, the "Forecast Range" line and the forecast picture.
 %
 % The override is used only when it provably describes the same bar as the features: same asset, same last-closed-bar date, same anchor
 % price (to 0.05%), the right number of points, finite positive prices in non-decreasing order p5 <= p25 <= p75 <= p95. Otherwise the KNN

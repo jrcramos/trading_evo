@@ -23,7 +23,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -198,8 +198,8 @@ def solve_owa_ssd_weights(
             w_opt = np.maximum(res.x[:N], 0.0)
             s = np.sum(w_opt)
             return w_opt if s <= 1.0 else w_opt / s
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning(f"allocation optimiser failed, fallback weights used ({type(e).__name__}: {e})")
     return np.full(N, 1.0 / N)
 
 
@@ -214,7 +214,9 @@ def solve_turnover_regularized_owa_ssd(
     """
     Solves OWA Second-Order Stochastic Dominance (Cesarone 2026) with L1 turnover penalty.
     Minimizes transaction churn and slippage drag while preserving stochastic dominance over benchmark.
+    (Until 2026-10-23 `linprog` was not imported here, so this always fell back to the previous weights; the path is off by default.)
     """
+    from scipy.optimize import linprog
     T, N = returns_window.shape
     cuts = [int(T * frac) for frac in (0.05, 0.10, 0.20, 0.50)]
     valid_cuts = [k for k in cuts if k < T]
@@ -299,8 +301,8 @@ def solve_turnover_regularized_owa_ssd(
             w_opt = np.maximum(res.x[:N], 0.0)
             s = np.sum(w_opt)
             return w_opt if s <= 1.0 else w_opt / s
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning(f"allocation optimiser failed, fallback weights used ({type(e).__name__}: {e})")
     return prev_weights
 
 
@@ -738,8 +740,8 @@ def build_report(capital: float = 1000.0, cfg: Optional[BrainConfig] = None, sin
     method_check = None
     try:
         method_check = json.loads(METHOD_CHECK_PATH.read_text(encoding="utf-8")) if METHOD_CHECK_PATH.exists() else None
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning(f"method-check file unreadable ({type(e).__name__}: {e})")
 
     return {
         "success": True,

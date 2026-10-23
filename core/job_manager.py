@@ -200,8 +200,8 @@ class JobManager:
                                 self._recent_jobs.insert(0, self._active_job)
                                 self._active_job = None
                                 self._save_state()
-                        except Exception:
-                            pass
+                        except Exception as e:
+                            logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
                 return self._active_job
             # If no active job, check the most recent completed job within last 2 minutes
             if self._recent_jobs:
@@ -212,8 +212,8 @@ class JobManager:
                         now_dt = datetime.now(timezone.utc)
                         if (now_dt - comp_dt).total_seconds() < 120:
                             return most_recent
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
             return None
 
     def get_job(self, job_id: str) -> Optional[Job]:

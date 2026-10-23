@@ -19,15 +19,16 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"
 FILE = "yearsplit.txt"
 
 
-def write_perm(perm: Optional[Dict[str, Any]], data_dir: Optional[Path] = None) -> Optional[Path]:
-    """Write one permutation for the next MATLAB run, or remove the file when perm is None."""
+def write_perm(perm: Optional[Dict[str, Any]], data_dir: Optional[Path] = None, asset: Optional[str] = None) -> Optional[Path]:
+    """Write one permutation for the next MATLAB run, or remove the file when perm is None. With `asset` the file is stamped
+    (asset=<ASSET>) and matlab_engine/yearsplit_check.m refuses to train or calibrate another asset on it."""
     path = Path(data_dir or DATA_DIR) / FILE
     if perm is None:
         if path.exists():
             path.unlink()
         return None
     text = (f"train={','.join(map(str, perm['train']))}\nval={','.join(map(str, perm['validation']))}\n"
-            f"test={','.join(map(str, perm['test']))}\n")
+            f"test={','.join(map(str, perm['test']))}\n" + (f"asset={asset.strip().upper()}\n" if asset else ""))
     path.write_text(text, encoding="utf-8")
     return path
 
@@ -40,7 +41,7 @@ def write_for_asset(asset: str, data_dir: Optional[Path] = None) -> Optional[Pat
     perm = year_splits.picked(asset, data_dir)
     if perm is not None:
         perm = year_splits.with_new_years(perm, obj, year_splits.asset_years(asset, data_dir)["all"])
-    return write_perm(perm, data_dir)
+    return write_perm(perm, data_dir, asset)
 
 
 def heldout_years(asset: str, data_dir: Optional[Path] = None) -> Dict[str, List[int]]:

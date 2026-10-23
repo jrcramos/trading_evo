@@ -39,8 +39,8 @@ def load_settings() -> Dict[str, Any]:
         try:
             with open(CONFIG_FILE, "r", encoding="utf-8") as f:
                 return json.load(f)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"settings unreadable, TimesFM defaults used ({type(e).__name__}: {e})")
     return {"timesfm": {"enabled": True, "blend_weight": 0.30}}
 
 

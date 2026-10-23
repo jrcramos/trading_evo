@@ -6,7 +6,7 @@ asset's history anyway), cached in memory and on disk.
 What it is: a RANGE engine (out-of-time scores in matlab_engine/data/moe_report.json, rewritten by every retrain). It can be the range of the
 forecast fan: before every MATLAB run `write_range_override` writes `matlab_engine/data/<ASSET>_range_override.json`, MATLAB's
 future_forecast_knn.m swaps the fan's P5 / P25 / P75 / P95 for it (the KNN's own median and mean paths, i.e. the direction call and the
-take-profit, are untouched), and trade_signal.m then derives the stop-loss, the scalp levels and the "Forecast Range" line from it.
+take-profit, are untouched), and trade_signal.m then derives the stop-loss and the "Forecast Range" line from it.
 If the models or the data are missing, or the bar does not match MATLAB's, no override is used and the KNN band stays. The KNN band is kept in
 the signal as knn_predicted_p5..p95 and every reading is logged to the forward ledger next to it.
 
@@ -173,8 +173,8 @@ class MoEEngine:
         stale = False
         try:
             stale = bool(trained) and (now - pd.Timestamp(trained)).days > MAX_AGE_DAYS
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(f"MoE model age unknown (staleness not checked) ({type(e).__name__}: {e})")
         out: Dict[str, Any] = {}
         for i in range(ds.n):
             aid = md.ASSETS[int(ds.asset_id[i])]
@@ -245,8 +245,8 @@ class MoEEngine:
                 w_moe = r["terminal_pct"]["p95"] - r["terminal_pct"]["p5"]
                 w_knn = knn["p95_pct"] - knn["p5_pct"]
                 r["width_vs_knn"] = round(w_moe / w_knn, 2) if w_knn else None
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning(f"MoE width vs KNN not computed ({type(e).__name__}: {e})")
         return r
 
 

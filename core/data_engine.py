@@ -767,8 +767,8 @@ class DataEngine:
                     tdf = pd.read_csv(ref_file, index_col=0).tail(2)
                     if not tdf.empty and "Close" in tdf.columns:
                         ref_price = float(tdf["Close"].iloc[-1])
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning(f"reference price unavailable ({type(e).__name__}: {e})")
 
         # 2. Yahoo Finance v8 chart API (direct fast JSON endpoint, thread-safe via requests)
         if not quote_data:

@@ -11,6 +11,7 @@ used those models, so the walk-forward accuracy, the Kelly win rate, the policie
 than the one traded (BRK_B: never active live, active 28.5% of the days in the file). Removed (user decision 2026-10-23).
 """
 
+import logging
 import json
 import math
 import sys
@@ -20,6 +21,8 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
+
+logger = logging.getLogger("OmniKNN-honest_refresh")
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -192,8 +195,8 @@ def main(target_assets: Optional[List[str]] = None):
         try:
             f.unlink()
             removed += 1
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
     if removed > 0:
         print(f"[Cache Cleanup] Removed {removed} stale *_analog_history*.json files.")
 

@@ -33,6 +33,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from core import app_settings  # noqa: E402
 from core.validation import HORIZON, MATLAB_DATA_DIR, load_predictions, non_overlapping_accuracy, walk_forward_validation  # noqa: E402
 
 logger = logging.getLogger("OmniKNN-TimesFM-Backtest")
@@ -40,7 +41,7 @@ logger = logging.getLogger("OmniKNN-TimesFM-Backtest")
 CONTEXTS = (128, 512)     # 128 = what the live bridge uses today; 512 = longer context for comparison
 STRIDE = 3                # forecast every 3rd bar -> 7 independent phase offsets per 21-day horizon
 BATCH = 64
-ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "NVDA", "SP500", "BRK_B", "WTOIL", "US10Y", "EUR_USD", "COPPER", "NIKKEI"]
+ASSETS = app_settings.asset_ids()   # config/assets.json
 
 
 def tfm_oos_path(asset_id: str, data_dir: Optional[Path] = None) -> Path:

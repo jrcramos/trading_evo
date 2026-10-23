@@ -607,7 +607,7 @@ if strcmp(range_info.source, 'moe'), range_tag = ' (MoE)'; else, range_tag = '';
 
 % =========================================================================
 % Timescale KNNs (information only: they do not change the call, the stop or the gates), all over the full history:
-%   weekly      Friday closes; mean / median analog closes at the next Fridays splined to the 21 forecast bars
+%   weekly      weekly closes ending on the anchor's weekday; mean / median analog closes 1, 2, ... weeks after the anchor, splined to the 21 bars
 %   s2 ... s6   every 2nd ... 6th daily close; the analogs' next 21 daily bars directly
 %   agreement   how many of the 7 voices (daily vote, weekly, 2- to 6-bar) point up
 % Method: multiscale_knn.m, stride_knn.m.
@@ -723,6 +723,9 @@ hold on;
 % Define X coordinates for the future forecast
 last_real_date = anchor_date;
 future_x = last_real_date + (1:length(predicted_prices_all));
+% Every forecast line is drawn from the anchor (the last closed bar, blue square) so it visibly starts at the price it is built on
+fx0 = [last_real_date, future_x];
+a0 = real_btc_prices(feat_bar);
 
 % 1. Plot individual analog paths in the background (suppress legend to keep it clean)
 for f = 1:num_forecasts
@@ -743,24 +746,29 @@ for f = 1:num_forecasts
     
     for j = 1:num_paths
         y_coords = [start_pr, all_paths(j, :)];
-        plot(x_coords, y_coords, 'Color', [0.65, 0.65, 0.65], 'LineWidth', 0.85, 'HandleVisibility', 'off');
+        if f == 1 && j == 1
+            plot(x_coords, y_coords, 'Color', [0.65, 0.65, 0.65], 'LineWidth', 0.85, ...
+                'DisplayName', sprintf('Daily KNN analogs (%d paths of the daily ensemble only)', num_paths));
+        else
+            plot(x_coords, y_coords, 'Color', [0.65, 0.65, 0.65], 'LineWidth', 0.85, 'HandleVisibility', 'off');
+        end
     end
 end
 
 % 2. Plot Quantile Confidence Boundary Lines (Clean paired limits without shaded fills)
 % 90% Outer Tail Limits (P5 and P95) in Red (dashed)
-plot(future_x, predicted_p95_all, '--', 'Color', [0.90, 0.20, 0.20], 'LineWidth', 1.8, 'DisplayName', ['90% Upper Limit (P95)' range_tag]);
-plot(future_x, predicted_p5_all,  '--', 'Color', [0.90, 0.20, 0.20], 'LineWidth', 1.8, 'DisplayName', ['90% Lower Limit (P5)' range_tag]);
+plot(fx0, [a0; predicted_p95_all(:)], '--', 'Color', [0.90, 0.20, 0.20], 'LineWidth', 1.8, 'DisplayName', ['90% Upper Limit (P95)' range_tag]);
+plot(fx0, [a0; predicted_p5_all(:)],  '--', 'Color', [0.90, 0.20, 0.20], 'LineWidth', 1.8, 'DisplayName', ['90% Lower Limit (P5)' range_tag]);
 
 % 50% Core Limits (P25 and P75) in Green (solid)
-plot(future_x, predicted_p75_all, '-',  'Color', [0.10, 0.75, 0.35], 'LineWidth', 1.8, 'DisplayName', ['50% Core Upper (P75)' range_tag]);
-plot(future_x, predicted_p25_all, '-',  'Color', [0.10, 0.75, 0.35], 'LineWidth', 1.8, 'DisplayName', ['50% Core Lower (P25)' range_tag]);
+plot(fx0, [a0; predicted_p75_all(:)], '-',  'Color', [0.10, 0.75, 0.35], 'LineWidth', 1.8, 'DisplayName', ['50% Core Upper (P75)' range_tag]);
+plot(fx0, [a0; predicted_p25_all(:)], '-',  'Color', [0.10, 0.75, 0.35], 'LineWidth', 1.8, 'DisplayName', ['50% Core Lower (P25)' range_tag]);
 
 % 3. Plot the Median Future Forecast Trajectory (Typical Path)
-plot(future_x, predicted_p50_all, 'b-', 'LineWidth', 1.8, 'DisplayName', ['Median Path (P50)' mid_tag]);
+plot(fx0, [a0; predicted_p50_all(:)], 'b-', 'LineWidth', 1.8, 'DisplayName', ['Median Path (P50)' mid_tag]);
 
 % 4. Plot the Mean Future Forecast Trajectory (Expected Path - Sky Blue, matching Web UI)
-plot(future_x, predicted_prices_all, '-', 'Color', [0.38, 0.65, 0.98], 'LineWidth', 2.2, 'DisplayName', sprintf('%d-Day Mean Path%s', forecast_len * num_forecasts, mid_tag));
+plot(fx0, [a0; predicted_prices_all(:)], '-', 'Color', [0.38, 0.65, 0.98], 'LineWidth', 2.2, 'DisplayName', sprintf('%d-Day Mean Path%s', forecast_len * num_forecasts, mid_tag));
 
 % 4b. Weekly / monthly KNN mean (solid) and median (dotted) paths, information only
 ms_styles = struct('weekly', [0.95, 0.55, 0.10]);
@@ -768,9 +776,9 @@ for ms_scale = {'weekly'}
     if isfield(multiscale, ms_scale{1}) && multiscale.(ms_scale{1}).available
         ms_o = multiscale.(ms_scale{1});
         ms_name = [upper(ms_scale{1}(1)) ms_scale{1}(2:end)];
-        plot(future_x, ms_o.path_mean, '-', 'Color', ms_styles.(ms_scale{1}), 'LineWidth', 1.4, ...
+        plot(fx0, [a0, ms_o.path_mean(:)'], '-', 'Color', ms_styles.(ms_scale{1}), 'LineWidth', 1.4, ...
             'DisplayName', sprintf('%s KNN mean (%+.1f%%)', ms_name, ms_o.ret_mean_pct));
-        plot(future_x, ms_o.path_median, ':', 'Color', ms_styles.(ms_scale{1}), 'LineWidth', 1.6, ...
+        plot(fx0, [a0, ms_o.path_median(:)'], ':', 'Color', ms_styles.(ms_scale{1}), 'LineWidth', 1.6, ...
             'DisplayName', sprintf('%s KNN median (%+.1f%%)', ms_name, ms_o.ret_median_pct));
     end
 end
@@ -783,7 +791,7 @@ for ms_k = 2:6
 end
 if ~isempty(ms_paths)
     ms_avg = mean(ms_paths, 1);
-    plot(future_x, ms_avg, '-', 'Color', [0.85, 0.30, 0.65], 'LineWidth', 1.4, 'DisplayName', ...
+    plot(fx0, [a0, ms_avg], '-', 'Color', [0.85, 0.30, 0.65], 'LineWidth', 1.4, 'DisplayName', ...
         sprintf('2-6 bar KNNs, avg of %d means (%+.1f%%)', size(ms_paths, 1), (ms_avg(end) / real_btc_prices(feat_bar) - 1) * 100));
 end
 

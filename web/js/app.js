@@ -2010,7 +2010,7 @@ function renderRangeLegend(signal) {
   if (lbl) lbl.textContent = src === 'timescales' ? 'Daily KNN alone (median, P5 / P95)' : 'Previous KNN band (P5 / P95)';
 }
 
-// Timescale KNNs (MATLAB multiscale_knn.m / stride_knn.m): weekly (Friday closes) and 2- to 6-bar (every k-th daily close), their
+// Timescale KNNs (MATLAB multiscale_knn.m / stride_knn.m): weekly and 2- to 6-bar (every k-th daily close), their
 // agreement, and each one's walk-forward record for this asset. When signal.range_source === 'timescales' the fan is their average.
 function renderMultiscaleBar(signal) {
   const bar = document.getElementById('multiscale-info-bar');
@@ -2025,9 +2025,9 @@ function renderMultiscaleBar(signal) {
   show('legend-ms-weekly', wOk);
   if (wOk) {
     const knots = (w.knot_dates || []).map((d, i) => `${d} ${Number(w.knot_mean[i]).toLocaleString(undefined, { maximumFractionDigits: 2 })}`).join(', ');
-    set('multiscale-weekly-line', `<strong style="color:${MULTISCALE_STYLES.weekly.color}">Weekly</strong> (Friday closes, ${w.k} closest of ${w.library} past windows): `
+    set('multiscale-weekly-line', `<strong style="color:${MULTISCALE_STYLES.weekly.color}">Weekly</strong> (weekly closes, ${w.k} closest of ${w.library} past windows): `
       + `mean <strong>${f(w.ret_mean_pct)}</strong> / median <strong>${f(w.ret_median_pct)}</strong>, 90% band ${f(w.ret_p5_pct)} to ${f(w.ret_p95_pct)}, ${Math.round(w.analogs_up_pct)}% of analogs up`
-      + `<span style="color:#94A3B8"> &nbsp;|&nbsp; predicted Friday closes (mean): ${knots}</span>`);
+      + `<span style="color:#94A3B8"> &nbsp;|&nbsp; predicted weekly closes (mean): ${knots}</span>`);
   } else {
     set('multiscale-weekly-line', w ? `<strong>Weekly</strong>: not available (${w.note || 'too little history'})` : '');
   }

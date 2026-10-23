@@ -69,14 +69,16 @@ verifyEqual(tc, o.path_mean([7 14 21]), o.knot_mean, 'RelTol', 1e-10);
 verifyEqual(tc, o.path_median([7 14 21]), o.knot_median, 'RelTol', 1e-10);
 end
 
-function test_unfinished_week_and_month_are_left_out(tc)
+function test_weeks_end_on_the_anchor_and_month_unfinished_is_left_out(tc)
 dn = tc.TestData.dn_e;
 c = tc.TestData.c_e;
-a = find(weekday(dn) == 2, 1, 'last') - 30;          % a Monday: its week is still running
+a = find(weekday(dn) == 2, 1, 'last') - 30;          % a Monday
 fc = dn(a + 1:a + 21);
 o = multiscale_knn(dn, c, a, 'weekly', fc);
-verifyEqual(tc, o.last_bar_date, datestr(dn(a) - 3, 'yyyy-mm-dd'));     % the Friday before
-verifyEqual(tc, o.H, 5);                                                 % 21 weekday bars from a Monday reach 5 Fridays ahead
+verifyEqual(tc, o.last_bar_date, datestr(dn(a), 'yyyy-mm-dd'));         % the anchor closes its own week (no restart from last Friday)
+verifyEqual(tc, o.last_bar_close, c(a));
+verifyEqual(tc, o.knot_dates{1}, datestr(dn(a) + 7, 'yyyy-mm-dd'));     % each predicted week is a full week after the anchor
+verifyEqual(tc, o.H, 5);                                                 % 21 weekday bars from a Monday reach 5 Mondays ahead
 m = multiscale_knn(dn, c, a, 'monthly', fc);
 v = datevec(dn(a));
 last_month_end = datenum(v(1), v(2), 1) - 1;

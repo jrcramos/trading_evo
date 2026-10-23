@@ -260,7 +260,7 @@ function renderForecastChart(signal, activeOverlaysSet = null) {
   }
 
   // 9. Timescale KNNs (information only): the weekly KNN's mean (solid) and median (dotted) analog paths, splined from the
-  // next Friday closes (dots), and one line for the 2- to 6-bar stride KNNs: the average of their five means / medians.
+  // next weekly closes (dots), and one line for the 2- to 6-bar stride KNNs: the average of their five means / medians.
   const ms = signal && signal.multiscale_knn;
   if (ms) {
     const strides = multiscaleStrideAverage(ms, horizon);

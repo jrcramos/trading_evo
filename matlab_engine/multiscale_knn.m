@@ -7,15 +7,18 @@ function out = multiscale_knn(dn, closes, anchor_idx, scale, fc_dn, opts)
 %   closes      daily closes (column)
 %   anchor_idx  the last CLOSED daily bar; the forecast starts at its close. Everything after it is discarded before any
 %               other step, so the result cannot depend on later data (the walk-forward test calls this very function).
-%   scale       'weekly'  : one bar per week, the close of its last trading day (Friday; crypto: the Friday daily bar)
+%   scale       'weekly'  : one bar per week, the close of its last trading day on or before the ANCHOR's weekday (so the
+%                           query's last weekly close is the anchor's own close and each predicted week is a full week from it;
+%                           until 2026-10-23 the weeks ended on Friday, which restarted the forecast from last Friday's close)
 %               'monthly' : one bar per calendar month, the close of its last trading day
 %   fc_dn       datenums of the forecast bars (the app passes the 21 bars after the anchor)
 %   opts        optional struct: every_day (true when the asset has a bar for every calendar day, i.e. crypto), L, K, min_lib,
 %               max_h, n_top, light (true: skip the date strings and the analog list; every number is the same)
 %
 % Method:
-%   1. Resample to weekly / monthly closes. The bar that contains the anchor counts only if none of its trading days is
-%      left after the anchor (a week finishes on Friday, a month on its last weekday; crypto on the calendar day).
+%   1. Resample to weekly / monthly closes. A week ends on the anchor's weekday, so the anchor's week is always finished. The
+%      month that contains the anchor counts only if none of its trading days is left after the anchor (a month finishes on its
+%      last weekday; crypto on the calendar day).
 %   2. Analog search: 1 - Pearson correlation between the z-normalised log closes of the last L+1 coarse closes and every
 %      past window of the same length (the price shape). A window is a candidate only if the H coarse bars after it are
 %      finished too, so no candidate's outcome reaches past the anchor.
@@ -75,7 +78,7 @@ if ~opts.light, out.dates = cellstr(datestr(fc_dn, 'yyyy-mm-dd'))'; end
 
 % ---- 1. Coarse bars ------------------------------------------------------------------------------------------------------
 if strcmp(scale, 'weekly')
-    pend = dn + mod(6 - weekday(dn), 7);            % the Friday on or after each bar (weekday: Sunday = 1 ... Friday = 6)
+    pend = dn + mod(weekday(anchor_dn) - weekday(dn), 7);   % the anchor's weekday on or after each bar: the anchor ends its own week
 else
     dv = datevec(dn);
     pend = datenum(dv(:, 1), dv(:, 2), eomday(dv(:, 1), dv(:, 2)));

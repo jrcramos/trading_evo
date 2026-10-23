@@ -2,7 +2,7 @@
 Timescale KNNs (weekly + 2- to 6-bar stride analogs): the MATLAB reading and its walk-forward evidence.
 
 MATLAB is the engine. On every run future_forecast_knn.m calls, over the full price history,
-  * matlab_engine/multiscale_knn.m on Friday closes (weighted mean / median / 5-95% analog closes at the next Fridays,
+  * matlab_engine/multiscale_knn.m on weekly closes ending on the anchor's weekday (weighted mean / median / 5-95% analog closes 1, 2, ... weeks later,
     splined to the 21 forecast bars), and
   * matlab_engine/stride_knn.m on every 2nd, 3rd, 4th, 5th and 6th daily close (the analogs' next 21 daily bars directly),
 and stores them in signal.multiscale of <ASSET>_last_signal.json (fields weekly, s2 ... s6) together with `agreement`: how many
@@ -169,7 +169,7 @@ def _clean(r: Dict[str, Any]) -> Dict[str, Any]:
                  "weight_pct": _num(a.get("weight_pct"), 1), "next_ret_pct": _num(a.get("next_ret_pct"), 2)}
                 for a in _as_list(r.get("top")) if isinstance(a, dict)],
     })
-    if "H" in r:                                   # weekly: predicted Friday closes
+    if "H" in r:                                   # weekly: predicted weekly closes
         item.update({"knots_ahead": int(r.get("H") or 0), "last_bar_date": r.get("last_bar_date"),
                      "last_bar_close": _num(r.get("last_bar_close")), "anchor_date": r.get("anchor_date"),
                      "anchor_price": _num(r.get("anchor_price")),

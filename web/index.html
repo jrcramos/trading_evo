@@ -371,7 +371,7 @@
                 <span class="legend-item"><span class="legend-line line-green-solid"></span> <span id="legend-range-50">50% Core (P25 / P75)</span></span>
                 <span class="legend-item"><span class="legend-line line-median"></span> <span id="legend-median">Median (P50)</span></span>
                 <span class="legend-item" id="legend-moe" style="display: none;"><span style="background-color: #94A3B8; width: 14px; height: 2px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> <span id="legend-moe-label">Previous KNN band (P5 / P95)</span></span>
-                <span class="legend-item" id="legend-ms-weekly" style="display: none;" title="Weekly KNN (Friday closes), information only: solid = mean of the analogs, dotted = median"><span style="background-color: #FBBF24; width: 14px; height: 2px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> Weekly KNN (mean / median)</span>
+                <span class="legend-item" id="legend-ms-weekly" style="display: none;" title="Weekly KNN (weekly closes ending on the forecast day), information only: solid = mean of the analogs, dotted = median"><span style="background-color: #FBBF24; width: 14px; height: 2px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> Weekly KNN (mean / median)</span>
                 <span class="legend-item" id="legend-ms-strides" style="display: none;" title="The 2- to 6-bar KNNs (every 2nd ... 6th daily close): solid = the average of their five means, dotted = of their five medians"><span style="background-color: #F472B6; width: 14px; height: 2px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> 2-6 bar KNNs (avg of mean / median)</span>
                 <span class="legend-item" id="legend-timesfm" style="display: none;"><span class="legend-color fan-timesfm" style="background-color: #C084FC; width: 14px; height: 3px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> TimesFM 3.0 AI (70/30 Hybrid)</span>
                 <div class="active-overlays-legend" id="active-overlays-legend" style="display: none;"></div>
@@ -2299,8 +2299,8 @@
 
             <p class="guide-text">
               Next to the daily 63-model ensemble, six more analog searches run on every forecast, all over the asset's <em>full</em> history, like the daily engine (since 2026-10-13 nothing is capped).
-              The <strong>weekly KNN</strong> looks only at the close of each week (Friday; crypto uses its Friday bar), matches the last 13 weekly closes and joins the next Friday closes of its 20 analogs
-              to today's price with a smooth curve (a shape-preserving spline; the dots on its line are the predicted Fridays). The <strong>2-, 3-, 4-, 5- and 6-bar KNNs</strong> look at every
+              The <strong>weekly KNN</strong> looks only at one close per week (weeks end on the weekday of the last closed bar, so its last weekly close is today's starting price), matches the last 13 weekly closes and joins the next weekly closes of its 20 analogs
+              to today's price with a smooth curve (a shape-preserving spline; the dots on its line are the predicted weekly closes). The <strong>2-, 3-, 4-, 5- and 6-bar KNNs</strong> look at every
               2nd ... 6th daily close counting back from the last closed bar, match the last 14 such closes and take what the 20 nearest analogs (at least 21 bars apart) did over the next 21 daily bars.
               Each KNN computes its <strong>own</strong> mean, median and P5 / P25 / P75 / P95 from its own analogs only.
             </p>

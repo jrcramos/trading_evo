@@ -355,7 +355,7 @@ class SignalNotifier:
             "footer": {
                 "text": "OmniKNN Trading Prediction Hub • Institutional Quantitative Intelligence",
             },
-            "timestamp": f"{signal_date}T18:00:00.000Z",
+            "timestamp": datetime.now(timezone.utc).isoformat(),   # when the card was made (was a fixed 18:00 UTC: Discord showed 7 PM)
         }
 
         # Locate forecast chart image on disk

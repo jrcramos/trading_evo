@@ -1319,7 +1319,7 @@ if isfield(signal, 'multiscale') && isstruct(signal.multiscale)
         ms_role = 'information only';
     end
     if isfield(ms, 'weekly') && ms.weekly.available
-        card_buf{end+1} = sprintf('  Weekly KNN (Fridays):    %+.1f%% mean / %+.1f%% median, %.0f%% of %d analogs up (%s)', ...
+        card_buf{end+1} = sprintf('  Weekly KNN:              %+.1f%% mean / %+.1f%% median, %.0f%% of %d analogs up (%s)', ...
             ms.weekly.ret_mean_pct, ms.weekly.ret_median_pct, ms.weekly.analogs_up_pct, ms.weekly.K, ms_role); %#ok<SAGROW>
     end
     ms_parts = {};

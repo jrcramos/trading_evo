@@ -1,7 +1,7 @@
 {
   "asset": "SP500",
   "mode": "directions",
-  "tuned_at": "2026-10-19T20:25:35Z",
+  "tuned_at": "2026-10-23T07:52:37Z",
   "window": [
     "1930-05-28",
     "2026-09-17"
@@ -26,15 +26,15 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 85.6,
-    "trades": 397,
-    "win_rate_pct": 57.4,
+    "final_from_100": 96.8,
+    "trades": 410,
+    "win_rate_pct": 57.6,
     "hold_from_100": 31416.9
   },
   "defaults_backtest": {
-    "final_from_100": 22.0,
-    "trades": 493,
-    "win_rate_pct": 56.0,
+    "final_from_100": 24.9,
+    "trades": 506,
+    "win_rate_pct": 56.1,
     "hold_from_100": 31416.9
   },
   "check": {
@@ -43,13 +43,13 @@
       "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 78.2,
-      "trades": 179,
-      "win_rate_pct": 59.8
+      "final_from_100": 88.5,
+      "trades": 192,
+      "win_rate_pct": 59.9
     },
     "defaults_on_second_half": {
-      "final_from_100": 99.9,
-      "trades": 186,
+      "final_from_100": 113.1,
+      "trades": 199,
       "win_rate_pct": 60.8
     }
   },

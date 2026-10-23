@@ -1,7 +1,7 @@
 {
   "asset": "NVDA",
   "mode": "directions",
-  "tuned_at": "2026-10-19T20:44:33Z",
+  "tuned_at": "2026-10-23T08:16:51Z",
   "window": [
     "2001-06-12",
     "2026-09-17"
@@ -26,15 +26,15 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 514.0,
-    "trades": 298,
-    "win_rate_pct": 74.8,
+    "final_from_100": 343.0,
+    "trades": 314,
+    "win_rate_pct": 75.5,
     "hold_from_100": 52953.3
   },
   "defaults_backtest": {
-    "final_from_100": 514.0,
-    "trades": 298,
-    "win_rate_pct": 74.8,
+    "final_from_100": 343.0,
+    "trades": 314,
+    "win_rate_pct": 75.5,
     "hold_from_100": 52953.3
   },
   "check": {
@@ -48,9 +48,9 @@
       "win_rate_pct": 66.7
     },
     "defaults_on_second_half": {
-      "final_from_100": 8676.8,
-      "trades": 196,
-      "win_rate_pct": 78.6
+      "final_from_100": 5790.1,
+      "trades": 212,
+      "win_rate_pct": 79.2
     }
   },
   "picked_on": "validation + test years of permutation 5 (1764 rows)",

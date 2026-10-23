@@ -1,7 +1,7 @@
 {
   "asset": "BRK_B",
   "mode": "directions",
-  "tuned_at": "2026-10-19T20:54:28Z",
+  "tuned_at": "2026-10-23T08:27:42Z",
   "window": [
     "1998-09-28",
     "2026-09-17"
@@ -26,15 +26,15 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 112.2,
-    "trades": 130,
-    "win_rate_pct": 56.2,
+    "final_from_100": 140.4,
+    "trades": 142,
+    "win_rate_pct": 56.3,
     "hold_from_100": 1305.9
   },
   "defaults_backtest": {
-    "final_from_100": 112.2,
-    "trades": 130,
-    "win_rate_pct": 56.2,
+    "final_from_100": 140.4,
+    "trades": 142,
+    "win_rate_pct": 56.3,
     "hold_from_100": 1305.9
   },
   "check": {
@@ -43,14 +43,14 @@
       "directions": "both"
     },
     "pick_on_second_half": {
-      "final_from_100": 103.0,
-      "trades": 129,
-      "win_rate_pct": 55.8
+      "final_from_100": 128.9,
+      "trades": 141,
+      "win_rate_pct": 56.0
     },
     "defaults_on_second_half": {
-      "final_from_100": 103.0,
-      "trades": 129,
-      "win_rate_pct": 55.8
+      "final_from_100": 128.9,
+      "trades": 141,
+      "win_rate_pct": 56.0
     }
   },
   "picked_on": "validation + test years of permutation 5 (2013 rows)",

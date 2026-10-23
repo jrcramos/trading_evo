@@ -1,7 +1,7 @@
 {
   "asset": "EUR_USD",
   "mode": "directions",
-  "tuned_at": "2026-10-19T22:40:17Z",
+  "tuned_at": "2026-10-23T08:44:40Z",
   "window": [
     "2006-03-24",
     "2026-09-17"
@@ -26,15 +26,15 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 94.7,
-    "trades": 77,
-    "win_rate_pct": 46.8,
+    "final_from_100": 59.7,
+    "trades": 84,
+    "win_rate_pct": 40.5,
     "hold_from_100": 93.2
   },
   "defaults_backtest": {
-    "final_from_100": 103.9,
-    "trades": 114,
-    "win_rate_pct": 48.2,
+    "final_from_100": 66.0,
+    "trades": 127,
+    "win_rate_pct": 44.1,
     "hold_from_100": 93.2
   },
   "check": {
@@ -43,14 +43,14 @@
       "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 81.7,
-      "trades": 21,
-      "win_rate_pct": 33.3
+      "final_from_100": 87.2,
+      "trades": 23,
+      "win_rate_pct": 34.8
     },
     "defaults_on_second_half": {
-      "final_from_100": 80.2,
-      "trades": 58,
-      "win_rate_pct": 39.7
+      "final_from_100": 44.1,
+      "trades": 70,
+      "win_rate_pct": 32.9
     }
   },
   "picked_on": "validation + test years of permutation 4 (1765 rows)",

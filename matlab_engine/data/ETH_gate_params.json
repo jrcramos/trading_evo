@@ -1,7 +1,7 @@
 {
   "asset": "ETH",
   "mode": "directions",
-  "tuned_at": "2026-10-19T20:39:41Z",
+  "tuned_at": "2026-10-23T08:11:48Z",
   "window": [
     "2017-11-08",
     "2026-09-27"
@@ -11,7 +11,7 @@
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
-    "directions": "both",
+    "directions": "long",
     "min_agree": 6
   },
   "global_gates": {
@@ -26,15 +26,15 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 23.0,
-    "trades": 221,
-    "win_rate_pct": 80.1,
+    "final_from_100": 13.7,
+    "trades": 210,
+    "win_rate_pct": 81.0,
     "hold_from_100": 783.3
   },
   "defaults_backtest": {
-    "final_from_100": 23.0,
-    "trades": 221,
-    "win_rate_pct": 80.1,
+    "final_from_100": 20.2,
+    "trades": 216,
+    "win_rate_pct": 81.5,
     "hold_from_100": 783.3
   },
   "check": {
@@ -43,14 +43,14 @@
       "directions": "both"
     },
     "pick_on_second_half": {
-      "final_from_100": 41.1,
-      "trades": 84,
-      "win_rate_pct": 72.6
+      "final_from_100": 25.1,
+      "trades": 83,
+      "win_rate_pct": 73.5
     },
     "defaults_on_second_half": {
-      "final_from_100": 41.1,
-      "trades": 84,
-      "win_rate_pct": 72.6
+      "final_from_100": 25.1,
+      "trades": 83,
+      "win_rate_pct": 73.5
     }
   },
   "picked_on": "validation + test years of permutation 7 (1095 rows)",

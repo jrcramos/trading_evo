@@ -1,7 +1,7 @@
 {
   "asset": "US10Y",
   "mode": "directions",
-  "tuned_at": "2026-10-19T22:15:07Z",
+  "tuned_at": "2026-10-23T08:39:19Z",
   "window": [
     "2003-02-18",
     "2026-09-17"
@@ -26,15 +26,15 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 64.8,
-    "trades": 55,
-    "win_rate_pct": 43.6,
+    "final_from_100": 55.4,
+    "trades": 57,
+    "win_rate_pct": 36.8,
     "hold_from_100": 91.8
   },
   "defaults_backtest": {
-    "final_from_100": 64.8,
-    "trades": 55,
-    "win_rate_pct": 43.6,
+    "final_from_100": 55.4,
+    "trades": 57,
+    "win_rate_pct": 36.8,
     "hold_from_100": 91.8
   },
   "check": {
@@ -43,14 +43,14 @@
       "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 77.6,
-      "trades": 21,
-      "win_rate_pct": 33.3
+      "final_from_100": 67.4,
+      "trades": 31,
+      "win_rate_pct": 29.0
     },
     "defaults_on_second_half": {
-      "final_from_100": 85.8,
-      "trades": 31,
-      "win_rate_pct": 45.2
+      "final_from_100": 73.3,
+      "trades": 33,
+      "win_rate_pct": 33.3
     }
   },
   "picked_on": "validation + test years of permutation 3 (2008 rows)",

@@ -1,7 +1,7 @@
 {
   "asset": "NIKKEI",
   "mode": "directions",
-  "tuned_at": "2026-10-20T08:27:10Z",
+  "tuned_at": "2026-10-23T08:56:03Z",
   "window": [
     "1968-01-29",
     "2026-08-31"
@@ -26,15 +26,15 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 115.3,
-    "trades": 261,
-    "win_rate_pct": 60.2,
+    "final_from_100": 117.0,
+    "trades": 264,
+    "win_rate_pct": 59.8,
     "hold_from_100": 5283.0
   },
   "defaults_backtest": {
-    "final_from_100": 73.4,
-    "trades": 270,
-    "win_rate_pct": 58.9,
+    "final_from_100": 74.5,
+    "trades": 273,
+    "win_rate_pct": 58.6,
     "hold_from_100": 5283.0
   },
   "check": {
@@ -43,14 +43,14 @@
       "directions": "long"
     },
     "pick_on_second_half": {
-      "final_from_100": 36.3,
-      "trades": 153,
-      "win_rate_pct": 57.5
+      "final_from_100": 36.8,
+      "trades": 156,
+      "win_rate_pct": 57.1
     },
     "defaults_on_second_half": {
-      "final_from_100": 36.8,
-      "trades": 154,
-      "win_rate_pct": 57.8
+      "final_from_100": 37.4,
+      "trades": 157,
+      "win_rate_pct": 57.3
     }
   },
   "picked_on": "validation + test years of permutation 4 (1842 rows)",

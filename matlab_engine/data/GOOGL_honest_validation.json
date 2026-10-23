@@ -3,35 +3,35 @@
   "asset_id": "GOOGL",
   "bars": 5124,
   "base_rate_up_pct": 60.2,
-  "naive_active_accuracy_pct": 56.4,
+  "naive_active_accuracy_pct": 57.9,
   "raw_vote": {
     "available": true,
-    "accuracy_pct": 52.9,
+    "accuracy_pct": 55.3,
     "independent_trades": 244,
     "ci95": {
-      "low": 46.6,
-      "high": 59.0
+      "low": 49.1,
+      "high": 61.4
     },
-    "offset_min_pct": 49.2,
-    "offset_max_pct": 56.6
+    "offset_min_pct": 51.2,
+    "offset_max_pct": 58.6
   },
   "active_vote": {
     "available": true,
-    "accuracy_pct": 56.4,
-    "independent_trades": 119,
+    "accuracy_pct": 57.9,
+    "independent_trades": 141,
     "ci95": {
-      "low": 47.3,
-      "high": 64.9
+      "low": 49.9,
+      "high": 66.0
     },
-    "offset_min_pct": 50.9,
-    "offset_max_pct": 63.8
+    "offset_min_pct": 52.7,
+    "offset_max_pct": 62.5
   },
   "fixed_blocks": {
     "available": true,
     "block_days": 28,
     "stride_days": 91,
-    "blocks": 66,
-    "blocks_above_50_pct": 50.0,
+    "blocks": 67,
+    "blocks_above_50_pct": 46.3,
     "worst_block_pct": 0.0,
     "detail": [
       {
@@ -171,13 +171,13 @@
       },
       {
         "start": "2016-10-24",
-        "signals": 13,
-        "accuracy_pct": 23.1
+        "signals": 14,
+        "accuracy_pct": 21.4
       },
       {
         "start": "2017-01-23",
-        "signals": 13,
-        "accuracy_pct": 100.0
+        "signals": 20,
+        "accuracy_pct": 85.0
       },
       {
         "start": "2017-04-24",
@@ -201,13 +201,13 @@
       },
       {
         "start": "2018-04-23",
-        "signals": 19,
+        "signals": 20,
         "accuracy_pct": 100.0
       },
       {
         "start": "2018-07-23",
-        "signals": 4,
-        "accuracy_pct": 75.0
+        "signals": 13,
+        "accuracy_pct": 30.8
       },
       {
         "start": "2018-10-22",
@@ -216,7 +216,7 @@
       },
       {
         "start": "2019-01-21",
-        "signals": 16,
+        "signals": 13,
         "accuracy_pct": 100.0
       },
       {
@@ -226,53 +226,58 @@
       },
       {
         "start": "2019-07-22",
-        "signals": 20,
-        "accuracy_pct": 65.0
+        "signals": 17,
+        "accuracy_pct": 76.5
       },
       {
         "start": "2019-10-21",
-        "signals": 12,
+        "signals": 20,
         "accuracy_pct": 100.0
       },
       {
         "start": "2020-01-20",
-        "signals": 12,
-        "accuracy_pct": 16.7
+        "signals": 19,
+        "accuracy_pct": 10.5
       },
       {
         "start": "2020-04-20",
-        "signals": 20,
+        "signals": 18,
         "accuracy_pct": 100.0
       },
       {
-        "start": "2020-10-19",
+        "start": "2020-07-20",
         "signals": 13,
+        "accuracy_pct": 92.3
+      },
+      {
+        "start": "2020-10-19",
+        "signals": 17,
         "accuracy_pct": 100.0
       },
       {
         "start": "2021-01-18",
-        "signals": 12,
-        "accuracy_pct": 58.3
+        "signals": 17,
+        "accuracy_pct": 70.6
       },
       {
         "start": "2021-04-19",
-        "signals": 11,
-        "accuracy_pct": 81.8
+        "signals": 17,
+        "accuracy_pct": 82.4
       },
       {
         "start": "2021-07-19",
-        "signals": 8,
+        "signals": 18,
         "accuracy_pct": 100.0
       },
       {
         "start": "2021-10-18",
-        "signals": 1,
-        "accuracy_pct": 100.0
+        "signals": 14,
+        "accuracy_pct": 28.6
       },
       {
         "start": "2022-01-17",
-        "signals": 9,
-        "accuracy_pct": 44.4
+        "signals": 11,
+        "accuracy_pct": 45.5
       },
       {
         "start": "2022-04-18",
@@ -281,72 +286,72 @@
       },
       {
         "start": "2022-07-18",
-        "signals": 18,
-        "accuracy_pct": 38.9
+        "signals": 15,
+        "accuracy_pct": 26.7
       },
       {
         "start": "2022-10-17",
-        "signals": 8,
-        "accuracy_pct": 62.5
+        "signals": 12,
+        "accuracy_pct": 33.3
       },
       {
         "start": "2023-01-16",
-        "signals": 14,
-        "accuracy_pct": 14.3
+        "signals": 19,
+        "accuracy_pct": 21.1
       },
       {
         "start": "2023-04-17",
-        "signals": 2,
+        "signals": 15,
         "accuracy_pct": 100.0
       },
       {
         "start": "2023-07-17",
-        "signals": 1,
-        "accuracy_pct": 100.0
+        "signals": 17,
+        "accuracy_pct": 94.1
       },
       {
         "start": "2023-10-16",
-        "signals": 15,
-        "accuracy_pct": 60.0
+        "signals": 16,
+        "accuracy_pct": 56.2
       },
       {
         "start": "2024-01-15",
-        "signals": 11,
-        "accuracy_pct": 27.3
+        "signals": 19,
+        "accuracy_pct": 15.8
       },
       {
         "start": "2024-04-15",
-        "signals": 17,
+        "signals": 19,
         "accuracy_pct": 100.0
       },
       {
         "start": "2024-07-15",
-        "signals": 8,
+        "signals": 13,
         "accuracy_pct": 0.0
       },
       {
         "start": "2024-10-14",
-        "signals": 19,
-        "accuracy_pct": 78.9
+        "signals": 20,
+        "accuracy_pct": 80.0
       },
       {
         "start": "2025-01-13",
-        "signals": 15,
+        "signals": 19,
         "accuracy_pct": 0.0
       },
       {
         "start": "2025-04-14",
-        "signals": 14,
+        "signals": 19,
         "accuracy_pct": 100.0
       },
       {
         "start": "2025-07-14",
-        "signals": 16,
+        "signals": 20,
         "accuracy_pct": 100.0
       },
       {
         "start": "2025-10-13",
-        "signals": 11,
+        "signals": 20,
         "accuracy_pct": 100.0
       },
       {
@@ -356,40 +361,40 @@
       },
       {
         "start": "2026-04-13",
-        "signals": 18,
-        "accuracy_pct": 66.7
+        "signals": 20,
+        "accuracy_pct": 70.0
       },
       {
         "start": "2026-07-13",
-        "signals": 16,
-        "accuracy_pct": 37.5
+        "signals": 20,
+        "accuracy_pct": 35.0
       }
     ]
   },
   "calibration": [
     {
-      "conf_low": 0.323,
-      "conf_high": 0.663,
-      "n": 30,
-      "hit_rate_pct": 66.7
+      "conf_low": 0.507,
+      "conf_high": 0.891,
+      "n": 36,
+      "hit_rate_pct": 58.3
     },
     {
-      "conf_low": 0.665,
-      "conf_high": 0.869,
-      "n": 30,
-      "hit_rate_pct": 70.0
-    },
-    {
-      "conf_low": 0.874,
+      "conf_low": 0.892,
       "conf_high": 0.99,
-      "n": 29,
-      "hit_rate_pct": 44.8
+      "n": 35,
+      "hit_rate_pct": 54.3
+    },
+    {
+      "conf_low": 0.99,
+      "conf_high": 0.99,
+      "n": 35,
+      "hit_rate_pct": 60.0
     },
     {
       "conf_low": 0.99,
       "conf_high": 1.0,
-      "n": 30,
-      "hit_rate_pct": 50.0
+      "n": 35,
+      "hit_rate_pct": 60.0
     }
   ],
   "walk_forward": {
@@ -402,80 +407,80 @@
         "thresholds": [
           0.3,
           null,
-          0.25
+          0.35
         ],
-        "signals": 382,
-        "accuracy_pct": 62.0
+        "signals": 435,
+        "accuracy_pct": 62.8
       },
       {
         "start": "2019-01-28",
         "end": "2021-08-10",
         "thresholds": [
-          0.35,
-          0.95,
-          0.35
+          0.45,
+          0.2,
+          0.95
         ],
-        "signals": 411,
-        "accuracy_pct": 72.9
+        "signals": 524,
+        "accuracy_pct": 75.0
       },
       {
         "start": "2021-08-11",
         "end": "2024-02-27",
         "thresholds": [
-          0.25,
-          0.95,
-          0.55
+          0.5,
+          0.2,
+          0.95
         ],
-        "signals": 380,
-        "accuracy_pct": 47.8
+        "signals": 533,
+        "accuracy_pct": 47.9
       },
       {
         "start": "2024-02-28",
         "end": "2026-09-16",
         "thresholds": [
-          0.3,
-          0.95,
+          0.45,
+          0.65,
           0.35
         ],
-        "signals": 472,
-        "accuracy_pct": 61.7
+        "signals": 619,
+        "accuracy_pct": 64.0
       }
     ],
     "oos_bars": 2560,
-    "oos_signals": 1645,
-    "coverage_pct": 64.3,
+    "oos_signals": 2111,
+    "coverage_pct": 82.5,
     "accuracy": {
       "available": true,
-      "accuracy_pct": 61.4,
-      "independent_trades": 78,
+      "accuracy_pct": 62.4,
+      "independent_trades": 101,
       "ci95": {
-        "low": 50.4,
-        "high": 71.6
+        "low": 52.6,
+        "high": 71.2
       },
-      "offset_min_pct": 56.8,
-      "offset_max_pct": 69.3
+      "offset_min_pct": 58.8,
+      "offset_max_pct": 67.3
     },
     "raw_vote_baseline": {
       "available": true,
-      "accuracy_pct": 57.7,
+      "accuracy_pct": 62.3,
       "independent_trades": 122,
       "ci95": {
-        "low": 48.5,
-        "high": 65.8
+        "low": 53.4,
+        "high": 70.4
       },
-      "offset_min_pct": 54.9,
-      "offset_max_pct": 63.1
+      "offset_min_pct": 58.2,
+      "offset_max_pct": 65.6
     },
     "long_calls": {
       "available": true,
-      "accuracy_pct": 61.4,
-      "independent_trades": 78,
+      "accuracy_pct": 62.4,
+      "independent_trades": 101,
       "ci95": {
-        "low": 50.4,
-        "high": 71.6
+        "low": 52.6,
+        "high": 71.2
       },
-      "offset_min_pct": 56.8,
-      "offset_max_pct": 69.3
+      "offset_min_pct": 58.8,
+      "offset_max_pct": 67.3
     },
     "short_calls": {
       "available": false
@@ -505,14 +510,14 @@
     "bars": 1512,
     "active_vote": {
       "available": true,
-      "accuracy_pct": 60.2,
-      "independent_trades": 35,
+      "accuracy_pct": 60.3,
+      "independent_trades": 41,
       "ci95": {
-        "low": 43.6,
-        "high": 74.4
+        "low": 45.7,
+        "high": 74.3
       },
-      "offset_min_pct": 46.9,
-      "offset_max_pct": 71.4
+      "offset_min_pct": 48.8,
+      "offset_max_pct": 69.0
     },
     "always_long": {
       "available": true,
@@ -529,14 +534,14 @@
   },
   "sizing_inputs": {
     "source": "walk_forward",
-    "p_win_long": 0.6099,
+    "p_win_long": 0.6178,
     "p_win_short": 0.398,
     "long": {
-      "p_win": 0.6099,
+      "p_win": 0.6178,
       "base_rate_pct": 60.2,
-      "point_estimate_pct": 61.4,
-      "lower_95_pct": 50.4,
-      "independent_trades": 78,
+      "point_estimate_pct": 62.4,
+      "lower_95_pct": 52.6,
+      "independent_trades": 101,
       "edge_proven": false
     },
     "short": {
@@ -545,10 +550,10 @@
       "independent_trades": 0,
       "edge_proven": false
     },
-    "p_win": 0.6204,
-    "point_estimate_pct": 61.4,
-    "lower_95_pct": 50.4,
-    "independent_trades": 78,
+    "p_win": 0.6266,
+    "point_estimate_pct": 62.4,
+    "lower_95_pct": 52.6,
+    "independent_trades": 101,
     "baseline_same_mix_pct": 63.3,
     "base_rate_up_pct": 60.2,
     "edge_proven": false
@@ -556,6 +561,6 @@
   "edge_status": {
     "level": "no_edge",
     "label": "No edge",
-    "reason": "walk-forward 61.4% does not beat a direction-blind caller (63.3%) and always long (63.3%) over 78 independent trades"
+    "reason": "walk-forward 62.4% does not beat a direction-blind caller (63.3%) and always long (63.3%) over 101 independent trades"
   }
 }

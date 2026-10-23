@@ -2170,7 +2170,7 @@ function renderForecastSignal(signal) {
         ? ` · Held-out ${Number(acc.walk_forward_accuracy_pct).toFixed(1)}% (${acc.walk_forward_independent_trades ?? '?'} trades)`
         : '';
       fcAccPill.textContent = `🎯 Backtest ${acc.directional_accuracy_pct.toFixed(1)}% (${acc.active_trades} trades)${wfTxt}`;
-      fcAccPill.title = 'Backtest = last 20% of history. Held-out = MATLAB's own calls on the validation + test years of the asset's picked year permutation; the honest figure. Compare with a direction-blind caller before trusting either.';
+      fcAccPill.title = "Backtest = last 20% of history. Held-out = MATLAB's own calls on the validation + test years of the asset's picked year permutation; the honest figure. Compare with a direction-blind caller before trusting either.";
     }
   } else {
     if (metaAcc) {

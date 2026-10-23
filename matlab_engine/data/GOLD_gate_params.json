@@ -1,7 +1,7 @@
 {
   "asset": "GOLD",
   "mode": "directions",
-  "tuned_at": "2026-10-23T08:00:35Z",
+  "tuned_at": "2026-10-23T12:22:31Z",
   "window": [
     "2003-02-03",
     "2026-09-17"
@@ -26,33 +26,28 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 226.7,
-    "trades": 209,
-    "win_rate_pct": 56.0,
+    "final_from_100": 681.5,
+    "trades": 288,
+    "win_rate_pct": 59.7,
     "hold_from_100": 1127.6
   },
-  "defaults_backtest": {
-    "final_from_100": 226.7,
-    "trades": 209,
-    "win_rate_pct": 56.0,
-    "hold_from_100": 1127.6
-  },
-  "check": {
-    "split_date": "2014-11-26",
-    "first_half_pick": {
-      "directions": "long"
+  "directions_replay": {
+    "both": {
+      "final_from_100": 279.9,
+      "trades": 85,
+      "win_rate_pct": 62.4
     },
-    "pick_on_second_half": {
-      "final_from_100": 327.0,
-      "trades": 119,
-      "win_rate_pct": 57.1
+    "long": {
+      "final_from_100": 196.7,
+      "trades": 73,
+      "win_rate_pct": 60.3
     },
-    "defaults_on_second_half": {
-      "final_from_100": 327.0,
-      "trades": 119,
-      "win_rate_pct": 57.1
+    "short": {
+      "final_from_100": 113.2,
+      "trades": 16,
+      "win_rate_pct": 68.8
     }
   },
-  "picked_on": "validation + test years of permutation 8 (1757 rows)",
-  "note": "Directions traded, picked on the validation + test years of the asset's picked year permutation (see picked_on) with the global gates; backtest = all walk-forward rows; 'check' shows a pick made on the first half, scored on the second half."
+  "replay_on": "validation + test years of permutation 8 (1757 rows)",
+  "note": "Both directions are traded (user decision 2026-10-23). backtest = both directions on all walk-forward rows; directions_replay = each direction on the held-out years (see replay_on), information only."
 }

@@ -1,17 +1,17 @@
 {
   "asset": "SP500",
   "mode": "directions",
-  "tuned_at": "2026-10-23T07:52:37Z",
+  "tuned_at": "2026-10-23T12:22:31Z",
   "window": [
     "1930-05-28",
     "2026-09-17"
   ],
-  "rows": 24174,
+  "rows": 24193,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
-    "directions": "long",
+    "directions": "both",
     "min_agree": 6
   },
   "global_gates": {
@@ -26,33 +26,28 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 96.8,
-    "trades": 410,
-    "win_rate_pct": 57.6,
+    "final_from_100": 0.0,
+    "trades": 579,
+    "win_rate_pct": 53.7,
     "hold_from_100": 31416.9
   },
-  "defaults_backtest": {
-    "final_from_100": 24.9,
-    "trades": 506,
-    "win_rate_pct": 56.1,
-    "hold_from_100": 31416.9
-  },
-  "check": {
-    "split_date": "1978-10-04",
-    "first_half_pick": {
-      "directions": "long"
+  "directions_replay": {
+    "both": {
+      "final_from_100": 22.5,
+      "trades": 183,
+      "win_rate_pct": 58.5
     },
-    "pick_on_second_half": {
-      "final_from_100": 88.5,
-      "trades": 192,
-      "win_rate_pct": 59.9
+    "long": {
+      "final_from_100": 190.3,
+      "trades": 133,
+      "win_rate_pct": 63.2
     },
-    "defaults_on_second_half": {
-      "final_from_100": 113.1,
-      "trades": 199,
-      "win_rate_pct": 60.8
+    "short": {
+      "final_from_100": 13.9,
+      "trades": 56,
+      "win_rate_pct": 46.4
     }
   },
-  "picked_on": "validation + test years of permutation 2 (7298 rows)",
-  "note": "Directions traded, picked on the validation + test years of the asset's picked year permutation (see picked_on) with the global gates; backtest = all walk-forward rows; 'check' shows a pick made on the first half, scored on the second half."
+  "replay_on": "validation + test years of permutation 2 (7298 rows)",
+  "note": "Both directions are traded (user decision 2026-10-23). backtest = both directions on all walk-forward rows; directions_replay = each direction on the held-out years (see replay_on), information only."
 }

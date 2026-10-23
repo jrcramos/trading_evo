@@ -1,12 +1,12 @@
 {
   "asset": "US10Y",
   "mode": "directions",
-  "tuned_at": "2026-10-23T08:39:19Z",
+  "tuned_at": "2026-10-23T12:22:33Z",
   "window": [
     "2003-02-18",
     "2026-09-17"
   ],
-  "rows": 5909,
+  "rows": 5924,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
@@ -26,33 +26,28 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 55.4,
-    "trades": 57,
-    "win_rate_pct": 36.8,
+    "final_from_100": 43.9,
+    "trades": 180,
+    "win_rate_pct": 45.6,
     "hold_from_100": 91.8
   },
-  "defaults_backtest": {
-    "final_from_100": 55.4,
-    "trades": 57,
-    "win_rate_pct": 36.8,
-    "hold_from_100": 91.8
-  },
-  "check": {
-    "split_date": "2014-12-16",
-    "first_half_pick": {
-      "directions": "long"
+  "directions_replay": {
+    "both": {
+      "final_from_100": 66.2,
+      "trades": 67,
+      "win_rate_pct": 47.8
     },
-    "pick_on_second_half": {
-      "final_from_100": 67.4,
-      "trades": 31,
-      "win_rate_pct": 29.0
+    "long": {
+      "final_from_100": 77.9,
+      "trades": 28,
+      "win_rate_pct": 42.9
     },
-    "defaults_on_second_half": {
-      "final_from_100": 73.3,
-      "trades": 33,
-      "win_rate_pct": 33.3
+    "short": {
+      "final_from_100": 84.1,
+      "trades": 47,
+      "win_rate_pct": 48.9
     }
   },
-  "picked_on": "validation + test years of permutation 3 (2008 rows)",
-  "note": "Directions traded, picked on the validation + test years of the asset's picked year permutation (see picked_on) with the global gates; backtest = all walk-forward rows; 'check' shows a pick made on the first half, scored on the second half."
+  "replay_on": "validation + test years of permutation 3 (2008 rows)",
+  "note": "Both directions are traded (user decision 2026-10-23). backtest = both directions on all walk-forward rows; directions_replay = each direction on the held-out years (see replay_on), information only."
 }

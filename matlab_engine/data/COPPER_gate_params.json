@@ -1,7 +1,7 @@
 {
   "asset": "COPPER",
   "mode": "directions",
-  "tuned_at": "2026-10-23T08:49:59Z",
+  "tuned_at": "2026-10-23T12:22:33Z",
   "window": [
     "2003-01-31",
     "2026-09-17"
@@ -11,7 +11,7 @@
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
-    "directions": "long",
+    "directions": "both",
     "min_agree": 6
   },
   "global_gates": {
@@ -26,33 +26,28 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 144.8,
-    "trades": 135,
-    "win_rate_pct": 58.5,
+    "final_from_100": 21.1,
+    "trades": 297,
+    "win_rate_pct": 56.6,
     "hold_from_100": 825.1
   },
-  "defaults_backtest": {
-    "final_from_100": 114.3,
-    "trades": 145,
-    "win_rate_pct": 57.9,
-    "hold_from_100": 825.1
-  },
-  "check": {
-    "split_date": "2014-11-24",
-    "first_half_pick": {
-      "directions": "long"
+  "directions_replay": {
+    "both": {
+      "final_from_100": 281.4,
+      "trades": 108,
+      "win_rate_pct": 58.3
     },
-    "pick_on_second_half": {
-      "final_from_100": 65.7,
-      "trades": 77,
-      "win_rate_pct": 55.8
+    "long": {
+      "final_from_100": 317.2,
+      "trades": 85,
+      "win_rate_pct": 63.5
     },
-    "defaults_on_second_half": {
-      "final_from_100": 65.7,
-      "trades": 77,
-      "win_rate_pct": 55.8
+    "short": {
+      "final_from_100": 83.5,
+      "trades": 29,
+      "win_rate_pct": 44.8
     }
   },
-  "picked_on": "validation + test years of permutation 7 (1990 rows)",
-  "note": "Directions traded, picked on the validation + test years of the asset's picked year permutation (see picked_on) with the global gates; backtest = all walk-forward rows; 'check' shows a pick made on the first half, scored on the second half."
+  "replay_on": "validation + test years of permutation 7 (1990 rows)",
+  "note": "Both directions are traded (user decision 2026-10-23). backtest = both directions on all walk-forward rows; directions_replay = each direction on the held-out years (see replay_on), information only."
 }

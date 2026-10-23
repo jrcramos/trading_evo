@@ -1540,15 +1540,15 @@ function updateHeaderStats() {
 }
 
 
-// Per-asset tuned direction (core/gate_tuner.py, picked by every Scenario 2): which directions the asset trades, its backtest and
-// the unseen-half check; any other gate the file sets (older files) is listed too.
+// Per-asset gate file (core/gate_tuner.py, written by every Scenario 2): the directions (both since 2026-10-23), the backtest and each
+// direction's replay on the held-out years; any other gate the file sets (older files) is listed too.
 function tunedGatesStrip(t) {
   if (!t) return '';
   if (!t.trade || !t.params) {
     return `<div class="asset-tuned-strip" title="No setting made money on this asset's walk-forward history, so it is set to not trade until the next Scenario 2.">
       <div class="acc-badge"><span class="acc-icon">⚙️</span><span class="acc-title">Tuned gates</span><strong class="acc-value text-slate">not traded</strong></div></div>`;
   }
-  const p = t.params, b = t.backtest || {}, d = t.defaults_backtest || {}, ck = t.check || {};
+  const p = t.params, b = t.backtest || {};
   const onoff = (v) => (v ? 'on' : 'off');
   const dirs = { both: 'LONG + SHORT', long: 'LONG only', short: 'SHORT only' }[p.directions] || p.directions;
   const parts = [];
@@ -1556,18 +1556,19 @@ function tunedGatesStrip(t) {
   if (p.min_rr != null) parts.push(`R:R ≥ ${p.min_rr}`);
   if (p.tp_cap_pct != null) parts.push(p.tp_cap_pct > 0 ? `TP ${p.tp_cap_pct}%` : 'TP fan');
   if (p.min_agree != null) parts.push(`${p.min_agree}/7 agree`);
-  const pick = ck.pick_on_second_half || {}, dflt = ck.defaults_on_second_half || {};
-  const unseen = (pick.final_from_100 != null && dflt.final_from_100 != null)
-    ? `<span class="acc-detail ${pick.final_from_100 >= dflt.final_from_100 ? 'text-emerald' : 'text-rose'}">unseen half $${Math.round(pick.final_from_100)} vs $${Math.round(dflt.final_from_100)} long+short</span>` : '';
-  const tip = `Picked by Scenario 2 (${(t.tuned_at || '').slice(0, 10)}) on this asset's walk-forward history ${(t.window || []).join(' to ')}: `
+  const rp = t.directions_replay || {};
+  const unseen = (rp.long && rp.short)
+    ? `<span class="acc-detail">held-out years: LONG $${Math.round(rp.long.final_from_100)}, SHORT $${Math.round(rp.short.final_from_100)}, both $${Math.round((rp.both || {}).final_from_100)}</span>` : '';
+  const tip = `Scenario 2 (${(t.tuned_at || '').slice(0, 10)}), walk-forward history ${(t.window || []).join(' to ')}: `
     + `${dirs}${parts.length ? ' (' + parts.join(', ') + ')' : ', every other gate at the global settings'}. `
-    + `Backtest $100 -> $${b.final_from_100} (LONG + SHORT $${d.final_from_100}, holding $${b.hold_from_100}), ${b.trades} trades, ${b.win_rate_pct}% won. `
-    + `The unseen-half check picks on the first half and trades the second: the realistic preview.`;
+    + `Backtest $100 -> $${b.final_from_100} (holding $${b.hold_from_100}), ${b.trades} trades, ${b.win_rate_pct}% won. `
+    + `Every asset trades LONG and SHORT since 2026-10-23 (the per-asset LONG / SHORT-only pick lost money on test years); `
+    + `the held-out figures replay each direction alone, for information.`;
   return `
     <div class="asset-tuned-strip" title="${tip}">
       <div class="acc-badge">
         <span class="acc-icon">⚙️</span>
-        <span class="acc-title">Tuned: ${dirs}</span>
+        <span class="acc-title">Gates: ${dirs}</span>
         <strong class="acc-value ${b.final_from_100 >= b.hold_from_100 ? 'text-emerald' : 'text-amber'}">$100 → $${Math.round(b.final_from_100)}</strong>
         <span class="acc-detail">hold $${Math.round(b.hold_from_100)}</span>
       </div>

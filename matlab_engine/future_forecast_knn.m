@@ -924,6 +924,10 @@ if has_ensemble
     signal.current_regime = current_regime;
     signal.analog_coherence = analog_coherence;
     signal.coherence_threshold = coherence_threshold;
+    signal.regime_no_edge = false;               % this regime's best training-year threshold was right < 52% (it trades anyway)
+    if has_regime_info && current_regime > 0 && isfield(regime_ensemble_results, 'regime_no_edge')
+        signal.regime_no_edge = logical(regime_ensemble_results.regime_no_edge(current_regime));
+    end
     % How independent the daily analogs are: the 21 models often pick the same few historical episodes (and neighbouring days
     % of them), so "21 of 21 models agree" can rest on a handful of episodes. Feature row r describes price bar r + feat_bar - N.
     an_bar = all_idx_pooled(:) + (feat_bar - N);

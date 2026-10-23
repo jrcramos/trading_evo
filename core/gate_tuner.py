@@ -1,19 +1,19 @@
 """
-Per-asset tuned direction (2026-10-07, user decision): every Scenario 2 (full reset) picks, for each asset, which directions to trade -
-LONG and SHORT, LONG only, or SHORT only - by which made the most money on that asset's own walk-forward history, and
-trade_signal.m uses it on every card. Every other gate stays at the app's global settings (KNN confidence check, the fan's minimum
-R:R, the take-profit cap, the all-7 agreement gate).
+Per-asset gate file written by every Scenario 2 and used by trade_signal.m on every card: the agreement count and the directions.
 
-Only the direction is tuned (user decision 2026-10-07); since 2026-10-19 it is picked on the validation + test years of the asset's picked
-year permutation (core/year_splits.py), see tune_asset.
+Every asset trades LONG and SHORT (user decision 2026-10-23). From 2026-10-07 each asset traded only the direction that made the most
+money on the validation + test years of its picked year permutation (LONG only, SHORT only or both). On 2026-10-23 that pick, made on
+validation years and scored on test years, ended about 31% below trading both directions over the 11 assets tested, and it changed with
+small changes of its input, so it was dropped. The file still shows each direction's replay on the held-out years (`directions_replay`,
+information only). Every other gate stays at the app's global settings (KNN confidence check, the fan's minimum R:R, the take-profit
+cap, the agreement count).
 
 Replay: the asset's walk-forward rows (<ASSET>_oos_predictions.csv joined to the weekly and stride walk-forward files): the daily KNN
 vote, its gated call, the six slower KNNs' 21-bar bands (the fan P5 / P95 is their average; the live fan also averages the daily
 band, which the walk-forward files do not store). Trades: entry at the anchor close, first touch of the take-profit or the stop on
 daily highs / lows (stop first when one bar touches both, gaps fill at the open), else the close of bar 21; one position at a time;
 costs from core/trade_costs.py; leverage = the default leverage, reduced to the highest whole leverage whose liquidation lies beyond
-the stop; MARGIN_FRACTION of equity per trade, compounded. The pick maximises log growth among choices with MIN_TRADES trades,
-otherwise LONG and SHORT. The file also records a pick made on the first half of the history scored on the second half (`check`).
+the stop; MARGIN_FRACTION of equity per trade, compounded.
 
 Writes matlab_engine/data/<ASSET>_gate_params.json; switch: app setting `tuned_gates_enabled` (fan_settings.json `tuned_gates`).
 
@@ -45,7 +45,6 @@ SLOW = ["wk", "s2", "s3", "s4", "s5", "s6"]
 H = 21
 MMR = 0.005
 MARGIN_FRACTION = 0.5
-MIN_TRADES = 10
 DIRECTIONS = ["both", "long", "short"]
 
 
@@ -181,20 +180,6 @@ def evaluate(p: Dict[str, Any], combo: Dict[str, Any], mask: Optional[np.ndarray
     return {"log_growth": lg, "trades": n, "wins": int(w)}
 
 
-def best_direction(p: Dict[str, Any], base: Dict[str, Any], mask: Optional[np.ndarray] = None) -> tuple:
-    """The direction with the highest log growth among those with MIN_TRADES trades; LONG and SHORT if none qualifies."""
-    best, best_res = None, None
-    for dr in DIRECTIONS:
-        r = evaluate(p, dict(base, directions=dr), mask)
-        if r["trades"] < MIN_TRADES:
-            continue
-        if best_res is None or r["log_growth"] > best_res["log_growth"] + 1e-12:
-            best, best_res = dr, r
-    if best is None:
-        best, best_res = "both", evaluate(p, dict(base, directions="both"), mask)
-    return best, best_res
-
-
 def _summary(r: Dict[str, Any], hold: Optional[float] = None) -> Dict[str, Any]:
     out = {"final_from_100": round(100 * float(np.exp(r["log_growth"])), 1), "trades": r["trades"],
            "win_rate_pct": round(100 * r["wins"] / r["trades"], 1) if r["trades"] else None}
@@ -207,9 +192,9 @@ def tune_asset(asset: str, data_dir: Optional[Path] = None, write: bool = True) 
     data_dir = Path(data_dir or DATA_DIR)
     base = base_params()
     p = prepare(asset, data_dir, caps=[base["tp_cap_pct"]])
-    # The user's method (core/year_splits.py): the directions are picked on the VALIDATION + TEST years of the asset's picked year
-    # permutation (lowest error there), never on its own blocks; all rows only when those years hold too few trades or no pick exists.
-    held, pick_on = None, "all walk-forward rows (no picked year permutation)"
+    # Both directions, always (user decision 2026-10-23). For information only: each direction replayed on the VALIDATION + TEST years
+    # of the asset's picked year permutation (core/year_splits.py).
+    held, replay_on = None, "no picked year permutation"
     try:
         from core import year_splits
         perm = year_splits.picked(asset, data_dir)
@@ -220,20 +205,9 @@ def tune_asset(asset: str, data_dir: Optional[Path] = None, write: bool = True) 
     if perm is not None:
         yrs = pd.to_datetime(pd.Series(p["dates"])).dt.year.to_numpy()
         held = np.isin(yrs, list(perm["validation"]) + list(perm["test"]))
-        if any(evaluate(p, dict(base, directions=dr), held)["trades"] >= MIN_TRADES for dr in DIRECTIONS):
-            pick_on = f"validation + test years of permutation {perm['index']} ({int(held.sum())} rows)"
-        else:
-            held, pick_on = None, f"all walk-forward rows (the held-out years of permutation {perm['index']} have too few trades)"
-    best, _ = best_direction(p, base, held)
-    res = evaluate(p, dict(base, directions=best))
-    default_res = evaluate(p, base)
-    mid = np.sort(p["dates"])[p["n"] // 2]
-    h1, h2 = p["dates"] < mid, p["dates"] >= mid
-    b1, _ = best_direction(p, base, h1)
-    check = {"split_date": str(mid),
-             "first_half_pick": {"directions": b1},
-             "pick_on_second_half": _summary(evaluate(p, dict(base, directions=b1), h2)),
-             "defaults_on_second_half": _summary(evaluate(p, base, h2))}
+        replay_on = f"validation + test years of permutation {perm['index']} ({int(held.sum())} rows)"
+    replay = {dr: _summary(evaluate(p, dict(base, directions=dr), held)) for dr in DIRECTIONS} if held is not None else {}
+    res = evaluate(p, base)
     out = {
         "asset": asset,
         "mode": "directions",
@@ -243,14 +217,13 @@ def tune_asset(asset: str, data_dir: Optional[Path] = None, write: bool = True) 
         "leverage": p["leverage"],
         "margin_fraction": MARGIN_FRACTION,
         "trade": True,
-        "params": {"directions": best, "min_agree": base["min_agree"]},
+        "params": {"directions": "both", "min_agree": base["min_agree"]},
         "global_gates": base,
         "backtest": _summary(res, p["hold"]),
-        "defaults_backtest": _summary(default_res, p["hold"]),
-        "check": check,
-        "picked_on": pick_on,
-        "note": ("Directions traded, picked on the validation + test years of the asset's picked year permutation (see picked_on) with "
-                 "the global gates; backtest = all walk-forward rows; 'check' shows a pick made on the first half, scored on the second half."),
+        "directions_replay": replay,
+        "replay_on": replay_on,
+        "note": ("Both directions are traded (user decision 2026-10-23). backtest = both directions on all walk-forward rows; "
+                 "directions_replay = each direction on the held-out years (see replay_on), information only."),
     }
     if write:
         path = data_dir / f"{asset}_gate_params.json"
@@ -274,11 +247,11 @@ def run_all(assets: Optional[List[str]] = None, data_dir: Optional[Path] = None)
         try:
             r = tune_asset(a.upper(), data_dir)
             results.append(r)
-            logger.info(f"{a}: trades {r['params']['directions']} -> {r['backtest']} (long and short {r['defaults_backtest']})")
+            logger.info(f"{a}: trades {r['params']['directions']} -> {r['backtest']} (held-out years by direction: {r['directions_replay']})")
         except FileNotFoundError as e:
             logger.warning(f"{a}: walk-forward files missing, not tuned ({e})")
         except Exception as e:  # one broken asset must not stop the others
-            logger.warning(f"{a}: direction tuning failed: {e}")
+            logger.warning(f"{a}: gate file failed: {e}")
     return results
 
 

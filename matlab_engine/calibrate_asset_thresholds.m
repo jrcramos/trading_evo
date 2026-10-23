@@ -215,6 +215,7 @@ valid_all = actual_dirs ~= 0 & pred_dirs ~= 0;
 best_reg_T = [0.45; 0.45; 0.45];
 best_reg_ct = [1; 1; 1];
 best_reg_coh = [0.0; 0.0; 0.0];
+reg_no_edge = false(3, 1);   % regimes whose best tuning-window threshold was right less than 52% of the time (they still trade)
 conf_type_names = {'VoteMagnitude', 'ConsensusAgreement', 'Combined'};
 
 coherence_candidates = [0.0, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75];
@@ -223,8 +224,11 @@ for reg = 1:3
     r_idx = find(regimes_test == reg & valid_all & is_tune);   % tuning window only
     n_r = length(r_idx);
     if isempty(r_idx)
-        best_reg_T(reg) = 1.01;
-        best_reg_coh(reg) = 1.00;
+        % No tuning bar in this regime: no filter, every vote of the regime trades (a regime is never switched off, 2026-10-23)
+        best_reg_T(reg) = 0;
+        best_reg_coh(reg) = 0;
+        best_reg_ct(reg) = 1;
+        reg_no_edge(reg) = true;
         continue;
     end
     
@@ -282,19 +286,23 @@ for reg = 1:3
         end
     end
     
-    % Abstain only when even the best tuning-window threshold is no better than a coin flip.
-    if best_r_score == -inf || best_r_acc < 52.0
-        best_reg_T(reg) = 1.01;
-        best_reg_coh(reg) = 1.00;
+    % A regime is never switched off (user decision 2026-10-23; until then a threshold of 1.01 blocked every vote of a regime whose
+    % best tuning-window threshold was right less than 52% of the time). It keeps that best threshold, flagged in reg_no_edge; with
+    % too few signals at every threshold, every vote of the regime trades.
+    if best_r_score == -inf
+        best_reg_T(reg) = 0;
+        best_reg_coh(reg) = 0;
         best_reg_ct(reg) = 1;
-        fprintf('  Regime %d (N=%d): best tuning-window accuracy %.2f%% shows no edge. MARKED TO ABSTAIN.\n', ...
-            reg, n_r, best_r_acc);
+        reg_no_edge(reg) = true;
+        fprintf('  Regime %d (N=%d): no threshold gives %d signals: no filter, every vote trades.\n', reg, n_r, min_trades_regime);
     else
         best_reg_T(reg) = best_r_T;
         best_reg_ct(reg) = best_r_ct;
         best_reg_coh(reg) = best_r_coh;
-        fprintf('  Regime %d: Metric = %s | Thresh = %.2f | Coherence = %.2f | Acc = %6.2f%% | Trades = %d (Cov: %5.1f%%)\n', ...
-            reg, conf_type_names{best_r_ct}, best_r_T, best_r_coh, best_r_acc, best_r_trades, best_r_cov);
+        reg_no_edge(reg) = best_r_acc < 52.0;
+        fprintf('  Regime %d: Metric = %s | Thresh = %.2f | Coherence = %.2f | Acc = %6.2f%% | Trades = %d (Cov: %5.1f%%)%s\n', ...
+            reg, conf_type_names{best_r_ct}, best_r_T, best_r_coh, best_r_acc, best_r_trades, best_r_cov, ...
+            repmat(' [below 52%: still trades]', 1, reg_no_edge(reg)));
     end
 end
 
@@ -319,6 +327,7 @@ fprintf('  Untouched held-out block (final 20%%, never used for tuning): accurac
 regime_ensemble_results.abstention_thresholds = best_reg_T(:);
 regime_ensemble_results.regime_best_conf_types = best_reg_ct(:);
 regime_ensemble_results.coherence_thresholds = best_reg_coh(:);
+regime_ensemble_results.regime_no_edge = reg_no_edge(:);   % shown on the card: the regime trades, but showed no edge in tuning
 save(model_file, 'regime_ensemble_results', '-append');
 fprintf('  Saved calibrated thresholds & conf_types into %s\n', model_file);
 if strcmp(asset_name, 'BTC') || strcmp(asset_name, 'BTCUSDT')

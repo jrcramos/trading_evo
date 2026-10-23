@@ -1,4 +1,4 @@
-"""core/gate_tuner.py: the replay of one gate setting and the per-asset direction pick."""
+"""core/gate_tuner.py: the replay of one gate setting; every asset trades both directions (2026-10-23)."""
 
 import numpy as np
 
@@ -36,14 +36,17 @@ def test_one_position_at_a_time():
     assert r["trades"] == 2                                              # rows 0 and 3
 
 
-def test_best_direction_picks_the_winning_side_and_falls_back_to_both(monkeypatch):
+def test_tune_asset_trades_both_directions_even_when_one_side_wins(monkeypatch):
     p = _prepared()
-    loose = dict(BASE, conf_gate_by_regime=[False, False, False], min_rr=0.5, min_agree=5)
-    monkeypatch.setattr(gt, "MIN_TRADES", 2)
-    best, res = gt.best_direction(p, loose)
-    assert best == "long" and res["wins"] == 2
-    monkeypatch.setattr(gt, "MIN_TRADES", 10)                           # nothing qualifies -> trade both directions
-    assert gt.best_direction(p, loose)[0] == "both"
+    p.update(first="2020-01-01", last="2020-07-01", leverage=4)
+    monkeypatch.setattr(gt, "prepare", lambda *a, **k: p)
+    monkeypatch.setattr(gt, "base_params", lambda: dict(BASE, conf_gate_by_regime=[False, False, False], min_rr=0.5, min_agree=5))
+    from core import year_splits
+    monkeypatch.setattr(year_splits, "picked", lambda *a, **k: {"index": 3, "validation": [2020], "test": []})
+    out = gt.tune_asset("TEST", write=False)
+    assert out["params"]["directions"] == "both"                        # LONG alone wins here (rows 0 and 2), yet both are traded
+    assert out["directions_replay"]["long"]["win_rate_pct"] == 100.0 and out["directions_replay"]["short"]["trades"] == 2
+    assert out["backtest"]["trades"] == 4
 
 
 def test_base_params_follow_the_settings():

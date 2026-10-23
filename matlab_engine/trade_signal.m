@@ -1175,6 +1175,9 @@ card_buf{end+1} = '=============================================================
 card_buf{end+1} = sprintf('  Raw Model Consensus: %s', dir_line);
 card_buf{end+1} = sprintf('  Confidence:          %.1f%% (%s = %.3f, Threshold = %.3f%s)', ...
     confidence * 100, conf_name, confidence, threshold, ternary(regime_off, ': unreachable, this regime is switched off', ''));
+if isfield(signal, 'regime_no_edge') && signal.regime_no_edge
+    card_buf{end+1} = '  Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway';
+end
 if has_tfm && fwd_vol > 0
     card_buf{end+1} = sprintf('  Regime:              %s | 21d Fwd Vol: %.1f%% (%s)', regime_str, fwd_vol, vol_trend);
 else

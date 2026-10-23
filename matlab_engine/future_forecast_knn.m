@@ -280,6 +280,7 @@ for f = 1:num_forecasts
         if has_ensemble
             Y_pred_models = zeros(num_models, forecast_len);
             all_paths_returns_pooled = [];
+            all_idx_pooled = [];                 % feature row of every pooled analog (to count the distinct days they come from)
             all_paths_weights_pooled = [];
             
             % Resolve active models and normalize their weights for the current regime
@@ -392,6 +393,7 @@ for f = 1:num_forecasts
                 
                 % Pool analog paths for error/forecast spread calculation
                 all_paths_returns_pooled = [all_paths_returns_pooled; all_paths_returns];
+                all_idx_pooled = [all_idx_pooled; idx];
                 all_paths_weights_pooled = [all_paths_weights_pooled; active_weights(mi) * weights];
                 
                 Y_pred_models(mi, :) = sum(weights .* all_paths_returns, 1);
@@ -465,6 +467,7 @@ for f = 1:num_forecasts
     catch ME
         fprintf('Warning in forecasting calculation: %s\n', ME.message);
         all_paths_returns_pooled = zeros(K, forecast_len);
+        all_idx_pooled = [];
         all_paths_weights_pooled = ones(K, 1) / K;
         pred_path_returns = zeros(1, forecast_len);
     end
@@ -536,8 +539,15 @@ for f = 1:num_forecasts
         vote_consensus_pct = abs(v_sum) * 100;
         
         if confidence < abstention_threshold || analog_coherence < coherence_threshold
-            vote_dir_str = sprintf('ABSTAIN (Low Conf: %.3f/%.3f | Coherence: %.1f%%/%.1f%%)', ...
-                confidence, abstention_threshold, analog_coherence*100, coherence_threshold*100);
+            % Say which way the daily vote points and why it cannot trade (it used to read "Low Conf" even at 100% confidence)
+            if v_sum > 0, vote_word = 'UP'; elseif v_sum < 0, vote_word = 'DOWN'; else, vote_word = 'TIE'; end
+            if abstention_threshold > 1
+                vote_dir_str = sprintf('ABSTAIN: regime %d switched off for %s (daily vote %s, %s %.3f)', ...
+                    current_regime, asset_name, vote_word, conf_name, confidence);
+            else
+                vote_dir_str = sprintf('ABSTAIN (daily vote %s | %s %.3f, needs %.3f | coherence %.2f, needs %.2f)', ...
+                    vote_word, conf_name, confidence, abstention_threshold, analog_coherence, coherence_threshold);
+            end
         else
             if v_sum > 0
                 vote_dir_str = sprintf('UP (Consensus: %.1f%% | %s Conf: %.3f | Coherence: %.1f%%)', vote_consensus_pct, conf_name, confidence, analog_coherence*100);
@@ -609,7 +619,7 @@ if strcmp(range_info.source, 'moe'), range_tag = ' (MoE)'; else, range_tag = '';
 % Timescale KNNs (information only: they do not change the call, the stop or the gates), all over the full history:
 %   weekly      weekly closes ending on the anchor's weekday; mean / median analog closes 1, 2, ... weeks after the anchor, splined to the 21 bars
 %   s2 ... s6   every 2nd ... 6th daily close; the analogs' next 21 daily bars directly
-%   agreement   how many of the 7 voices (daily vote, weekly, 2- to 6-bar) point up
+%   agreement   how many of the 7 voices (daily vote, weekly, 2- to 6-bar) point up and how many down
 % Method: multiscale_knn.m, stride_knn.m.
 % =========================================================================
 multiscale = struct();
@@ -655,7 +665,7 @@ try
     multiscale.agreement = struct('voices', {ms_names(ms_have)}, 'votes', ms_votes(ms_have), 'n_voices', sum(ms_have), ...
         'n_up', sum(ms_votes(ms_have) > 0), 'n_down', sum(ms_votes(ms_have) < 0), ...
         'all_agree', sum(ms_have) == numel(ms_names) && all(ms_votes == ms_votes(1)) && ms_votes(1) ~= 0);
-    fprintf('Timescale KNNs: %d of %d point up%s\n', multiscale.agreement.n_up, multiscale.agreement.n_voices, ...
+    fprintf('Timescale KNNs: %d up, %d down of %d%s\n', multiscale.agreement.n_up, multiscale.agreement.n_down, multiscale.agreement.n_voices, ...
         repmat(' (all agree)', 1, multiscale.agreement.all_agree));
 catch ME_ms
     fprintf('[Multiscale KNN] Notice: %s\n', ME_ms.message);
@@ -914,6 +924,16 @@ if has_ensemble
     signal.current_regime = current_regime;
     signal.analog_coherence = analog_coherence;
     signal.coherence_threshold = coherence_threshold;
+    % How independent the daily analogs are: the 21 models often pick the same few historical episodes (and neighbouring days
+    % of them), so "21 of 21 models agree" can rest on a handful of episodes. Feature row r describes price bar r + feat_bar - N.
+    an_bar = all_idx_pooled(:) + (feat_bar - N);
+    an_bar = an_bar(an_bar >= 1 & an_bar <= numel(opentimes));
+    an_day = dateshift(opentimes(an_bar), 'start', 'day');
+    signal.analog_n = numel(all_idx_pooled);
+    signal.analog_n_days = numel(unique(an_day));
+    signal.analog_n_months = numel(unique(dateshift(an_day, 'start', 'month')));
+    an_end = sum(all_paths_returns_pooled, 2);
+    signal.analog_up_weight = sum(all_paths_weights_pooled(an_end > 0)) / max(sum(all_paths_weights_pooled), eps);
 else
     signal.num_models = 1;
     signal.num_active = 1;

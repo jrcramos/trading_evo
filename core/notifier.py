@@ -288,7 +288,7 @@ class SignalNotifier:
         elif "ABSTAIN" in raw_dir:
             fields.append({
                 "name": "🛡️ Risk Management Note",
-                "value": "Model abstains from trade entry due to low directional consensus or noisy regime. Capital preserved at 100% in collateral.",
+                "value": (signal_data.get("actionable_reason") or "The model abstains.") + " No position: capital stays in cash.",
                 "inline": False,
             })
 

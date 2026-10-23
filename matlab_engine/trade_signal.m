@@ -222,6 +222,21 @@ else
     dir_str   = 'NEUTRAL';
     dir_icon  = '—';
 end
+% The daily vote's own direction, shown even when it cannot trade (the card used to hide it behind ABSTAIN), and whether this
+% regime is switched off: calibrate_asset_thresholds.m sets the threshold to 1.01 (above the maximum 1.00) when the regime
+% showed no edge on the asset's tuning years.
+if v_sum > 0
+    vote_name = 'LONG ▲';
+elseif v_sum < 0
+    vote_name = 'SHORT ▼';
+else
+    vote_name = 'a tie';
+end
+regime_off = conf_check_on && threshold > 1;
+dir_line = sprintf('%s %s', dir_str, dir_icon);
+if strcmp(dir_str, 'ABSTAIN') && v_sum ~= 0
+    dir_line = sprintf('ABSTAIN %s  (the daily vote itself is %s; see Advice Reason)', dir_icon, vote_name);
+end
 
 % =========================================================================
 % Leverage, Capital & Funding Parameters (Configurable or Overridden by App)
@@ -621,7 +636,22 @@ else % direction == 0 (Raw model says ABSTAIN / NEUTRAL)
     else
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
-        actionable_reason = 'Low model consensus / confidence below trading threshold.';
+        if regime_off
+            actionable_reason = sprintf(['REGIME OFF: the daily vote is %s (%d of %d models), but %s does not trade in %s: ' ...
+                'at its last Full Reset no confidence level showed an edge there on its tuning years (best below 52%% right, or too ' ...
+                'few signals), so its threshold is %.2f, above the maximum 1.00.'], vote_name, num_agree, num_active, asset_name, ...
+                regime_str, threshold);
+        elseif v_sum == 0
+            actionable_reason = 'NEUTRAL: the daily vote is a tie.';
+        elseif conf_check_on && confidence < threshold
+            actionable_reason = sprintf('LOW CONFIDENCE: the daily vote is %s with %s %.3f, below this regime''s threshold %.3f.', ...
+                vote_name, conf_name, confidence, threshold);
+        elseif conf_check_on && analog_coherence < coherence_threshold
+            actionable_reason = sprintf(['LOW COHERENCE: the daily vote is %s, but its analogs are split (coherence %.2f, this regime ' ...
+                'needs %.2f; 1 = all point the same way, 0 = half each way).'], vote_name, analog_coherence, coherence_threshold);
+        else
+            actionable_reason = 'Low model consensus / confidence below trading threshold.';
+        end
     end
 end
 
@@ -708,8 +738,10 @@ if direction == 0
         status = ['NO TRADE — ', actionable_reason];
     elseif has_tfm && filter_contrarian_short && tfm_veto_enabled
         status = sprintf('NO TRADE — Contrarian Short Trap Guarded (OmniKNN %+.1f%% vs TimesFM %+.2f%%)', mean_pct, tfm_return_pct);
+    elseif regime_off && strcmp(dir_str, 'ABSTAIN')
+        status = sprintf('NO TRADE — %s does not trade in %s (regime switched off)', asset_name, regime_str);
     else
-        status = 'NO TRADE — Model abstains (low confidence)';
+        status = ['NO TRADE — ', actionable_reason];
     end
 elseif strcmp(actionable_recommendation, 'ABSTAIN / SKIP') || contains(actionable_recommendation, 'ABSTAIN')
     status = ['NO TRADE — ', actionable_reason];
@@ -1140,9 +1172,9 @@ card_buf = {};
 card_buf{end+1} = '========================================================================';
 card_buf{end+1} = sprintf('  TRADE SIGNAL CARD — %s', signal_date);
 card_buf{end+1} = '========================================================================';
-card_buf{end+1} = sprintf('  Raw Model Consensus: %s %s', dir_str, dir_icon);
-card_buf{end+1} = sprintf('  Confidence:          %.1f%% (%s = %.3f, Threshold = %.3f)', ...
-    confidence * 100, conf_name, confidence, threshold);
+card_buf{end+1} = sprintf('  Raw Model Consensus: %s', dir_line);
+card_buf{end+1} = sprintf('  Confidence:          %.1f%% (%s = %.3f, Threshold = %.3f%s)', ...
+    confidence * 100, conf_name, confidence, threshold, ternary(regime_off, ': unreachable, this regime is switched off', ''));
 if has_tfm && fwd_vol > 0
     card_buf{end+1} = sprintf('  Regime:              %s | 21d Fwd Vol: %.1f%% (%s)', regime_str, fwd_vol, vol_trend);
 else
@@ -1150,6 +1182,10 @@ else
 end
 card_buf{end+1} = sprintf('  Model Agreement:     %d/%d active models agree (%.1f%%)', ...
     num_agree, num_active, num_agree / max(num_active, 1) * 100);
+if isfield(signal, 'analog_n_days') && isfinite(signal.analog_n_days)
+    card_buf{end+1} = sprintf('  Daily Analogs:       %d analogs from only %d distinct days in %d months; %.0f%% of their weight ends up', ...
+        signal.analog_n, signal.analog_n_days, signal.analog_n_months, 100 * signal.analog_up_weight);
+end
 if ~isempty(tuned)
     card_buf{end+1} = tuned_card_line(tuned, regime, conf_check_on);
 end
@@ -1337,13 +1373,13 @@ if isfield(signal, 'multiscale') && isstruct(signal.multiscale)
         ag_txt = '';
         if ag.all_agree, ag_txt = ', all agree'; end
         if tuned_has(tuned, 'min_agree')
-            ag_use = sprintf('tuned gate: a LONG / SHORT needs %d of 7', tuned.params.min_agree);
+            ag_use = sprintf('tuned gate: a LONG needs %d of 7 up, a SHORT %d of 7 down', tuned.params.min_agree, tuned.params.min_agree);
         elseif read_gate_setting()
             ag_use = 'gate on: a LONG / SHORT needs all 7';
         else
             ag_use = 'information only: the agreement gate is off';
         end
-        card_buf{end+1} = sprintf('  Timescale agreement:     %d of %d KNNs point up%s (%s)', ag.n_up, ag.n_voices, ag_txt, ag_use); %#ok<SAGROW>
+        card_buf{end+1} = sprintf('  Timescale agreement:     %d up, %d down of %d KNNs%s (%s)', ag.n_up, ag.n_down, ag.n_voices, ag_txt, ag_use); %#ok<SAGROW>
     end
 end
 card_buf{end+1} = sprintf('  STATUS:          %s', status);
@@ -1537,7 +1573,7 @@ fid = fopen(journal_file, 'a', 'native', 'UTF-8');
 fprintf(fid, '========================================================================\n');
 fprintf(fid, '  TRADE SIGNAL JOURNAL ENTRY — %s\n', signal_date);
 fprintf(fid, '========================================================================\n');
-fprintf(fid, '  Raw Model Consensus: %s %s\n', dir_str, dir_icon);
+fprintf(fid, '  Raw Model Consensus: %s\n', dir_line);
 fprintf(fid, '  Confidence:          %.1f%% (%s = %.3f, Threshold = %.3f)\n', ...
     confidence * 100, conf_name, confidence, threshold);
 fprintf(fid, '  Regime:              %s\n', regime_str);

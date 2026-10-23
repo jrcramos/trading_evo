@@ -2045,13 +2045,14 @@ function renderMultiscaleBar(signal) {
   let agTxt = '';
   if (ag && ag.n_voices) {
     const votes = (ag.voices || []).map((v, i) => `${names[v] || v} ${ag.votes[i] > 0 ? '▲' : (ag.votes[i] < 0 ? '▼' : '–')}`).join(', ');
-    agTxt = `Agreement: <strong>${ag.n_up} of ${ag.n_voices}</strong> KNNs point up${ag.all_agree ? ' (all agree)' : ''} <span style="color:#94A3B8">(${votes})</span>`;
+    agTxt = `Agreement: <strong>${ag.n_up} up, ${ag.n_down} down</strong> of ${ag.n_voices} KNNs${ag.all_agree ? ' (all agree)' : ''} <span style="color:#94A3B8">(${votes})</span>`;
   }
   const gateOn = !(HubState.settings && HubState.settings.timescale_agreement_gate === false);
+  const minAgree = Number((((signal.tuned_gates || {}).params || {}).min_agree) || 7);   // trade_signal.m: the tuned count, else all 7
   const fanTxt = (signal.range_source === 'timescales'
     ? ` &nbsp;|&nbsp; <strong>The fan is the average of ${(signal.fan_knns || []).length} KNNs' lines; take-profit = its P95 (P5 for a short), stop = its P5 (P95), minimum risk:reward 1:1.0</strong>`
     : ` &nbsp;|&nbsp; the fan does not use them this run${signal.range_note ? ` (${signal.range_note})` : ''}`)
-    + (gateOn ? ' &nbsp;|&nbsp; <strong>agreement gate on</strong>: the daily vote becomes a trade only when all 7 point its way'
+    + (gateOn ? ` &nbsp;|&nbsp; <strong>agreement gate on</strong>: the daily vote becomes a trade only when ${minAgree >= 7 ? 'all 7' : `${minAgree} of 7`} point its way (up for a LONG, down for a SHORT)`
       : ' &nbsp;|&nbsp; agreement gate off: the daily vote decides alone');
   set('multiscale-agreement-line', agTxt + fanTxt);
 

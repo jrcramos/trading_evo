@@ -1085,6 +1085,12 @@ class TradeJournal:
             return "Risk gate: stop-loss beyond the liquidation price"
         if "shorts off" in low:
             return "Shorts switched off in settings"
+        if "regime off" in low:
+            return "Regime switched off for this asset (no edge in this volatility regime)"
+        if "low coherence" in low:
+            return "Analogs split (coherence below the regime's minimum)"
+        if "timescale gate" in low:
+            return "Timescale gate: too few of the 7 KNNs agree"
         if "low model consensus" in low or "confidence below" in low or "threshold" in low:
             return "Model confidence below the abstention threshold"
         return "Model chose not to trade (no reason recorded)"

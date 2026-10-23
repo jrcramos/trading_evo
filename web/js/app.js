@@ -4511,8 +4511,8 @@ async function savePortfolioSettings(e) {
   const trendDownRaw = parseFloat(document.getElementById('cfg-trend-down')?.value ?? '0.5');
   const trendUp = Number.isFinite(trendUpRaw) ? Math.min(Math.max(trendUpRaw, 0.1), 3) : 1.5;
   const trendDown = Number.isFinite(trendDownRaw) ? Math.min(Math.max(trendDownRaw, 0.1), 3) : 0.5;
-  const tpCapRaw = parseFloat(document.getElementById('cfg-tp-cap')?.value ?? '5');
-  const tpCap = Number.isFinite(tpCapRaw) ? Math.min(Math.max(tpCapRaw, 0), 100) : 5;
+  const tpCapRaw = parseFloat(document.getElementById('cfg-tp-cap')?.value ?? '0');
+  const tpCap = Number.isFinite(tpCapRaw) ? Math.min(Math.max(tpCapRaw, 0), 100) : 0;
 
   try {
     const res = await fetch('/api/settings', {

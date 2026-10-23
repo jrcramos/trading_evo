@@ -459,33 +459,6 @@ def test_manual_close_books_the_trade_net_of_costs_and_frees_the_position(journa
         journal.close_trade_manually(tid, exit_price=90.0)             # already closed
 
 
-def _agree_pl(enabled=True):
-    return SimpleNamespace(settings={"agree_gate_enabled": enabled})
-
-
-def test_agree_gate_abstains_unconfirmed_shorts_only():
-    sig = _short_signal(); sig.update(analog_smap_return=-1.2, analog_median_return=0.8)
-    OmniKNNPipeline._apply_agree_gate(_agree_pl(), sig)
-    assert sig["direction"] == "ABSTAIN" and sig["status"] == "NO_TRADE" and sig["raw_matlab_direction"] == "SHORT"
-    assert sig["status_badge"] == "ABSTAIN (Model Disagreement)" and "ABSTAIN (Model Disagreement" in sig["card_text"]
-
-    kept = _short_signal(); kept.update(analog_smap_return=-1.2, analog_median_return=-0.4)
-    OmniKNNPipeline._apply_agree_gate(_agree_pl(), kept)
-    assert kept["direction"] == "SHORT" and kept["model_agreement"] is True
-
-    lng = _short_signal(); lng.update(direction="LONG", analog_smap_return=1.0, analog_median_return=-1.0)
-    OmniKNNPipeline._apply_agree_gate(_agree_pl(), lng)
-    assert lng["direction"] == "LONG"                                    # longs are never touched
-
-    off = _short_signal(); off.update(analog_smap_return=-1.2, analog_median_return=0.8)
-    OmniKNNPipeline._apply_agree_gate(_agree_pl(False), off)
-    assert off["direction"] == "SHORT"                                   # switch off -> no change
-
-    missing = _short_signal()
-    OmniKNNPipeline._apply_agree_gate(_agree_pl(), missing)
-    assert missing["direction"] == "SHORT"                               # no analog numbers -> leave the signal alone
-
-
 def test_swap_advice_handles_the_real_card_spacing():
     from core.pipeline import swap_advice
     card = "x\n  ACTIONABLE ADVICE:   SHORT ▼\n  y"                       # MATLAB pads the colon with three spaces
@@ -496,8 +469,8 @@ def test_swap_advice_handles_the_real_card_spacing():
     assert swap_advice(card, "LONG", "ABSTAIN") == card                   # other direction: unchanged
 
 
-def test_conformal_gate_scores_the_cards_closed_bar_not_the_forming_one():
-    """2026-10-19 bug: the gate re-scored today's still-forming bar, so a LONG card flipped to ABSTAIN on a page reload."""
+def test_conformal_reading_scores_the_cards_closed_bar_and_never_changes_the_call():
+    """2026-10-19 bug: the reading re-scored today's still-forming bar. Since 2026-10-23 it is information only (gate removed)."""
     import numpy as np
     from core.analog_engine import AnalogEngine
     from core.pipeline import OmniKNNPipeline
@@ -508,7 +481,8 @@ def test_conformal_gate_scores_the_cards_closed_bar_not_the_forming_one():
                                         include_trajectories=False, engine_mode="pca_cluster", highs=df["High"].values[:n],
                                         lows=df["Low"].values[:n], volumes=df["Volume"].values[:n], asset_id="GOLD")
     sig = {"direction": "LONG", "status": "ACTIVE_TRADE", "feature_date": str(d[n - 1]), "card_text": "  ACTIONABLE ADVICE:   LONG\n"}
-    OmniKNNPipeline._apply_conformal_gate(SimpleNamespace(), sig, "GOLD")
+    OmniKNNPipeline._annotate_conformal(SimpleNamespace(), sig, "GOLD")
     assert sig["conformal_bar_date"] == str(d[n - 1])
     assert abs(sig["conformal_nonconformity"] - round(float(want["conformal_nonconformity"]), 3)) < 1e-9
-    assert sig["direction"] == ("LONG" if want["conformal_in_distribution"] else "ABSTAIN")
+    assert sig["conformal_in_distribution"] == want["conformal_in_distribution"]
+    assert sig["direction"] == "LONG" and sig["status"] == "ACTIVE_TRADE"          # never gated, in or out of distribution

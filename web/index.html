@@ -1686,8 +1686,8 @@
 
               <div class="form-group">
                 <label for="cfg-tp-cap">Take-Profit Cap (% from entry, 0 = off):</label>
-                <input type="number" id="cfg-tp-cap" class="text-input" min="0" max="100" step="0.5" value="5" style="max-width: 160px;">
-                <small class="form-help">A LONG closes at the fan's P95 (a SHORT at its P5) but never further than this from the entry; the minimum risk:reward above is still judged on the fan's own levels. Default 5. Applies from the next run.</small>
+                <input type="number" id="cfg-tp-cap" class="text-input" min="0" max="100" step="0.5" value="0" style="max-width: 160px;">
+                <small class="form-help">A LONG closes at the fan's P95 (a SHORT at its P5) but never further than this from the entry; the minimum risk:reward above is still judged on the fan's own levels. Default 0 (off): a +5% cap won most trades but lost money on the held-out years (2026-10-23 test). Applies from the next run.</small>
               </div>
 
               <div class="form-group">

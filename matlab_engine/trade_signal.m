@@ -2146,8 +2146,9 @@ end
 end
 
 function v = read_fan_tp_cap()
-% data/fan_settings.json tp_cap_pct, written by Python before every run from take_profit_cap_pct; missing or unreadable = 5; 0 = off.
-v = 5;
+% data/fan_settings.json tp_cap_pct, written by Python before every run from take_profit_cap_pct; missing or unreadable = 0 (off,
+% 2026-10-23: the +5% cap lost money on the held-out years); 0 = off.
+v = 0;
 f = fullfile('data', 'fan_settings.json');
 if isfile(f)
     try

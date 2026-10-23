@@ -211,7 +211,7 @@ def fan_settings_path(data_dir: Optional[Path] = None) -> Path:
 
 
 def write_fan_settings(enabled: bool, data_dir: Optional[Path] = None, agreement_gate: bool = True, min_rr: float = 1.0,
-                       tp_cap_pct: float = 5.0, tuned_gates: bool = True) -> Path:
+                       tp_cap_pct: float = 0.0, tuned_gates: bool = True) -> Path:
     """Tell MATLAB whether the fan is the average of the KNNs (future_forecast_knn.m, `timescale_fan_enabled`) and whether a LONG / SHORT needs
     all seven KNNs to agree (trade_signal.m, `timescale_agreement_gate`); both default on, and a missing file means on. `min_rr` is the
     minimum risk:reward of a fan-bracket trade (`fan_min_risk_reward`, default 1.0), `tp_cap_pct` its take-profit cap in % from

@@ -246,7 +246,8 @@ class OmniKNNPipeline:
             # Minimum risk:reward of a fan-bracket trade (take-profit fan P95 / stop fan P5); written to fan_settings.json as min_rr.
             "fan_min_risk_reward": 1.0,
             # Take-profit cap of a fan-bracket trade in % from the entry (0 = off); written to fan_settings.json as tp_cap_pct.
-            "take_profit_cap_pct": 5.0,
+            # Default off since 2026-10-23: with the +5% cap the replay won 54-80% of trades yet lost money (average loss 2-4x the average win); without it, better on both the validation and the test years.
+            "take_profit_cap_pct": 0.0,
             # Per-asset tuned gates (core/gate_tuner.py, refreshed by every Scenario 2); written to fan_settings.json as tuned_gates.
             "tuned_gates_enabled": True,
         }
@@ -950,8 +951,7 @@ class OmniKNNPipeline:
 
         self._apply_short_policy(signal, asset_id)
         self._apply_trend_filter(signal, asset_id)
-        self._apply_conformal_gate(signal, asset_id, df=df)
-        self._apply_agree_gate(signal)
+        self._annotate_conformal(signal, asset_id, df=df)
         self._annotate_position_limits(signal)
         return signal
 
@@ -1103,12 +1103,16 @@ class OmniKNNPipeline:
         except Exception as e:
             logger.warning(f"Trend filter check failed for {asset_id} ({e}); ignoring")
 
-    def _apply_conformal_gate(self, signal: Dict[str, Any], asset_id: str, df: Optional[pd.DataFrame] = None) -> None:
+    def _annotate_conformal(self, signal: Dict[str, Any], asset_id: str, df: Optional[pd.DataFrame] = None) -> None:
         """
-        Inductive Conformal Non-Conformity Anomaly Gate:
-        Evaluates the current 20D state on the 6D PCA attractor manifold:
-          alpha_t = mean(||q_P - P_(i)||) / (median_{i < j}(||P_(i) - P_(j)||) + 1e-6)
-        alpha_t > 0.88 (out of distribution) turns a LONG / SHORT into an ABSTAIN.
+        The Python analog engine's reading of the card's bar, information only: the inductive conformal non-conformity of the
+        current 20D state on the 6D PCA manifold, alpha_t = mean(||q_P - P_(i)||) / (median_{i < j}(||P_(i) - P_(j)||) + 1e-6),
+        and its S-Map / analog median returns.
+        Until 2026-10-23 alpha_t > 0.88 turned a LONG / SHORT into ABSTAIN (conformal gate) and a SHORT whose S-Map and analog median
+        returns had opposite signs became ABSTAIN (S-Map agreement gate). Replayed on each asset's validation and test years, the
+        conformal gate blocked 17-53% of the eligible trades and was not better on both (long only, no take-profit cap: validation
+        $257 -> $188 per $100, test $119 -> $118); the S-Map gate was mixed (shorts: validation $97 -> $96, test $81 -> $88). Both
+        were removed (user decision 2026-10-23).
         """
         clean_id = asset_id.strip().upper()
         try:
@@ -1175,9 +1179,9 @@ class OmniKNNPipeline:
 
             # Format conformal diagnosis line for trade card
             if in_dist:
-                conf_line = f"  Conformal Manifold:  alpha_t = {alpha_nc:.2f} <= 0.88 (In-Distribution)\n"
+                conf_line = f"  Conformal Manifold:  alpha_t = {alpha_nc:.2f} <= 0.88 (In-Distribution, information only)\n"
             else:
-                conf_line = f"  Conformal Manifold:  alpha_t = {alpha_nc:.2f} > 0.88 [ANOMALY] (Out-of-Distribution -> GATED)\n"
+                conf_line = f"  Conformal Manifold:  alpha_t = {alpha_nc:.2f} > 0.88 (Out-of-Distribution, information only)\n"
 
             card_text = signal.get("card_text", "")
             if "Conformal Manifold:" in card_text:
@@ -1193,54 +1197,9 @@ class OmniKNNPipeline:
             else:
                 card_text = card_text.rstrip() + "\n" + conf_line
 
-            # Gate active trades if in Out-of-Distribution anomaly state
-            cur_dir = str(signal.get("direction", "")).upper()
-            if not in_dist and cur_dir in ("LONG", "SHORT"):
-                signal["raw_matlab_direction"] = cur_dir
-                signal["direction"] = "ABSTAIN"
-                signal["status"] = "NO_TRADE"
-                signal["status_badge"] = "ABSTAIN (Conformal Anomaly)"
-                signal["governance_note"] = (
-                    f"Conformal Anomaly Gate: Non-conformity score alpha_t = {alpha_nc:.2f} > 0.88 "
-                    f"(Out-of-Distribution state). Abstained."
-                )
-                card_text = swap_advice(card_text, cur_dir, f"ABSTAIN (Conformal Anomaly alpha_t={alpha_nc:.2f} > 0.88)")
-                logger.info(f"Conformal anomaly gate activated for {clean_id}: alpha_t={alpha_nc:.2f} > 0.88 -> ABSTAIN")
-
             signal["card_text"] = card_text
         except Exception as e:
-            logger.warning(f"Conformal gate check failed for {asset_id} ({e}); keeping base signal")
-
-    def _apply_agree_gate(self, signal: Dict[str, Any]) -> None:
-        """
-        Model-agreement gate for SHORTs (2026-10-19).
-        A SHORT stands only when the S-Map call and the plain analog median point the same way; otherwise it is turned into an ABSTAIN.
-        Switch: app_settings.json `agree_gate_enabled` (default on). Longs are never touched.
-        """
-        if not self.settings.get("agree_gate_enabled", True):
-            return
-        cur_dir = str(signal.get("direction", "")).upper()
-        if cur_dir != "SHORT":
-            return
-        smap, med = signal.get("analog_smap_return"), signal.get("analog_median_return")
-        if not isinstance(smap, (int, float)) or not isinstance(med, (int, float)):
-            return
-        agree = (smap >= 0) == (med >= 0)
-        signal["model_agreement"] = bool(agree)
-        if agree:
-            return
-        signal["raw_matlab_direction"] = signal.get("raw_matlab_direction") or cur_dir
-        signal["direction"] = "ABSTAIN"
-        signal["status"] = "NO_TRADE"
-        signal["status_badge"] = "ABSTAIN (Model Disagreement)"
-        signal["governance_note"] = (
-            f"Model Agreement Gate: the S-Map call ({smap:+.2f}%) and the analog median ({med:+.2f}%) disagree. "
-            f"Short not confirmed; abstained."
-        )
-        card = signal.get("card_text", "")
-        card = swap_advice(card, "SHORT", "ABSTAIN (Model Disagreement: S-Map vs analog median)")
-        signal["card_text"] = card
-        logger.info(f"Model agreement gate: SHORT -> ABSTAIN (S-Map {smap:+.2f}% vs median {med:+.2f}%)")
+            logger.warning(f"Conformal reading failed for {asset_id} ({e}); card unchanged")
 
     def _write_daily_funding(self, asset_id: str) -> None:
         """Point MATLAB's card at this asset's funding rate (it reads one value from data/app_settings.txt per run)."""
@@ -1934,7 +1893,7 @@ class OmniKNNPipeline:
                 write_fan_settings(bool(settings.get("timescale_fan_enabled", True)),
                                    agreement_gate=bool(settings.get("timescale_agreement_gate", True)),
                                    min_rr=float(settings.get("fan_min_risk_reward", 1.0)),
-                                   tp_cap_pct=float(settings.get("take_profit_cap_pct", 5.0)),
+                                   tp_cap_pct=float(settings.get("take_profit_cap_pct", 0.0)),
                                    tuned_gates=bool(settings.get("tuned_gates_enabled", True)))
             except Exception as e:
                 logger.warning(f"Fan setting could not be written: {e}")

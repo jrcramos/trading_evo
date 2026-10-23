@@ -60,7 +60,7 @@ def base_params(settings: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     s = _settings() if settings is None else settings
     return {"conf_gate_by_regime": [True, True, True],
             "min_rr": float(s.get("fan_min_risk_reward", 1.0) or 1.0),
-            "tp_cap_pct": float(s.get("take_profit_cap_pct", 5.0) or 0.0),
+            "tp_cap_pct": float(s.get("take_profit_cap_pct", 0.0) or 0.0),
             "min_agree": min(max(int(s.get("timescale_min_agree", 6) or 6), 4), 7) if s.get("timescale_agreement_gate", True) else 1,
             "directions": "both"}
 

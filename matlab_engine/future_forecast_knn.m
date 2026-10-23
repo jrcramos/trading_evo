@@ -727,36 +727,35 @@ future_x = last_real_date + (1:length(predicted_prices_all));
 fx0 = [last_real_date, future_x];
 a0 = real_btc_prices(feat_bar);
 
-% 1. The analogs of the KNNs, in the background, tinted like each KNN's own line: daily grey (its 20 heaviest of the pooled
-% analogs of all its models), weekly light orange, 2- to 6-bar light pink (20 each, so 100: the fan gives them 5 of its 7 shares).
-% With the fan on, these are the analogs whose lines the fan averages.
-n_show = 20;
+% 1. The analogs of the KNNs, in the background, tinted like each KNN's own line: daily grey, weekly light orange, 2- to 6-bar
+% light pink. Only each KNN's n_show heaviest analogs are drawn (all of them made the chart too heavy); the fan still uses all.
+n_show = 5;
 an_sets = {};
 d_paths = all_price_paths_by_block{1};
 [~, d_ord] = sort(all_price_paths_weights{1}(:), 'descend');
-an_sets(end+1, :) = {d_paths(d_ord(1:min(n_show, end)), :), [0.65, 0.65, 0.65], ...
+an_sets(end+1, :) = {d_paths(d_ord(1:min(n_show, end)), :), [0.72, 0.72, 0.72], ...
     sprintf('Daily KNN analogs (%d heaviest of %d)', min(n_show, size(d_paths, 1)), size(d_paths, 1))};
 if isfield(multiscale, 'weekly') && multiscale.weekly.available && size(multiscale.weekly.analog_paths, 2) == forecast_len
-    an_sets(end+1, :) = {multiscale.weekly.analog_paths, [0.98, 0.78, 0.55], ...
-        sprintf('Weekly KNN analogs (%d)', size(multiscale.weekly.analog_paths, 1))};
+    an_sets(end+1, :) = {heaviest(multiscale.weekly, n_show), [0.98, 0.80, 0.60], ...
+        sprintf('Weekly KNN analogs (%d heaviest of %d)', min(n_show, multiscale.weekly.K), multiscale.weekly.K)};
 end
 s_paths = [];
 for ms_k = 2:6
     ms_f = sprintf('s%d', ms_k);
     if isfield(multiscale, ms_f) && multiscale.(ms_f).available && size(multiscale.(ms_f).analog_paths, 2) == forecast_len
-        s_paths = [s_paths; multiscale.(ms_f).analog_paths]; %#ok<AGROW>
+        s_paths = [s_paths; heaviest(multiscale.(ms_f), n_show)]; %#ok<AGROW>
     end
 end
 if ~isempty(s_paths)
-    an_sets(end+1, :) = {s_paths, [0.93, 0.70, 0.85], sprintf('2-6 bar KNN analogs (%d)', size(s_paths, 1))};
+    an_sets(end+1, :) = {s_paths, [0.94, 0.75, 0.88], sprintf('2-6 bar KNN analogs (%d heaviest of each)', n_show)};
 end
 for si = size(an_sets, 1):-1:1                         % 2- to 6-bar first, daily last so it stays on top
     P_set = an_sets{si, 1};
     for j = 1:size(P_set, 1)
         if j == 1
-            plot(fx0, [a0, P_set(j, :)], 'Color', an_sets{si, 2}, 'LineWidth', 0.7, 'DisplayName', an_sets{si, 3});
+            plot(fx0, [a0, P_set(j, :)], 'Color', an_sets{si, 2}, 'LineWidth', 0.5, 'DisplayName', an_sets{si, 3});
         else
-            plot(fx0, [a0, P_set(j, :)], 'Color', an_sets{si, 2}, 'LineWidth', 0.7, 'HandleVisibility', 'off');
+            plot(fx0, [a0, P_set(j, :)], 'Color', an_sets{si, 2}, 'LineWidth', 0.5, 'HandleVisibility', 'off');
         end
     end
 end
@@ -984,4 +983,10 @@ function val = weighted_prctile(Y, W, p)
     Y_adj = [Y_sorted(1); Y_sorted];
     keep = [true; diff(C_adj) > 0];
     val = interp1(C_adj(keep), Y_adj(keep), p/100, 'linear');
+end
+
+function P = heaviest(o, n)
+% The n analog paths of a timescale KNN reading with the largest weights.
+[~, ord] = sort(o.analog_weights(:), 'descend');
+P = o.analog_paths(ord(1:min(n, end)), :);
 end

@@ -589,105 +589,82 @@
   ],
   "walk_forward": {
     "available": true,
-    "train_frac": 0.5,
-    "folds": [
-      {
-        "start": "2013-10-01",
-        "end": "2016-12-23",
-        "thresholds": [
-          0.25,
-          0.7,
-          0.8
-        ],
-        "signals": 511,
-        "accuracy_pct": 56.2
-      },
-      {
-        "start": "2016-12-27",
-        "end": "2020-03-25",
-        "thresholds": [
-          0.35,
-          0.2,
-          0.8
-        ],
-        "signals": 396,
-        "accuracy_pct": 61.0
-      },
-      {
-        "start": "2020-03-26",
-        "end": "2023-06-22",
-        "thresholds": [
-          0.4,
-          0.2,
-          0.8
-        ],
-        "signals": 431,
-        "accuracy_pct": 64.1
-      },
-      {
-        "start": "2023-06-23",
-        "end": "2026-09-23",
-        "thresholds": [
-          0.2,
-          0.2,
-          0.75
-        ],
-        "signals": 427,
-        "accuracy_pct": 67.2
-      }
+    "method": "heldout_years",
+    "validation_years": [
+      1999,
+      2006,
+      2009,
+      2011,
+      2016
     ],
-    "oos_bars": 3264,
-    "oos_signals": 1765,
-    "coverage_pct": 54.1,
+    "test_years": [
+      2002,
+      2020,
+      2024
+    ],
+    "oos_bars": 1764,
+    "oos_signals": 1403,
+    "coverage_pct": 79.5,
     "accuracy": {
       "available": true,
-      "accuracy_pct": 61.8,
-      "independent_trades": 84,
+      "accuracy_pct": 58.3,
+      "independent_trades": 67,
       "ci95": {
-        "low": 51.2,
-        "high": 71.6
+        "low": 46.3,
+        "high": 69.3
       },
-      "offset_min_pct": 51.2,
-      "offset_max_pct": 71.8
+      "offset_min_pct": 48.6,
+      "offset_max_pct": 64.7
+    },
+    "test_years_only": {
+      "available": true,
+      "accuracy_pct": 52.5,
+      "independent_trades": 29,
+      "ci95": {
+        "low": 34.4,
+        "high": 68.6
+      },
+      "offset_min_pct": 39.3,
+      "offset_max_pct": 69.0
     },
     "raw_vote_baseline": {
       "available": true,
-      "accuracy_pct": 54.7,
-      "independent_trades": 155,
+      "accuracy_pct": 56.9,
+      "independent_trades": 84,
       "ci95": {
-        "low": 47.0,
-        "high": 62.5
+        "low": 46.5,
+        "high": 67.2
       },
-      "offset_min_pct": 49.0,
-      "offset_max_pct": 65.2
+      "offset_min_pct": 51.2,
+      "offset_max_pct": 64.3
     },
     "long_calls": {
       "available": true,
-      "accuracy_pct": 65.5,
-      "independent_trades": 76,
+      "accuracy_pct": 65.3,
+      "independent_trades": 42,
       "ci95": {
-        "low": 54.6,
-        "high": 75.5
+        "low": 49.2,
+        "high": 77.0
       },
-      "offset_min_pct": 55.8,
-      "offset_max_pct": 76.3
+      "offset_min_pct": 53.8,
+      "offset_max_pct": 74.4
     },
     "short_calls": {
       "available": true,
-      "accuracy_pct": 29.8,
-      "independent_trades": 8,
+      "accuracy_pct": 46.6,
+      "independent_trades": 25,
       "ci95": {
-        "low": 7.1,
-        "high": 59.1
+        "low": 30.0,
+        "high": 66.5
       },
-      "offset_min_pct": 10.0,
-      "offset_max_pct": 66.7
+      "offset_min_pct": 33.3,
+      "offset_max_pct": 56.5
     },
-    "always_long_pct": 65.5,
-    "baseline_same_mix_pct": 62.5,
-    "note": "Thresholds re-tuned on data before each cutoff (21-bar embargo) and scored only on the later block. Feature/ensemble selection upstream saw the asset's train and validation years, which are spread over the whole history (only its test years were never used), so this still slightly overstates live performance."
+    "always_long_pct": 60.8,
+    "baseline_same_mix_pct": 52.6,
+    "note": "MATLAB's votes with its TRAIN-year thresholds, scored on the validation + test years of the picked permutation; nothing re-tuned. The validation years guided the model selection and, with the test years, the pick of the permutation, so this is still slightly optimistic; test_years_only is the cleanest figure."
   },
-  "note": "naive_active_accuracy counts every overlapping bar and uses thresholds tuned on the same history: treat it as an upper bound. walk_forward is the honest figure (thresholds tuned before each cutoff, scored only afterwards).",
+  "note": "naive_active_accuracy counts every overlapping bar of the whole history: treat it as an upper bound. walk_forward is the honest figure: MATLAB's votes on the validation + test years of the picked permutation (test_years_only: the test years alone).",
   "holdout_years": {
     "years": [
       1999,
@@ -735,35 +712,35 @@
   },
   "sizing_inputs": {
     "source": "walk_forward",
-    "p_win_long": 0.6336,
-    "p_win_short": 0.3888,
+    "p_win_long": 0.6237,
+    "p_win_short": 0.4297,
     "long": {
-      "p_win": 0.6336,
+      "p_win": 0.6237,
       "base_rate_pct": 59.3,
-      "point_estimate_pct": 65.5,
-      "lower_95_pct": 54.6,
-      "independent_trades": 76,
+      "point_estimate_pct": 65.3,
+      "lower_95_pct": 49.2,
+      "independent_trades": 42,
       "edge_proven": false
     },
     "short": {
-      "p_win": 0.3888,
+      "p_win": 0.4297,
       "base_rate_pct": 40.7,
-      "point_estimate_pct": 29.8,
-      "lower_95_pct": 7.1,
-      "independent_trades": 8,
+      "point_estimate_pct": 46.6,
+      "lower_95_pct": 30.0,
+      "independent_trades": 25,
       "edge_proven": false
     },
-    "p_win": 0.6203,
-    "point_estimate_pct": 61.8,
-    "lower_95_pct": 51.2,
-    "independent_trades": 84,
-    "baseline_same_mix_pct": 62.5,
+    "p_win": 0.5617,
+    "point_estimate_pct": 58.3,
+    "lower_95_pct": 46.3,
+    "independent_trades": 67,
+    "baseline_same_mix_pct": 52.6,
     "base_rate_up_pct": 59.3,
     "edge_proven": false
   },
   "edge_status": {
     "level": "no_edge",
     "label": "No edge",
-    "reason": "walk-forward 61.8% does not beat a direction-blind caller (62.5%) and always long (65.5%) over 84 independent trades"
+    "reason": "held-out years 58.3% does not beat a direction-blind caller (52.6%) and always long (60.8%) over 67 independent trades"
   }
 }

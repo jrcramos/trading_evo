@@ -554,105 +554,82 @@
   ],
   "walk_forward": {
     "available": true,
-    "train_frac": 0.5,
-    "folds": [
-      {
-        "start": "2014-08-08",
-        "end": "2017-08-21",
-        "thresholds": [
-          0.9,
-          0.2,
-          0.9
-        ],
-        "signals": 344,
-        "accuracy_pct": 51.7
-      },
-      {
-        "start": "2017-08-22",
-        "end": "2020-08-31",
-        "thresholds": [
-          0.9,
-          0.7,
-          0.95
-        ],
-        "signals": 301,
-        "accuracy_pct": 45.2
-      },
-      {
-        "start": "2020-09-01",
-        "end": "2023-09-12",
-        "thresholds": [
-          0.85,
-          0.2,
-          0.95
-        ],
-        "signals": 278,
-        "accuracy_pct": 58.9
-      },
-      {
-        "start": "2023-09-13",
-        "end": "2026-09-22",
-        "thresholds": [
-          0.9,
-          0.6,
-          0.8
-        ],
-        "signals": 334,
-        "accuracy_pct": 61.0
-      }
+    "method": "heldout_years",
+    "validation_years": [
+      2006,
+      2010,
+      2014,
+      2016,
+      2019
     ],
-    "oos_bars": 3048,
-    "oos_signals": 1257,
-    "coverage_pct": 41.2,
+    "test_years": [
+      2004,
+      2012,
+      2023
+    ],
+    "oos_bars": 2008,
+    "oos_signals": 2008,
+    "coverage_pct": 100.0,
     "accuracy": {
       "available": true,
-      "accuracy_pct": 54.2,
-      "independent_trades": 60,
+      "accuracy_pct": 58.7,
+      "independent_trades": 96,
       "ci95": {
-        "low": 42.5,
-        "high": 66.9
+        "low": 48.3,
+        "high": 67.7
       },
-      "offset_min_pct": 47.3,
-      "offset_max_pct": 60.7
+      "offset_min_pct": 47.4,
+      "offset_max_pct": 66.7
+    },
+    "test_years_only": {
+      "available": true,
+      "accuracy_pct": 57.7,
+      "independent_trades": 36,
+      "ci95": {
+        "low": 42.2,
+        "high": 72.9
+      },
+      "offset_min_pct": 48.6,
+      "offset_max_pct": 66.7
     },
     "raw_vote_baseline": {
       "available": true,
-      "accuracy_pct": 52.5,
-      "independent_trades": 145,
+      "accuracy_pct": 58.7,
+      "independent_trades": 96,
       "ci95": {
-        "low": 44.3,
-        "high": 60.4
+        "low": 48.3,
+        "high": 67.7
       },
-      "offset_min_pct": 46.9,
-      "offset_max_pct": 57.9
+      "offset_min_pct": 47.4,
+      "offset_max_pct": 66.7
     },
     "long_calls": {
       "available": true,
-      "accuracy_pct": 49.5,
-      "independent_trades": 29,
+      "accuracy_pct": 60.8,
+      "independent_trades": 50,
       "ci95": {
-        "low": 31.4,
-        "high": 65.6
+        "low": 46.2,
+        "high": 72.4
       },
-      "offset_min_pct": 33.3,
-      "offset_max_pct": 62.5
+      "offset_min_pct": 46.8,
+      "offset_max_pct": 70.0
     },
     "short_calls": {
       "available": true,
-      "accuracy_pct": 57.9,
-      "independent_trades": 31,
+      "accuracy_pct": 56.4,
+      "independent_trades": 46,
       "ci95": {
-        "low": 40.8,
-        "high": 73.6
+        "low": 42.2,
+        "high": 69.8
       },
-      "offset_min_pct": 48.4,
-      "offset_max_pct": 72.7
+      "offset_min_pct": 47.6,
+      "offset_max_pct": 68.3
     },
-    "always_long_pct": 47.6,
+    "always_long_pct": 52.7,
     "baseline_same_mix_pct": 50.1,
-    "note": "Thresholds re-tuned on data before each cutoff (21-bar embargo) and scored only on the later block. Feature/ensemble selection upstream saw the asset's train and validation years, which are spread over the whole history (only its test years were never used), so this still slightly overstates live performance."
+    "note": "MATLAB's votes with its TRAIN-year thresholds, scored on the validation + test years of the picked permutation; nothing re-tuned. The validation years guided the model selection and, with the test years, the pick of the permutation, so this is still slightly optimistic; test_years_only is the cleanest figure."
   },
-  "note": "naive_active_accuracy counts every overlapping bar and uses thresholds tuned on the same history: treat it as an upper bound. walk_forward is the honest figure (thresholds tuned before each cutoff, scored only afterwards).",
+  "note": "naive_active_accuracy counts every overlapping bar of the whole history: treat it as an upper bound. walk_forward is the honest figure: MATLAB's votes on the validation + test years of the picked permutation (test_years_only: the test years alone).",
   "holdout_years": {
     "years": [
       2006,
@@ -701,28 +678,28 @@
   },
   "sizing_inputs": {
     "source": "walk_forward",
-    "p_win_long": 0.5008,
-    "p_win_short": 0.5317,
+    "p_win_long": 0.5622,
+    "p_win_short": 0.5319,
     "long": {
-      "p_win": 0.5008,
+      "p_win": 0.5622,
       "base_rate_pct": 50.5,
-      "point_estimate_pct": 49.5,
-      "lower_95_pct": 31.4,
-      "independent_trades": 29,
+      "point_estimate_pct": 60.8,
+      "lower_95_pct": 46.2,
+      "independent_trades": 50,
       "edge_proven": false
     },
     "short": {
-      "p_win": 0.5317,
+      "p_win": 0.5319,
       "base_rate_pct": 49.5,
-      "point_estimate_pct": 57.9,
-      "lower_95_pct": 40.8,
-      "independent_trades": 31,
+      "point_estimate_pct": 56.4,
+      "lower_95_pct": 42.2,
+      "independent_trades": 46,
       "edge_proven": false
     },
-    "p_win": 0.5256,
-    "point_estimate_pct": 54.2,
-    "lower_95_pct": 42.5,
-    "independent_trades": 60,
+    "p_win": 0.5617,
+    "point_estimate_pct": 58.7,
+    "lower_95_pct": 48.3,
+    "independent_trades": 96,
     "baseline_same_mix_pct": 50.1,
     "base_rate_up_pct": 50.5,
     "edge_proven": false
@@ -730,6 +707,6 @@
   "edge_status": {
     "level": "unproven",
     "label": "Unproven",
-    "reason": "walk-forward 54.2% beats a direction-blind caller (50.1%) and always long (47.6%), but the 95% lower bound (42.5%) does not clear 50.1% (60 independent trades)"
+    "reason": "held-out years 58.7% beats a direction-blind caller (50.1%) and always long (52.7%), but the 95% lower bound (48.3%) does not clear 52.7% (96 independent trades)"
   }
 }

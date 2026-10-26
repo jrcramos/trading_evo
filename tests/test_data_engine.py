@@ -123,6 +123,18 @@ def test_summer_time_fx_monday_bar_is_kept_and_dated_correctly():
     assert list(out["Close"]) == [4, 1, 2, 3]          # the Monday bar (2) survives; the Saturday-stamped winter row is dropped
 
 
+def test_tokyo_midnight_bars_keep_their_trading_day():
+    import pandas as pd
+    from core.data_engine import drop_non_trading_days
+
+    # ^N225 arrives at Tokyo midnight = 15:00 UTC of the previous day: Monday 2026-10-19 is stamped Sunday 15:00, Friday 10-23
+    # Thursday 15:00. Both must keep their own date (until 2026-10-26 Monday was dropped and every other bar was a day early).
+    idx = pd.to_datetime(["2026-10-18 15:00:00+00:00", "2026-10-19 15:00:00+00:00", "2026-10-22 15:00:00+00:00"], utc=True)
+    out = drop_non_trading_days(pd.DataFrame({"Close": [1, 2, 3]}, index=idx), "NIKKEI")
+    assert [d.strftime("%Y-%m-%d") for d in out.index] == ["2026-10-19", "2026-10-20", "2026-10-23"]
+    assert list(out["Close"]) == [1, 2, 3]
+
+
 def test_equity_stamps_are_left_untouched():
     import pandas as pd
     from core.data_engine import drop_non_trading_days

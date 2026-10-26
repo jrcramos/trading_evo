@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import logging
+import math
 import os
 import subprocess
 import sys
@@ -143,6 +144,48 @@ def swap_advice(card_text: str, from_dir: str, new_text: str) -> str:
     """Rewrite the card's ACTIONABLE ADVICE line from `from_dir` to `new_text`. The MATLAB card pads the colon with three spaces
     ("ACTIONABLE ADVICE:   LONG"), so match any run of spaces; a plain str.replace with one space silently did nothing."""
     return re.sub(r"(ACTIONABLE ADVICE:[ ]+)" + re.escape(from_dir) + r"(?![A-Za-z_])", lambda m: m.group(1) + new_text, card_text or "")
+
+
+TFM_SHORT_NOTE = "TimesFM PROTECTION: TimesFM forecasts a rise against this SHORT (contrarian short trap), so it is not taken."
+
+
+def override_card(card_text: str, from_dir: str, badge: str, reason: str) -> str:
+    """
+    A rule applied here after MATLAB (shorts off, the 200-day trend filter, TimesFM protection) turns the card's LONG / SHORT into
+    no trade: rewrite the ACTIONABLE ADVICE, Advice Reason and STATUS lines together. Rewriting only the advice word left cards that
+    read "ABSTAIN (Below 200d SMA) ▲" above "Meets all risk management ..." and "STATUS: MARGINAL" (GOLD 2026-10-26).
+    """
+    text = card_text or ""
+    if not re.search(r"ACTIONABLE ADVICE:[ ]+" + re.escape(from_dir) + r"(?![A-Za-z_])", text):
+        return text
+    why = f"{reason} (MATLAB's call: {from_dir})"
+    text = re.sub(r"(ACTIONABLE ADVICE:[ ]+)" + re.escape(from_dir) + r"(?![A-Za-z_])[^\n]*", lambda m: m.group(1) + f"{badge} ⊘", text, count=1)
+    if re.search(r"Advice Reason:[ ]+[^\n]*", text):
+        text = re.sub(r"(Advice Reason:[ ]+)[^\n]*", lambda m: m.group(1) + why, text, count=1)
+    else:
+        text = re.sub(r"(ACTIONABLE ADVICE:[^\n]*\n)", lambda m: m.group(1) + f"  Advice Reason:       {why}\n", text, count=1)
+    return re.sub(r"(STATUS:[ ]+)[^\n]*", lambda m: m.group(1) + f"NO TRADE — {reason}", text, count=1)
+
+
+def block_call(signal: Dict[str, Any], badge: str, note: str) -> None:
+    """A rule applied after MATLAB turns the card's LONG / SHORT into no trade: the record, the reason and the card all say so."""
+    from_dir = str(signal.get("direction", "")).upper()
+    signal["raw_matlab_direction"] = from_dir
+    signal["direction"] = "ABSTAIN"
+    signal["status"] = "NO_TRADE"
+    signal["status_badge"] = badge
+    signal["governance_note"] = note
+    signal["actionable_reason"] = note
+    signal["card_text"] = override_card(signal.get("card_text", ""), from_dir, badge, note)
+
+
+def round_price(x: Any) -> float:
+    """A price level kept to 6 significant digits, at least 2 decimals: 4381.26, 157.394, 1.11862. round(x, 2) turned EUR_USD's
+    1.1186 entry into 1.12 and its take-profit / stop into the same few cents, which the trade monitor then checked."""
+    v = _to_float_or_none(x)
+    if v is None or not math.isfinite(v) or v == 0:
+        return 0.0
+    return round(v, max(2, 5 - int(math.floor(math.log10(abs(v))))))
 
 
 class OmniKNNPipeline:
@@ -508,15 +551,8 @@ class OmniKNNPipeline:
                 parts = card_text.split("ACTIONABLE ADVICE:")
                 card_text = parts[0] + acc_line + "\n  ACTIONABLE ADVICE:" + parts[1]
 
-        tuned = accuracy_info.get("tuned_gates")
-        if tuned and tuned.get("trade"):
-            p = tuned.get("params", {})
-            dirs = p.get("directions", "both").upper()
-            bt = tuned.get("backtest", {})
-            t_line = f"  Tuned Gates:         {dirs} only | backtest $100 -> ${bt.get('final_from_100', 0):.1f} (hold ${bt.get('hold_from_100', 0):.0f}), {bt.get('trades', 0)} trades, {bt.get('win_rate_pct', 0):.1f}% won\n"
-            if "Tuned Gates:" in card_text:
-                card_text = re.sub(r"[ \t]*Tuned Gates:[^\n]*\n?", t_line, card_text)
-
+        # The "Tuned Gates" line stays MATLAB's (trade_signal.m tuned_card_line reads the same gate file): a rewrite here printed
+        # "BOTH only" and dropped the agreement count.
         if card_text != s.get("card_text", ""):
             s["card_text"] = card_text
             try:
@@ -638,7 +674,9 @@ class OmniKNNPipeline:
             raw_direction_before_gate = direction_str
             direction_str = "ABSTAIN"
             sl_val = 0.0
-            if "ACTIONABLE ADVICE:" not in card_text or "ABSTAIN" not in card_text.upper():
+            if "ACTIONABLE ADVICE:" in card_text:
+                card_text = override_card(card_text, raw_direction_before_gate, gate_badge, risk_gate_note)
+            else:
                 card_text = card_text.rstrip() + f"\n  ACTIONABLE ADVICE: ABSTAIN — {risk_gate_note}\n"
 
         conf_val = round(float(s.get("confidence", 0.5)) * 100, 1)
@@ -679,8 +717,8 @@ class OmniKNNPipeline:
             "feature_date": s.get("feature_date"),
             "last_bar_partial": s.get("last_bar_partial"),
             "entry_price": entry_pr,
-            "take_profit": round(tp_val, 2),
-            "stop_loss": round(sl_val, 2),
+            "take_profit": round_price(tp_val),
+            "stop_loss": round_price(sl_val),
             "tp_pct": tp_pct_val,
             "sl_pct": sl_pct_val,
             "abstention_threshold": raw_th,
@@ -739,6 +777,10 @@ class OmniKNNPipeline:
             "leverage_hazard": lev_hazard,
             "max_safe_leverage": max_safe_lev,
             "min_risk_reward": min_rr,
+            # Why the card says what it says (MATLAB's reason; a rule applied below replaces it with its own) and the rest of the
+            # card that the Discord message shows (it used to show "The model abstains." for every no-trade card).
+            "actionable_reason": risk_gate_note or str(s.get("actionable_reason") or ""),
+            "card_details": self._card_details(s, card_text, entry_pr, mean_p, p5, p95, tuned),
         }
         if accuracy_info.get("sizing_p_win") is not None:
             signal["p_win"] = accuracy_info["sizing_p_win"]
@@ -818,13 +860,7 @@ class OmniKNNPipeline:
 
                 if _tfm_governs(tfm_cfg):
                     if blend_res.get("filter_contrarian_short") and direction_str == "SHORT":
-                        signal["raw_matlab_direction"] = direction_str
-                        signal["direction"] = "ABSTAIN"
-                        signal["status"] = "NO_TRADE"
-                        signal["status_badge"] = "ABSTAIN (TimesFM Protected)"
-                        signal["governance_note"] = "Contrarian Short Trap Filtered: TimesFM 3.0 foundation model detected macro bullish expansion. Safely abstained."
-                        if "ACTIONABLE ADVICE:" in signal.get("card_text", ""):
-                            signal["card_text"] = swap_advice(signal["card_text"], "SHORT", "ABSTAIN (Protected by TimesFM)")
+                        block_call(signal, "ABSTAIN (TimesFM Protected)", TFM_SHORT_NOTE)
                     elif direction_str == "LONG" and blend_res.get("agreement") == "CONTRARIAN_LONG_CONFLICT":
                         if "kelly_sizing" in signal and tfm_cfg.get("adjust_sizing_on_conflict", False):
                             orig_usd = signal["kelly_sizing"].get("recommended_position_usd", 0.0)
@@ -853,13 +889,7 @@ class OmniKNNPipeline:
 
                                 if _tfm_governs(tfm_cfg):
                                     if blend_res.get("filter_contrarian_short") and direction_str == "SHORT":
-                                        signal["raw_matlab_direction"] = direction_str
-                                        signal["direction"] = "ABSTAIN"
-                                        signal["status"] = "NO_TRADE"
-                                        signal["status_badge"] = "ABSTAIN (TimesFM Protected)"
-                                        signal["governance_note"] = "Contrarian Short Trap Filtered: TimesFM 3.0 foundation model detected macro bullish expansion. Safely abstained."
-                                        if "ACTIONABLE ADVICE:" in signal.get("card_text", ""):
-                                            signal["card_text"] = swap_advice(signal["card_text"], "SHORT", "ABSTAIN (Protected by TimesFM)")
+                                        block_call(signal, "ABSTAIN (TimesFM Protected)", TFM_SHORT_NOTE)
                                     elif direction_str == "LONG" and blend_res.get("agreement") == "CONTRARIAN_LONG_CONFLICT":
                                         if "kelly_sizing" in signal and tfm_cfg.get("adjust_sizing_on_conflict", False):
                                             orig_usd = signal["kelly_sizing"].get("recommended_position_usd", 0.0)
@@ -916,6 +946,50 @@ class OmniKNNPipeline:
         except Exception as e:
             logger.info(f"Short edge check unavailable for {asset_id} ({e}); treating as unproven")
             return False
+
+    @staticmethod
+    def _card_details(s: Dict[str, Any], card_text: str, entry: float, mean_p: List[float], p5: List[float], p95: List[float],
+                      tuned: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        """The parts of MATLAB's card (trade_signal.m) that the Discord message repeats: the raw vote, the status line, leverage and
+        liquidation, funding, the fan's expected move and range, the timescale agreement and how independent the daily analogs are."""
+        raw = ""
+        m = re.search(r"Raw Model Consensus:[ ]+([^\n]*)", card_text or "")
+        if m:
+            raw = m.group(1).strip()
+        ag = (s.get("multiscale") or {}).get("agreement") if isinstance(s.get("multiscale"), dict) else None
+        min_agree = ((tuned or {}).get("params") or {}).get("min_agree")
+        num = lambda k: _to_float_or_none(s.get(k))
+        # The fan in the signal file starts at the anchor close; the card rescales it to the live entry (trade_signal.m fan_scale), so
+        # its expected move is the fan's own % move and its range the rescaled P5 / P95.
+        anchor = num("anchor_price")
+        scale = num("fan_scale") or (entry / anchor if anchor and entry > 0 else 1.0)
+        return {
+            "raw_consensus": raw,
+            "status_str": str(s.get("status_str") or ""),
+            "confidence_name": s.get("conf_name"),
+            "vote_weight_pct": round(100 * float(s["agree_weight"]), 1) if _to_float_or_none(s.get("agree_weight")) is not None else None,
+            "regime_no_edge": bool(s.get("regime_no_edge", False)),
+            "leverage": _to_int_or_none(s.get("leverage")),
+            "leverage_requested": _to_int_or_none(s.get("leverage_requested")),
+            "leverage_auto_reduced": bool(s.get("leverage_auto_reduced", False)),
+            "max_safe_leverage": _to_int_or_none(s.get("max_safe_leverage")),
+            "liq_price": num("liq_price"),
+            "liq_dist_pct": num("liq_dist_pct"),
+            "mmr_pct": round(100 * num("mmr"), 2) if num("mmr") is not None else None,
+            "funding_acc_pct": num("funding_acc_pct"),
+            "net_leveraged_tp_pct": num("net_leveraged_tp"),
+            "net_leveraged_sl_pct": num("net_leveraged_sl"),
+            "expected_move_pct": round((mean_p[-1] * scale / entry - 1) * 100, 2) if mean_p and entry > 0 else None,
+            "range_p5": p5[-1] * scale if p5 else None,
+            "range_p95": p95[-1] * scale if p95 else None,
+            "range_note": s.get("range_note", ""),
+            "timescale_agreement": ({k: ag.get(k) for k in ("n_up", "n_down", "n_voices", "all_agree")} if isinstance(ag, dict) else None),
+            "min_agree": min_agree,
+            "analog_n": _to_int_or_none(s.get("analog_n")),
+            "analog_n_days": _to_int_or_none(s.get("analog_n_days")),
+            "analog_n_months": _to_int_or_none(s.get("analog_n_months")),
+            "analog_up_weight_pct": round(100 * num("analog_up_weight"), 1) if num("analog_up_weight") is not None else None,
+        }
 
     def _position_size(self, asset_id: str, s: Dict[str, Any], direction: str, leverage: Any,
                        tp_pct: float, sl_pct: float) -> Optional[Dict[str, Any]]:
@@ -984,13 +1058,8 @@ class OmniKNNPipeline:
         if mode == "probe" and self._short_edge_proven(asset_id):
             return
         if mode == "off":
-            signal["raw_matlab_direction"] = "SHORT"
-            signal["direction"] = "ABSTAIN"
-            signal["status"] = "NO_TRADE"
-            signal["status_badge"] = "ABSTAIN (Shorts Off)"
-            signal["governance_note"] = "Shorts are switched off (Settings > shorts policy): no asset has a proven short-side edge."
-            if "ACTIONABLE ADVICE:" in signal.get("card_text", ""):
-                signal["card_text"] = swap_advice(signal["card_text"], "SHORT", "ABSTAIN (Shorts Off)")
+            block_call(signal, "ABSTAIN (Shorts Off)",
+                             "SHORTS OFF: shorts are switched off (Settings > shorts policy): no asset has a proven short-side edge.")
             return
         try:
             scale = min(max(float(self.settings.get("short_probe_scale", 0.5)), 0.05), 1.0)
@@ -1024,33 +1093,23 @@ class OmniKNNPipeline:
 
     def _apply_trend_filter(self, signal: Dict[str, Any], asset_id: str) -> None:
         """
-        Macro Trend Filter Circuit Breaker (Close > SMA200):
-        If `trend_filter_enabled` is True in app_settings.json, forbids LONG trades when
-        an asset is trading below its 200-day simple moving average.
+        200-day trend filter (Settings `trend_filter_enabled`, web Settings "Block LONGs below the 200-day average"): a LONG whose last
+        CLOSED daily close is below its 200-day average becomes no trade. Same side as the trend sizing on the card (core/trend_sizing.py,
+        trade_signal.m read_trend_side); it used to read the still-forming bar of today. Replayed on the held-out years on 2026-10-26
+        (scripts/research/trend_filter_test.py, long only): validation $180.0 -> $180.8 and test $115.0 -> $116.0 per $100 per asset
+        with NIKKEI, whose prices were dated one day early then; without NIKKEI validation $186.6 -> $183.9, test $111.1 -> $113.2.
         """
         if not self.settings.get("trend_filter_enabled", False):
             return
         if str(signal.get("direction", "")).upper() != "LONG":
             return
         try:
-            from core.timesfm_backtest import load_closes
-            closes = load_closes(asset_id, MATLAB_DATA_DIR)
-            if len(closes) < 200:
-                return
-            current_close = float(closes.iloc[-1])
-            sma200 = float(closes.tail(200).mean())
-            if current_close < sma200:
-                signal["raw_matlab_direction"] = "LONG"
-                signal["direction"] = "ABSTAIN"
-                signal["status"] = "NO_TRADE"
-                signal["status_badge"] = "ABSTAIN (Below 200d SMA)"
-                signal["governance_note"] = (
-                    f"Long trade blocked by Macro Trend Filter: current close ({current_close:.2f}) "
-                    f"is below its 200-day SMA ({sma200:.2f})."
-                )
-                if "ACTIONABLE ADVICE:" in signal.get("card_text", ""):
-                    signal["card_text"] = swap_advice(signal["card_text"], "LONG", "ABSTAIN (Below 200d SMA)")
-                logger.info(f"Trend filter activated for {asset_id}: close {current_close:.2f} < SMA200 {sma200:.2f} -> ABSTAIN")
+            ts = trend_sizing.trend_side(asset_id)
+            if ts.get("side", 0) < 0:
+                block_call(signal, "ABSTAIN (Below 200d SMA)", (
+                    f"TREND FILTER: the last closed close {ts['close']:,.6g} ({ts['date']}) is {abs(ts['dist_pct']):.1f}% below its "
+                    f"200-day average {ts['sma']:,.6g}; Settings block LONGs below the 200-day average."))
+                logger.info(f"Trend filter activated for {asset_id}: close {ts['close']:.6g} < SMA200 {ts['sma']:.6g} -> ABSTAIN")
         except Exception as e:
             logger.warning(f"Trend filter check failed for {asset_id} ({e}); ignoring")
 

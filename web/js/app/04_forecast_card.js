@@ -211,7 +211,7 @@ function renderForecastSignal(signal) {
   // 1. Update Prediction Timeline & Horizon Metadata
   const sigDate = signal.date || new Date().toISOString().substring(0, 10);
   const exitDate = (signal.dates && signal.dates.length > 0) ? signal.dates[signal.dates.length - 1] : '+21 Days';
-  const entryPr = signal.entry_price ? `$${Number(signal.entry_price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '$--';
+  const entryPr = signal.entry_price ? fmtPriceLevel(signal.entry_price) : '$--';
 
   const cardTsPill = document.getElementById('card-timestamp-pill');
   if (cardTsPill) cardTsPill.textContent = `📅 Prediction: ${sigDate}`;

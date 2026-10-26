@@ -31,6 +31,14 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
+// A price level with 6 significant digits and at least 2 decimals: $4,381.26, $157.394, $1.11862 (EUR_USD used to show $1.12).
+function fmtPriceLevel(v) {
+  const x = Number(v);
+  if (!Number.isFinite(x) || x <= 0) return '--';
+  const dec = Math.max(2, 5 - Math.floor(Math.log10(x)));
+  return '$' + x.toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+
 function initPipelineWebSocket() {
   if (pipelineWs) {
     try { pipelineWs.close(); } catch (e) {}

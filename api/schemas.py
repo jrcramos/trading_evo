@@ -37,6 +37,7 @@ class SettingsUpdateRequest(BaseModel):
     trend_sizing_enabled: Optional[bool] = None         # margin x trend_size_up with the 200-day trend, x trend_size_down against it
     trend_size_up: Optional[float] = Field(None, gt=0, le=3)
     trend_size_down: Optional[float] = Field(None, gt=0, le=3)
+    trend_filter_enabled: Optional[bool] = None         # a LONG below its 200-day average becomes no trade
     min_risk_reward: Optional[float] = None
     max_open_per_cluster: Optional[int] = Field(None, ge=1, le=10)
     shorts_mode: Optional[Literal["probe", "off", "normal"]] = None

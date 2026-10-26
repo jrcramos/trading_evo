@@ -469,6 +469,51 @@ def test_swap_advice_handles_the_real_card_spacing():
     assert swap_advice(card, "LONG", "ABSTAIN") == card                   # other direction: unchanged
 
 
+def test_override_card_rewrites_advice_reason_and_status_together():
+    """GOLD 2026-10-26: the trend filter rewrote only the advice word, so the card read "ABSTAIN (Below 200d SMA) ▲" above
+    "Meets all risk management ..." and "STATUS: MARGINAL"."""
+    from core.pipeline import override_card
+    card = ("  ACTIONABLE ADVICE:   LONG ▲\n  Advice Reason:       Meets all risk management and trend alignment parameters.\n"
+            "  Entry Price:     $4,033.80\n  STATUS:          MARGINAL — Risk/reward is acceptable but not ideal\n")
+    out = override_card(card, "LONG", "ABSTAIN (Below 200d SMA)", "TREND FILTER: below the 200-day average.")
+    assert "ACTIONABLE ADVICE:   ABSTAIN (Below 200d SMA) ⊘" in out and "▲" not in out
+    assert "Advice Reason:       TREND FILTER: below the 200-day average. (MATLAB's call: LONG)" in out
+    assert "STATUS:          NO TRADE — TREND FILTER: below the 200-day average." in out
+    assert "Meets all" not in out and "MARGINAL" not in out and "$4,033.80" in out
+    assert override_card(card, "SHORT", "ABSTAIN (Shorts Off)", "x") == card   # other direction: unchanged
+
+
+def test_shorts_off_card_and_reason_agree():
+    off = _short_signal()
+    off["card_text"] = "  ACTIONABLE ADVICE:   SHORT ▼\n  Advice Reason:       ok\n  STATUS:          GOOD TRADE\n"
+    OmniKNNPipeline._apply_short_policy(_pl("off"), off, "ETH")
+    assert off["actionable_reason"].startswith("SHORTS OFF") and off["status_badge"] == "ABSTAIN (Shorts Off)"
+    assert "ABSTAIN (Shorts Off) ⊘" in off["card_text"] and "GOOD TRADE" not in off["card_text"]
+
+
+def test_trend_filter_uses_the_closed_bar_side_and_says_why(monkeypatch):
+    from core import pipeline as pl
+    monkeypatch.setattr(pl.trend_sizing, "trend_side",
+                        lambda a: {"side": -1, "dist_pct": -11.6, "sma": 4563.2, "close": 4033.8, "date": "2026-10-23"})
+    sig = {"direction": "LONG", "card_text": "  ACTIONABLE ADVICE:   LONG ▲\n  Advice Reason:       ok\n"}
+    OmniKNNPipeline._apply_trend_filter(SimpleNamespace(settings={"trend_filter_enabled": True}), sig, "GOLD")
+    assert sig["direction"] == "ABSTAIN" and sig["raw_matlab_direction"] == "LONG"
+    assert "11.6% below its 200-day average" in sig["actionable_reason"] and "(2026-10-23)" in sig["actionable_reason"]
+    above = {"direction": "LONG", "card_text": ""}
+    monkeypatch.setattr(pl.trend_sizing, "trend_side", lambda a: {"side": 1, "dist_pct": 3.0, "sma": 1.0, "close": 1.03, "date": "d"})
+    OmniKNNPipeline._apply_trend_filter(SimpleNamespace(settings={"trend_filter_enabled": True}), above, "GOLD")
+    assert above["direction"] == "LONG"
+    OmniKNNPipeline._apply_trend_filter(SimpleNamespace(settings={}), sig, "GOLD")   # off by default: no-op
+
+
+def test_price_levels_keep_fx_precision():
+    from core.pipeline import round_price
+    assert round_price(1.118623) == 1.11862          # EUR_USD: round(x, 2) made it 1.12
+    assert round_price(157.39412) == 157.394
+    assert round_price(4381.2634) == 4381.26 and round_price(80296.0123) == 80296.01
+    assert round_price(0) == 0.0 and round_price(None) == 0.0
+
+
 def test_conformal_reading_scores_the_cards_closed_bar_and_never_changes_the_call():
     """2026-10-19 bug: the reading re-scored today's still-forming bar. Since 2026-10-23 it is information only (gate removed)."""
     import numpy as np

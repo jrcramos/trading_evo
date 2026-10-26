@@ -28,6 +28,8 @@ async function loadSettings() {
     if (cfgTrendOn) cfgTrendOn.checked = HubState.settings.trend_sizing_enabled !== false;
     if (cfgTrendUp && HubState.settings.trend_size_up != null) cfgTrendUp.value = HubState.settings.trend_size_up;
     if (cfgTrendDown && HubState.settings.trend_size_down != null) cfgTrendDown.value = HubState.settings.trend_size_down;
+    const cfgTrendFilter = document.getElementById('cfg-trend-filter');
+    if (cfgTrendFilter) cfgTrendFilter.checked = HubState.settings.trend_filter_enabled === true;
     const cfgCluster = document.getElementById('cfg-max-open-cluster');
     const cfgShorts = document.getElementById('cfg-shorts-mode');
     const cfgProbe = document.getElementById('cfg-short-probe-scale');
@@ -81,6 +83,7 @@ async function savePortfolioSettings(e) {
   const fanMinRr = Math.min(Math.max(parseFloat(document.getElementById('cfg-fan-min-rr')?.value || '1'), 0.1), 5);
   const tunedGates = document.getElementById('cfg-tuned-gates')?.checked ?? true;
   const trendOn = document.getElementById('cfg-trend-sizing')?.checked ?? true;
+  const trendFilter = document.getElementById('cfg-trend-filter')?.checked ?? false;
   const trendUpRaw = parseFloat(document.getElementById('cfg-trend-up')?.value ?? '1.5');
   const trendDownRaw = parseFloat(document.getElementById('cfg-trend-down')?.value ?? '0.5');
   const trendUp = Number.isFinite(trendUpRaw) ? Math.min(Math.max(trendUpRaw, 0.1), 3) : 1.5;
@@ -111,6 +114,7 @@ async function savePortfolioSettings(e) {
         take_profit_cap_pct: tpCap,
         tuned_gates_enabled: tunedGates,
         trend_sizing_enabled: trendOn,
+        trend_filter_enabled: trendFilter,
         trend_size_up: trendUp,
         trend_size_down: trendDown,
       }),

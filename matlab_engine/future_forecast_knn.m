@@ -907,6 +907,7 @@ if has_ensemble
     signal.num_models = num_models;
     signal.num_active = sum(active_models_mask);
     signal.num_agree = sum(model_dirs == sign(v_sum) & active_models_mask);
+    signal.agree_weight = sum(active_weights(model_dirs == sign(v_sum) & active_models_mask));   % vote-weight share of those models
     signal.v_sum = v_sum;
     signal.confidence = confidence;
     signal.conf_name = conf_name;

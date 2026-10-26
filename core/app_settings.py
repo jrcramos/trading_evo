@@ -41,6 +41,9 @@ DEFAULTS: Dict[str, Any] = {
     "trend_sizing_enabled": True,
     "trend_size_up": 1.5,
     "trend_size_down": 0.5,
+    # 200-day trend filter (core/pipeline.py::_apply_trend_filter): a LONG whose last closed close is below its 200-day average becomes
+    # no trade. Was a hidden saved setting (on since 2026-10-04) until 2026-10-26; web Settings switch since then.
+    "trend_filter_enabled": False,
     # Stacking limits (core/risk_limits.py): correlated assets count as one bet.
     "max_open_per_cluster": 2,
     # Shorts: "probe" sizes every

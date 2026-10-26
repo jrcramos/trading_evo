@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -27,6 +28,25 @@ PURPOSE_ALL_SIGNALS = "all_signals"        # every trade card, including ABSTAIN
 PURPOSE_ACTIVE_SIGNALS = "active_signals"  # only actionable LONG / SHORT entries
 PURPOSE_CLOSED_TRADES = "closed_trades"    # take-profit / stop-loss / horizon settlements
 VALID_PURPOSES = (PURPOSE_ALL_SIGNALS, PURPOSE_ACTIVE_SIGNALS, PURPOSE_CLOSED_TRADES)
+
+
+def fmt_price(x: Any) -> str:
+    """$4,381.26 / $157.394 / $1.11862: 6 significant digits, at least 2 decimals (EUR_USD used to show $1.12)."""
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return "N/A"
+    if not math.isfinite(v) or v <= 0:
+        return "N/A"
+    return f"${v:,.{max(2, 5 - int(math.floor(math.log10(v))))}f}"
+
+
+def _num(d: Dict[str, Any], key: str) -> Optional[float]:
+    try:
+        v = float(d.get(key))
+        return v if math.isfinite(v) else None
+    except (TypeError, ValueError):
+        return None
 
 
 def normalize_channels(raw: Any, strict: bool = False) -> List[Dict[str, Any]]:
@@ -228,13 +248,19 @@ class SignalNotifier:
             direction_label = "ABSTAIN ⊘"
 
         consensus_field_val = f"`{models_agree}`" if "(" in models_agree else f"`{models_agree}` ({models_pct:.1f}%)"
+        vw = (signal_data.get("card_details") or {}).get("vote_weight_pct")
+        if vw is not None:   # the confidence weighs each model by its vote weight: 11 of 21 models can carry 97% of the vote
+            consensus_field_val += f", {vw:.1f}% of the vote weight"
 
         if "ABSTAIN" in raw_dir:
-            exec_levels_val = f"**Entry:** `${entry:,.2f}`\n**{tp_tag}:** `N/A (Abstaining)`\n**SL (Tail):** `N/A (Abstaining)`"
+            exec_levels_val = f"**Entry:** `{fmt_price(entry)}`\n**{tp_tag}:** `N/A (Abstaining)`\n**SL (Tail):** `N/A (Abstaining)`"
             rr_field_val = f"**Ratio:** `N/A`\n**Consensus:** {consensus_field_val}\n**Horizon:** `{horizon_str}`"
         else:
-            exec_levels_val = f"**Entry:** `${entry:,.2f}`\n**{tp_tag}:** `${tp:,.2f}` *(+{tp_pct:.1f}%)*\n**SL (Tail):** `${sl:,.2f}` *(-{sl_pct:.1f}%)*"
+            tp_sign, sl_sign = ("-", "+") if "SHORT" in raw_dir else ("+", "-")   # asset moves: a SHORT's target lies below its entry
+            exec_levels_val = (f"**Entry:** `{fmt_price(entry)}`\n**{tp_tag}:** `{fmt_price(tp)}` *({tp_sign}{tp_pct:.1f}%)*\n"
+                               f"**SL (Tail):** `{fmt_price(sl)}` *({sl_sign}{sl_pct:.1f}%)*")
             rr_field_val = f"**Ratio:** `1 : {rr:.2f}`\n**Consensus:** {consensus_field_val}\n**Horizon:** `{horizon_str}`"
+        cd = signal_data.get("card_details") or {}
 
         # Construct embed fields
         fields = [
@@ -285,12 +311,47 @@ class SignalNotifier:
                 ),
                 "inline": False,
             })
-        elif "ABSTAIN" in raw_dir:
+        if "ABSTAIN" in raw_dir:
+            # The card's own reason (MATLAB's gate, or the rule that overrode MATLAB's call); it used to say "The model abstains." always.
+            why = (signal_data.get("actionable_reason") or signal_data.get("governance_note") or signal_data.get("risk_gate")
+                   or "The model abstains.")
+            vote = cd.get("raw_consensus") or ""
             fields.append({
-                "name": "🛡️ Risk Management Note",
-                "value": (signal_data.get("actionable_reason") or "The model abstains.") + " No position: capital stays in cash.",
+                "name": "🛡️ Why No Trade",
+                "value": ((f"**Daily vote:** {vote}\n" if vote else "") + f"{why}\nNo position: capital stays in cash.")[:1024],
                 "inline": False,
             })
+        elif cd.get("status_str"):
+            fields.append({"name": "🧭 Status", "value": str(cd["status_str"])[:1024], "inline": False})
+
+        if "ABSTAIN" not in raw_dir and cd.get("liq_price"):
+            lev_txt = f"`{cd.get('leverage')}x`" + (f" (auto-reduced from {cd.get('leverage_requested')}x: liquidation lay before the stop)"
+                                                    if cd.get("leverage_auto_reduced") else "")
+            lines = [f"• **Leverage:** {lev_txt} | **max safe** `{cd.get('max_safe_leverage')}x` (above it liquidation comes before the stop)",
+                     f"• **Liquidation:** `{fmt_price(cd['liq_price'])}` ({_num(cd, 'liq_dist_pct') or 0:+.1f}% from entry"
+                     + (f", {cd['mmr_pct']:g}% MMR)" if cd.get("mmr_pct") is not None else ")")]
+            if _num(cd, "net_leveraged_tp_pct") is not None and _num(cd, "net_leveraged_sl_pct") is not None:
+                lines.append(f"• **Net of 21-day funding ({_num(cd, 'funding_acc_pct') or 0:.2f}%):** TP `{cd['net_leveraged_tp_pct']:+.1f}%` | "
+                             f"SL `{cd['net_leveraged_sl_pct']:+.1f}%` of the margin")
+            fields.append({"name": "⚙️ Leverage & Liquidation", "value": "\n".join(lines)[:1024], "inline": False})
+
+        fc_lines = []
+        if _num(cd, "expected_move_pct") is not None:
+            fc_lines.append(f"• **Expected move:** `{cd['expected_move_pct']:+.1f}%` over 21 bars (fan mean"
+                            + (f", {cd['range_note']})" if cd.get("range_note") else ")"))
+        if cd.get("range_p5") and cd.get("range_p95"):
+            fc_lines.append(f"• **Range:** `{fmt_price(cd['range_p5'])}` (P5) → `{fmt_price(cd['range_p95'])}` (P95)")
+        ag = cd.get("timescale_agreement") or {}
+        if ag.get("n_voices"):
+            need = f"; a LONG needs {cd['min_agree']} of 7 up, a SHORT {cd['min_agree']} of 7 down" if cd.get("min_agree") else ""
+            fc_lines.append(f"• **Timescale KNNs:** `{ag.get('n_up')} up / {ag.get('n_down')} down` of {ag['n_voices']}{need}")
+        if cd.get("analog_n_days"):
+            fc_lines.append(f"• **Daily analogs:** {cd.get('analog_n')} from {cd['analog_n_days']} distinct days in "
+                            f"{cd.get('analog_n_months')} months; {cd.get('analog_up_weight_pct')}% of their weight ends higher")
+        if cd.get("regime_no_edge"):
+            fc_lines.append("• **Regime note:** this regime showed no edge on its training years; it trades anyway")
+        if fc_lines:
+            fields.append({"name": "🔭 21-Bar Forecast", "value": "\n".join(fc_lines)[:1024], "inline": False})
 
         # Historical Accuracy validation badge if available
         acc = signal_data.get("historical_accuracy", {})
@@ -306,7 +367,7 @@ class SignalNotifier:
             if acc.get("directional_accuracy_pct", 0) > 0:
                 lines.append(f"**Realistic Backtest:** `{acc['directional_accuracy_pct']:.1f}%` Win | **PF:** `{acc['profit_factor']:.2f}` | **Sharpe:** `{acc['sharpe']:.2f}` ({acc.get('active_trades', 0)} trades)")
             fields.append({
-                "name": "🎯 Causal Walk-Forward Validation",
+                "name": "🎯 Accuracy on Held-Out Years",
                 "value": "\n".join(lines),
                 "inline": False,
             })
@@ -376,6 +437,9 @@ class SignalNotifier:
                 logger.info(f"Attaching forecast chart image from {image_path} ({len(img_bytes)} bytes)")
             except Exception as e:
                 logger.warning(f"Could not read image file {image_path}: {e}")
+        if card_text.strip():
+            # The whole card as saved in the trade journal, as a text attachment: the embed carries the main lines only.
+            files[f"files[{len(files)}]"] = (f"{asset_id}_{signal_date}_card.txt", card_text.encode("utf-8"), "text/plain")
 
         payload = {
             "username": self.bot_name,

@@ -150,7 +150,7 @@ The header cards summarise the day: how many signals are active, how many abstai
   Conformal Manifold:  alpha_t = 0.62 <= 0.88 (In-Distribution, information only)
 
   ACTIONABLE ADVICE:   LONG ▲
-  Advice Reason:       Meets all risk management and trend alignment parameters.
+  Advice Reason:       Passes every gate: the daily vote's confidence, the timescale agreement, the minimum risk:reward and the liquidation check.
 
   Entry Price:     $157.40  (current close)
   Take-Profit:     $163.56  (+3.9% asset, +15.7% leveraged)
@@ -207,7 +207,8 @@ A KNN vote has to survive several gates; the card prints the first one that stop
 | *RISK GATE: Stop-Loss would be hit AFTER liquidation…* | At the chosen leverage the position would be liquidated before the stop; lower the leverage setting. |
 | *RISK GATE: target / stop are not on the correct sides of the entry* | The levels cannot belong to the direction; the call is refused. |
 | *ASSET POLICY: longs (shorts) disabled for X…* / *X trades only when TimesFM agrees…* | The per-asset policy lab found that direction losing in walk-forward, or that the asset does better when TimesFM agrees. |
-| *ABSTAIN (Shorts Off)* | Shorts are switched off in Settings. |
+| *ABSTAIN (Shorts Off)* | Shorts are switched off in Settings. The card keeps MATLAB's call in the *Advice Reason* line (*MATLAB's call: SHORT*). |
+| *ABSTAIN (Below 200d SMA)* / *TREND FILTER: the last closed close … is x% below its 200-day average* | Settings *Block LONGs below the 200-day average* is on and MATLAB's LONG sits below the 200-day average of closed daily closes (the same side the trend sizing uses). A saved setting with no switch on the page from 2026-10-04 until 2026-10-26; its held-out replay showed no clear gain (see the setting's help text). |
 | *HOLD (position already open)* / *NOT OPENED (position limit)* | The asset already has an open trade, or its correlated group is full. Not logged, not posted. |
 
 ### Other lines on the Forecast tab
@@ -377,6 +378,7 @@ Standard mode on the same day held S&P 500 20.5%, Berkshire 16.1%, Alphabet 6.5%
 | Base Trading Capital (USD) | 1,000 | The account size behind the journal's dollar figures, the allocation widget and the portfolio page |
 | Margin per Trade / per Crypto Trade (% of capital) | 30 / 10 | The card's base position size: margin as % of capital (crypto = BTC / ETH). The journal sizes each trade's dollar P&L with it |
 | Size by the 200-day trend (with / against multipliers) | on, 1.5 / 0.5 | Since 2026-10-12 the base margin is multiplied by 1.5 when the call goes with the 200-day trend (LONG above / SHORT below the 200-day average of closed daily closes) and by 0.5 against it (30% becomes 45% or 15%; crypto 10% becomes 15% or 5%). Only the size changes, not the calls, stops or take-profits, and it does not raise accuracy. Chosen as the best of 58 ideas tried on the walk-forward calls (`scratch/papers_2026-10-12`, local only), so the forward ledger is the real test. Every card has a "Trend sizing" line |
+| Block LONGs below the 200-day average | off (code default; saved on since 2026-10-04) | A LONG whose last closed daily close is below its 200-day average is not traded; the card and Discord say *ABSTAIN (Below 200d SMA)* and why |
 | Default Max Leverage | 3× | The leverage the cards are computed at (the card also shows a 2-7× table and the maximum safe leverage) |
 | Max Account Risk per Trade (%) | 2.0 | A stop-out costs at most this share of capital (35% of it when the edge is unproven) |
 | Max Open Trades per Correlated Group | 2 | Same-direction positions allowed inside one group; each asset also holds one open trade at a time |
@@ -401,7 +403,7 @@ Under **Settings & Alerts → Discord Webhook & Member Alerts**, **+ Add channel
 | **Active entries only** | Only LONG / SHORT cards that passed every gate |
 | **Closed trades** | Take-profit / stop-loss / 21-bar settlements from the monitor (green for a win, red for a loss) |
 
-Each channel has a test button; **Save Discord Settings** applies it. A run you start by hand (the header's **Run All** button, or the Forecast tab's **Today's Prediction** button) posts too; merely opening an asset's cached forecast does not. The bot's name and avatar are editable.
+Each card's message has the chart, the whole card as a text file (`<ASSET>_<date>_card.txt`, the same text as the trade journal), and the main lines as fields: the call, entry / take-profit / stop, risk:reward, the reason of a no-trade card with the daily vote it blocked, the status line, leverage, liquidation and the maximum safe leverage, the funding-discounted result at the take-profit and the stop, the position size, the fan's expected move and P5 / P95 range, the timescale agreement, the daily analogs' diversity, the held-out-years accuracy and TimesFM (until 2026-10-26 a no-trade message said only *The model abstains.*). Each channel has a test button; **Save Discord Settings** applies it. A run you start by hand (the header's **Run All** button, or the Forecast tab's **Today's Prediction** button) posts too; merely opening an asset's cached forecast does not. The bot's name and avatar are editable.
 
 ---
 

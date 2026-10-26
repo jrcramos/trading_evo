@@ -249,3 +249,36 @@ def test_notifier_contrarian_short_blocked_does_not_crosspost():
         called_url = mock_post.call_args_list[0].args[0] if mock_post.call_args_list[0].args else mock_post.call_args_list[0].kwargs.get("url")
         assert called_url == "https://discord.com/api/webhooks/dummy/general"
 
+
+
+def test_abstain_embed_carries_the_cards_reason_details_and_the_whole_card():
+    """2026-10-26: every no-trade embed said "The model abstains." and none had the card's leverage, forecast or agreement lines."""
+    notifier = SignalNotifier(webhook_url="https://discord.com/api/webhooks/dummy/general")
+    card = "  TRADE SIGNAL CARD — 2026-10-26\n  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘\n  STATUS:          NO TRADE — RISK GATE\n"
+    signal_data = {
+        "direction": "ABSTAIN", "asset_id": "EUR_USD", "date": "2026-10-26", "entry_price": 1.118623, "status": "NO_TRADE",
+        "card_text": card,
+        "actionable_reason": "RISK GATE: Risk:Reward 1:0.36 is below the minimum 1:1.00.",
+        "card_details": {"raw_consensus": "LONG ▲", "expected_move_pct": -0.6, "range_p5": 1.0951, "range_p95": 1.1302,
+                         "timescale_agreement": {"n_up": 1, "n_down": 6, "n_voices": 7, "all_agree": False}, "min_agree": 6,
+                         "analog_n": 154, "analog_n_days": 57, "analog_n_months": 14, "analog_up_weight_pct": 72.0},
+    }
+    with patch("requests.post") as mock_post:
+        mock_post.return_value = MagicMock(status_code=204)
+        assert notifier.send_discord_signal(signal_data)["success"] is True
+        kwargs = mock_post.call_args.kwargs
+        fields = {f["name"]: f["value"] for f in _extract_payload(kwargs)["embeds"][0]["fields"]}
+        assert "RISK GATE: Risk:Reward 1:0.36" in fields["🛡️ Why No Trade"] and "LONG ▲" in fields["🛡️ Why No Trade"]
+        assert "`$1.11862`" in fields["🎯 Execution Levels"]                       # not $1.12
+        fc = fields["🔭 21-Bar Forecast"]
+        assert "`-0.6%`" in fc and "`$1.09510` (P5)" in fc and "`1 up / 6 down` of 7" in fc
+        txt = [f for f in kwargs["files"].values() if f[0].endswith("_card.txt")]   # next to the chart when there is one
+        assert len(txt) == 1
+        name, body, mime = txt[0]
+        assert name == "EUR_USD_2026-10-26_card.txt" and body.decode("utf-8") == card and mime == "text/plain"
+
+
+def test_fmt_price_keeps_significant_digits():
+    from core.notifier import fmt_price
+    assert fmt_price(1.118623) == "$1.11862" and fmt_price(4381.2634) == "$4,381.26" and fmt_price(157.39412) == "$157.394"
+    assert fmt_price(0) == "N/A" and fmt_price(None) == "N/A"

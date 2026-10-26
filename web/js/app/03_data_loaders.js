@@ -232,7 +232,7 @@ function renderAssetsGrid() {
   filtered.forEach(asset => {
     const sig = HubState.signalsCache[asset.id];
     const mkt = asset.market || {};
-    const price = mkt.current_price ? `$${mkt.current_price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '$--';
+    const price = mkt.current_price ? fmtPriceLevel(mkt.current_price) : '$--';
     const chg = mkt.change_24h_pct || 0;
     const chgClass = chg >= 0 ? 'text-emerald' : 'text-rose';
     const chgSign = chg >= 0 ? '+' : '';
@@ -294,7 +294,12 @@ function renderAssetsGrid() {
       sigClass = 'sig-abstain';
       badgeClass = 'badge-abstain';
       dirIcon = '⚪';
-      badgeLabel = 'ABSTAIN';
+      // Name the rule that blocked the call (Below 200d SMA, Shorts Off, or MATLAB's own "TIMESCALE GATE: ...", "RISK GATE: ...");
+      // the hover text is the card's reason.
+      badgeTitle = (sig && (sig.actionable_reason || sig.governance_note)) || '';
+      const rule = badgeTitle.match(/^([A-Z][A-Z -]+):/);
+      badgeLabel = (sig && /^ABSTAIN \(/.test(sig.status_badge || '')) ? sig.status_badge
+        : (rule ? `ABSTAIN (${rule[1].toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())})` : 'ABSTAIN');
     }
 
     const sigDate = sig && sig.date ? sig.date : 'Recent';
@@ -322,9 +327,9 @@ function renderAssetsGrid() {
 
     // Format price levels
     const entryVal = (sig && sig.entry_price) ? sig.entry_price : (mkt.current_price || 0);
-    const entryStr = entryVal > 0 
-      ? (entryVal > 1000 ? `$${entryVal.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : `$${entryVal.toFixed(entryVal < 1 ? 3 : 2)}`)
-      : '--';
+    // Whole dollars above $1,000 (the matrix card is narrow); below that enough decimals for FX and copper (EUR_USD showed $1.12).
+    const lvlStr = (v) => (Number(v) > 1000 ? `$${Number(v).toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : fmtPriceLevel(v));
+    const entryStr = entryVal > 0 ? lvlStr(entryVal) : '--';
 
     // The averaged-fan bracket takes profit at the fan's P95 (P5 for a short), not at the median.
     const fanTp = sig && sig.bracket_rule === 'fan_p95_p5';
@@ -332,13 +337,9 @@ function renderAssetsGrid() {
     const tpLbl = capTp ? `TP (${dir === 'SHORT' ? '-' : '+'}${sig.tp_cap_pct}% cap)` : (fanTp ? (dir === 'SHORT' ? 'TP (P5)' : 'TP (P95)') : 'TP (P50)');
     const tpTitle = capTp ? `21-day take-profit capped at ${sig.tp_cap_pct}% from the entry (fan ${dir === 'SHORT' ? 'P5' : 'P95'}: ${sig.tp_fan_price})`
       : (fanTp ? '21-day take-profit: outer line of the averaged fan (P95 long / P5 short)' : '21-Day Median Target (P50)');
-    const tpStr = (sig && sig.take_profit && (dir !== 'ABSTAIN' || isRiskGate))
-      ? (sig.take_profit > 1000 ? `$${Number(sig.take_profit).toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : `$${Number(sig.take_profit).toFixed(2)}`)
-      : '--';
+    const tpStr = (sig && sig.take_profit && (dir !== 'ABSTAIN' || isRiskGate)) ? lvlStr(sig.take_profit) : '--';
 
-    const slStr = (sig && sig.stop_loss && (dir !== 'ABSTAIN' || isRiskGate))
-      ? (sig.stop_loss > 1000 ? `$${Number(sig.stop_loss).toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : `$${Number(sig.stop_loss).toFixed(2)}`)
-      : '--';
+    const slStr = (sig && sig.stop_loss && (dir !== 'ABSTAIN' || isRiskGate)) ? lvlStr(sig.stop_loss) : '--';
 
     const rrStr = (sig && sig.risk_reward && (dir !== 'ABSTAIN' || isRiskGate))
       ? (isRiskGate ? `1 : ${sig.risk_reward} ⚠️` : `1 : ${sig.risk_reward}`)

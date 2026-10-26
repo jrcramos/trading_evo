@@ -102,16 +102,19 @@ function initQuotesWebSocket() {
   }
 }
 
+// 24h high / low on the ticker: whole dollars from $100, more decimals below (EUR_USD read H: $1 L: $1).
+function tickerLevel(v) {
+  return Number(v) >= 100 ? `$${Math.round(Number(v)).toLocaleString()}` : fmtPriceLevel(v);
+}
+
 function createTickerItemNode(item, flashClass = '') {
   const chg = item.change_24h_pct || 0;
   const chgClass = chg >= 0 ? 'text-emerald' : 'text-rose';
   const chgSign = chg >= 0 ? '+' : '';
-  const formattedPrice = item.price > 1000 
-    ? `$${item.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-    : `$${item.price.toFixed(item.price < 1 ? 4 : 2)}`;
+  const formattedPrice = fmtPriceLevel(item.price);   // FX needs more than 2 decimals (EUR_USD showed $1.12)
 
-  const bidStr = item.bid ? `$${item.bid > 1000 ? Math.round(item.bid).toLocaleString() : item.bid.toFixed(2)}` : '';
-  const askStr = item.ask ? `$${item.ask > 1000 ? Math.round(item.ask).toLocaleString() : item.ask.toFixed(2)}` : '';
+  const bidStr = item.bid ? (item.bid > 1000 ? `$${Math.round(item.bid).toLocaleString()}` : fmtPriceLevel(item.bid)) : '';
+  const askStr = item.ask ? (item.ask > 1000 ? `$${Math.round(item.ask).toLocaleString()}` : fmtPriceLevel(item.ask)) : '';
   const spreadLabel = item.spread_pct ? `Spr: ${item.spread_pct.toFixed(2)}%` : '';
   const tooltip = `${item.name || item.id} | Price: ${formattedPrice}${bidStr ? ` | Bid: ${bidStr} / Ask: ${askStr}` : ''}${spreadLabel ? ` | ${spreadLabel}` : ''}`;
 
@@ -123,7 +126,7 @@ function createTickerItemNode(item, flashClass = '') {
     <span class="ticker-sym">${item.id}</span>
     <span class="ticker-price ${flashClass}">${formattedPrice}</span>
     <span class="ticker-chg ${chgClass}">${chgSign}${chg.toFixed(2)}%</span>
-    <span class="ticker-range">H: $${Math.round(item.high_24h)} L: $${Math.round(item.low_24h)}</span>
+    <span class="ticker-range">H: ${tickerLevel(item.high_24h)} L: ${tickerLevel(item.low_24h)}</span>
     ${spreadLabel ? `<span class="ticker-spread-badge" title="Bid: ${bidStr} / Ask: ${askStr}">${spreadLabel}</span>` : ''}
   `;
 
@@ -180,12 +183,10 @@ function applyLiveQuotesToDOM(board, timestampStr) {
       const chg = item.change_24h_pct || 0;
       const chgClass = chg >= 0 ? 'text-emerald' : 'text-rose';
       const chgSign = chg >= 0 ? '+' : '';
-      const formattedPrice = item.price > 1000 
-        ? `$${item.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-        : `$${item.price.toFixed(item.price < 1 ? 4 : 2)}`;
+      const formattedPrice = fmtPriceLevel(item.price);   // FX needs more than 2 decimals (EUR_USD showed $1.12)
 
-      const bidStr = item.bid ? `$${item.bid > 1000 ? Math.round(item.bid).toLocaleString() : item.bid.toFixed(2)}` : '';
-      const askStr = item.ask ? `$${item.ask > 1000 ? Math.round(item.ask).toLocaleString() : item.ask.toFixed(2)}` : '';
+      const bidStr = item.bid ? (item.bid > 1000 ? `$${Math.round(item.bid).toLocaleString()}` : fmtPriceLevel(item.bid)) : '';
+      const askStr = item.ask ? (item.ask > 1000 ? `$${Math.round(item.ask).toLocaleString()}` : fmtPriceLevel(item.ask)) : '';
       const spreadLabel = item.spread_pct ? `Spr: ${item.spread_pct.toFixed(2)}%` : '';
 
       const targets = [container.children[idx]];
@@ -211,7 +212,7 @@ function applyLiveQuotesToDOM(board, timestampStr) {
           chgEl.className = `ticker-chg ${chgClass}`;
         }
         if (rangeEl) {
-          rangeEl.textContent = `H: $${Math.round(item.high_24h)} L: $${Math.round(item.low_24h)}`;
+          rangeEl.textContent = `H: ${tickerLevel(item.high_24h)} L: ${tickerLevel(item.low_24h)}`;
         }
         if (spreadEl && spreadLabel) {
           spreadEl.textContent = spreadLabel;
@@ -231,9 +232,7 @@ function applyLiveQuotesToDOM(board, timestampStr) {
     const chg = item.change_24h_pct || 0;
     const chgClass = chg >= 0 ? 'text-emerald' : 'text-rose';
     const chgSign = chg >= 0 ? '+' : '';
-    const formattedPrice = item.price > 1000 
-      ? `$${item.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-      : `$${item.price.toFixed(item.price < 1 ? 4 : 2)}`;
+    const formattedPrice = fmtPriceLevel(item.price);   // FX needs more than 2 decimals (EUR_USD showed $1.12)
 
     const cardPriceEl = document.querySelector(`#card-asset-${item.id} .asset-price`);
     const cardChgEl = document.querySelector(`#card-asset-${item.id} .asset-change`);

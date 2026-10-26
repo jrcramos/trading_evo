@@ -115,7 +115,10 @@ def label_bars_by_trading_day(df: pd.DataFrame, asset_id: str) -> pd.DataFrame:
     midnight, which is 23:00 UTC of the PREVIOUS day during summer time, so a Monday bar arrives labelled Sunday 23:00 and
     the weekend filter below used to throw it away: JPY_USD lost every Monday from April to October (about 12% of its
     bars), and the rest of its bars were dated one day early. Stamps at 12:00 UTC or later move to the next day; stamps
-    earlier in the day (equities, indices, winter-time FX) are left exactly as they are.
+    earlier in the day (equities, indices, winter-time FX) are left exactly as they are. The Tokyo midnight of the Nikkei
+    (^N225) is 15:00 UTC of the previous day: the shift used to add only one hour, which is enough for 23:00 but left
+    15:00 on the previous day, so NIKKEI lost every Monday and the rest of its history was dated one day early (until
+    2026-10-26). Adding 12 hours moves any stamp from 12:00 to 23:59 UTC into the next day.
     """
     if df is None or df.empty or is_24x7_asset(asset_id):
         return df
@@ -124,7 +127,7 @@ def label_bars_by_trading_day(df: pd.DataFrame, asset_id: str) -> pd.DataFrame:
         late = np.asarray(idx.hour >= 12)
         if not late.any():
             return df
-        shifted = pd.DatetimeIndex(np.where(late, (idx + pd.Timedelta(hours=1)).normalize(), idx))
+        shifted = pd.DatetimeIndex(np.where(late, (idx + pd.Timedelta(hours=12)).normalize(), idx))
         out = df.copy()
         out.index = shifted
         out.index.name = df.index.name

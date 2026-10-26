@@ -357,6 +357,7 @@ end
 
 mean_pct = (mean_end - entry_price) / entry_price * 100;
 leveraged_mean = mean_pct * leverage;
+move_side = direction;      % the raw call: the card prints the leveraged move as that position's P&L (a SHORT gains when the price falls)
 
 if direction == -1
     leveraged_mean = -mean_pct * leverage;
@@ -393,7 +394,7 @@ if fan_bracket && direction ~= 0
         if risk > 0
             rr_trade = abs(tp_price - entry_price) / risk;
         end
-        tp_tag = sprintf('  [capped at %+.0f%%; fan %s %s]', direction * tp_cap_pct, ternary(direction == 1, 'P95', 'P5'), format_usd(tp_fan_price));
+        tp_tag = sprintf('  [capped at %+.0f%%; fan %s %s]', direction * tp_cap_pct, ternary(direction == 1, 'P95', 'P5'), format_price(tp_fan_price));
     end
 end
 
@@ -507,7 +508,7 @@ end
 % =========================================================================
 actionable_recommendation = dir_str;
 actionable_icon = dir_icon;
-actionable_reason = 'Meets all risk management and trend alignment parameters.';
+actionable_reason = 'Passes every gate: the daily vote''s confidence, the timescale agreement, the minimum risk:reward and the liquidation check.';
 
 if direction == 1 % Raw model says LONG
     % No direction flips. A trade always has the direction the validated ensemble vote gave it: a path-shape heuristic
@@ -871,10 +872,16 @@ if has_tfm && fwd_vol > 0
 else
     card_buf{end+1} = sprintf('  Regime:              %s', regime_str);
 end
-card_buf{end+1} = sprintf('  Model Agreement:     %d/%d active models agree (%.1f%%)', ...
-    num_agree, num_active, num_agree / max(num_active, 1) * 100);
+if isfield(signal, 'agree_weight') && isfinite(signal.agree_weight)
+    % The confidence above weighs each model by its vote weight, so 11 of 21 models can carry 97% of the vote.
+    card_buf{end+1} = sprintf('  Model Agreement:     %d/%d active models agree (%.1f%% of the models, %.1f%% of the vote weight)', ...
+        num_agree, num_active, num_agree / max(num_active, 1) * 100, 100 * signal.agree_weight);
+else
+    card_buf{end+1} = sprintf('  Model Agreement:     %d/%d active models agree (%.1f%%)', ...
+        num_agree, num_active, num_agree / max(num_active, 1) * 100);
+end
 if isfield(signal, 'analog_n_days') && isfinite(signal.analog_n_days)
-    card_buf{end+1} = sprintf('  Daily Analogs:       %d analogs from only %d distinct days in %d months; %.0f%% of their weight ends up', ...
+    card_buf{end+1} = sprintf('  Daily Analogs:       %d analogs from only %d distinct days in %d months; %.0f%% of their weight ends higher', ...
         signal.analog_n, signal.analog_n_days, signal.analog_n_months, 100 * signal.analog_up_weight);
 end
 if ~isempty(tuned)
@@ -886,12 +893,12 @@ if ~strcmp(actionable_recommendation, dir_str) || ~isempty(actionable_reason)
     card_buf{end+1} = sprintf('  Advice Reason:       %s', actionable_reason);
 end
 card_buf{end+1} = '';
-card_buf{end+1} = sprintf('  Entry Price:     %s  (current close)', format_usd(entry_price));
+card_buf{end+1} = sprintf('  Entry Price:     %s  (current close)', format_price(entry_price));
 if direction ~= 0
     card_buf{end+1} = sprintf('  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged)%s', ...
-        format_usd(tp_price), tp_pct, leveraged_tp, tp_tag);
+        format_price(tp_price), tp_pct, leveraged_tp, tp_tag);
     card_buf{end+1} = sprintf('  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged)', ...
-        format_usd(sl_price), sl_pct, leveraged_sl);
+        format_price(sl_price), sl_pct, leveraged_sl);
     if tp_capped
         card_buf{end+1} = sprintf('  Risk:Reward:     1 : %.2f at the capped take-profit  (gate judged on the fan: 1 : %.2f)', rr_trade, rr_ratio);
     else
@@ -914,18 +921,24 @@ if direction ~= 0
     end
     card_buf{end+1} = sprintf('  - At the Stop-Loss:  %+.1f%% of capital  |  At the Take-Profit: %+.1f%% of capital', ...
         pos_loss_at_sl_pct, pos_gain_at_tp_pct);
+    % p_win comes from core/validation.py: MATLAB's votes on the held-out years (its source key is still called walk_forward).
     card_buf{end+1} = sprintf('  KELLY REFERENCE (margin as %% of capital | p_win = %.1f%% [%s]%s):', ...
-        p_win * 100, strrep(p_win_source, '_', ' '), ternary(edge_proven, '', ', edge unproven: probe size'));
+        p_win * 100, strrep(strrep(p_win_source, 'walk_forward', 'held-out years'), '_', ' '), ternary(edge_proven, '', ', edge unproven: probe size'));
     if kelly_f > 0
-        card_buf{end+1} = sprintf('  - Quarter Kelly %.1f%% | Half Kelly %.1f%% | Full Kelly %.1f%%', ...
-            kelly_quarter * 100, kelly_half * 100, kelly_full * 100);
+        kelly_cap_txt = '';
+        if abs(kelly_full - kelly_quarter) < 1e-12
+            kelly_cap_txt = sprintf('  (all three capped: at most %g%% of capital lost at the stop%s)', max_risk_pct, ...
+                ternary(edge_proven, '', sprintf(', x%.2f probe', main_risk_scale)));
+        end
+        card_buf{end+1} = sprintf('  - Quarter Kelly %.1f%% | Half Kelly %.1f%% | Full Kelly %.1f%%%s', ...
+            kelly_quarter * 100, kelly_half * 100, kelly_full * 100, kelly_cap_txt);
     else
         card_buf{end+1} = '  - No Kelly size: payoff ratio or win probability too low.';
     end
     
     card_buf{end+1} = '';
     card_buf{end+1} = sprintf('  Liquidation:     %s  (%+.1f%% from entry, at %dx leverage with %.1f%% MMR)', ...
-        format_usd(liq_price), liq_dist_pct, leverage, mmr * 100);
+        format_price(liq_price), liq_dist_pct, leverage, mmr * 100);
 else
     card_buf{end+1} = '  Take-Profit:     N/A (no trade)';
     card_buf{end+1} = '  Stop-Loss:       N/A (no trade)';
@@ -935,13 +948,18 @@ end
 card_buf{end+1} = '';
 % The headline is the forecast fan's mean (what the take-profit and the stop come from). The TimesFM 70/30 blend used to be the
 % headline although no level of the trade uses it; it stays below as information (2026-10-23).
-card_buf{end+1} = sprintf('  Expected Move:   %+.1f%% asset (%+.1f%% leveraged) over %d days (fan mean%s)', ...
-    mean_pct, leveraged_mean, forecast_len, range_tag);
+if move_side ~= 0
+    move_lev_txt = sprintf('%+.1f%% on a %s at %dx', leveraged_mean, ternary(move_side == 1, 'LONG', 'SHORT'), leverage);
+else
+    move_lev_txt = sprintf('%+.1f%% at %dx', leveraged_mean, leverage);
+end
+card_buf{end+1} = sprintf('  Expected Move:   %+.1f%% asset (%s) over %d days (fan mean%s)', ...
+    mean_pct, move_lev_txt, forecast_len, range_tag);
 if has_tfm
     card_buf{end+1} = sprintf('    • TimesFM Forecast:          %+.2f%% (%s), 70/30 blend with the fan %+.2f%% (information only)', ...
         tfm_return_pct, tfm_direction, blended_return_pct);
 end
-card_buf{end+1} = sprintf('  Forecast Range:  %s (P5) -> %s (P95)%s', format_usd_int(p5_end), format_usd_int(p95_end), range_tag);
+card_buf{end+1} = sprintf('  Forecast Range:  %s (P5) -> %s (P95)%s', format_price(p5_end), format_price(p95_end), range_tag);
 card_buf{end+1} = '';
 
 if direction ~= 0
@@ -987,12 +1005,12 @@ if direction ~= 0
         
         lev_str = sprintf('%dx', lev);
         card_buf{end+1} = sprintf('     %-10s    %+9.1f%%    %9.1f%%     %17s    %8s  %10s  %s%s', ...
-            lev_str, lev_tp, lev_sl, format_usd(lev_liq), dist_str, cushion_str, risk_label, active_tag);
+            lev_str, lev_tp, lev_sl, format_price(lev_liq), dist_str, cushion_str, risk_label, active_tag);
     end
     card_buf{end+1} = '========================================================================';
     card_buf{end+1} = '  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:';
     card_buf{end+1} = sprintf('     Trade Stop-Loss:       %s  (%+.1f%% asset move)', ...
-        format_usd(sl_price), ternary(direction == 1, sl_pct, -sl_pct));
+        format_price(sl_price), ternary(direction == 1, sl_pct, -sl_pct));
     card_buf{end+1} = sprintf('     Maximum Safe Leverage: %dx  (At >%dx leverage, liquidation occurs BEFORE Stop-Loss!)', ...
         max_safe_lev, max_safe_lev);
     if leverage_auto_reduced
@@ -1111,12 +1129,12 @@ if ~strcmp(actionable_recommendation, dir_str)
     fprintf(fid, '  Advice Reason:       %s\n', actionable_reason);
 end
 fprintf(fid, '\n');
-fprintf(fid, '  Entry Price:     %s  (current close)\n', format_usd(entry_price));
+fprintf(fid, '  Entry Price:     %s  (current close)\n', format_price(entry_price));
 if direction ~= 0
     fprintf(fid, '  Take-Profit:     %s  (%+.1f%% asset, %+.1f%% leveraged)\n', ...
-        format_usd(tp_price), tp_pct, leveraged_tp);
+        format_price(tp_price), tp_pct, leveraged_tp);
     fprintf(fid, '  Stop-Loss:       %s  (%+.1f%% asset, %+.1f%% leveraged)\n', ...
-        format_usd(sl_price), sl_pct, leveraged_sl);
+        format_price(sl_price), sl_pct, leveraged_sl);
     if tp_capped
         fprintf(fid, '  Risk:Reward:     1 : %.2f at the capped take-profit  (gate judged on the fan: 1 : %.2f)\n', rr_trade, rr_ratio);
     else
@@ -1145,7 +1163,7 @@ if direction ~= 0
     end
     
     fprintf(fid, '\n  Liquidation:     %s  (%+.1f%% from entry, at %dx leverage with %.1f%% MMR)\n', ...
-        format_usd(liq_price), liq_dist_pct, leverage, mmr * 100);
+        format_price(liq_price), liq_dist_pct, leverage, mmr * 100);
 else
     fprintf(fid, '  Take-Profit:     N/A (no trade)\n');
     fprintf(fid, '  Stop-Loss:       N/A (no trade)\n');
@@ -1153,9 +1171,9 @@ else
     fprintf(fid, '  Liquidation:     N/A\n');
 end
 fprintf(fid, '\n');
-fprintf(fid, '  Expected Move:   %+.1f%% asset (%+.1f%% leveraged) over %d days\n', ...
-    mean_pct, leveraged_mean, forecast_len);
-fprintf(fid, '  Forecast Range:  %s (P5) -> %s (P95)%s\n', format_usd_int(p5_end), format_usd_int(p95_end), range_tag);
+fprintf(fid, '  Expected Move:   %+.1f%% asset (%s) over %d days\n', ...
+    mean_pct, move_lev_txt, forecast_len);
+fprintf(fid, '  Forecast Range:  %s (P5) -> %s (P95)%s\n', format_price(p5_end), format_price(p95_end), range_tag);
 fprintf(fid, '  STATUS:          %s\n', status);
 
 if direction ~= 0
@@ -1201,12 +1219,12 @@ if direction ~= 0
         
         lev_str = sprintf('%dx', lev);
         fprintf(fid, '     %-10s    %+9.1f%%    %9.1f%%     %17s    %8s  %10s  %s%s\n', ...
-            lev_str, lev_tp, lev_sl, format_usd(lev_liq), dist_str, cushion_str, risk_label, active_tag);
+            lev_str, lev_tp, lev_sl, format_price(lev_liq), dist_str, cushion_str, risk_label, active_tag);
     end
     fprintf(fid, '========================================================================\n');
     fprintf(fid, '  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:\n');
     fprintf(fid, '     Trade Stop-Loss:       %s  (%+.1f%% asset move)\n', ...
-        format_usd(sl_price), ternary(direction == 1, sl_pct, -sl_pct));
+        format_price(sl_price), ternary(direction == 1, sl_pct, -sl_pct));
     fprintf(fid, '     Maximum Safe Leverage: %dx  (At >%dx leverage, liquidation occurs BEFORE Stop-Loss!)\n', ...
         max_safe_lev, max_safe_lev);
     if leverage_auto_reduced
@@ -1560,4 +1578,25 @@ function str = format_usd_int(val)
         end
     end
     str = ['$', formatted_int];
+end
+
+function str = format_price(val)
+% A price level with 6 significant digits and at least 2 decimals: $4,381.26, $157.394, $1.11862 (format_usd printed EUR_USD's
+% 1.1186 entry as $1.12 and format_usd_int its forecast range as $1 -> $1). Dollar amounts keep format_usd.
+    if isinf(val) || isnan(val) || val <= 0
+        str = 'N/A';
+        return;
+    end
+    dec = max(2, 5 - floor(log10(val)));
+    parts = regexp(sprintf('%.*f', dec, val), '\.', 'split');
+    integer_part = parts{1};
+    len = length(integer_part);
+    formatted_int = '';
+    for i = 1:len
+        formatted_int = [integer_part(end-i+1), formatted_int]; %#ok<AGROW>
+        if mod(i, 3) == 0 && i < len
+            formatted_int = [',', formatted_int]; %#ok<AGROW>
+        end
+    end
+    str = ['$', formatted_int, '.', parts{2}];
 end

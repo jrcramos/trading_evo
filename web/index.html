@@ -1582,7 +1582,15 @@
                 <input type="number" id="cfg-trend-up" class="text-input" min="0.1" max="3" step="0.05" value="1.5" style="max-width: 160px;">
                 <label for="cfg-trend-down" style="margin-top: 8px;">Margin multiplier AGAINST the trend:</label>
                 <input type="number" id="cfg-trend-down" class="text-input" min="0.1" max="3" step="0.05" value="0.5" style="max-width: 160px;">
-                <small class="form-help">On (since 2026-10-12): the margin above is multiplied by the first number when the call goes with the 200-day trend and by the second when it goes against it (so 30% becomes 45% or 15%; crypto 10% becomes 15% or 5%). The calls, stops and take-profits do not change, only the size, and every card says which case it is. It does NOT raise accuracy. Replay of the app's calls 2020-26 and one account from $1,000: $73k vs $20k, max drawdown -47% vs -52%. It was the best of 58 ideas tried, with no fresh hold-out, so the forward ledger is the real test. Applies from the next run.</small>
+                <small class="form-help">On (since 2026-10-12): the margin above is multiplied by the first number when the call goes with the 200-day trend and by the second when it goes against it (so 30% becomes 45% or 15%; crypto 10% becomes 15% or 5%). The calls, stops and take-profits do not change, only the size, and every card says which case it is. It does NOT raise accuracy. Its 2026-10-12 evidence was deleted at the 2026-10-19 research reset (made on year blocks, not on the year permutations). Applies from the next run.</small>
+              </div>
+
+              <div class="form-group">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;">
+                  <input type="checkbox" id="cfg-trend-filter" style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
+                  Block LONGs below the 200-day average
+                </label>
+                <small class="form-help">When on, a LONG whose last closed daily close is below its 200-day average is not traded (the card says "ABSTAIN (Below 200d SMA)" and why). It was a hidden setting, on since 2026-10-04, until 2026-10-26. Replayed on the held-out years (long only, your sizing): validation $180.0 -> $180.8 and test $115.0 -> $116.0 per $100 per asset, but NIKKEI's prices were dated one day early in that replay; without NIKKEI validation $186.6 -> $183.9 and test $111.1 -> $113.2, so no clear gain. Applies from the next run.</small>
               </div>
 
               <div class="form-group">

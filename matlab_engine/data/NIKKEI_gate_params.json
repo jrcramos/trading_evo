@@ -1,12 +1,12 @@
 {
   "asset": "NIKKEI",
   "mode": "directions",
-  "tuned_at": "2026-10-23T19:17:35Z",
+  "tuned_at": "2026-10-26T21:08:35Z",
   "window": [
-    "1968-01-25",
-    "2026-09-03"
+    "1967-06-21",
+    "2026-09-17"
   ],
-  "rows": 11057,
+  "rows": 14568,
   "leverage": 4,
   "margin_fraction": 0.5,
   "trade": true,
@@ -26,28 +26,28 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 1590.1,
-    "trades": 300,
-    "win_rate_pct": 58.7,
-    "hold_from_100": 4906.1
+    "final_from_100": 1160.7,
+    "trades": 400,
+    "win_rate_pct": 55.8,
+    "hold_from_100": 4257.9
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 166.9,
-      "trades": 105,
-      "win_rate_pct": 59.0
+      "final_from_100": 123.3,
+      "trades": 129,
+      "win_rate_pct": 57.4
     },
     "long": {
-      "final_from_100": 133.8,
-      "trades": 93,
-      "win_rate_pct": 61.3
+      "final_from_100": 69.1,
+      "trades": 110,
+      "win_rate_pct": 58.2
     },
     "short": {
-      "final_from_100": 97.5,
-      "trades": 16,
-      "win_rate_pct": 43.8
+      "final_from_100": 303.6,
+      "trades": 28,
+      "win_rate_pct": 57.1
     }
   },
-  "replay_on": "validation + test years of permutation 4 (3390 rows)",
+  "replay_on": "validation + test years of permutation 4 (4422 rows)",
   "note": "Both directions are traded (user decision 2026-10-23). backtest = both directions on all walk-forward rows; directions_replay = each direction on the held-out years (see replay_on), information only."
 }

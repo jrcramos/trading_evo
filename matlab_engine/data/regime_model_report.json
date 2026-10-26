@@ -1,149 +1,149 @@
 {
   "period": [
     "2013-10-09",
-    "2026-09-29"
+    "2026-10-05"
   ],
-  "rows": 42763,
-  "auc_pooled": 0.5301,
+  "rows": 46630,
+  "auc_pooled": 0.5335,
   "auc_by_year": {
-    "2013": 0.514,
-    "2014": 0.552,
-    "2015": 0.53,
-    "2016": 0.552,
-    "2017": 0.552,
-    "2018": 0.532,
-    "2019": 0.613,
-    "2020": 0.617,
-    "2021": 0.547,
-    "2022": 0.558,
-    "2023": 0.536,
-    "2024": 0.562,
-    "2025": 0.505,
-    "2026": 0.55
+    "2013": 0.528,
+    "2014": 0.574,
+    "2015": 0.547,
+    "2016": 0.559,
+    "2017": 0.564,
+    "2018": 0.54,
+    "2019": 0.626,
+    "2020": 0.63,
+    "2021": 0.557,
+    "2022": 0.567,
+    "2023": 0.533,
+    "2024": 0.567,
+    "2025": 0.513,
+    "2026": 0.54
   },
   "years_above_0_5": "14/14",
   "pooled_context_only": {
     "base_rate": {
-      "rows": 42763,
-      "independent_trades": 2036,
-      "up_rate_pct": 56.4,
+      "rows": 46630,
+      "independent_trades": 2220,
+      "up_rate_pct": 57.1,
       "ci95": {
-        "low": 54.2,
-        "high": 58.5
+        "low": 55.0,
+        "high": 59.1
       }
     },
     "favorable": {
-      "rows": 15397,
-      "independent_trades": 733,
-      "up_rate_pct": 57.4,
+      "rows": 15548,
+      "independent_trades": 740,
+      "up_rate_pct": 58.1,
       "ci95": {
-        "low": 53.8,
-        "high": 61.0
+        "low": 54.5,
+        "high": 61.6
       }
     }
   },
   "pooled_with_knn": {
     "base_rate": {
-      "rows": 42608,
-      "independent_trades": 2029,
-      "up_rate_pct": 56.3,
+      "rows": 46458,
+      "independent_trades": 2212,
+      "up_rate_pct": 57.0,
       "ci95": {
-        "low": 54.1,
-        "high": 58.4
+        "low": 54.9,
+        "high": 59.0
       }
     },
     "favorable": {
-      "rows": 15367,
-      "independent_trades": 732,
-      "up_rate_pct": 57.3,
+      "rows": 15518,
+      "independent_trades": 739,
+      "up_rate_pct": 58.0,
       "ci95": {
-        "low": 53.6,
-        "high": 60.8
+        "low": 54.5,
+        "high": 61.6
       }
     },
     "knn_long": {
-      "rows": 31216,
-      "independent_trades": 1486,
-      "up_rate_pct": 58.2,
+      "rows": 28754,
+      "independent_trades": 1369,
+      "up_rate_pct": 59.1,
       "ci95": {
-        "low": 55.7,
-        "high": 60.7
+        "low": 56.5,
+        "high": 61.7
       }
     },
     "favorable_and_knn_long": {
-      "rows": 11420,
-      "independent_trades": 544,
-      "up_rate_pct": 58.8,
+      "rows": 9698,
+      "independent_trades": 462,
+      "up_rate_pct": 60.3,
       "ci95": {
-        "low": 54.6,
-        "high": 62.9
+        "low": 55.9,
+        "high": 64.7
       }
     },
     "favorable_and_knn_active_long": {
-      "rows": 7065,
-      "independent_trades": 336,
-      "up_rate_pct": 60.6,
+      "rows": 8752,
+      "independent_trades": 417,
+      "up_rate_pct": 59.8,
       "ci95": {
-        "low": 55.4,
-        "high": 65.8
+        "low": 54.9,
+        "high": 64.3
       }
     }
   },
   "knn_period": [
     "2013-10-09",
-    "2026-09-28"
+    "2026-10-02"
   ],
   "per_asset": {
     "BRK_B": {
       "base_rate": {
-        "rows": 3180,
-        "independent_trades": 151,
+        "rows": 3183,
+        "independent_trades": 152,
         "up_rate_pct": 59.7,
         "ci95": {
-          "low": 51.6,
-          "high": 67.1
+          "low": 51.3,
+          "high": 66.7
         }
       },
       "favorable": {
-        "rows": 1203,
-        "independent_trades": 57,
-        "up_rate_pct": 57.7,
+        "rows": 1100,
+        "independent_trades": 52,
+        "up_rate_pct": 57.8,
         "ci95": {
-          "low": 45.0,
-          "high": 69.8
+          "low": 44.2,
+          "high": 70.1
         }
       },
       "knn_long": {
-        "rows": 2732,
-        "independent_trades": 130,
-        "up_rate_pct": 60.0,
+        "rows": 2169,
+        "independent_trades": 103,
+        "up_rate_pct": 59.9,
         "ci95": {
-          "low": 51.4,
-          "high": 68.0
+          "low": 50.5,
+          "high": 69.1
         }
       },
       "favorable_and_knn_long": {
-        "rows": 1032,
-        "independent_trades": 49,
-        "up_rate_pct": 58.0,
+        "rows": 761,
+        "independent_trades": 36,
+        "up_rate_pct": 58.9,
         "ci95": {
-          "low": 45.2,
-          "high": 71.8
+          "low": 42.2,
+          "high": 72.9
         }
       },
       "favorable_and_knn_active_long": {
-        "rows": 656,
-        "independent_trades": 31,
-        "up_rate_pct": 60.4,
+        "rows": 761,
+        "independent_trades": 36,
+        "up_rate_pct": 58.9,
         "ci95": {
-          "low": 43.8,
-          "high": 76.3
+          "low": 42.2,
+          "high": 72.9
         }
       }
     },
     "BTC": {
       "base_rate": {
-        "rows": 4738,
+        "rows": 4742,
         "independent_trades": 226,
         "up_rate_pct": 54.7,
         "ci95": {
@@ -152,280 +152,280 @@
         }
       },
       "favorable": {
-        "rows": 1675,
-        "independent_trades": 80,
-        "up_rate_pct": 58.2,
+        "rows": 1537,
+        "independent_trades": 73,
+        "up_rate_pct": 58.4,
         "ci95": {
-          "low": 46.6,
-          "high": 67.7
+          "low": 47.4,
+          "high": 69.5
         }
       },
       "knn_long": {
-        "rows": 3658,
-        "independent_trades": 174,
-        "up_rate_pct": 55.6,
+        "rows": 3115,
+        "independent_trades": 148,
+        "up_rate_pct": 57.1,
         "ci95": {
-          "low": 48.3,
-          "high": 62.9
+          "low": 49.4,
+          "high": 65.1
         }
       },
       "favorable_and_knn_long": {
-        "rows": 1322,
-        "independent_trades": 63,
-        "up_rate_pct": 58.8,
+        "rows": 1009,
+        "independent_trades": 48,
+        "up_rate_pct": 61.2,
         "ci95": {
-          "low": 46.4,
-          "high": 70.0
+          "low": 46.3,
+          "high": 73.0
         }
       },
       "favorable_and_knn_active_long": {
-        "rows": 838,
-        "independent_trades": 40,
-        "up_rate_pct": 63.0,
+        "rows": 947,
+        "independent_trades": 45,
+        "up_rate_pct": 60.5,
         "ci95": {
-          "low": 47.0,
-          "high": 75.8
+          "low": 45.5,
+          "high": 73.0
         }
       }
     },
     "COPPER": {
       "base_rate": {
-        "rows": 3176,
+        "rows": 3180,
         "independent_trades": 151,
-        "up_rate_pct": 54.1,
+        "up_rate_pct": 54.0,
         "ci95": {
           "low": 46.4,
           "high": 62.0
         }
       },
       "favorable": {
-        "rows": 1000,
-        "independent_trades": 48,
-        "up_rate_pct": 56.2,
+        "rows": 911,
+        "independent_trades": 43,
+        "up_rate_pct": 56.1,
         "ci95": {
-          "low": 42.3,
-          "high": 69.3
+          "low": 41.1,
+          "high": 69.6
         }
       },
       "knn_long": {
-        "rows": 2540,
-        "independent_trades": 121,
-        "up_rate_pct": 56.5,
+        "rows": 1972,
+        "independent_trades": 94,
+        "up_rate_pct": 55.8,
         "ci95": {
-          "low": 47.3,
-          "high": 64.7
+          "low": 45.3,
+          "high": 65.0
         }
       },
       "favorable_and_knn_long": {
-        "rows": 887,
-        "independent_trades": 42,
-        "up_rate_pct": 57.6,
+        "rows": 623,
+        "independent_trades": 30,
+        "up_rate_pct": 59.4,
         "ci95": {
-          "low": 42.2,
-          "high": 70.9
+          "low": 42.3,
+          "high": 75.4
         }
       },
       "favorable_and_knn_active_long": {
-        "rows": 306,
-        "independent_trades": 15,
-        "up_rate_pct": 66.0,
+        "rows": 613,
+        "independent_trades": 29,
+        "up_rate_pct": 58.7,
         "ci95": {
-          "low": 41.7,
-          "high": 84.8
+          "low": 40.7,
+          "high": 74.5
         }
       }
     },
     "ETH": {
       "base_rate": {
-        "rows": 3417,
+        "rows": 3421,
         "independent_trades": 163,
-        "up_rate_pct": 50.8,
+        "up_rate_pct": 50.7,
         "ci95": {
           "low": 43.3,
           "high": 58.5
         }
       },
       "favorable": {
-        "rows": 1369,
-        "independent_trades": 65,
-        "up_rate_pct": 52.1,
+        "rows": 1393,
+        "independent_trades": 66,
+        "up_rate_pct": 53.0,
         "ci95": {
-          "low": 40.4,
-          "high": 64.0
+          "low": 41.2,
+          "high": 64.6
         }
       },
       "knn_long": {
-        "rows": 1958,
-        "independent_trades": 93,
-        "up_rate_pct": 53.5,
+        "rows": 1931,
+        "independent_trades": 92,
+        "up_rate_pct": 53.0,
         "ci95": {
-          "low": 43.7,
-          "high": 63.5
+          "low": 43.1,
+          "high": 63.1
         }
       },
       "favorable_and_knn_long": {
-        "rows": 652,
-        "independent_trades": 31,
-        "up_rate_pct": 55.7,
+        "rows": 725,
+        "independent_trades": 35,
+        "up_rate_pct": 54.8,
         "ci95": {
-          "low": 37.8,
-          "high": 70.8
+          "low": 38.2,
+          "high": 69.5
         }
       },
       "favorable_and_knn_active_long": {
-        "rows": 339,
-        "independent_trades": 16,
-        "up_rate_pct": 60.2,
+        "rows": 725,
+        "independent_trades": 35,
+        "up_rate_pct": 54.8,
         "ci95": {
-          "low": 38.6,
-          "high": 81.5
+          "low": 38.2,
+          "high": 69.5
         }
       }
     },
     "EUR_USD": {
       "base_rate": {
-        "rows": 3292,
+        "rows": 3296,
         "independent_trades": 157,
-        "up_rate_pct": 47.1,
+        "up_rate_pct": 47.0,
         "ci95": {
           "low": 39.5,
           "high": 54.9
         }
       },
       "favorable": {
-        "rows": 1042,
-        "independent_trades": 50,
-        "up_rate_pct": 48.1,
+        "rows": 943,
+        "independent_trades": 45,
+        "up_rate_pct": 50.7,
         "ci95": {
-          "low": 34.8,
-          "high": 61.5
+          "low": 37.0,
+          "high": 65.0
         }
       },
       "knn_long": {
-        "rows": 1289,
-        "independent_trades": 61,
-        "up_rate_pct": 48.8,
+        "rows": 1331,
+        "independent_trades": 63,
+        "up_rate_pct": 49.5,
         "ci95": {
-          "low": 37.1,
-          "high": 61.4
+          "low": 37.3,
+          "high": 61.2
         }
       },
       "favorable_and_knn_long": {
-        "rows": 440,
-        "independent_trades": 21,
-        "up_rate_pct": 49.5,
+        "rows": 406,
+        "independent_trades": 19,
+        "up_rate_pct": 53.0,
         "ci95": {
-          "low": 28.3,
-          "high": 67.6
+          "low": 31.7,
+          "high": 72.7
         }
       },
       "favorable_and_knn_active_long": {
-        "rows": 238,
-        "independent_trades": 11,
-        "up_rate_pct": 46.2,
+        "rows": 363,
+        "independent_trades": 17,
+        "up_rate_pct": 53.7,
         "ci95": {
-          "low": 21.3,
-          "high": 72.0
+          "low": 31.0,
+          "high": 73.8
         }
       }
     },
     "GOLD": {
       "base_rate": {
-        "rows": 3177,
+        "rows": 3181,
         "independent_trades": 151,
-        "up_rate_pct": 55.0,
+        "up_rate_pct": 54.9,
         "ci95": {
           "low": 47.0,
           "high": 62.7
         }
       },
       "favorable": {
-        "rows": 1010,
-        "independent_trades": 48,
-        "up_rate_pct": 53.5,
+        "rows": 933,
+        "independent_trades": 44,
+        "up_rate_pct": 54.9,
         "ci95": {
-          "low": 40.3,
-          "high": 67.4
+          "low": 40.1,
+          "high": 68.3
         }
       },
       "knn_long": {
-        "rows": 2557,
-        "independent_trades": 122,
-        "up_rate_pct": 56.1,
+        "rows": 2092,
+        "independent_trades": 100,
+        "up_rate_pct": 55.9,
         "ci95": {
-          "low": 46.9,
-          "high": 64.2
+          "low": 46.2,
+          "high": 65.3
         }
       },
       "favorable_and_knn_long": {
-        "rows": 812,
-        "independent_trades": 39,
-        "up_rate_pct": 52.3,
+        "rows": 601,
+        "independent_trades": 29,
+        "up_rate_pct": 54.1,
         "ci95": {
-          "low": 36.2,
-          "high": 66.1
+          "low": 34.4,
+          "high": 68.6
         }
       },
       "favorable_and_knn_active_long": {
-        "rows": 493,
-        "independent_trades": 23,
-        "up_rate_pct": 54.4,
+        "rows": 520,
+        "independent_trades": 25,
+        "up_rate_pct": 53.7,
         "ci95": {
-          "low": 36.8,
-          "high": 74.4
+          "low": 33.5,
+          "high": 70.0
         }
       }
     },
     "GOOGL": {
       "base_rate": {
-        "rows": 3180,
-        "independent_trades": 151,
-        "up_rate_pct": 61.2,
+        "rows": 3183,
+        "independent_trades": 152,
+        "up_rate_pct": 61.1,
         "ci95": {
-          "low": 53.6,
-          "high": 69.0
+          "low": 53.3,
+          "high": 68.6
         }
       },
       "favorable": {
-        "rows": 1185,
-        "independent_trades": 56,
-        "up_rate_pct": 62.3,
+        "rows": 1080,
+        "independent_trades": 51,
+        "up_rate_pct": 60.7,
         "ci95": {
-          "low": 49.4,
-          "high": 74.0
+          "low": 47.1,
+          "high": 73.0
         }
       },
       "knn_long": {
-        "rows": 2623,
-        "independent_trades": 125,
-        "up_rate_pct": 61.0,
+        "rows": 2127,
+        "independent_trades": 101,
+        "up_rate_pct": 59.1,
         "ci95": {
-          "low": 52.0,
-          "high": 68.9
+          "low": 49.7,
+          "high": 68.5
         }
       },
       "favorable_and_knn_long": {
-        "rows": 1002,
-        "independent_trades": 48,
-        "up_rate_pct": 59.5,
+        "rows": 749,
+        "independent_trades": 36,
+        "up_rate_pct": 57.1,
         "ci95": {
-          "low": 44.3,
-          "high": 71.2
+          "low": 39.6,
+          "high": 70.5
         }
       },
       "favorable_and_knn_active_long": {
-        "rows": 789,
-        "independent_trades": 38,
-        "up_rate_pct": 55.9,
+        "rows": 749,
+        "independent_trades": 36,
+        "up_rate_pct": 57.1,
         "ci95": {
-          "low": 39.7,
-          "high": 69.9
+          "low": 39.6,
+          "high": 70.5
         }
       }
     },
     "JPY_USD": {
       "base_rate": {
-        "rows": 3297,
+        "rows": 3300,
         "independent_trades": 157,
         "up_rate_pct": 55.8,
         "ci95": {
@@ -434,279 +434,326 @@
         }
       },
       "favorable": {
-        "rows": 1299,
-        "independent_trades": 62,
-        "up_rate_pct": 57.8,
+        "rows": 1195,
+        "independent_trades": 57,
+        "up_rate_pct": 57.4,
         "ci95": {
-          "low": 45.7,
-          "high": 69.5
+          "low": 45.0,
+          "high": 69.8
         }
       },
       "knn_long": {
-        "rows": 2507,
-        "independent_trades": 119,
-        "up_rate_pct": 56.4,
+        "rows": 1995,
+        "independent_trades": 95,
+        "up_rate_pct": 59.5,
         "ci95": {
-          "low": 47.3,
-          "high": 64.9
+          "low": 49.9,
+          "high": 69.3
         }
       },
       "favorable_and_knn_long": {
-        "rows": 966,
-        "independent_trades": 46,
-        "up_rate_pct": 57.9,
+        "rows": 727,
+        "independent_trades": 35,
+        "up_rate_pct": 60.2,
         "ci95": {
-          "low": 44.3,
-          "high": 71.7
+          "low": 43.6,
+          "high": 74.4
         }
       },
       "favorable_and_knn_active_long": {
-        "rows": 384,
-        "independent_trades": 18,
-        "up_rate_pct": 59.9,
+        "rows": 611,
+        "independent_trades": 29,
+        "up_rate_pct": 60.4,
         "ci95": {
-          "low": 38.6,
-          "high": 79.7
+          "low": 44.0,
+          "high": 77.3
+        }
+      }
+    },
+    "NASDAQ": {
+      "base_rate": {
+        "rows": 3185,
+        "independent_trades": 152,
+        "up_rate_pct": 66.9,
+        "ci95": {
+          "low": 59.3,
+          "high": 74.1
+        }
+      },
+      "favorable": {
+        "rows": 1145,
+        "independent_trades": 55,
+        "up_rate_pct": 64.9,
+        "ci95": {
+          "low": 50.4,
+          "high": 75.1
+        }
+      },
+      "knn_long": {
+        "rows": 2649,
+        "independent_trades": 126,
+        "up_rate_pct": 65.8,
+        "ci95": {
+          "low": 57.2,
+          "high": 73.6
+        }
+      },
+      "favorable_and_knn_long": {
+        "rows": 943,
+        "independent_trades": 45,
+        "up_rate_pct": 63.3,
+        "ci95": {
+          "low": 47.6,
+          "high": 74.9
+        }
+      },
+      "favorable_and_knn_active_long": {
+        "rows": 809,
+        "independent_trades": 39,
+        "up_rate_pct": 61.4,
+        "ci95": {
+          "low": 45.9,
+          "high": 75.1
         }
       }
     },
     "NIKKEI": {
       "base_rate": {
-        "rows": 2460,
-        "independent_trades": 117,
-        "up_rate_pct": 62.8,
+        "rows": 3082,
+        "independent_trades": 147,
+        "up_rate_pct": 61.3,
         "ci95": {
-          "low": 54.2,
-          "high": 71.4
+          "low": 53.2,
+          "high": 68.7
         }
       },
       "favorable": {
-        "rows": 960,
-        "independent_trades": 46,
-        "up_rate_pct": 65.8,
+        "rows": 1052,
+        "independent_trades": 50,
+        "up_rate_pct": 64.7,
         "ci95": {
-          "low": 50.8,
-          "high": 77.3
+          "low": 50.1,
+          "high": 75.9
         }
       },
       "knn_long": {
-        "rows": 1905,
-        "independent_trades": 91,
-        "up_rate_pct": 62.9,
+        "rows": 2036,
+        "independent_trades": 97,
+        "up_rate_pct": 63.0,
         "ci95": {
-          "low": 52.4,
-          "high": 71.9
+          "low": 53.0,
+          "high": 71.8
         }
       },
       "favorable_and_knn_long": {
-        "rows": 776,
-        "independent_trades": 37,
-        "up_rate_pct": 68.6,
+        "rows": 746,
+        "independent_trades": 36,
+        "up_rate_pct": 69.6,
         "ci95": {
-          "low": 51.5,
-          "high": 80.4
+          "low": 53.1,
+          "high": 82.0
         }
       },
       "favorable_and_knn_active_long": {
-        "rows": 772,
-        "independent_trades": 37,
-        "up_rate_pct": 68.4,
+        "rows": 677,
+        "independent_trades": 32,
+        "up_rate_pct": 69.6,
         "ci95": {
-          "low": 51.5,
-          "high": 80.4
+          "low": 51.4,
+          "high": 82.0
         }
       }
     },
     "NVDA": {
       "base_rate": {
-        "rows": 3174,
+        "rows": 3177,
         "independent_trades": 151,
-        "up_rate_pct": 65.8,
+        "up_rate_pct": 65.7,
         "ci95": {
           "low": 57.7,
           "high": 72.7
         }
       },
       "favorable": {
-        "rows": 1324,
-        "independent_trades": 63,
-        "up_rate_pct": 65.2,
+        "rows": 1219,
+        "independent_trades": 58,
+        "up_rate_pct": 63.2,
         "ci95": {
-          "low": 52.8,
-          "high": 75.7
+          "low": 50.9,
+          "high": 74.9
         }
       },
       "knn_long": {
-        "rows": 2265,
-        "independent_trades": 108,
-        "up_rate_pct": 66.6,
+        "rows": 2020,
+        "independent_trades": 96,
+        "up_rate_pct": 66.1,
         "ci95": {
-          "low": 57.3,
-          "high": 74.8
+          "low": 56.8,
+          "high": 75.3
         }
       },
       "favorable_and_knn_long": {
-        "rows": 948,
-        "independent_trades": 45,
-        "up_rate_pct": 68.7,
+        "rows": 790,
+        "independent_trades": 38,
+        "up_rate_pct": 68.0,
         "ci95": {
-          "low": 54.3,
-          "high": 80.5
+          "low": 52.5,
+          "high": 80.9
         }
       },
       "favorable_and_knn_active_long": {
-        "rows": 734,
-        "independent_trades": 35,
-        "up_rate_pct": 67.6,
+        "rows": 692,
+        "independent_trades": 33,
+        "up_rate_pct": 68.4,
         "ci95": {
-          "low": 52.0,
-          "high": 81.4
+          "low": 52.7,
+          "high": 82.6
         }
       }
     },
     "SP500": {
       "base_rate": {
-        "rows": 3180,
-        "independent_trades": 151,
-        "up_rate_pct": 67.6,
+        "rows": 3183,
+        "independent_trades": 152,
+        "up_rate_pct": 67.5,
         "ci95": {
-          "low": 59.7,
-          "high": 74.5
+          "low": 59.3,
+          "high": 74.1
         }
       },
       "favorable": {
-        "rows": 1192,
-        "independent_trades": 57,
-        "up_rate_pct": 65.4,
+        "rows": 1086,
+        "independent_trades": 52,
+        "up_rate_pct": 65.3,
         "ci95": {
-          "low": 51.9,
-          "high": 76.0
+          "low": 51.8,
+          "high": 76.8
         }
       },
       "knn_long": {
-        "rows": 2858,
-        "independent_trades": 136,
-        "up_rate_pct": 67.9,
+        "rows": 2343,
+        "independent_trades": 112,
+        "up_rate_pct": 67.8,
         "ci95": {
-          "low": 59.4,
-          "high": 74.9
+          "low": 58.7,
+          "high": 75.8
         }
       },
       "favorable_and_knn_long": {
-        "rows": 1066,
-        "independent_trades": 51,
-        "up_rate_pct": 64.7,
+        "rows": 748,
+        "independent_trades": 36,
+        "up_rate_pct": 65.0,
         "ci95": {
-          "low": 51.0,
-          "high": 76.4
+          "low": 47.6,
+          "high": 77.5
         }
       },
       "favorable_and_knn_active_long": {
-        "rows": 620,
-        "independent_trades": 30,
-        "up_rate_pct": 65.3,
+        "rows": 524,
+        "independent_trades": 25,
+        "up_rate_pct": 64.9,
         "ci95": {
-          "low": 45.5,
-          "high": 78.1
+          "low": 44.5,
+          "high": 79.8
         }
       }
     },
     "US10Y": {
       "base_rate": {
-        "rows": 3158,
-        "independent_trades": 150,
+        "rows": 3162,
+        "independent_trades": 151,
         "up_rate_pct": 48.0,
         "ci95": {
-          "low": 40.2,
-          "high": 55.9
+          "low": 39.9,
+          "high": 55.6
         }
       },
       "favorable": {
-        "rows": 1043,
-        "independent_trades": 50,
-        "up_rate_pct": 45.6,
+        "rows": 958,
+        "independent_trades": 46,
+        "up_rate_pct": 47.6,
         "ci95": {
-          "low": 33.0,
-          "high": 59.6
+          "low": 34.1,
+          "high": 61.9
         }
       },
       "knn_long": {
-        "rows": 1902,
-        "independent_trades": 91,
-        "up_rate_pct": 50.5,
+        "rows": 1365,
+        "independent_trades": 65,
+        "up_rate_pct": 50.2,
         "ci95": {
-          "low": 40.5,
-          "high": 60.6
+          "low": 38.9,
+          "high": 62.5
         }
       },
       "favorable_and_knn_long": {
-        "rows": 615,
-        "independent_trades": 29,
-        "up_rate_pct": 47.8,
+        "rows": 387,
+        "independent_trades": 18,
+        "up_rate_pct": 49.4,
         "ci95": {
-          "low": 31.4,
-          "high": 65.6
+          "low": 29.0,
+          "high": 71.0
         }
       },
       "favorable_and_knn_active_long": {
-        "rows": 272,
-        "independent_trades": 13,
-        "up_rate_pct": 51.8,
+        "rows": 387,
+        "independent_trades": 18,
+        "up_rate_pct": 49.4,
         "ci95": {
-          "low": 29.1,
-          "high": 76.8
+          "low": 29.0,
+          "high": 71.0
         }
       }
     },
     "WTOIL": {
       "base_rate": {
-        "rows": 3179,
-        "independent_trades": 151,
-        "up_rate_pct": 51.9,
+        "rows": 3183,
+        "independent_trades": 152,
+        "up_rate_pct": 52.0,
         "ci95": {
-          "low": 44.4,
-          "high": 60.1
+          "low": 44.1,
+          "high": 59.8
         }
       },
       "favorable": {
-        "rows": 1065,
-        "independent_trades": 51,
-        "up_rate_pct": 54.8,
+        "rows": 966,
+        "independent_trades": 46,
+        "up_rate_pct": 55.0,
         "ci95": {
-          "low": 41.4,
-          "high": 67.7
+          "low": 40.2,
+          "high": 67.8
         }
       },
       "knn_long": {
-        "rows": 2422,
-        "independent_trades": 115,
-        "up_rate_pct": 54.8,
+        "rows": 1609,
+        "independent_trades": 77,
+        "up_rate_pct": 55.1,
         "ci95": {
-          "low": 45.7,
-          "high": 63.6
+          "low": 43.5,
+          "high": 65.2
         }
       },
       "favorable_and_knn_long": {
-        "rows": 902,
-        "independent_trades": 43,
-        "up_rate_pct": 55.2,
+        "rows": 483,
+        "independent_trades": 23,
+        "up_rate_pct": 58.2,
         "ci95": {
-          "low": 41.1,
-          "high": 69.6
+          "low": 36.8,
+          "high": 74.4
         }
       },
       "favorable_and_knn_active_long": {
-        "rows": 624,
-        "independent_trades": 30,
-        "up_rate_pct": 53.0,
+        "rows": 374,
+        "independent_trades": 18,
+        "up_rate_pct": 58.0,
         "ci95": {
-          "low": 36.1,
-          "high": 69.8
+          "low": 33.7,
+          "high": 75.4
         }
       }
     }
   },
-  "favorable_trades_per_month_per_asset": 0.36,
+  "favorable_trades_per_month_per_asset": 0.34,
   "beats_base_rate": false,
   "note": "Walk-forward: model refit each January on rows with known outcomes (32-day embargo); each asset's FAVORABLE threshold is the 70th percentile of its own EARLIER predictions. Independent trades = daily rows / 21. The KNN tiers use the real MATLAB out-of-sample exports, whose feature selection saw the full history, so they are slightly optimistic. Long-only: low-probability calls did not predict falls reliably."
 }

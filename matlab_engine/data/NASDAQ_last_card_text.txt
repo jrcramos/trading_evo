@@ -1,0 +1,40 @@
+========================================================================
+  TRADE SIGNAL CARD — 2026-10-26
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          94.6% (Agreement = 0.946, Threshold = 0.500)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 22.0% (STABLE)
+  Model Agreement:     18/21 active models agree (85.7% of the models, 94.6% of the vote weight)
+  Historical Accuracy: 59.9% on held-out years (95% CI 50.4-69.6%, 96 independent trades; blind guess 58.6%, edge not statistically proven) | Backtest: 57.7% (PF: 1.25, Sharpe: 1.11)
+  Daily Analogs:       170 analogs from only 35 distinct days in 11 months; 75% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $12 (hold $17471), 304 trades, 53% won
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.70 is below the minimum 1:1.00.
+
+  Entry Price:     $29,273.40  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +2.6% asset (+10.3% on a LONG at 4x) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +2.47% (UP), 70/30 blend with the fan +2.54% (information only)
+  Forecast Range:  $25,091.48 (P5) -> $32,202.39 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        +2.47% (UP)
+  Forward Realized Volatility:    22.0% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +2.54%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  Weekly KNN:              +2.6% mean / +3.5% median, 70% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +0.4%, 3-bar -0.1%, 4-bar +2.6%, 5-bar +5.5%, 6-bar +3.3% (part of the fan average)
+  Timescale agreement:     6 up, 1 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.70 is below the minimum 1:1.00.
+  HORIZON:         Exit by 2026-11-16 if neither TP nor SL is hit
+========================================================================

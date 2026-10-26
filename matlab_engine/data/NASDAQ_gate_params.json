@@ -1,0 +1,53 @@
+{
+  "asset": "NASDAQ",
+  "mode": "directions",
+  "tuned_at": "2026-10-26T20:52:20Z",
+  "window": [
+    "1988-02-18",
+    "2026-09-24"
+  ],
+  "rows": 9723,
+  "leverage": 4,
+  "margin_fraction": 0.5,
+  "trade": true,
+  "params": {
+    "directions": "both",
+    "min_agree": 6
+  },
+  "global_gates": {
+    "conf_gate_by_regime": [
+      true,
+      true,
+      true
+    ],
+    "min_rr": 1.0,
+    "tp_cap_pct": 0.0,
+    "min_agree": 6,
+    "directions": "both"
+  },
+  "backtest": {
+    "final_from_100": 11.8,
+    "trades": 304,
+    "win_rate_pct": 53.0,
+    "hold_from_100": 17470.6
+  },
+  "directions_replay": {
+    "both": {
+      "final_from_100": 72.7,
+      "trades": 81,
+      "win_rate_pct": 51.9
+    },
+    "long": {
+      "final_from_100": 64.4,
+      "trades": 76,
+      "win_rate_pct": 53.9
+    },
+    "short": {
+      "final_from_100": 118.6,
+      "trades": 4,
+      "win_rate_pct": 25.0
+    }
+  },
+  "replay_on": "validation + test years of permutation 9 (2773 rows)",
+  "note": "Both directions are traded (user decision 2026-10-23). backtest = both directions on all walk-forward rows; directions_replay = each direction on the held-out years (see replay_on), information only."
+}

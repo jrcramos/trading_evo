@@ -643,6 +643,7 @@
                 <option value="EUR_USD">EUR_USD • EUR / USD</option>
                 <option value="COPPER">COPPER • Copper Futures</option>
                 <option value="NIKKEI">NIKKEI • Nikkei 225</option>
+                <option value="NASDAQ">NASDAQ • Nasdaq-100</option>
               </select>
 
               <div class="studio-horizon-pills" id="studio-horizon-pills">
@@ -1332,6 +1333,7 @@
                   <option value="EUR_USD">EUR_USD Only</option>
                   <option value="COPPER">COPPER Only</option>
                   <option value="NIKKEI">NIKKEI Only</option>
+                  <option value="NASDAQ">NASDAQ Only</option>
                 </select>
               </div>
 
@@ -1590,7 +1592,7 @@
                   <input type="checkbox" id="cfg-trend-filter" style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
                   Block LONGs below the 200-day average
                 </label>
-                <small class="form-help">When on, a LONG whose last closed daily close is below its 200-day average is not traded (the card says "ABSTAIN (Below 200d SMA)" and why). It was a hidden setting, on since 2026-10-04, until 2026-10-26. Replayed on the held-out years (long only, your sizing): validation $180.0 -> $180.8 and test $115.0 -> $116.0 per $100 per asset, but NIKKEI's prices were dated one day early in that replay; without NIKKEI validation $186.6 -> $183.9 and test $111.1 -> $113.2, so no clear gain. Applies from the next run.</small>
+                <small class="form-help">When on, a LONG whose last closed daily close is below its 200-day average is not traded (the card says "ABSTAIN (Below 200d SMA)" and why). It was a hidden setting, on since 2026-10-04; switched off on 2026-10-26. Replayed on the held-out years (long only, your sizing): validation $180.0 -> $180.8 and test $115.0 -> $116.0 per $100 per asset, but NIKKEI's prices were dated one day early in that replay; without NIKKEI validation $186.6 -> $183.9 and test $111.1 -> $113.2, so no clear gain. Re-run after the NIKKEI fix with NASDAQ added (14 assets): validation $167.4 -> $157.8, test $107.2 -> $108.0, so it fails. Applies from the next run.</small>
               </div>
 
               <div class="form-group">
@@ -1842,6 +1844,7 @@
                     <option value="EUR_USD">EUR_USD</option>
                     <option value="COPPER">COPPER</option>
                     <option value="NIKKEI">NIKKEI</option>
+                    <option value="NASDAQ">NASDAQ</option>
                   </select>
                 </div>
 
@@ -2668,6 +2671,7 @@ for analog in data.get('analogs', [])[:3]:
                     <option value="EUR_USD">EUR_USD (EUR/USD)</option>
                     <option value="COPPER">COPPER (Copper Futures)</option>
                     <option value="NIKKEI">NIKKEI (Nikkei 225)</option>
+                    <option value="NASDAQ">NASDAQ (Nasdaq-100)</option>
                   </select>
                 </div>
 

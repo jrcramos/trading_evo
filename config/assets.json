@@ -151,6 +151,17 @@
       "tick_decimals": 2,
       "currency": "USD",
       "default_leverage": 1
+    },
+    {
+      "id": "NASDAQ",
+      "name": "Nasdaq-100 Index",
+      "symbol": "^NDX",
+      "category": "Index",
+      "fallback_symbol": null,
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 1
     }
   ]
 }

@@ -591,7 +591,7 @@ function syncTargetSelectorUI() {
     count === cryptoAssets.length &&
     cryptoAssets.every(a => HubState.selectedTargetAssets.has(a.id));
 
-  const equityTickers = ['NVDA', 'SP500', 'BRK_B', 'GOOGL'];
+  const equityTickers = ['NVDA', 'SP500', 'BRK_B', 'GOOGL', 'NASDAQ'];
   const isEquitiesOnly = count > 0 && Array.from(HubState.selectedTargetAssets).every(t => equityTickers.includes(t)) && equityTickers.every(t => !HubState.assets.some(a => a.id === t) || HubState.selectedTargetAssets.has(t));
 
   const isActiveOnly = count === 1 && HubState.selectedTargetAssets.has(HubState.selectedAsset);

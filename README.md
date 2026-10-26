@@ -37,7 +37,7 @@ portfolio page** that forecasts nothing.
 The first time an asset is predicted (a new asset, or one with no model), it gets a Full Reset automatically: it trains once per year permutation and keeps the best one (see *How every model is trained*; GOLD about 25 minutes, SP500 about 4 hours on this PC). After that a daily run takes a minute or two per asset.
 Discord is optional: add webhooks under **Settings & Alerts** when you want cards and closure alerts posted.
 
-The thirteen assets: **BTC, ETH, SP500 (^GSPC), GOLD (GC=F), JPY_USD (JPY=X), NVDA, GOOGL, BRK_B, WTOIL (CL=F), US10Y (ZN=F, 10-year Treasury note futures), EUR_USD (EURUSD=X), COPPER (HG=F), NIKKEI (^N225)**. Add more with **+ Add Asset** in the header (checklist: [`ASSET_PLAYBOOK.md`](ASSET_PLAYBOOK.md)); a new asset is trained
+The fourteen assets: **BTC, ETH, SP500 (^GSPC), GOLD (GC=F), JPY_USD (JPY=X), NVDA, GOOGL, BRK_B, WTOIL (CL=F), US10Y (ZN=F, 10-year Treasury note futures), EUR_USD (EURUSD=X), COPPER (HG=F), NIKKEI (^N225), NASDAQ (^NDX, Nasdaq-100)**. Add more with **+ Add Asset** in the header (checklist: [`ASSET_PLAYBOOK.md`](ASSET_PLAYBOOK.md)); a new asset is trained
 automatically in the background.
 
 | Tab | What it is for |
@@ -378,7 +378,7 @@ Standard mode on the same day held S&P 500 20.5%, Berkshire 16.1%, Alphabet 6.5%
 | Base Trading Capital (USD) | 1,000 | The account size behind the journal's dollar figures, the allocation widget and the portfolio page |
 | Margin per Trade / per Crypto Trade (% of capital) | 30 / 10 | The card's base position size: margin as % of capital (crypto = BTC / ETH). The journal sizes each trade's dollar P&L with it |
 | Size by the 200-day trend (with / against multipliers) | on, 1.5 / 0.5 | Since 2026-10-12 the base margin is multiplied by 1.5 when the call goes with the 200-day trend (LONG above / SHORT below the 200-day average of closed daily closes) and by 0.5 against it (30% becomes 45% or 15%; crypto 10% becomes 15% or 5%). Only the size changes, not the calls, stops or take-profits, and it does not raise accuracy. Chosen as the best of 58 ideas tried on the walk-forward calls (`scratch/papers_2026-10-12`, local only), so the forward ledger is the real test. Every card has a "Trend sizing" line |
-| Block LONGs below the 200-day average | off (code default; saved on since 2026-10-04) | A LONG whose last closed daily close is below its 200-day average is not traded; the card and Discord say *ABSTAIN (Below 200d SMA)* and why |
+| Block LONGs below the 200-day average | off (was on, hidden, 2026-10-04 to 2026-10-26) | A LONG whose last closed daily close is below its 200-day average is not traded; the card and Discord say *ABSTAIN (Below 200d SMA)* and why |
 | Default Max Leverage | 3× | The leverage the cards are computed at (the card also shows a 2-7× table and the maximum safe leverage) |
 | Max Account Risk per Trade (%) | 2.0 | A stop-out costs at most this share of capital (35% of it when the edge is unproven) |
 | Max Open Trades per Correlated Group | 2 | Same-direction positions allowed inside one group; each asset also holds one open trade at a time |

@@ -16,6 +16,8 @@ RESULT 2026-10-26: 13 assets, per-asset average from $100: validation $180.0 -> 
 NIKKEI's prices were dated one day early with every Monday missing (core/data_engine.py, fixed the same day); without NIKKEI validation
 $186.6 -> $183.9 (worse) and test $111.1 -> $113.2 (fails the rule), better on 5 and 6 of 12 assets. Left to the user (Settings switch);
 re-run after NIKKEI's Full Reset on the corrected prices.
+RE-RUN 2026-10-26 evening (NIKKEI corrected and fully reset, NASDAQ added, 14 assets): validation $167.4 -> $157.8, test
+$107.2 -> $108.0: FAILS (worse on validation). The user had already switched the filter off that day; it stays off.
 
     python -m scripts.research.trend_filter_test
 """

@@ -35,7 +35,7 @@ DEFAULTS: Dict[str, float] = {"fee_pct_per_side": 0.05, "slippage_pct_per_side":
 # Daily funding for non-crypto assets, % of notional per day a LONG is held (the crypto rate is the settings value above).
 NON_CRYPTO_FUNDING_PCT: Dict[str, float] = {
     "NVDA": 0.02, "GOOGL": 0.02, "BRK_B": 0.02, "SP500": 0.02, "GOLD": 0.02, "JPY_USD": 0.01,
-    "WTOIL": 0.02, "US10Y": 0.02, "EUR_USD": 0.01, "COPPER": 0.02, "NIKKEI": 0.02,
+    "WTOIL": 0.02, "US10Y": 0.02, "EUR_USD": 0.01, "COPPER": 0.02, "NIKKEI": 0.02, "NASDAQ": 0.02,
 }
 
 # Tests set this to {"fee_pct_per_side": 0, ...} to get raw price moves; None means "read the settings file".

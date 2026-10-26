@@ -12,7 +12,8 @@ from core import training_split, year_splits
 
 # The picks made on 2026-10-13 / 14 (Full Reset on the user's method). They must never change.
 PICKED = {"BRK_B": 5, "BTC": 9, "ETH": 7, "GOLD": 8, "GOOGL": 5, "JPY_USD": 4, "NVDA": 5, "SP500": 2, "WTOIL": 10,
-          "US10Y": 3, "EUR_USD": 4, "COPPER": 7, "NIKKEI": 4}   # the four added 2026-10-19 / 20
+          "US10Y": 3, "EUR_USD": 4, "COPPER": 7, "NIKKEI": 4,   # the four added 2026-10-19 / 20
+          "NASDAQ": 9}                                           # added 2026-10-26
 
 
 @pytest.mark.parametrize("asset", sorted(PICKED))

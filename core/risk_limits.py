@@ -21,7 +21,7 @@ DEFAULT_MAX_PER_CLUSTER = 2
 # Assets that move together closely enough to count as one bet.
 CLUSTERS: Dict[str, tuple] = {
     "crypto": ("BTC", "ETH", "SOL"),
-    "us_equity": ("SP500", "NVDA", "GOOGL", "BRK_B"),
+    "us_equity": ("SP500", "NVDA", "GOOGL", "BRK_B", "NASDAQ"),
     "metals": ("GOLD",),
     "energy": ("WTOIL",),
     "fx": ("JPY_USD", "EUR_USD"),

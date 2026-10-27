@@ -87,7 +87,7 @@ def checks(aid: str) -> List[Tuple[str, str, Optional[bool], str]]:
     add(("OPTIONAL", "core/portfolio_analytics.py BENCHMARK_CONFIGS (benchmark chip)", aid in bench, "add an entry with a colour and csv_name"))
     moe = _py_literal("core/moe_data.py", "ASSETS") or []
     add(("REQUIRED", "core/moe_data.py ASSETS (mixture-of-experts range; every asset is in it, user rule 2026-10-27)", aid in moe,
-         "append the ID, then ask the user to run python -m core.moe_train (about 2-2.5 h on the GPU)"))
+         "append the ID, then ask the user to run python -m core.moe_train (2-3.5 h on the GPU)"))
     meta = ROOT / "models" / "moe" / "meta.json"
     if meta.exists():
         trained = (json.loads(meta.read_text(encoding="utf-8")).get("meta") or {}).get("assets")

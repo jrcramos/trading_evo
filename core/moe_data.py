@@ -30,14 +30,14 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "matlab_engine" / "data"
 CONTEXT_PATH = ROOT_DIR / "data_cache" / "market_context_1d.csv"
 
-ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "NVDA", "SP500", "BRK_B", "US10Y", "EUR_USD", "COPPER", "NIKKEI"]
+ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "NVDA", "SP500", "BRK_B", "US10Y", "EUR_USD", "COPPER", "NIKKEI", "NASDAQ"]
 HORIZON = 21                       # bars; fixed by the app
 H_GRID = (5, 10, 15, 21)           # horizons at which the distribution is scored and displayed
 WIN = 28                           # analog window length (the app's seq_len)
 SEP = 10                           # candidates are at least this many bars apart
 Z_CLIP = 8.0
 MIN_LIBRARY = 500                  # a query needs at least this many eligible library bars
-NO_VOLUME = {"SP500", "JPY_USD", "EUR_USD", "NIKKEI"}   # their 'Volume' column is not traded volume: use the close location in the bar instead
+NO_VOLUME = {"SP500", "JPY_USD", "EUR_USD", "NIKKEI", "NASDAQ"}   # their 'Volume' column is not traded volume: use the close location in the bar instead
 
 # global-market series viewed through their causal expanding percentile rank (view V3 and the networks' context inputs)
 CTX_SERIES = ["vix", "vix_term", "move", "skew", "c10_3m", "hyg_lqd_m21", "dxy_r63", "spx_dd252", "spx_rv21",

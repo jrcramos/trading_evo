@@ -86,14 +86,14 @@ def checks(aid: str) -> List[Tuple[str, str, Optional[bool], str]]:
     bench = [b.get("id") for b in (_py_literal("core/portfolio_analytics.py", "BENCHMARK_CONFIGS") or [])]
     add(("OPTIONAL", "core/portfolio_analytics.py BENCHMARK_CONFIGS (benchmark chip)", aid in bench, "add an entry with a colour and csv_name"))
     moe = _py_literal("core/moe_data.py", "ASSETS") or []
-    add(("OPTIONAL", "core/moe_data.py ASSETS (mixture-of-experts range; changing it needs a MoE retrain)", aid in moe,
-         "edit the list, then python -m core.moe_train (~85 min)"))
+    add(("REQUIRED", "core/moe_data.py ASSETS (mixture-of-experts range; every asset is in it, user rule 2026-10-27)", aid in moe,
+         "append the ID, then ask the user to run python -m core.moe_train (about 2-2.5 h on the GPU)"))
     meta = ROOT / "models" / "moe" / "meta.json"
     if meta.exists():
         trained = (json.loads(meta.read_text(encoding="utf-8")).get("meta") or {}).get("assets")
         same = trained is not None and list(trained) == list(moe)
         add(("REQUIRED", "models/moe trained on the current core/moe_data.py list" + ("" if trained is not None else " (old model: no list saved)"),
-             same, "python -m core.moe_train (until then the app refuses the model and shows the KNN band)"))
+             same, "ask the user to run python -m core.moe_train (until then the app refuses the model and shows the KNN band)"))
     for sel in ("studio-asset-select", "sb-asset-select", "cfg-backup-asset", "perf-asset-filter"):
         add(("OPTIONAL", f'web/index.html static <select id="{sel}"> option', aid in _html_select_values(sel), "add / remove the <option> line"))
     add(("OPTIONAL", "web/js/app/ equityTickers (Equities preset; equities only)", aid in _js_array("const equityTickers"), "add / remove the ID"))

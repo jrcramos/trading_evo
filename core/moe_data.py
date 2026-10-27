@@ -30,7 +30,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "matlab_engine" / "data"
 CONTEXT_PATH = ROOT_DIR / "data_cache" / "market_context_1d.csv"
 
-ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "NVDA", "SP500", "BRK_B", "US10Y", "EUR_USD", "COPPER", "NIKKEI", "NASDAQ"]
+ASSETS = ["BTC", "ETH", "GOLD", "GOOGL", "JPY_USD", "NVDA", "SP500", "BRK_B", "US10Y", "EUR_USD", "COPPER", "NIKKEI", "NASDAQ", "WTOIL"]
 HORIZON = 21                       # bars; fixed by the app
 H_GRID = (5, 10, 15, 21)           # horizons at which the distribution is scored and displayed
 WIN = 28                           # analog window length (the app's seq_len)

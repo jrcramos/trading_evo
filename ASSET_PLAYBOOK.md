@@ -29,7 +29,7 @@ Backtest / Optimization asset dropdowns, the journal filter, the Trade Brain por
 | `core/trade_costs.py` `NON_CRYPTO_FUNDING_PCT` | daily funding for a held LONG (crypto uses the settings rate instead) | required unless crypto |
 | `core/risk_limits.py` `CLUSTERS` | correlated group for the max-2-per-direction rule | recommended |
 | `core/portfolio_analytics.py` `BENCHMARK_CONFIGS` | benchmark chip on the portfolio chart | optional |
-| `core/moe_data.py` `ASSETS` | the mixture-of-experts range card; **changing it requires a MoE retrain** | optional |
+| `core/moe_data.py` `ASSETS` | the mixture-of-experts range card; **changing it requires a MoE retrain** | required: every asset is in the MoE (user rule, 2026-10-27) |
 | `web/index.html` static selects `studio-asset-select`, `sb-asset-select`, `cfg-backup-asset`, `perf-asset-filter` | Studio, scoreboard, per-asset backup, performance filter | optional |
 | `web/js/app/` `equityTickers`, default benchmark set (the "Native Tuned" badge follows `config/assets.json` since 2026-10-23) | Equities preset, default chips | optional |
 | `matlab_engine/make_inputs.m`, `rebuild_ensemble.m` | asset-specific feature branches (`strcmp(asset_name, '<ID>')`), e.g. the macro-feature rules for GOLD / SP500 | only if the asset needs special features |
@@ -53,9 +53,13 @@ range card stays on the KNN band until you retrain.
    (`SplitMismatch` if the file changed); years after the file are train years. Commit `<ID>_year_splits.json` and add the asset's pick to
    `PICKED` in `tests/test_year_splits_fixed.py`.
 4. **Next normal run** (Scenario 1, or the daily auto-run) refits the meta and regime models with the new asset (research refresh).
-5. **Optional, the MoE range:** add the ID to `core/moe_data.py` `ASSETS` (append it at the end), then retrain:
-   `python -m core.moe_train` (about 85 minutes on the GPU; `--report-only` rewrites only the evidence report in about 5 minutes).
-6. `python scripts/asset_check.py <ID>` → all REQUIRED lines `yes`. Then `python -m pytest tests -q`.
+5. **The MoE range: every new asset joins it (user rule, 2026-10-27).** Append the ID at the end of `core/moe_data.py` `ASSETS`; add it
+   to `NO_VOLUME` too if its `Volume` column is not traded volume (indices, FX). Then **ask the user to run the MoE retrain**:
+   `python -m core.moe_train` (about 2-2.5 hours on the GPU: 155 minutes for 13 assets on 2026-10-26; no Full Reset while it runs, the
+   GPU is busy; `--report-only` rewrites only the evidence report in about 5 minutes). Until it has run, the app refuses the old model
+   and every asset's range card shows the KNN band. Afterwards commit `models/moe/meta.json`, `models/moe/nets.pt` and
+   `matlab_engine/data/moe_report.json`.
+6. `python scripts/asset_check.py <ID>` → all REQUIRED lines `yes` (the MoE line stays `no` until the retrain has run). Then `python -m pytest tests -q`.
 7. README: the asset line under *Quick start*.
 
 ## Remove an asset
@@ -90,3 +94,4 @@ Nothing here should be done while a trade on the asset is open: close it first (
 | 2026-10-06 | MSTR removed | backup `backups/mstr_removal_20261006_154624.zip`; journal 19 rows, ledger 5 rows; MoE retrain needed afterwards |
 | 2026-10-19 | US10Y (ZN=F), EUR_USD (EURUSD=X), COPPER (HG=F), NIKKEI (^N225) added | registry via + Add Asset (US10Y as Commodity: the form has no bond category); `timesfm_backtest` and `gate_tuner` lists, funding (EUR_USD 0.01, others 0.02), `risk_limits` groups (fx += EUR_USD; new `rates`, `industrial_metals`, `intl_equity`), the four static web selects (+ WTOIL, which was missing), `tunedAssets`; no roll adjustment (ZN / HG roll jumps are small). MoE: added to `core/moe_data.py` (EUR_USD and NIKKEI in `NO_VOLUME`) and retrained 2026-10-20 (trained through 2026-09-27, 106 min) |
 | 2026-10-26 | NASDAQ (^NDX, Nasdaq-100) added | registry (Index, leverage 1), funding 0.02, `risk_limits` `us_equity`, benchmark chip, the four static web selects, Equities preset; ^NDX chosen over ^IXIC (from 1971, but a quarter of its bars are close-only with no volume); generic features (no SP500-style branch). MoE (user's request, same evening): appended to `core/moe_data.py` `ASSETS` and to `NO_VOLUME` (index volume, like SP500 / NIKKEI), retrained. Same day: NIKKEI's history re-downloaded after the Tokyo-midnight date fix and fully reset |
+| 2026-10-27 | WTOIL added to the MoE | it had been left out since its registration (2026-10-05) with no recorded reason; appended to `core/moe_data.py` `ASSETS` (real futures volume, so not in `NO_VOLUME`). Rule from now on: every new asset joins the MoE and the user is asked to run the retrain; `scripts/asset_check.py` now marks the MoE list REQUIRED |

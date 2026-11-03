@@ -96,6 +96,80 @@ def test_disabled_monitor_never_reconciles():
     assert _FakeJournal.calls == 0
 
 
+def test_daily_run_fires_once_per_day_across_restarts(tmp_path, monkeypatch):
+    """The 'already ran today' date survives a restart, so a hub restarted after the scheduled time does not run
+    Scenario 1 (and post the cards to Discord) a second time."""
+    import core.job_manager as jm_mod
+
+    started = []
+
+    class _FakeJobs:
+        def start_job(self, **kw):
+            started.append(kw)
+            return SimpleNamespace(id=f"job{len(started)}")
+
+    monkeypatch.setattr(jm_mod, "get_job_manager", lambda: _FakeJobs())
+    state = tmp_path / "scheduler_state.json"
+    settings = {"auto_run_enabled": True, "auto_run_time": "00:00"}   # always "passed"
+
+    first = DailyAutoRunScheduler(pipeline=SimpleNamespace(settings=settings), state_path=state)
+    first._check_and_trigger()
+    first._check_and_trigger()
+    assert len(started) == 1 and state.exists()
+
+    restarted = DailyAutoRunScheduler(pipeline=SimpleNamespace(settings=settings), state_path=state)
+    restarted._check_and_trigger()
+    assert len(started) == 1          # the restart sees today's run on disk
+
+
+def test_daily_run_waits_for_a_running_job_instead_of_skipping_the_day(tmp_path, monkeypatch):
+    import core.job_manager as jm_mod
+
+    started = []
+    busy = {"job": SimpleNamespace(id="full-reset", status="RUNNING")}
+
+    class _Jobs:
+        def get_active_job(self):
+            return busy["job"]
+
+        def start_job(self, **kw):
+            started.append(kw)
+            return SimpleNamespace(id="daily")
+
+    monkeypatch.setattr(jm_mod, "get_job_manager", lambda: _Jobs())
+    s = DailyAutoRunScheduler(pipeline=SimpleNamespace(settings={"auto_run_enabled": True, "auto_run_time": "00:00"}),
+                              state_path=tmp_path / "state.json")
+    s._check_and_trigger()
+    assert started == [] and s._last_run_date is None and s._last_run_status.startswith("WAITING")
+    busy["job"] = None                 # the Full Reset finished
+    s._check_and_trigger()
+    assert len(started) == 1 and s._last_run_date is not None
+
+
+def test_daily_run_time_is_compared_as_a_time_not_text(tmp_path, monkeypatch):
+    from core import scheduler as sched_mod
+
+    assert sched_mod._minutes_of_day("9:30") == 570
+    assert sched_mod._minutes_of_day("18:00") == 1080
+    assert sched_mod._minutes_of_day("25:00") is None and sched_mod._minutes_of_day("noon") is None
+
+    import core.job_manager as jm_mod
+    started = []
+    monkeypatch.setattr(jm_mod, "get_job_manager",
+                        lambda: SimpleNamespace(start_job=lambda **kw: started.append(kw) or SimpleNamespace(id="j")))
+
+    class _Clock(sched_mod.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return sched_mod.datetime(2026, 11, 3, 10, 0, tzinfo=sched_mod.timezone.utc)
+
+    monkeypatch.setattr(sched_mod, "datetime", _Clock)
+    s = DailyAutoRunScheduler(pipeline=SimpleNamespace(settings={"auto_run_enabled": True, "auto_run_time": "9:30"}),
+                              state_path=tmp_path / "state.json")
+    s._check_and_trigger()
+    assert len(started) == 1          # 10:00 is after 9:30 ('10:00' >= '9:30' is False as text)
+
+
 def test_closed_signals_webhook_configuration():
     url = "https://discord.com/api/webhooks/1/test"
     notifier = SignalNotifier(closed_signals_webhook_url=url)

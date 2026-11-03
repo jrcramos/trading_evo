@@ -7,11 +7,31 @@ at the user-specified UTC time (e.g. 18:00 UTC).
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import threading
 import time
 from datetime import datetime, timezone, timedelta
+from pathlib import Path
 from typing import Any, Dict, Optional
+
+# Last day the daily auto-run fired, kept on disk: held only in memory, a hub restarted after the scheduled time on a
+# day the run had already happened ran Scenario 1 (and posted the cards to Discord) a second time.
+STATE_PATH = Path(__file__).resolve().parent.parent / "config" / "scheduler_state.json"
+
+
+def _minutes_of_day(hhmm: str) -> Optional[int]:
+    """'18:00' -> 1080, '9:30' -> 570; None when unparseable. (The times used to be compared as text, so '9:30' was
+    never reached: '10:00' < '9:30' as strings.)"""
+    try:
+        h, m = str(hhmm).strip().split(":")[:2]
+        h, m = int(h), int(m)
+    except (ValueError, TypeError):
+        return None
+    if not (0 <= h <= 23 and 0 <= m <= 59):
+        return None
+    return h * 60 + m
 
 logger = logging.getLogger("OmniKNN-Scheduler")
 
@@ -28,12 +48,13 @@ class DailyAutoRunScheduler:
     _instance: Optional["DailyAutoRunScheduler"] = None
     _lock = threading.Lock()
 
-    def __init__(self, pipeline=None):
+    def __init__(self, pipeline=None, state_path: Optional[Path] = None):
         self.pipeline = pipeline
         self._thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
         self._start_time = time.time()
-        self._last_run_date: Optional[str] = None
+        self._state_path = Path(state_path) if state_path else STATE_PATH
+        self._last_run_date: Optional[str] = self._load_last_run_date()
         self._last_run_timestamp: Optional[str] = None
         self._last_run_status: Optional[str] = None
         self._last_trade_monitor_time: float = 0.0
@@ -65,6 +86,26 @@ class DailyAutoRunScheduler:
             )
             self._thread.start()
             logger.info("DailyAutoRunScheduler daemon successfully started.")
+
+    def _load_last_run_date(self) -> Optional[str]:
+        try:
+            with open(self._state_path, "r", encoding="utf-8") as f:
+                d = str(json.load(f).get("last_auto_run_date") or "")[:10]
+            return d or None
+        except (OSError, ValueError, AttributeError):
+            return None
+
+    def _mark_run(self, date_str: str) -> None:
+        """Remember (in memory and on disk) that the daily run fired on date_str (UTC)."""
+        self._last_run_date = date_str
+        try:
+            self._state_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self._state_path.with_suffix(".tmp")
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"last_auto_run_date": date_str}, f)
+            os.replace(tmp, self._state_path)
+        except OSError as e:
+            logger.warning(f"Could not save the scheduler state ({e}); a restart today may run the daily job again.")
 
     def stop(self) -> None:
         """Signals the scheduler daemon to stop."""
@@ -109,16 +150,32 @@ class DailyAutoRunScheduler:
             return
 
         now_utc = datetime.now(timezone.utc)
-        current_time_str = now_utc.strftime("%H:%M")
         current_date_str = now_utc.strftime("%Y-%m-%d")
+        target_min = _minutes_of_day(scheduled_time)
+        if target_min is None:
+            if self._last_run_status != f"INVALID_TIME {scheduled_time}":
+                logger.error(f"Daily auto-run time '{scheduled_time}' is not HH:MM; the scheduled run is skipped.")
+                self._last_run_status = f"INVALID_TIME {scheduled_time}"
+            return
 
         # If current time has passed the target and haven't run today
-        if current_time_str >= scheduled_time and self._last_run_date != current_date_str:
+        if now_utc.hour * 60 + now_utc.minute >= target_min and self._last_run_date != current_date_str:
+            # While another job holds the engine, wait quietly (checked every 15 s) and run once it is done
+            try:
+                from core.job_manager import get_job_manager
+                busy = get_job_manager().get_active_job()
+            except Exception:
+                busy = None
+            if busy is not None and getattr(busy, "status", "") in ("RUNNING", "PENDING"):
+                if not str(self._last_run_status or "").startswith("WAITING"):
+                    logger.info(f"Scheduled run waits for job {getattr(busy, 'id', '?')} to finish.")
+                self._last_run_status = f"WAITING: job {getattr(busy, 'id', '?')} is running"
+                return
             logger.info(
                 f"⏰ Scheduled auto-run time reached ({scheduled_time} UTC). "
                 f"Triggering Scenario 1 (Multi-Asset Update + Discord Dispatch)..."
             )
-            self._last_run_date = current_date_str
+            self._mark_run(current_date_str)
             self._last_run_timestamp = now_utc.isoformat()
             self._last_run_status = "TRIGGERING"
 
@@ -154,6 +211,21 @@ class DailyAutoRunScheduler:
                 )
                 self._last_run_status = f"JOB_STARTED_{job.id}"
                 logger.info(f"Scheduled pipeline successfully launched as background job {job.id} (targets: {target_scope}).")
+            except RuntimeError as e:
+                if "currently running" in str(e):
+                    # Another job (a manual run or a Full Reset) holds the engine: try again when it is done instead of
+                    # losing today's run (the day used to be marked done before the job was refused).
+                    self._last_run_date = None
+                    try:
+                        if self._state_path.exists():
+                            self._state_path.unlink()
+                    except OSError:
+                        pass
+                    self._last_run_status = f"WAITING: {e}"
+                    logger.info(f"Scheduled run postponed until the running job finishes: {e}")
+                else:
+                    self._last_run_status = f"ERROR: {str(e)}"
+                    logger.error(f"Failed to start scheduled pipeline job: {e}", exc_info=True)
             except Exception as e:
                 self._last_run_status = f"ERROR: {str(e)}"
                 logger.error(f"Failed to start scheduled pipeline job: {e}", exc_info=True)
@@ -248,7 +320,7 @@ class DailyAutoRunScheduler:
             dispatch_discord=True,
         )
         now_utc = datetime.now(timezone.utc)
-        self._last_run_date = now_utc.strftime("%Y-%m-%d")
+        self._mark_run(now_utc.strftime("%Y-%m-%d"))
         self._last_run_timestamp = now_utc.isoformat()
         self._last_run_status = f"MANUAL_TRIGGER_{job.id}"
         return {"success": True, "job_id": job.id}

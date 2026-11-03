@@ -45,6 +45,7 @@ ENV/
 # App settings & job state (contain API keys, webhook URLs, and runtime state)
 config/app_settings.json
 config/jobs_state.json
+config/scheduler_state.json
 matlab_engine/data/app_settings.txt
 
 # IDEs & System files

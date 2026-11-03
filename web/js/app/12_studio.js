@@ -866,10 +866,14 @@ async function loadStudioData(assetId = 'BTC', horizon = '1y', force = false) {
   if (window.DrawingEngine && typeof window.DrawingEngine.switchAsset === 'function') {
     window.DrawingEngine.switchAsset(assetId);
   }
+  // Only the latest request may draw: a large asset's feed takes seconds, and a slow earlier response (another asset
+  // or horizon clicked before it) used to land last and overwrite the chart the user had switched to.
+  const requestId = (StudioState._loadSeq = (StudioState._loadSeq || 0) + 1);
   try {
     const cacheBuster = `&_t=${Date.now()}`;
     const res = await fetch(`/api/assets/${assetId}/studio?horizon=${horizon}${cacheBuster}`);
     const data = await res.json();
+    if (requestId !== StudioState._loadSeq) return;
     if (!data || !data.success) {
       console.warn(`Failed to fetch studio data for ${assetId}:`, data);
       return;
@@ -887,6 +891,16 @@ async function loadStudioData(assetId = 'BTC', horizon = '1y', force = false) {
 
 function triggerStudioReRender() {
   if (!StudioState.data) return;
+  // Keep the zoom / pan when only the layers change (an indicator, an analog, candles vs line, the scale): the chart
+  // is rebuilt from scratch and used to jump back to the full period every time.
+  const d = StudioState.data;
+  const viewKey = `${d.asset_id}|${d.horizon}|${(d.dates || [])[0]}|${(d.dates || []).slice(-1)[0]}`;
+  const prev = window.studioMainChartInstance;
+  let keepView = null;
+  if (prev && prev.$studioViewKey === viewKey && prev.options?.scales?.x &&
+      prev.options.scales.x.min !== undefined && prev.options.scales.x.min !== null) {
+    keepView = { min: prev.options.scales.x.min, max: prev.options.scales.x.max };
+  }
   const layerConfig = {
     ...StudioState.layers,
     chartType: StudioState.chartType || 'candlestick',
@@ -898,9 +912,16 @@ function triggerStudioReRender() {
 
   if (typeof renderStudioMainChart === 'function') {
     renderStudioMainChart(StudioState.data, layerConfig);
+    if (window.studioMainChartInstance) window.studioMainChartInstance.$studioViewKey = viewKey;
   }
   if (typeof renderStudioOscChart === 'function') {
     renderStudioOscChart(StudioState.data, StudioState.layers.osc, layerConfig);
+  }
+  if (keepView && window.studioMainChartInstance && window.DrawingEngine?.applyZoomPan) {
+    const n = window.studioMainChartInstance.data.labels.length;
+    const max = Math.min(keepView.max, n - 1);
+    const min = Math.max(0, Math.min(keepView.min, max - 5));
+    if (max - min >= 5 && !(min === 0 && max === n - 1)) window.DrawingEngine.applyZoomPan(min, max);
   }
   if (window.DrawingEngine && typeof window.DrawingEngine.redraw === 'function') {
     setTimeout(() => window.DrawingEngine.redraw(), 60);
@@ -927,7 +948,8 @@ function updateStudioReadouts(data) {
   const regimeEl = document.getElementById('studio-regime-badge');
   const dirEl = document.getElementById('studio-dir-badge');
 
-  if (priceEl) priceEl.textContent = `$${lastC.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmtP = (typeof studioFmtPrice === 'function') ? studioFmtPrice : (v) => `$${Number(v).toFixed(2)}`;
+  if (priceEl) priceEl.textContent = fmtP(lastC);
   if (chgEl) {
     chgEl.textContent = `${isPositive ? '+' : ''}${chgPct.toFixed(2)}% (${StudioState.horizon.toUpperCase()})`;
     chgEl.className = `studio-readout-change ${isPositive ? 'text-emerald' : 'text-rose'}`;
@@ -951,15 +973,50 @@ function updateStudioReadouts(data) {
   const vEl = document.getElementById('studio-v');
   const barsEl = document.getElementById('studio-bars');
 
-  if (oEl) oEl.textContent = `$${(oArr[n - 1] || lastC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  if (hEl) hEl.textContent = `$${(hArr[n - 1] || lastC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  if (lEl) lEl.textContent = `$${(lArr[n - 1] || lastC).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  if (cEl) cEl.textContent = `$${lastC.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (oEl) oEl.textContent = fmtP(oArr[n - 1] || lastC);
+  if (hEl) hEl.textContent = fmtP(hArr[n - 1] || lastC);
+  if (lEl) lEl.textContent = fmtP(lArr[n - 1] || lastC);
+  if (cEl) cEl.textContent = fmtP(lastC);
   if (vEl) {
-    const lastV = vArr[n - 1] || 0;
-    vEl.textContent = lastV >= 1e6 ? `$${(lastV / 1e6).toFixed(2)}M` : `$${(lastV / 1e3).toFixed(1)}K`;
+    const lastV = (vArr && vArr[n - 1]) || 0;
+    vEl.textContent = (typeof studioFmtVolume === 'function') ? studioFmtVolume(lastV) : String(lastV);
   }
   if (barsEl) barsEl.textContent = n.toString();
+
+  updateStudioRiskPanel(fwd, fmtP);
+}
+
+// "21-Day Risk & Target Levels" side card: the latest signal's levels (nothing filled it before; it always read "--").
+function updateStudioRiskPanel(fwd, fmtP) {
+  const set = (id, text, cls) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    if (cls !== undefined) el.className = cls;
+  };
+  if (!fwd) {
+    ['studio-target-dir', 'studio-target-entry', 'studio-target-tp', 'studio-target-sl', 'studio-target-exit', 'studio-regime-val']
+      .forEach(id => set(id, '--'));
+    set('studio-confidence-val', '--%');
+    return;
+  }
+  const dir = String(fwd.direction || 'NEUTRAL').toUpperCase();
+  const isTrade = (dir === 'LONG' || dir === 'SHORT');
+  const num = (v) => (v !== null && v !== undefined && Number.isFinite(Number(v)) && Number(v) > 0) ? Number(v) : null;
+  const pct = (v) => (v !== null && v !== undefined && Number.isFinite(Number(v))) ? ` (${Number(v).toFixed(1)}%)` : '';
+
+  set('studio-target-dir', isTrade ? dir : `${dir} (no trade)`,
+    dir === 'LONG' ? 'text-emerald' : (dir === 'SHORT' ? 'text-rose' : 'text-muted'));
+  const entry = num(fwd.signal_entry_price) || num(fwd.entry_price);
+  set('studio-target-entry', entry ? `${fmtP(entry)}${fwd.signal_date ? ` on ${fwd.signal_date}` : ''}` : '--');
+  const tp = num(fwd.take_profit);
+  const sl = num(fwd.stop_loss);
+  set('studio-target-tp', isTrade && tp ? `${fmtP(tp)}${pct(fwd.tp_pct)}` : '--');
+  set('studio-target-sl', isTrade && sl ? `${fmtP(sl)}${pct(fwd.sl_pct)}` : '--');
+  set('studio-target-exit', fwd.exit_date || '--');
+  const conf = Number(fwd.confidence_pct);
+  set('studio-confidence-val', Number.isFinite(conf) && fwd.confidence_pct !== null ? `${conf.toFixed(1)}%` : '--%');
+  set('studio-regime-val', fwd.regime_name || '--');
 }
 
 function renderStudioSidebarAnalogs(analogs = []) {

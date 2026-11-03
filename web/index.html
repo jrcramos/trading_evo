@@ -16,7 +16,7 @@
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=41">
+  <link rel="stylesheet" href="/static/css/style.css?v=42">
   <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
   <script>
     (function preApplyTheme() {
@@ -754,6 +754,11 @@
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="5" r="2.5"/><line x1="7" y1="17" x2="17" y2="7"/></svg>
                     </button>
 
+                    <!-- Horizontal Line -->
+                    <button type="button" class="studio-draw-btn" id="btn-tool-hline" data-tool="hline" title="Horizontal Line (Alt + H)">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="2" y1="12" x2="22" y2="12"/><circle cx="12" cy="12" r="2.5"/></svg>
+                    </button>
+
                     <!-- Fibonacci & Gann Menu Anchor -->
                     <div class="studio-tool-flyout-wrap" id="wrap-tool-fib-menu">
                       <button type="button" class="studio-draw-btn has-flyout" id="btn-tool-fib-menu" data-tool="fib_menu" title="Fibonacci and Gann Tools">
@@ -936,12 +941,24 @@
                 </div>
                 <div class="studio-analog-meta" style="gap: 8px;">
                   <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
-                    <span class="text-muted">Take-Profit (P50):</span>
+                    <span class="text-muted">Signal:</span>
+                    <strong id="studio-target-dir">--</strong>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
+                    <span class="text-muted">Entry:</span>
+                    <strong id="studio-target-entry">--</strong>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
+                    <span class="text-muted">Take-profit:</span>
                     <strong class="text-emerald" id="studio-target-tp">--</strong>
                   </div>
                   <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
-                    <span class="text-muted">Stop-Loss (P5/P95):</span>
+                    <span class="text-muted">Stop-loss:</span>
                     <strong class="text-rose" id="studio-target-sl">--</strong>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
+                    <span class="text-muted">Exit by (bar 21):</span>
+                    <strong id="studio-target-exit">--</strong>
                   </div>
                   <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
                     <span class="text-muted">Consensus Confidence:</span>
@@ -2931,8 +2948,8 @@ for analog in data.get('analogs', [])[:3]:
   </div>
 
   <!-- Scripts -->
-  <script src="/static/js/charts.js?v=51"></script>
-  <script src="/static/js/drawings.js?v=49"></script>
+  <script src="/static/js/charts.js?v=53"></script>
+  <script src="/static/js/drawings.js?v=51"></script>
   <!-- The client app: plain scripts sharing globals, loaded in this order (split from js/app.js on 2026-10-23; see js/app/README.md) -->
   <script src="/static/js/app/01_core.js?v=61"></script>
   <script src="/static/js/app/02_api_explorer.js?v=61"></script>
@@ -2945,7 +2962,7 @@ for analog in data.get('analogs', [])[:3]:
   <script src="/static/js/app/09_journal.js?v=61"></script>
   <script src="/static/js/app/10_performance.js?v=61"></script>
   <script src="/static/js/app/11_settings.js?v=61"></script>
-  <script src="/static/js/app/12_studio.js?v=61"></script>
+  <script src="/static/js/app/12_studio.js?v=63"></script>
   <script src="/static/js/app/13_portfolio.js?v=61"></script>
 </body>
 </html>

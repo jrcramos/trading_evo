@@ -44,7 +44,7 @@ automatically in the background.
 |---|---|
 | 📊 **Market Matrix** | One card per asset: signal, entry / take-profit / stop-loss, walk-forward accuracy next to a blind guess. **Your daily glance.** |
 | 🎯 **Forecast & Trade Card** | The full trade card, the 21-day forecast fan, the market-context line, TimesFM, the pretrained network and the **mixture-of-experts range** (cyan band and card), sizing, copy / post to Discord |
-| 📈 **TradingView Studio** | Price charts with indicators, the matched historical analogs and the fan, drawing tools |
+| 📈 **TradingView Studio** | Price charts with indicators, the matched historical analogs and the fan (dated by trading bar, so a stock's +21D is the card's exit date), the signal's levels, drawing tools (trend / horizontal line, Fibonacci, Gann, measure; drag to move, Ctrl+Z to undo). The price axis fits the bars in view while you zoom or pan; 1 YEAR is one calendar year for every asset |
 | 🧪 **Backtest & Model Studio** | Per-asset backtest (the tuned figures are labelled optimistic, the walk-forward ones are the honest ones); run a Full Reset for one asset |
 | 📑 **Trade Journal** | Every card the hub logged and every tracked trade: closed, active, abstained |
 | 📈 **Live PnL & Performance** | The live scoreboard against "always long", open trades with a take-profit / stop-loss gauge, equity curve against benchmarks |

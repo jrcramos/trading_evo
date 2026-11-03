@@ -619,6 +619,62 @@ function updateChartsTheme(themeId) {
 let studioMainChartInstance = null;
 let studioOscChartInstance = null;
 
+// A price with 6 significant digits and at least 2 decimals: $77,602.30, $157.394, $1.16234 (the trade card's rule;
+// EUR_USD used to read $1.16 in the Studio). Negative values (price differences) keep their sign.
+function studioFmtPrice(v, withSymbol = true) {
+  const x = Number(v);
+  if (!Number.isFinite(x)) return '--';
+  const ax = Math.abs(x);
+  const dec = ax > 0 ? Math.min(8, Math.max(2, 5 - Math.floor(Math.log10(ax)))) : 2;
+  const s = ax.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  return `${x < 0 ? '-' : ''}${withSymbol ? '$' : ''}${s}`;
+}
+
+// Volume in the price file's own units (coins for crypto, shares or contracts otherwise), so no currency sign.
+function studioFmtVolume(v) {
+  const x = Number(v);
+  if (!Number.isFinite(x) || x <= 0) return '0';
+  if (x >= 1e9) return `${(x / 1e9).toFixed(2)}B`;
+  if (x >= 1e6) return `${(x / 1e6).toFixed(2)}M`;
+  if (x >= 1e3) return `${(x / 1e3).toFixed(1)}K`;
+  return x.toFixed(x >= 100 ? 0 : 2);
+}
+
+// The price-axis range of bars a..b (inclusive) from the per-bar low/high arrays the main chart keeps, with 5% headroom.
+function studioPriceRange(lo, hi, a, b, isNorm) {
+  let mn = Infinity;
+  let mx = -Infinity;
+  for (let i = Math.max(0, a); i <= Math.min(lo.length - 1, b); i++) {
+    if (lo[i] < mn) mn = lo[i];
+    if (hi[i] > mx) mx = hi[i];
+  }
+  if (!isFinite(mn) || !isFinite(mx)) return null;
+  if (mx <= mn) {
+    const pad0 = Math.abs(mx) * 0.01 || 0.01;
+    mn -= pad0;
+    mx += pad0;
+  }
+  const pad = (mx - mn) * 0.05;
+  return { min: isNorm ? Math.max(-0.02, mn - pad) : Math.max(0, mn - pad), max: mx + pad };
+}
+
+// TradingView-style auto-scale: fit the price axis to the bars in view (min..max bar index; null = all bars).
+// Called by the drawing engine on every zoom / pan, so a zoomed window is not squashed into the whole period's range.
+function studioFitPriceAxis(chart, min, max) {
+  const r = chart && chart.$studioRange;
+  if (!r || !chart.options || !chart.options.scales || !chart.options.scales.y) return;
+  const a = (min === null || min === undefined) ? 0 : Math.floor(min);
+  const b = (max === null || max === undefined) ? r.lo.length - 1 : Math.ceil(max);
+  const fit = studioPriceRange(r.lo, r.hi, a, b, r.isNorm);
+  if (!fit) return;
+  chart.options.scales.y.min = fit.min;
+  chart.options.scales.y.max = fit.max;
+}
+
+window.studioFmtPrice = studioFmtPrice;
+window.studioFmtVolume = studioFmtVolume;
+window.studioFitPriceAxis = studioFitPriceAxis;
+
 function calculateEMA(prices, period) {
   if (!prices || prices.length === 0) return [];
   const k = 2 / (period + 1);
@@ -731,6 +787,18 @@ function renderStudioMainChart(data, layerConfig = {}) {
   }
 
   const totalLen = allLabels.length;
+
+  // X-axis label of bar idx: the date, tagged [Now] on the last real bar and (+nD) on forecast bars.
+  const xTickLabel = (idx) => {
+    if (idx < 0 || idx >= allLabels.length) return '';
+    const dt = allLabels[idx];
+    if (!dt) return '';
+    if (includeForecast) {
+      if (idx === nHist - 1) return `${dt} [Now]`;
+      if (idx >= nHist && idx < nHist + nFwd) return `${dt} (+${idx - nHist + 1}D)`;
+    }
+    return dt;
+  };
 
   // Helper to pad array for historical portion with strict temporal alignment
   const padHist = (arr) => {
@@ -1179,54 +1247,41 @@ function renderStudioMainChart(data, layerConfig = {}) {
   // Detect whether any indicator was added to yNorm
   const hasNormIndicators = !isNorm && datasets.some(d => d.yAxisID === 'yNorm');
 
-  // Dynamic Period-Adaptive Y-Axis Scaling:
-  // Auto-fit min and max dynamically to the exact price range of the selected time period (7D, 30D, 90D, 180D, 1Y, ALL)
-  let periodMinPrice = Infinity;
-  let periodMaxPrice = -Infinity;
-
-  // 1. Candlestick wicks & bodies / Close price
-  if (isCandle && rawLow && rawLow.length) {
-    for (let i = 0; i < rawLow.length; i++) {
-      const l = isNorm ? (rawLow[i] / maxPrice) : rawLow[i];
-      const h = isNorm ? (rawHigh[i] / maxPrice) : rawHigh[i];
-      if (l !== null && !isNaN(l) && l > 0) periodMinPrice = Math.min(periodMinPrice, l);
-      if (h !== null && !isNaN(h) && h > 0) periodMaxPrice = Math.max(periodMaxPrice, h);
-    }
-  } else if (histClose && histClose.length) {
-    for (let i = 0; i < histClose.length; i++) {
-      const v = histClose[i];
-      if (v !== null && !isNaN(v) && v > 0) {
-        periodMinPrice = Math.min(periodMinPrice, v);
-        periodMaxPrice = Math.max(periodMaxPrice, v);
-      }
+  // Price-axis range per bar (candle wicks or close, plus every price-scale series: fan, analogs, EMAs, Bollinger
+  // Bands). The axis starts fitted to all bars and is refitted to the bars in view on every zoom / pan
+  // (studioFitPriceAxis), like TradingView's auto-scale.
+  const rangeLo = new Array(totalLen).fill(Infinity);
+  const rangeHi = new Array(totalLen).fill(-Infinity);
+  const widen = (i, v) => {
+    if (v === null || v === undefined || typeof v !== 'number' || !Number.isFinite(v) || v <= 0) return;
+    if (v < rangeLo[i]) rangeLo[i] = v;
+    if (v > rangeHi[i]) rangeHi[i] = v;
+  };
+  for (let i = 0; i < nHist; i++) {
+    if (isCandle) {
+      widen(i, histLow[i]);
+      widen(i, histHigh[i]);
+    } else {
+      widen(i, histClose[i]);
     }
   }
-
-  // 2. All active price-scale series (Forecast cones, analogs, EMAs, Bollinger Bands)
   datasets.forEach(ds => {
     if (ds.yAxisID === 'yNorm' || ds.yAxisID === 'yVolMain' || ds.yAxisID === 'yVol') return;
-    if (Array.isArray(ds.data)) {
-      ds.data.forEach(pt => {
-        if (pt === null || pt === undefined) return;
-        if (Array.isArray(pt)) {
-          if (pt[0] !== undefined && !isNaN(pt[0]) && pt[0] > 0) periodMinPrice = Math.min(periodMinPrice, pt[0]);
-          if (pt[1] !== undefined && !isNaN(pt[1]) && pt[1] > 0) periodMaxPrice = Math.max(periodMaxPrice, pt[1]);
-        } else if (typeof pt === 'number' && !isNaN(pt) && pt > 0) {
-          periodMinPrice = Math.min(periodMinPrice, pt);
-          periodMaxPrice = Math.max(periodMaxPrice, pt);
-        }
-      });
-    }
+    if (!Array.isArray(ds.data)) return;
+    ds.data.forEach((pt, i) => {
+      if (i >= totalLen || pt === null || pt === undefined) return;
+      if (Array.isArray(pt)) {
+        widen(i, pt[0]);
+        widen(i, pt[1]);
+      } else {
+        widen(i, pt);
+      }
+    });
   });
 
-  let yPriceMin = undefined;
-  let yPriceMax = undefined;
-  if (isFinite(periodMinPrice) && isFinite(periodMaxPrice) && periodMaxPrice > periodMinPrice) {
-    const span = periodMaxPrice - periodMinPrice;
-    const padding = span * 0.05; // 5% clean headroom and baseline margin
-    yPriceMin = isNorm ? Math.max(-0.02, periodMinPrice - padding) : Math.max(0, periodMinPrice - padding);
-    yPriceMax = periodMaxPrice + padding;
-  }
+  const fullRange = studioPriceRange(rangeLo, rangeHi, 0, totalLen - 1, isNorm);
+  const yPriceMin = fullRange ? fullRange.min : undefined;
+  const yPriceMax = fullRange ? fullRange.max : undefined;
 
   const ctx = canvas.getContext('2d');
   studioMainChartInstance = new Chart(ctx, {
@@ -1298,7 +1353,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
                 const l = rawLow[idx];
                 const c = rawClose[idx];
                 if (o !== undefined && c !== undefined) {
-                  const fmt = (v) => `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                  const fmt = (v) => studioFmtPrice(v);
                   const chgPct = (((c - o) / o) * 100).toFixed(2);
                   return [
                     `${data.asset_id} OHLC:`,
@@ -1319,10 +1374,9 @@ function renderStudioMainChart(data, layerConfig = {}) {
                 return `${context.dataset.label}: ${rawStr}`;
               }
               if (isNorm) {
-                const dollarEquiv = (val * maxPrice).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                return `${context.dataset.label}: ${val.toFixed(4)} (≈ $${dollarEquiv})`;
+                return `${context.dataset.label}: ${val.toFixed(4)} (≈ ${studioFmtPrice(val * maxPrice)})`;
               }
-              return `${context.dataset.label}: $${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+              return `${context.dataset.label}: ${studioFmtPrice(val)}`;
             }
           }
         }
@@ -1351,19 +1405,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
             autoSkip: false,
             maxRotation: 0,
             callback: function(val) {
-              const idx = Math.round(val);
-              if (idx < 0 || idx >= allLabels.length) return '';
-              const dt = allLabels[idx];
-              if (!dt) return '';
-              if (includeForecast) {
-                if (idx === nHist - 1) return `${dt} [Now]`;
-                if (idx === nHist + nFwd - 1) return `${dt} (+21D)`;
-                if (idx >= nHist && idx < nHist + nFwd) {
-                  const d = idx - nHist + 1;
-                  return `${dt} (+${d}D)`;
-                }
-              }
-              return dt;
+              return xTickLabel(Math.round(val));
             }
           },
           afterBuildTicks: (axis) => {
@@ -1411,8 +1453,21 @@ function renderStudioMainChart(data, layerConfig = {}) {
               }
             }
 
-            const sorted = Array.from(ticks).sort((a, b) => a - b);
-            axis.ticks = sorted.map(v => ({ value: v }));
+            // Drop ticks whose labels would overlap, keeping [Now], +21D and +10D first (on the 1-year view the
+            // "[Now]" and "+21D" labels used to print on top of each other). ~6.3 px per character at 10 px mono.
+            const chartW = (axis.chart.chartArea && axis.chart.chartArea.width) || axis.chart.width || 800;
+            const pxPerBar = chartW / Math.max(1, totalBars);
+            const halfW = (v) => (xTickLabel(v).length * 6.3) / 2;
+            const kept = [];
+            const tryAdd = (v) => {
+              if (!xTickLabel(v)) return;
+              const clear = kept.every(k => Math.abs(k - v) * pxPerBar >= halfW(k) + halfW(v) + 12);
+              if (clear) kept.push(v);
+            };
+            const priority = includeForecast ? [nHist - 1, nHist + nFwd - 1, nHist + 9] : [max];
+            priority.forEach(v => { if (ticks.has(v)) tryAdd(v); });
+            Array.from(ticks).sort((a, b) => b - a).forEach(v => { if (!priority.includes(v)) tryAdd(v); });
+            axis.ticks = kept.sort((a, b) => a - b).map(v => ({ value: v }));
           }
         },
         y: {
@@ -1424,12 +1479,17 @@ function renderStudioMainChart(data, layerConfig = {}) {
           ticks: {
             color: '#94A3B8',
             font: { family: 'JetBrains Mono', size: 10.5 },
-            callback: (v) => {
+            callback: (v, i, ticks) => {
               if (isNorm) {
                 if (v < 0 || v > 1.05) return '';
                 return v.toFixed(2);
               }
-              return v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : `$${v.toFixed(2)}`;
+              // Enough decimals to tell neighbouring ticks apart (EUR_USD steps of 0.005 used to all read $1.15).
+              const step = (ticks && ticks.length > 1) ? Math.abs(ticks[1].value - ticks[0].value) : 0;
+              let dec = (step > 0 && step < 1) ? Math.ceil(-Math.log10(step) - 1e-9) : 0;
+              if (v < 100) dec = Math.max(dec, 2);
+              dec = Math.min(8, dec);
+              return `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
             },
           },
           title: {
@@ -1484,6 +1544,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
       }
     }
   });
+  studioMainChartInstance.$studioRange = { lo: rangeLo, hi: rangeHi, isNorm };
   window.studioMainChartInstance = studioMainChartInstance;
   if (window.DrawingEngine) {
     if (typeof window.DrawingEngine.updateResetZoomButton === 'function') {
@@ -1514,6 +1575,8 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
       studioOscChartInstance.destroy();
       studioOscChartInstance = null;
     }
+    // The drawing engine syncs zoom to window.studioOscChartInstance: do not leave it pointing at a destroyed chart
+    window.studioOscChartInstance = null;
     return;
   }
 
@@ -1860,7 +1923,7 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
       ticks: {
         color: '#94A3B8',
         font: { family: 'JetBrains Mono', size: 9.5 },
-        callback: (v) => (v >= 1e9 ? `$${(v / 1e9).toFixed(1)}B` : (v >= 1e6 ? `$${(v / 1e6).toFixed(0)}M` : `$${(v / 1e3).toFixed(0)}K`))
+        callback: (v) => studioFmtVolume(v)  // coins / shares / contracts, not dollars
       }
     };
     scalesConfig.y = {
@@ -1889,7 +1952,7 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
       ticks: {
         color: '#94A3B8',
         font: { family: 'JetBrains Mono', size: 9.5 },
-        callback: (v) => (v >= 1e9 ? `$${(v / 1e9).toFixed(1)}B` : (v >= 1e6 ? `$${(v / 1e6).toFixed(0)}M` : `$${(v / 1e3).toFixed(0)}K`))
+        callback: (v) => studioFmtVolume(v)  // coins / shares / contracts, not dollars
       }
     };
   } else {
@@ -1974,7 +2037,38 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
     }
   });
   window.studioOscChartInstance = studioOscChartInstance;
+  setTimeout(alignStudioPanes, 0);
 }
+
+// Line the subplot's plot area up with the main chart's (same left / right edge on the page), so a bar in the subplot
+// sits under the same bar above it, as in TradingView's panes. Only padding is added, so both converge in one pass.
+function alignStudioPanes() {
+  const main = studioMainChartInstance;
+  const osc = studioOscChartInstance;
+  if (!main || !osc || !main.chartArea || !osc.chartArea || !main.canvas || !osc.canvas) return;
+  const mr = main.canvas.getBoundingClientRect();
+  const or = osc.canvas.getBoundingClientRect();
+  if (!mr.width || !or.width) return;
+  const edges = [
+    { c: main, l: mr.left + main.chartArea.left, r: mr.left + main.chartArea.right },
+    { c: osc, l: or.left + osc.chartArea.left, r: or.left + osc.chartArea.right },
+  ];
+  const L = Math.max(edges[0].l, edges[1].l);
+  const R = Math.min(edges[0].r, edges[1].r);
+  edges.forEach(({ c, l, r }) => {
+    const raw = c.options.layout && c.options.layout.padding;
+    const pad = (typeof raw === 'object' && raw) ? { top: 0, bottom: 0, left: 0, right: 0, ...raw } : { top: raw || 0, bottom: raw || 0, left: raw || 0, right: raw || 0 };
+    let changed = false;
+    if (L - l > 0.5) { pad.left += L - l; changed = true; }
+    if (r - R > 0.5) { pad.right += r - R; changed = true; }
+    if (changed) {
+      c.options.layout = { ...(c.options.layout || {}), padding: pad };
+      c.update('none');
+    }
+  });
+  if (window.DrawingEngine && typeof window.DrawingEngine.redraw === 'function') window.DrawingEngine.redraw();
+}
+window.alignStudioPanes = alignStudioPanes;
 
 // =========================================================================
 // Performance Dashboard Charts: Equity Curve & Underwater Drawdown

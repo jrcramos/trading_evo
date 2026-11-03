@@ -292,7 +292,21 @@ def test_horizon_is_21_bars_not_21_calendar_days():
     assert horizon.bars_elapsed("GOOGL", "2026-01-01", "2026-09-30") == 21      # capped at the horizon
 
 
-def test_equity_trade_is_held_to_the_21st_bar(journal, tmp_path):
+def _pin_journal_today(monkeypatch, day):
+    """The journal reads 'today' from datetime.now(timezone.utc); pin it so a test does not depend on the wall clock."""
+    from datetime import datetime as real_datetime
+
+    fixed = real_datetime.fromisoformat(f"{day}T12:00:00+00:00")
+
+    class _PinnedDatetime(real_datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed.astimezone(tz) if tz is not None else fixed.replace(tzinfo=None)
+
+    monkeypatch.setattr(journal_mod, "datetime", _PinnedDatetime)
+
+
+def test_equity_trade_is_held_to_the_21st_bar(journal, tmp_path, monkeypatch):
     import numpy as np
 
     def bdays(a, b):
@@ -300,11 +314,13 @@ def test_equity_trade_is_held_to_the_21st_bar(journal, tmp_path):
 
     rec = _trade("GOOGL", "LONG", "2026-09-25", entry=100.0, tp=130.0, sl=80.0, exit_date="2026-10-16")  # calendar +21
     journal.log_signal(rec)
+    _pin_journal_today(monkeypatch, "2026-10-21")                               # bar 18 of 21: still open
     _write_bars(tmp_path / "GOOGL_1d.csv", bdays("2026-09-25", "2026-10-20"))
     out = journal.get_enriched_records(limit=None, live_prices={"GOOGL": 100.0}, filter_type="all")
     assert [r["outcome"] for r in out["records"]] == ["ACTIVE"]                # the old rule closed it at 10-16
     assert out["records"][0]["exit_date"] == "2026-10-26"
 
+    _pin_journal_today(monkeypatch, "2026-10-29")                               # past the bar-21 exit
     _write_bars(tmp_path / "GOOGL_1d.csv", bdays("2026-09-25", "2026-10-28"))
     closed = journal.get_enriched_records(limit=None, live_prices={"GOOGL": 100.0}, filter_type="closed")["records"]
     assert len(closed) == 1 and closed[0]["exit_date"] == "2026-10-26"

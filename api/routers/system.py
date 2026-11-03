@@ -130,7 +130,9 @@ def get_settings(request: Request) -> Dict[str, Any]:
 @router.post("/settings")
 def update_settings(req: SettingsUpdateRequest) -> Dict[str, Any]:
     """Updates application settings and synchronizes with MATLAB environment."""
-    updates = req.model_dump(exclude_unset=True)
+    # A cleared number field arrives as null (NaN in the form): ignore it instead of storing None, which broke the
+    # MATLAB settings file (capital={None:.2f}) and every later sizing step.
+    updates = req.model_dump(exclude_unset=True, exclude_none=True)
     try:
         pipeline.save_settings(updates)
     except ValueError as e:  # e.g. malformed Discord webhook URL

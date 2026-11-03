@@ -36,6 +36,13 @@ def test_empty_asset_add_rejected():
     assert res.status_code == 422
 
 
+def test_asset_ids_that_cannot_be_file_names_are_rejected():
+    # The id becomes part of file names: path characters and empty ids are refused before the registry is touched
+    for bad in ("   ", "../EVIL", "A/B", "BTC.USD", "X" * 30):
+        res = client.post("/api/assets", json={"id": bad, "name": "Bad", "symbol": "BAD"}, params={"auto_calibrate": False})
+        assert res.status_code == 422, bad
+
+
 def test_duplicate_asset_add_rejected():
     res = client.post("/api/assets", json={"id": "BTC", "name": "Bitcoin Duplicate", "symbol": "BTC-USD"})
     assert res.status_code == 400
@@ -61,3 +68,16 @@ def test_data_engine_unknown_asset():
     with pytest.raises(ValueError) as exc_info:
         engine.get_asset_data("TOTALLY_UNKNOWN_ASSET_XYZ")
     assert "Could not retrieve sufficient OHLCV data" in str(exc_info.value)
+
+
+def test_settings_reject_impossible_values_and_ignore_cleared_fields():
+    """A cleared number field arrives as null: it must not overwrite the saved value (it used to be stored as None
+    and broke the MATLAB settings file). Impossible values are refused before they reach the engine."""
+    before = client.get("/api/settings").json()["settings"]
+    assert client.post("/api/settings", json={"default_leverage": 0}).status_code == 422
+    assert client.post("/api/settings", json={"capital": -5}).status_code == 422
+    assert client.post("/api/settings", json={"auto_run_time": "25:99"}).status_code == 422
+    assert client.post("/api/settings", json={"trade_monitor_interval_minutes": 0}).status_code == 422
+    res = client.post("/api/settings", json={"capital": None})
+    assert res.status_code == 200
+    assert res.json()["settings"]["capital"] == before["capital"]

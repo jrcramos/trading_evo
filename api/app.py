@@ -18,6 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from api.context import analog_engine, pipeline, timesfm_engine
 from api.routers.analogs_export import router as analogs_export_router
@@ -122,6 +123,16 @@ app.add_middleware(
     allow_methods=["GET", "POST", "DELETE", "PUT", "PATCH", "OPTIONS", "HEAD"],
     allow_headers=["*"],
 )
+
+
+# --- Host header check (DNS-rebinding guard) ---
+# The hub listens on 127.0.0.1 only and hands its API key to any loopback caller (/api/auth/token). A web page on
+# another site could re-point its own domain at 127.0.0.1 (DNS rebinding) and read that key through the user's browser.
+# Only requests addressed to a local host name are served; OMNIKNN_ALLOWED_HOSTS adds more (comma-separated).
+allowed_hosts = ["localhost", "127.0.0.1", "testserver", "testclient"] + [
+    h.strip() for h in os.getenv("OMNIKNN_ALLOWED_HOSTS", "").split(",") if h.strip()
+]
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
 
 # Cache-control middleware to prevent browser stale-cache issues

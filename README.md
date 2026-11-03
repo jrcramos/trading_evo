@@ -425,7 +425,8 @@ Take an `essential` snapshot before upgrades and a `full` one after each quarter
 
 Interactive docs: **Swagger UI** [`/docs`](http://localhost:8000/docs), **ReDoc** [`/redoc`](http://localhost:8000/redoc), the in-app **API & Discord** section of the guide, and [`docs/openapi_description.md`](docs/openapi_description.md).
 `GET` endpoints need no key. Mutating calls (`POST`, `PUT`, `DELETE`: running pipelines, saving settings, restoring backups) need the API key as `X-API-Key: <key>`, `Authorization: Bearer <key>` or `?api_key=<key>`; the web page gets it
-automatically on localhost (`GET /api/auth/token`), and you can view or regenerate it in Settings. The server listens on `127.0.0.1` only.
+automatically on localhost (`GET /api/auth/token`), and you can view or regenerate it in Settings. The server listens on `127.0.0.1` only and answers
+only requests addressed to `localhost` / `127.0.0.1` (a guard against DNS rebinding); set `OMNIKNN_ALLOWED_HOSTS` (comma-separated) to allow another name.
 
 | Area | Endpoint |
 |---|---|

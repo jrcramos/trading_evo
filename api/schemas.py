@@ -8,13 +8,15 @@ from pydantic import BaseModel, Field
 
 
 class AssetCreateRequest(BaseModel):
-    id: str
-    name: str
-    symbol: str
+    # The id becomes part of file names (<ID>_1d.csv, <ID>_last_signal.json ...) and MATLAB calls: letters, digits and
+    # "_" only (BRK_B, EUR_USD); an empty id or one with "/" or ".." used to be accepted.
+    id: str = Field(..., pattern=r"^\s*[A-Za-z0-9_]{1,24}\s*$")
+    name: str = Field(..., min_length=1)
+    symbol: str = Field(..., min_length=1)
     category: str = "Custom"
     fallback_symbol: Optional[str] = None
-    default_leverage: float = 2.0
-    tick_decimals: int = 2
+    default_leverage: float = Field(2.0, ge=1, le=50)
+    tick_decimals: int = Field(2, ge=0, le=10)
 
 
 class DiscordChannel(BaseModel):
@@ -29,16 +31,17 @@ class DiscordChannel(BaseModel):
 
 
 class SettingsUpdateRequest(BaseModel):
-    capital: Optional[float] = None
-    default_leverage: Optional[float] = None
-    risk_per_trade_pct: Optional[float] = None
+    # Bounded so a typo cannot reach the engine (leverage 0 is a division by zero in the liquidation price)
+    capital: Optional[float] = Field(None, gt=0)
+    default_leverage: Optional[float] = Field(None, ge=1, le=50)
+    risk_per_trade_pct: Optional[float] = Field(None, gt=0, le=100)
     margin_pct_per_trade: Optional[float] = Field(None, gt=0, le=100)          # card position size: margin as % of capital
     crypto_margin_pct_per_trade: Optional[float] = Field(None, gt=0, le=100)   # the same for BTC / ETH
     trend_sizing_enabled: Optional[bool] = None         # margin x trend_size_up with the 200-day trend, x trend_size_down against it
     trend_size_up: Optional[float] = Field(None, gt=0, le=3)
     trend_size_down: Optional[float] = Field(None, gt=0, le=3)
     trend_filter_enabled: Optional[bool] = None         # a LONG below its 200-day average becomes no trade
-    min_risk_reward: Optional[float] = None
+    min_risk_reward: Optional[float] = Field(None, ge=0, le=10)
     max_open_per_cluster: Optional[int] = Field(None, ge=1, le=10)
     shorts_mode: Optional[Literal["probe", "off", "normal"]] = None
     short_probe_scale: Optional[float] = Field(None, ge=0.05, le=1.0)
@@ -54,9 +57,9 @@ class SettingsUpdateRequest(BaseModel):
     discord_bot_name: Optional[str] = None
     discord_avatar_url: Optional[str] = None
     auto_run_enabled: Optional[bool] = None
-    auto_run_time: Optional[str] = None
+    auto_run_time: Optional[str] = Field(None, pattern=r"^([01]?\d|2[0-3]):[0-5]\d$")   # HH:MM, UTC
     trade_monitor_enabled: Optional[bool] = None
-    trade_monitor_interval_minutes: Optional[int] = None
+    trade_monitor_interval_minutes: Optional[int] = Field(None, ge=1, le=1440)
     api_key: Optional[str] = None
 
 

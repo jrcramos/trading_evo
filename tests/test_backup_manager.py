@@ -203,3 +203,48 @@ def test_api_backup_endpoints(temp_env, monkeypatch):
     resp_del = client.delete(f"/api/backups/{filename}", headers=headers)
     assert resp_del.status_code == 200
     assert resp_del.json()["success"] is True
+
+
+def test_api_backup_errors_and_upload_never_destroy_an_existing_backup(temp_env, monkeypatch):
+    """SecurityError was caught in the router but never imported, so a corrupted restore answered a bare 500; and an
+    upload named like an existing backup overwrote it, then deleted it when the upload proved corrupted."""
+    import io
+    import api.routers.backups as backups_router
+
+    mgr, _root, backups = temp_env
+    monkeypatch.setattr(backups_router, "backup_manager", mgr)
+    client = TestClient(app)
+    headers = {"X-API-Key": pipeline.get_api_key()}
+
+    good = client.post("/api/backups/create", json={"backup_type": "essential"}, headers=headers).json()["filename"]
+    good_bytes = (backups / good).read_bytes()
+
+    # A corrupted upload with the SAME name: rejected with 400, and the existing backup is untouched
+    resp = client.post("/api/backups/upload", files={"file": (good, io.BytesIO(b"not a zip"), "application/zip")}, headers=headers)
+    assert resp.status_code == 400
+    assert (backups / good).read_bytes() == good_bytes
+    assert not list(backups.glob(".upload-*"))
+
+    # A valid upload with the same name is kept beside it, not over it
+    resp = client.post("/api/backups/upload", files={"file": (good, io.BytesIO(good_bytes), "application/zip")}, headers=headers)
+    assert resp.status_code == 200 and resp.json()["filename"] != good
+    assert (backups / good).read_bytes() == good_bytes
+
+    # A path-traversal archive is refused with 403 and its message (it used to be a NameError -> bare 500)
+    evil = backups / "evil.zip"
+    with zipfile.ZipFile(evil, "w") as zf:
+        zf.writestr("../../outside.txt", "x")
+    resp = client.post("/api/backups/restore", json={"filename": "evil.zip", "safety_snapshot": False}, headers=headers)
+    assert resp.status_code in (400, 403) and "Traversal" in resp.json()["detail"]
+
+
+def test_restore_refuses_a_sibling_folder_that_shares_the_project_prefix(temp_env):
+    """'../project_root_x/file' resolves outside the project but starts with the project path as text; the old
+    prefix test let it through."""
+    mgr, root, backups = temp_env
+    sneaky = backups / "sneaky.zip"
+    with zipfile.ZipFile(sneaky, "w") as zf:
+        zf.writestr(f"../{root.name}_x/planted.txt", "x")
+    with pytest.raises(SecurityError):
+        mgr.restore_backup("sneaky.zip", safety_snapshot=False)
+    assert not (root.parent / f"{root.name}_x" / "planted.txt").exists()

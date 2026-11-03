@@ -28,6 +28,15 @@ class SecurityError(Exception):
     pass
 
 
+def _is_inside(path: Path, root: Path) -> bool:
+    """True when the (resolved) path is root itself or lies under it."""
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
+
+
 def _compute_sha256(file_path: Path) -> str:
     """Computes SHA256 hex digest for file integrity verification."""
     h = hashlib.sha256()
@@ -319,9 +328,11 @@ class BackupManager:
             for member in namelist:
                 if member == "manifest.json":
                     continue
-                # Ensure the extracted path will reside strictly inside project_root
+                # Ensure the extracted path will reside strictly inside project_root. A real containment test: the old
+                # text-prefix test let '../<project>_x/file' through (".../knn_trading_bots_x" starts with
+                # ".../knn_trading_bots") and wrote outside the project.
                 target = (self.project_root / member).resolve()
-                if not str(target).startswith(str(resolved_root)):
+                if not _is_inside(target, resolved_root):
                     raise SecurityError(f"Potential Path Traversal in zip entry: '{member}'")
 
             # 4. Extract archive members to their respective paths
@@ -355,7 +366,7 @@ class BackupManager:
             raise FileNotFoundError(f"Backup archive '{clean_name}' does not exist.")
 
         # Ensure target is strictly inside backups_dir
-        if not str(target.resolve()).startswith(str(self.backups_dir.resolve())):
+        if not _is_inside(target.resolve(), self.backups_dir.resolve()):
             raise SecurityError(f"Attempted directory traversal in delete request: {backup_filename}")
 
         target.unlink()
@@ -367,7 +378,7 @@ class BackupManager:
         clean_name = Path(backup_filename).name
         target = (self.backups_dir / clean_name).resolve()
 
-        if not str(target).startswith(str(self.backups_dir.resolve())):
+        if not _is_inside(target, self.backups_dir.resolve()):
             raise SecurityError(f"Invalid backup file path: {backup_filename}")
 
         if not target.exists() or not target.is_file():

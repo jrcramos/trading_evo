@@ -11,7 +11,9 @@ from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 
 from api.schemas import BackupCreateRequest, BackupRestoreRequest
-from core.backup_manager import backup_manager
+# SecurityError was caught below but never imported: any restore / delete / download error other than "not found"
+# (a corrupted archive, a path-traversal entry) raised NameError and answered a bare 500 instead of its message.
+from core.backup_manager import SecurityError, backup_manager
 
 router = APIRouter(prefix="/api/backups", tags=["Backups & System Snapshots"])
 
@@ -88,19 +90,32 @@ async def upload_backup_endpoint(file: UploadFile = File(...)) -> Dict[str, Any]
     if not file.filename.endswith(".zip"):
         raise HTTPException(status_code=400, detail="Only .zip backup archives are supported.")
 
+    import zipfile
+
     safe_name = Path(file.filename).name
     dest_path = backup_manager.backups_dir / safe_name
+    if dest_path.exists():
+        # Never overwrite a backup that is already there: keep both, the upload gets a numbered name
+        stem, n = dest_path.stem, 2
+        while (backup_manager.backups_dir / f"{stem}_{n}.zip").exists():
+            n += 1
+        safe_name = f"{stem}_{n}.zip"
+        dest_path = backup_manager.backups_dir / safe_name
+    # Write to a temporary name and move it in only once the archive checks out. The old code wrote straight over
+    # dest_path and deleted it on any error, so a corrupted upload named like an existing backup destroyed that backup.
+    tmp_path = backup_manager.backups_dir / f".upload-{safe_name}.part"
 
     try:
-        with open(dest_path, "wb") as buffer:
+        with open(tmp_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
-
-        # Validate zip integrity
-        import zipfile
-        with zipfile.ZipFile(dest_path, "r") as zf:
-            if zf.testzip() is not None:
-                dest_path.unlink()
-                raise HTTPException(status_code=400, detail="Uploaded file is corrupted.")
+        try:
+            with zipfile.ZipFile(tmp_path, "r") as zf:
+                bad = zf.testzip()
+        except zipfile.BadZipFile:
+            raise HTTPException(status_code=400, detail="Uploaded file is not a valid ZIP archive.")
+        if bad is not None:
+            raise HTTPException(status_code=400, detail=f"Uploaded archive is corrupted (first bad file: {bad}).")
+        tmp_path.replace(dest_path)
 
         stat = dest_path.stat()
         return {
@@ -110,10 +125,13 @@ async def upload_backup_endpoint(file: UploadFile = File(...)) -> Dict[str, Any]
             "size_mb": round(stat.st_size / (1024 * 1024), 2),
             "message": f"Successfully imported backup archive '{safe_name}'.",
         }
+    except HTTPException:
+        raise
     except Exception as e:
-        if dest_path.exists():
+        raise HTTPException(status_code=500, detail=f"Failed to upload backup archive: {e}")
+    finally:
+        if tmp_path.exists():
             try:
-                dest_path.unlink()
+                tmp_path.unlink()
             except Exception:
                 pass
-        raise HTTPException(status_code=500, detail=f"Failed to upload backup archive: {e}")

@@ -109,3 +109,29 @@ def test_refresh_status_endpoint_is_idle_without_the_hub_launcher():
     res = TestClient(app).get("/api/readings/refresh-status")
     assert res.status_code == 200
     assert res.json()["running"] is False
+
+
+def test_page_load_cards_are_reused_only_while_no_input_changes(monkeypatch):
+    """Page loads rebuilt every card (~1 s per asset, 15-40 s per Market Matrix load). A built card is reused only while
+    no input file and no setting has changed; refresh=True is never cached; callers get copies."""
+    p = object.__new__(pl.OmniKNNPipeline)
+    p.settings = {"capital": 1000.0}
+    stamp = {"v": (1, 10)}
+    calls = []
+    monkeypatch.setattr(pl.OmniKNNPipeline, "_signal_inputs_stamp", staticmethod(lambda: stamp["v"]))
+    p._load_matlab_signal_built = lambda aid, df=None, refresh=True: calls.append(aid) or {"asset_id": aid.upper(), "n": len(calls)}
+
+    first = p.load_matlab_signal("BTC", refresh=False)
+    again = p.load_matlab_signal("btc", refresh=False)
+    assert len(calls) == 1 and first == again
+    again["n"] = 99                                              # a caller editing its copy does not touch the cache
+    assert p.load_matlab_signal("BTC", refresh=False)["n"] == 1
+
+    stamp["v"] = (2, 10)                                         # a file changed (a run, the readings refresh, a save)
+    p.load_matlab_signal("BTC", refresh=False)
+    assert len(calls) == 2
+    p.settings["capital"] = 2000.0                               # a setting changed in memory
+    p.load_matlab_signal("BTC", refresh=False)
+    assert len(calls) == 3
+    p.load_matlab_signal("BTC", refresh=True)                    # refresh=True always rebuilds
+    assert len(calls) == 4

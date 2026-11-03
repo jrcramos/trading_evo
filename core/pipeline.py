@@ -494,10 +494,60 @@ class OmniKNNPipeline:
 
         return chosen
 
+    # Page loads (refresh=False) rebuild every card from the saved files: about 1 s per asset (7 CSV reads, the conformal
+    # analog search, the multiscale reading, the regime / network / meta models), so the Market Matrix and the allocation
+    # took 15-40 s per call. A built card is reused while NO input file has changed (newest modification time and file
+    # count of the data, model, config and journal folders) and for at most _SIGNAL_CACHE_TTL seconds; callers get a copy.
+    _SIGNAL_CACHE_TTL = 600.0
+
+    @staticmethod
+    def _signal_inputs_stamp() -> Tuple[int, int]:
+        root = Path(__file__).resolve().parent.parent
+        newest, count = 0, 0
+        for d, nested in ((root / "matlab_engine" / "data", False), (root / "data_cache", False), (root / "config", False),
+                          (root / "journal", False), (root / "models", True)):
+            if not d.exists():
+                continue
+            walker = os.walk(d) if nested else [(str(d), [], [e.name for e in os.scandir(d) if e.is_file()])]
+            for base, _dirs, files in walker:
+                for name in files:
+                    try:
+                        m = os.stat(os.path.join(base, name)).st_mtime_ns
+                    except OSError:
+                        continue
+                    count += 1
+                    newest = max(newest, m)
+        return newest, count
+
     def load_matlab_signal(self, asset_id: str, df: Optional[pd.DataFrame] = None, refresh: bool = True) -> Optional[Dict[str, Any]]:
         """Loads and formats signal produced natively by MATLAB engine.
         refresh=False (page loads): saved readings only. No mixture-of-experts computation, no market-context
         download, no TimesFM computation and no forward-ledger row; the background refresh (start_readings_refresh) does those."""
+        if refresh or df is not None:
+            return self._load_matlab_signal_built(asset_id, df=df, refresh=refresh)
+        import copy
+        import time as _time
+        key = asset_id.strip().upper()
+        try:
+            settings_key = json.dumps(self.settings, sort_keys=True, default=str)
+        except Exception:
+            settings_key = repr(sorted(self.settings.items()))
+        stamp = (self._signal_inputs_stamp(), settings_key)
+        lock = self.__dict__.setdefault("_signal_cache_lock", threading.Lock())
+        with lock:
+            cache = self.__dict__.setdefault("_signal_cache", {})
+            hit = cache.get(key)
+            if hit and hit[0] == stamp and _time.time() - hit[1] < self._SIGNAL_CACHE_TTL:
+                return copy.deepcopy(hit[2])
+        sig = self._load_matlab_signal_built(asset_id, df=None, refresh=False)
+        with lock:
+            # Store only if nothing changed while the card was built (a run writing files meanwhile)
+            if self._signal_inputs_stamp() == stamp[0]:
+                cache[key] = (stamp, _time.time(), copy.deepcopy(sig))
+        return sig
+
+    def _load_matlab_signal_built(self, asset_id: str, df: Optional[pd.DataFrame] = None, refresh: bool = True) -> Optional[Dict[str, Any]]:
+        """Builds the card from the saved MATLAB signal (see load_matlab_signal)."""
         clean_id = asset_id.strip().upper()
         matlab_dir = Path(__file__).resolve().parent.parent / "matlab_engine" / "data"
         json_path = matlab_dir / f"{clean_id}_last_signal.json"

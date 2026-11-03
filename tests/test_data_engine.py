@@ -276,3 +276,52 @@ def test_jpy_fix_leaves_real_closes_alone():
     snap = real.assign(Close=o + 0.005)                                          # snapshot bars: close ~ open
     out = fx_snapshot_fix(snap)
     assert np.allclose(out["Close"].iloc[:-1], snap["Open"].iloc[1:]) and out["Close"].iloc[-1] == snap["Close"].iloc[-1]
+
+
+def _studio_engine(tmp_path, monkeypatch, every_day):
+    """get_studio_chart_data on synthetic prices and a stub signal: no network, no real data files."""
+    import core.export_make_inputs as emi
+    import core.pipeline as pl
+    from core import data_engine as de_mod
+
+    monkeypatch.setattr(de_mod, "MATLAB_DATA_DIR", tmp_path)
+    monkeypatch.setattr(emi, "export_asset_studio_indicators", lambda *a, **k: None)
+    idx = pd.date_range("2024-01-01", "2026-11-02", freq="D" if every_day else "B")
+    close = np.linspace(100.0, 200.0, len(idx))
+    df = pd.DataFrame({"Open": close, "High": close * 1.01, "Low": close * 0.99, "Close": close, "Volume": 1000.0}, index=idx)
+    sig = {"entry_price": 200.0, "direction": "LONG", "take_profit": 220.0, "stop_loss": 190.0, "confidence": 81.5,
+           "exit_date": "2026-12-02", "date": "2026-11-02", "regime_name": "LOW VOLATILITY",
+           "forecast_prices": {k: [200.0] * 21 for k in ("p5", "p25", "p50", "p75", "p95")}, "primary_analogs": []}
+
+    class _Pipe:
+        def load_matlab_signal(self, asset_id, refresh=False):
+            return sig
+
+    monkeypatch.setattr(pl, "get_pipeline", lambda: _Pipe())
+    eng = DataEngine(cache_dir=tmp_path / "cache")
+    monkeypatch.setattr(eng, "get_asset_data", lambda asset_id: (df, {"id": asset_id}))
+    return eng
+
+
+def test_studio_forecast_bars_skip_weekends_for_stocks(tmp_path, monkeypatch):
+    from core.horizon import horizon_exit_date
+
+    out = _studio_engine(tmp_path, monkeypatch, every_day=False).get_studio_chart_data("NVDA", "1y")
+    fwd = out["forecast"]["forward_dates"]
+    assert len(fwd) == 21
+    assert all(pd.Timestamp(d).weekday() < 5 for d in fwd)                    # one date per trading bar
+    assert fwd[-1] == horizon_exit_date("NVDA", "2026-11-02") == "2026-12-02"  # the card's exit date
+    assert out["forecast"]["confidence_pct"] == 81.5                          # the risk panel's confidence
+    assert out["forecast"]["exit_date"] == "2026-12-02"
+
+
+def test_studio_horizon_is_calendar_span(tmp_path, monkeypatch):
+    stock = _studio_engine(tmp_path, monkeypatch, every_day=False).get_studio_chart_data("NVDA", "1y")
+    first = pd.Timestamp(stock["dates"][0])
+    assert pd.Timestamp("2025-11-02") < first <= pd.Timestamp("2025-11-05")   # one year back, not 365 trading bars (~17 months)
+    assert 255 <= stock["bars_count"] <= 265
+
+    crypto = _studio_engine(tmp_path, monkeypatch, every_day=True).get_studio_chart_data("BTC", "1y")
+    assert crypto["bars_count"] == 365
+    assert crypto["forecast"]["forward_dates"][0] == "2026-11-03"
+    assert crypto["forecast"]["forward_dates"][-1] == "2026-11-23"           # crypto: 21 calendar days

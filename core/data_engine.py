@@ -1221,23 +1221,18 @@ class DataEngine:
             except Exception as e:
                 logger.warning(f"Failed reading {json_path}: {e}")
 
-        # Slice according to selected horizon
-        if h in ("7d", "1w"):
-            slice_n = 7
-        elif h in ("30d", "1m"):
-            slice_n = 30
-        elif h in ("90d", "3m"):
-            slice_n = 90
-        elif h in ("180d", "6m"):
-            slice_n = 180
-        elif h in ("1y", "12m"):
-            slice_n = 365
-        elif h in ("3y", "36m"):
-            slice_n = 365 * 3
-        else: # "all"
-            slice_n = len(df)
-
-        sub_df = df.tail(slice_n)
+        # Slice according to the selected horizon, in CALENDAR days: "1 YEAR" is the last 365 days for every asset
+        # (it used to be the last 365 bars, i.e. ~17 months of a stock, and the "(1Y)" change covered that span).
+        span_days = {
+            "7d": 7, "1w": 7, "30d": 30, "1m": 30, "90d": 90, "3m": 90, "180d": 180, "6m": 180,
+            "1y": 365, "12m": 365, "3y": 365 * 3, "36m": 365 * 3,
+        }.get(h)
+        if span_days is None:  # "all"
+            sub_df = df
+        else:
+            sub_df = df[df.index > df.index[-1] - pd.Timedelta(days=span_days)]
+            if len(sub_df) < 2:
+                sub_df = df.tail(2)
         dates = [d.strftime("%Y-%m-%d") for d in sub_df.index]
         idx_slice = slice(-len(sub_df), None)
 
@@ -1323,7 +1318,10 @@ class DataEngine:
         if sig and sig.get("forecast_prices") and sig["forecast_prices"].get("p50"):
             entry_p = sig.get("entry_price") or float(sub_df["Close"].iloc[-1])
             last_dt = sub_df.index[-1]
-            fwd_dates = [(last_dt + timedelta(days=i+1)).strftime("%Y-%m-%d") for i in range(21)]
+            # The fan has one point per BAR: weekends and exchange holidays are skipped for every asset but crypto (the
+            # Studio used to label the 21 bars with calendar days, so a stock's "+21D" landed ~9 days early).
+            from core.horizon import forecast_dates
+            fwd_dates = forecast_dates(asset_id, last_dt) or [(last_dt + timedelta(days=i+1)).strftime("%Y-%m-%d") for i in range(21)]
             
             fp = sig["forecast_prices"]
             p5 = [round(float(x), 4) for x in fp.get("p5", [])]
@@ -1393,7 +1391,15 @@ class DataEngine:
                 "regime_name": sig.get("regime_name", "Regime 2"),
                 "take_profit": sig.get("take_profit"),
                 "stop_loss": sig.get("stop_loss"),
-                "confidence_pct": sig.get("confidence_pct"),
+                "tp_pct": sig.get("tp_pct"),
+                "sl_pct": sig.get("sl_pct"),
+                "risk_reward": sig.get("risk_reward"),
+                "signal_entry_price": sig.get("entry_price"),
+                "signal_date": sig.get("date"),
+                "exit_date": sig.get("exit_date"),
+                # load_matlab_signal() reports confidence in percent under "confidence" (there is no "confidence_pct")
+                "confidence_pct": sig.get("confidence_pct", sig.get("confidence")),
+                "agreement_models": sig.get("agreement_models"),
                 "analogs": analogs_list,
             }
 

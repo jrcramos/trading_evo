@@ -324,7 +324,8 @@ function initStudio() {
   if (btnRefresh) {
     btnRefresh.addEventListener('click', () => {
       loadStudioData(StudioState.selectedAsset, StudioState.horizon, true);
-      showToast(`Synchronized real-time series for ${StudioState.selectedAsset}`);
+      // A reload of the chart: the price file itself refreshes on its own once it is more than 8 hours old
+      showToast(`Reloaded ${StudioState.selectedAsset} (prices refresh automatically when the file is over 8 hours old)`);
     });
   }
 

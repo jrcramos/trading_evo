@@ -415,7 +415,7 @@
                   <span id="timesfm-status-desc" style="color: #CBD5E1;">Zero-shot 200M parameter time-series foundation model running locally on CUDA to compare macro momentum with the KNN forecast and project 21-day realized volatility (information only: it does not veto trades).</span>
                 </span>
               </div>
-              <a href="#guide-sec-timesfm" onclick="showTab('tab-guide')" style="color: #C084FC; text-decoration: none; font-weight: 600; white-space: nowrap; font-size: 0.78rem;">How it Works &rarr;</a>
+              <a href="#guide-sec-timesfm" onclick="switchTab('tab-guide')" style="color: #C084FC; text-decoration: none; font-weight: 600; white-space: nowrap; font-size: 0.78rem;">How it Works &rarr;</a>
             </div>
 
             <!-- Pretrained network (information only) -->
@@ -436,7 +436,7 @@
                   <div id="multiscale-evidence-line" style="color: #94A3B8; margin-top: 4px;"></div>
                 </div>
               </div>
-              <a href="#guide-sec-multiscale" onclick="showTab('tab-guide')" style="color: #FBBF24; text-decoration: none; font-weight: 600; white-space: nowrap; font-size: 0.78rem;">How it Works &rarr;</a>
+              <a href="#guide-sec-multiscale" onclick="switchTab('tab-guide')" style="color: #FBBF24; text-decoration: none; font-weight: 600; white-space: nowrap; font-size: 0.78rem;">How it Works &rarr;</a>
             </div>
 
             <!-- Mixture-of-experts range (information only) -->
@@ -451,7 +451,7 @@
                     <div id="moe-evidence-line" style="color: #94A3B8; margin-top: 4px;"></div>
                   </div>
                 </div>
-                <a href="#guide-sec-moe" onclick="showTab('tab-guide')" style="color: #22D3EE; text-decoration: none; font-weight: 600; white-space: nowrap; font-size: 0.78rem;">How it Works &rarr;</a>
+                <a href="#guide-sec-moe" onclick="switchTab('tab-guide')" style="color: #22D3EE; text-decoration: none; font-weight: 600; white-space: nowrap; font-size: 0.78rem;">How it Works &rarr;</a>
               </div>
               <details style="margin-top: 8px;">
                 <summary style="cursor: pointer; color: #22D3EE; font-size: 0.78rem;">Analogs the trust network relied on</summary>
@@ -2951,7 +2951,7 @@ for analog in data.get('analogs', [])[:3]:
   <script src="/static/js/charts.js?v=53"></script>
   <script src="/static/js/drawings.js?v=51"></script>
   <!-- The client app: plain scripts sharing globals, loaded in this order (split from js/app.js on 2026-10-23; see js/app/README.md) -->
-  <script src="/static/js/app/01_core.js?v=61"></script>
+  <script src="/static/js/app/01_core.js?v=62"></script>
   <script src="/static/js/app/02_api_explorer.js?v=61"></script>
   <script src="/static/js/app/03_data_loaders.js?v=62"></script>
   <script src="/static/js/app/04_forecast_card.js?v=61"></script>
@@ -2961,8 +2961,8 @@ for analog in data.get('analogs', [])[:3]:
   <script src="/static/js/app/08_backtest.js?v=61"></script>
   <script src="/static/js/app/09_journal.js?v=61"></script>
   <script src="/static/js/app/10_performance.js?v=61"></script>
-  <script src="/static/js/app/11_settings.js?v=61"></script>
-  <script src="/static/js/app/12_studio.js?v=63"></script>
-  <script src="/static/js/app/13_portfolio.js?v=61"></script>
+  <script src="/static/js/app/11_settings.js?v=62"></script>
+  <script src="/static/js/app/12_studio.js?v=64"></script>
+  <script src="/static/js/app/13_portfolio.js?v=62"></script>
 </body>
 </html>

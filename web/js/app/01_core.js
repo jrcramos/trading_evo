@@ -8,7 +8,11 @@ const _origFetch = window.fetch;
 window.fetch = async function(resource, init = {}) {
   try {
     const url = typeof resource === 'string' ? resource : (resource?.url || '');
-    if (url.includes('/api/')) {
+    // Only this hub's own API gets the key: a third-party URL that merely contains "/api/" (Binance's public REST
+    // paths do) must never receive it.
+    let sameOrigin = false;
+    try { sameOrigin = new URL(url, window.location.href).origin === window.location.origin; } catch (e) { sameOrigin = false; }
+    if (sameOrigin && url.includes('/api/')) {
       init = init || {};
       const key = HubState.apiKey || localStorage.getItem('omniknn_api_key');
       if (key) {

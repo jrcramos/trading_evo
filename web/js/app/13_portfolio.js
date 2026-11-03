@@ -50,13 +50,14 @@ async function loadPortfolioBrain(force = false) {
     const res = await fetch(`/api/portfolio/trade-brain?${params.toString()}`);
     const d = await res.json();
     if (!res.ok || !d.success) {
-      tbody.innerHTML = `<tr><td colspan="9" class="text-center">${(d && d.detail) || 'The portfolio could not be computed.'}</td></tr>`;
+      const detail = (d && d.detail) ? (typeof d.detail === 'string' ? d.detail : JSON.stringify(d.detail)) : 'The portfolio could not be computed.';
+      tbody.innerHTML = `<tr><td colspan="9" class="text-center">${escapeHtml(detail)}</td></tr>`;
       return;
     }
     if (cap && !cap.value) cap.value = d.capital;
     renderPortfolioBrain(d);
   } catch (e) {
-    tbody.innerHTML = `<tr><td colspan="9" class="text-center">Could not reach the server: ${e.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" class="text-center">Could not reach the server: ${escapeHtml(e.message)}</td></tr>`;
   }
 }
 

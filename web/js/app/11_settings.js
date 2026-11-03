@@ -124,7 +124,11 @@ async function savePortfolioSettings(e) {
       HubState.settings = data.settings;
       showToast('System and portfolio settings saved!');
     } else {
-      showToast(data.detail ? `Settings not saved: ${JSON.stringify(data.detail)}` : 'Settings not saved', 'error');
+      // FastAPI's validation errors are a list of { loc, msg }: name the field and the rule, not raw JSON
+      const detail = Array.isArray(data.detail)
+        ? data.detail.map(d => `${(d.loc || []).slice(-1)[0] || 'value'}: ${d.msg}`).join('; ')
+        : (typeof data.detail === 'string' ? data.detail : (data.detail ? JSON.stringify(data.detail) : ''));
+      showToast(detail ? `Settings not saved: ${detail}` : 'Settings not saved', 'error');
     }
   } catch (err) {
     showToast('Failed to save settings', 'error');

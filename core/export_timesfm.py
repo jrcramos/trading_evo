@@ -102,10 +102,18 @@ def export_timesfm_for_asset(asset_id: str = "BTC") -> Optional[Dict[str, Any]]:
                 sig = mat["signal"]
                 if "entry_price" in sig.dtype.names and "predicted_mean" in sig.dtype.names:
                     entry_pr = float(sig["entry_price"][0, 0][0, 0])
+                    # The fan starts at the anchor (last closed bar), not at the live entry: measure its move from the anchor,
+                    # as trade_signal.m does (it rescales the fan to the entry). Measured from the entry, a price move since the
+                    # close flipped the sign (COPPER 2026-11-09: fan +1.2%, export -0.3% "DOWN").
+                    base_pr = entry_pr
+                    if "anchor_price" in sig.dtype.names:
+                        a_pr = float(sig["anchor_price"][0, 0][0, 0])
+                        if np.isfinite(a_pr) and a_pr > 0:
+                            base_pr = a_pr
                     pm = sig["predicted_mean"][0, 0].flatten()
                     if len(pm) >= horizon:
                         terminal_price = float(pm[-1])
-                        knn_return = round(((terminal_price - entry_pr) / max(entry_pr, 1e-4)) * 100.0, 2)
+                        knn_return = round(((terminal_price - base_pr) / max(base_pr, 1e-4)) * 100.0, 2)
                         knn_dir = "UP" if knn_return >= 0 else "DOWN"
                     if "confidence" in sig.dtype.names:
                         cv = float(sig["confidence"][0, 0][0, 0])
@@ -118,10 +126,17 @@ def export_timesfm_for_asset(asset_id: str = "BTC") -> Optional[Dict[str, Any]]:
             with open(matlab_sig_file, "r", encoding="utf-8") as f:
                 raw_sig_data = json.load(f)
                 entry_pr = float(raw_sig_data.get("entry_price", prices[-1]))
+                base_pr = entry_pr                       # the fan's own anchor, see above
+                try:
+                    a_pr = float(raw_sig_data.get("anchor_price") or 0.0)
+                    if np.isfinite(a_pr) and a_pr > 0:
+                        base_pr = a_pr
+                except (TypeError, ValueError):
+                    pass
                 pred_mean = raw_sig_data.get("predicted_mean", [])
                 if pred_mean and len(pred_mean) >= horizon:
                     terminal_price = float(pred_mean[-1])
-                    knn_return = round(((terminal_price - entry_pr) / max(entry_pr, 1e-4)) * 100.0, 2)
+                    knn_return = round(((terminal_price - base_pr) / max(base_pr, 1e-4)) * 100.0, 2)
                     knn_dir = "UP" if knn_return >= 0 else "DOWN"
                 conf_val = float(raw_sig_data.get("confidence", 0.65))
                 knn_conf = conf_val * 100.0 if conf_val <= 1.0 else conf_val

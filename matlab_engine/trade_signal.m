@@ -252,6 +252,15 @@ else
     tp_tag = '';
 end
 
+% The bracket the gate backtest replays (2026-11-09). core/gate_tuner.py, whose replay is the card's "Tuned Gates ... backtest"
+% line, takes the average of the 6 slower KNNs' (weekly, 2- to 6-bar) 21-bar P95 and P5 returns: take-profit at P95 and stop at P5
+% for a LONG (P5 / P95 for a SHORT), each at least 1% from the entry, and judges R:R = take-profit distance / stop distance. The
+% card used to judge the 7-KNN fan with the stop at the lowest point of its P5 path (highest point of the P95 path), a rule that was
+% never replayed: its R:R differed from the replay's by up to +/-0.16 and its stop sat wider. The fan drawn on the chart is
+% unchanged. Without all six slower KNNs the card keeps the old fan bracket (the timescale gate then blocks the trade anyway).
+[slow_ok, slow_p5_pct, slow_p95_pct] = slow_knn_band(signal);
+slow_bracket = fan_bracket && slow_ok;
+
 max_leveraged_risk = 15.0;   % Maximum tolerated loss in % on leveraged position
 mmr                = 0.005;  % Maintenance Margin Ratio (0.5% for BTC)
 
@@ -260,8 +269,14 @@ mmr                = 0.005;  % Maintenance Margin Ratio (0.5% for BTC)
 % Compute Price Targets and Risk/Reward (Unleveraged and Leveraged)
 % =========================================================================
 if direction == 1  % LONG
-    tp_price = max(ternary(fan_bracket, p95_end, p50_end), entry_price * 1.01);   % TP = median (fan P95 in the averaged-fan mode), min 1% above entry
-    sl_price = min(p5_worst, entry_price * 0.99);        % Worst-case downside along entire path, max 1% below entry
+    if slow_bracket                                       % the tested bracket (see above)
+        tp_price = entry_price * (1 + max(slow_p95_pct, 1) / 100);
+        sl_price = entry_price * (1 + min(slow_p5_pct, -1) / 100);
+        tp_tag = '  [P95 of the 6 slower KNNs at bar 21]';
+    else
+        tp_price = max(ternary(fan_bracket, p95_end, p50_end), entry_price * 1.01);   % TP = median (fan P95 in the averaged-fan mode), min 1% above entry
+        sl_price = min(p5_worst, entry_price * 0.99);        % Worst-case downside along entire path, max 1% below entry
+    end
     reward   = tp_price - entry_price;
     risk     = entry_price - sl_price;
     
@@ -288,8 +303,14 @@ if direction == 1  % LONG
     liq_hazard = (sl_price <= liq_price);
     
 elseif direction == -1  % SHORT
-    tp_price = min(ternary(fan_bracket, p5_end, p50_end), entry_price * 0.99);    % TP = median (fan P5 in the averaged-fan mode), max 1% below entry
-    sl_price = max(p95_worst, entry_price * 1.01);       % Worst-case upside along entire path, min 1% above entry
+    if slow_bracket                                       % the tested bracket (see above)
+        tp_price = entry_price * (1 + min(slow_p5_pct, -1) / 100);
+        sl_price = entry_price * (1 + max(slow_p95_pct, 1) / 100);
+        tp_tag = '  [P5 of the 6 slower KNNs at bar 21]';
+    else
+        tp_price = min(ternary(fan_bracket, p5_end, p50_end), entry_price * 0.99);    % TP = median (fan P5 in the averaged-fan mode), max 1% below entry
+        sl_price = max(p95_worst, entry_price * 1.01);       % Worst-case upside along entire path, min 1% above entry
+    end
     reward   = entry_price - tp_price;
     risk     = sl_price - entry_price;
     
@@ -593,7 +614,8 @@ if direction ~= 0 && ~contains(upper(actionable_recommendation), 'ABSTAIN') && ~
         risk_gate_hit = true;
         actionable_recommendation = 'ABSTAIN / SKIP';
         actionable_icon = '⊘';
-        actionable_reason = sprintf('RISK GATE: Risk:Reward 1:%.2f is below the minimum 1:%.2f.', rr_ratio, min_rr_gate);
+        % Rounded DOWN so a ratio just under the minimum never prints as equal to it ("1:1.00 is below the minimum 1:1.00").
+        actionable_reason = sprintf('RISK GATE: Risk:Reward 1:%.2f is below the minimum 1:%.2f.', floor(rr_ratio * 100) / 100, min_rr_gate);
     end
 end
 
@@ -1326,6 +1348,9 @@ end
 signal.tp_price = tp_price;
 signal.min_rr_gate = min_rr_gate;                           % the minimum risk:reward this card was judged by (1.0 in the averaged-fan mode)
 signal.bracket_rule = ternary(fan_bracket, 'fan_p95_p5', 'median_p5');
+signal.bracket_source = ternary(slow_bracket, 'slow6_bar21', ternary(fan_bracket, 'fan7_path', 'daily_median'));   % slow6_bar21 = the rule gate_tuner.py replays
+signal.slow_p5_pct = slow_p5_pct;                           % average 21-bar P5 / P95 return (%) of the 6 slower KNNs (NaN when one is missing)
+signal.slow_p95_pct = slow_p95_pct;
 signal.sl_price = sl_price;
 signal.risk_reward = min(rr_ratio, 999);                     % the fan's reward:risk: what the R:R gate judges
 signal.risk_reward_trade = min(rr_trade, 999);               % reward:risk of the exit actually used (capped take-profit)
@@ -1520,6 +1545,30 @@ if isfile(f)
     catch ME_rd
         fprintf('[card] notice: fan_settings.json unreadable, take-profit cap default used (%s)\n', ME_rd.message);
     end
+end
+end
+
+function [ok, p5, p95] = slow_knn_band(signal)
+% Average 21-bar P5 / P95 return (%) of the 6 slower KNNs (weekly, 2- to 6-bar), the band core/gate_tuner.py replays; ok = all six
+% are present (the replay drops rows that miss one).
+ok = false; p5 = NaN; p95 = NaN;
+names = {'weekly', 's2', 's3', 's4', 's5', 's6'};
+if ~isfield(signal, 'multiscale') || ~isstruct(signal.multiscale), return; end
+v5 = nan(1, numel(names)); v95 = v5;
+for i = 1:numel(names)
+    if isfield(signal.multiscale, names{i})
+        o = signal.multiscale.(names{i});
+        if isfield(o, 'available') && o.available && isfield(o, 'ret_p5_pct') && isfield(o, 'ret_p95_pct') ...
+                && ~isempty(o.ret_p5_pct) && ~isempty(o.ret_p95_pct)
+            v5(i) = double(o.ret_p5_pct);
+            v95(i) = double(o.ret_p95_pct);
+        end
+    end
+end
+if all(isfinite(v5)) && all(isfinite(v95))
+    ok = true;
+    p5 = mean(v5);
+    p95 = mean(v95);
 end
 end
 

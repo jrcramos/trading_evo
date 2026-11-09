@@ -336,7 +336,9 @@ function renderAssetsGrid() {
     const capTp = fanTp && sig.tp_capped;
     const tpLbl = capTp ? `TP (${dir === 'SHORT' ? '-' : '+'}${sig.tp_cap_pct}% cap)` : (fanTp ? (dir === 'SHORT' ? 'TP (P5)' : 'TP (P95)') : 'TP (P50)');
     const tpTitle = capTp ? `21-day take-profit capped at ${sig.tp_cap_pct}% from the entry (fan ${dir === 'SHORT' ? 'P5' : 'P95'}: ${sig.tp_fan_price})`
-      : (fanTp ? '21-day take-profit: outer line of the averaged fan (P95 long / P5 short)' : '21-Day Median Target (P50)');
+      : (fanTp ? (sig.bracket_source === 'slow6_bar21'
+        ? '21-day take-profit: P95 (long) / P5 (short) of the 6 slower KNNs at bar 21, the rule the gate backtest replays'
+        : '21-day take-profit: outer line of the averaged fan (P95 long / P5 short)') : '21-Day Median Target (P50)');
     const tpStr = (sig && sig.take_profit && (dir !== 'ABSTAIN' || isRiskGate)) ? lvlStr(sig.take_profit) : '--';
 
     const slStr = (sig && sig.stop_loss && (dir !== 'ABSTAIN' || isRiskGate)) ? lvlStr(sig.stop_loss) : '--';

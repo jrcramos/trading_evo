@@ -1678,7 +1678,7 @@
                   <input type="checkbox" id="cfg-timescale-fan" checked style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
                   Forecast fan = average of the 7 KNNs (daily, weekly, 2- to 6-bar)
                 </label>
-                <small class="form-help">On: the fan's mean, median and P5 to P95 are the average of the seven KNNs' own lines; the take-profit is the fan's P95 (P5 for a short), the stop its P5 (P95), minimum risk:reward 1:1.0. Off: the previous fan (daily KNN median and mean, mixture-of-experts band). Applies from the next run.</small>
+                <small class="form-help">On: the fan's mean, median and P5 to P95 are the average of the seven KNNs' own lines; the take-profit is the P95 (P5 for a short) and the stop the P5 (P95) of the 6 slower KNNs at bar 21 (the rule the gate backtest replays), minimum risk:reward 1:1.0. Off: the previous fan (daily KNN median and mean, mixture-of-experts band). Applies from the next run.</small>
               </div>
 
               <div class="form-group">
@@ -1690,7 +1690,7 @@
               </div>
 
               <div class="form-group">
-                <label for="cfg-fan-min-rr">Minimum Risk:Reward (take-profit fan P95 / stop fan P5):</label>
+                <label for="cfg-fan-min-rr">Minimum Risk:Reward (take-profit P95 / stop P5 of the 6 slower KNNs):</label>
                 <input type="number" id="cfg-fan-min-rr" class="text-input" min="0.1" max="5" step="0.05" value="1" style="max-width: 160px;">
                 <small class="form-help">A LONG / SHORT is skipped when its reward:risk is below this (e.g. 0.75 means the take-profit may be 75% of the stop distance). Default 1.0. When the stop lies beyond the liquidation price at your default leverage, the card now uses the highest safe leverage instead of skipping. Applies from the next run.</small>
               </div>
@@ -2161,7 +2161,7 @@
                   By projecting the historical 21-day forward paths of all top analogs, OmniKNN constructs a multi-layer probability cone:
                 </p>
                 <ul class="guide-text" style="margin-left: 18px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
-                  <li><strong>Median (P50)</strong>: The middle of the fan. With the fan as the average of the 7 KNNs, the take-profit is the fan's outer line instead: P95 for a LONG, P5 for a SHORT, capped at 5% from the entry (the card labels it TP (+5% cap), or TP (P95) / TP (P5) when the fan line is closer).</li>
+                  <li><strong>Median (P50)</strong>: The middle of the fan. With the fan as the average of the 7 KNNs, the take-profit is an outer line instead: the 6 slower KNNs' average P95 at bar 21 for a LONG, P5 for a SHORT (the card labels it TP (P95) / TP (P5); with the optional Take-Profit Cap in Settings, off by default, TP (+N% cap)).</li>
                   <li><strong>Core Corridor (P25 to P75)</strong>: The 50% interquartile probability zone where consensus analogs concentrated.</li>
                   <li><strong>Confidence Envelope (P5 to P95)</strong>: The 90% boundary capturing tail volatility and defining structural Stop-Loss points.</li>
                 </ul>
@@ -2318,8 +2318,9 @@
             </p>
             <p class="guide-text">
               <strong>The forecast fan is the average of the seven KNNs</strong>: on every forecast bar the fan's mean is the average of the seven means, its median
-              the average of the seven medians, and each of P5 / P25 / P75 / P95 the average of that line across the seven. The <strong>take-profit is the fan's P95</strong> (P5 for a short), <strong>capped at 5% from the entry</strong> (Settings: Take-Profit Cap), and the
-              <strong>stop-loss its P5</strong> (P95). The minimum risk:reward (Settings, default 1:1.0) is judged on the fan's own P95 / P5 levels, not on the capped exit. The wide stops mean small position sizes, and for crypto often a lower leverage: when the
+              the average of the seven medians, and each of P5 / P25 / P75 / P95 the average of that line across the seven. The <strong>take-profit is the P95</strong> (P5 for a short) and the <strong>stop-loss the P5</strong> (P95) of the 6 slower KNNs (weekly, 2- to 6-bar) at bar 21, averaged:
+              exactly the bracket the gate backtest replays (since 2026-11-09; before, the card used the 7-KNN fan with the stop at the lowest point of its P5 path, a rule that was never replayed).
+              An optional cap in % from the entry exists (Settings: Take-Profit Cap, off by default). The minimum risk:reward (Settings, default 1:1.0) is judged on those uncapped P95 / P5 levels. The wide stops mean small position sizes, and for crypto often a lower leverage: when the
               stop lies beyond the liquidation price at your default leverage, the card uses the highest safe leverage instead and says so.
               The daily KNN takes part with its own analog band, so the mixture-of-experts range is now shown for comparison only. The grey lines on the chart are the daily KNN alone.
             </p>

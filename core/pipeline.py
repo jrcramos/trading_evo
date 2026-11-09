@@ -791,6 +791,7 @@ class OmniKNNPipeline:
             "dates": fc_dates,
             "range_source": s.get("range_source", "knn"),
             "bracket_rule": s.get("bracket_rule", ""),
+            "bracket_source": s.get("bracket_source", ""),          # slow6_bar21 = stop / take-profit / R:R of the 6 slower KNNs at bar 21 (the replayed rule)
             "tp_capped": bool(s.get("tp_capped", False)),               # take-profit capped at take_profit_cap_pct from the entry
             "tp_cap_pct": _to_float_or_none(s.get("tp_cap_pct")),
             "tp_fan_price": _to_float_or_none(s.get("tp_fan_price")),   # the uncapped fan take-profit

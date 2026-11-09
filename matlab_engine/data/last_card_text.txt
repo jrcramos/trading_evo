@@ -1,70 +1,39 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-11-02
+  TRADE SIGNAL CARD — 2026-11-06
 ========================================================================
   Raw Model Consensus: LONG ▲
-  Confidence:          99.0% (Agreement = 0.990, Threshold = 0.590)
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 29.6% (STABLE)
-  Model Agreement:     17/21 active models agree (81.0% of the models, 99.0% of the vote weight)
-  Daily Analogs:       166 analogs from only 25 distinct days in 8 months; 99% of their weight ends higher
+  Confidence:          96.4% (Agreement = 0.964, Threshold = 0.590)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 38.6% (STABLE)
+  Model Agreement:     13/21 active models agree (61.9% of the models, 96.4% of the vote weight)
+  Daily Analogs:       166 analogs from only 30 distinct days in 9 months; 84% of their weight ends higher
   Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $12 (hold $17471), 304 trades, 53% won
 
-  ACTIONABLE ADVICE:   LONG ▲
-  Advice Reason:       Passes every gate: the daily vote's confidence, the timescale agreement, the minimum risk:reward and the liquidation check.
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.99 is below the minimum 1:1.00.
 
-  Entry Price:     $27,989.82  (current close)
-  Take-Profit:     $31,791.86  (+13.6% asset, +54.3% leveraged)  [fan P95: average of the KNNs]
-  Stop-Loss:       $24,857.54  (-11.2% asset, -44.8% leveraged)
-  Risk:Reward:     1 : 1.21
+  Entry Price:     $26,989.99  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
 
-  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
-  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
-  Net Take-Profit PnL:  +52.7% leveraged (Funding Discounted)
-  Net Stop-Loss PnL:    -46.4% leveraged (Funding Discounted)
-
-  POSITION SIZE (% of your capital; Settings: 30% per trade, 10% for crypto):
-  - Margin:            45.0% of capital  (notional 180.0% at 4x)
-  - Trend sizing:      LONG above its 200-day average (+0.2%): WITH the trend, margin x1.5  (base 30.0% -> 45.0% of capital)
-  - At the Stop-Loss:  -20.9% of capital  |  At the Take-Profit: +23.7% of capital
-  KELLY REFERENCE (margin as % of capital | p_win = 64.1% [held-out years long], edge unproven: probe size):
-  - Quarter Kelly 1.6% | Half Kelly 1.6% | Full Kelly 1.6%  (all three capped: at most 2% of capital lost at the stop, x0.35 probe)
-
-  Liquidation:     $21,097.85  (-24.6% from entry, at 4x leverage with 0.5% MMR)
-
-  Expected Move:   +4.4% asset (+17.5% on a LONG at 4x) over 21 days (fan mean [average of 7 KNNs])
-    • TimesFM Forecast:          +5.50% (UP), 70/30 blend with the fan +4.71% (information only)
-  Forecast Range:  $25,043.21 (P5) -> $31,791.86 (P95) [average of 7 KNNs]
-
-========================================================================
-  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
-========================================================================
-  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
-  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
-     2x                +27.2%        -22.4%            $14,065.24      -49.7%      +38.6%  ✅ SAFE
-     3x                +40.8%        -33.6%            $18,753.65      -33.0%      +21.8%  ✅ SAFE
-     4x                +54.3%        -44.8%            $21,097.85      -24.6%      +13.4%  ✅ SAFE (Active)
-     5x                +67.9%        -56.0%            $22,504.38      -19.6%       +8.4%  ⚠️ HIGH DRAWDOWN (56% loss)
-     6x                +81.5%        -67.1%            $23,442.06      -16.2%       +5.1%  ⚠️ HIGH DRAWDOWN (67% loss)
-     7x                +95.1%        -78.3%            $24,111.83      -13.9%       +2.7%  ⚠️ HIGH DRAWDOWN (78% loss)
-========================================================================
-  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
-     Trade Stop-Loss:       $24,857.54  (-11.2% asset move)
-     Maximum Safe Leverage: 8x  (At >8x leverage, liquidation occurs BEFORE Stop-Loss!)
-     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
-========================================================================
+  Expected Move:   +2.7% asset (+10.9% on a LONG at 4x) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +7.89% (UP), 70/30 blend with the fan +4.27% (information only)
+  Forecast Range:  $23,595.31 (P5) -> $30,777.74 (P95) [average of 7 KNNs]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        +5.50% (UP)
-  Forward Realized Volatility:    29.6% annualized (Trend: STABLE)
+  TimesFM 21-Day Forecast:        +7.89% (UP)
+  Forward Realized Volatility:    38.6% annualized (Trend: STABLE)
   Consensus Agreement:            AGREE_BULLISH
-  70/30 Blended Return:           +4.71%
+  70/30 Blended Return:           +4.27%
   Conviction Multiplier:          1.15x
 ========================================================================
 
-  Weekly KNN:              +4.0% mean / +2.5% median, 77% of 20 analogs up (part of the fan average)
-  2-6 bar KNNs (means):    2-bar +2.4%, 3-bar +3.9%, 4-bar +5.6%, 5-bar +3.5%, 6-bar +4.3% (part of the fan average)
-  Timescale agreement:     7 up, 0 down of 7 KNNs, all agree (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
-  STATUS:          MARGINAL — Risk/reward is acceptable but not ideal
-  HORIZON:         Exit by 2026-11-23 if neither TP nor SL is hit
+  Weekly KNN:              -2.4% mean / -1.3% median, 40% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +6.7%, 3-bar +2.9%, 4-bar +1.7%, 5-bar +1.8%, 6-bar +3.7% (part of the fan average)
+  Timescale agreement:     6 up, 1 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.99 is below the minimum 1:1.00.
+  HORIZON:         Exit by 2026-11-27 if neither TP nor SL is hit
 ========================================================================

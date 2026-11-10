@@ -325,3 +325,186 @@ def test_studio_horizon_is_calendar_span(tmp_path, monkeypatch):
     assert crypto["bars_count"] == 365
     assert crypto["forecast"]["forward_dates"][0] == "2026-11-03"
     assert crypto["forecast"]["forward_dates"][-1] == "2026-11-23"           # crypto: 21 calendar days
+
+
+def _quiet_bars(n=320, price=1.30, seed=3, start="2011-01-03"):
+    """n business-day bars of a quiet series (daily moves ~0.6%), wicks 0.2% beyond the body."""
+    rng = np.random.default_rng(seed)
+    c = price * np.exp(np.cumsum(rng.normal(0, 0.006, n)))
+    o = np.r_[c[0], c[:-1]]
+    idx = pd.date_range(start, periods=n, freq="B", tz="UTC")
+    return pd.DataFrame({"Open": o, "High": np.maximum(o, c) * 1.002, "Low": np.minimum(o, c) * 0.998, "Close": c, "Volume": 0.0}, index=idx)
+
+
+def test_bad_low_print_on_an_fx_rate_is_clipped_and_a_real_crash_is_kept():
+    """EUR_USD 2012-01-27: Yahoo's Low was 0.7606 on a 1.309 bar. The old check only looked at prices above 10, so the print
+    reached the price files and faked stop / liquidation hits. A real crash (the next bar trades at the low) must stay."""
+    from core import data_sources
+
+    df = _quiet_bars()
+    body_lo = np.minimum(df["Open"], df["Close"])
+    df.iloc[200, df.columns.get_loc("Low")] = 0.58 * body_lo.iloc[200]             # stray print, nothing trades near it afterwards
+    df.iloc[250, df.columns.get_loc("High")] = 1.30 * max(df["Open"].iloc[250], df["Close"].iloc[250])
+    df.iloc[280, df.columns.get_loc("Low")] = 0.80 * body_lo.iloc[280]             # real crash: the next bar trades down there too
+    df.iloc[281, df.columns.get_loc("Low")] = 0.82 * body_lo.iloc[280]
+    df.iloc[-1, df.columns.get_loc("Low")] = 0.70 * body_lo.iloc[-1]               # newest bar: no next bar yet, clipped for now
+    out = DataEngine.__new__(DataEngine)._sanitize_dataframe(df.copy(), "EUR_USD")
+    assert np.isclose(out["Low"].iloc[200], body_lo.iloc[200])
+    assert np.isclose(out["High"].iloc[250], max(df["Open"].iloc[250], df["Close"].iloc[250]))
+    assert np.isclose(out["Low"].iloc[280], df["Low"].iloc[280]) and np.isclose(out["Low"].iloc[281], df["Low"].iloc[281])
+    assert np.isclose(out["Low"].iloc[-1], body_lo.iloc[-1])
+    assert np.allclose(out["Close"], df["Close"]) and np.allclose(out["Open"], df["Open"])
+    assert out["Volume"].iloc[200] < 3 * out["Volume"].median()                    # FX pseudo-volume is built from the repaired range
+    untouched = np.ones(len(df), bool)
+    untouched[[200, 250, len(df) - 1]] = False
+    assert np.allclose(out["Low"][untouched], df["Low"][untouched]) and np.allclose(out["High"][untouched], df["High"][untouched])
+    again = data_sources.clip_bad_prints(out, "EUR_USD")
+    assert again is out                                                            # nothing left to clip: the frame is returned as is
+
+
+def test_reviewed_bad_prints_need_the_asset_and_a_wick_that_is_still_there():
+    """JPY_USD 2024-12-25 (Low 146.20 on a 157.1 bar) is 11 daily moves long: under the automatic limit, so it is listed in
+    data_sources.BAD_PRINTS. Another asset's bar on that day, or a bar the source has corrected, is left alone."""
+    from core import data_sources
+
+    df = _quiet_bars(price=157.0, start="2024-01-01")
+    i = int(np.flatnonzero(pd.DatetimeIndex(df.index).strftime("%Y-%m-%d") == "2024-12-25")[0])
+    body_lo = min(df["Open"].iloc[i], df["Close"].iloc[i])
+    df.iloc[i, df.columns.get_loc("Low")] = body_lo * (1 - 0.069)
+    assert np.isclose(data_sources.clip_bad_prints(df, "JPY_USD")["Low"].iloc[i], body_lo)
+    assert data_sources.clip_bad_prints(df, "GOLD") is df and data_sources.clip_bad_prints(df) is df
+    fixed = df.copy()
+    fixed.iloc[i, fixed.columns.get_loc("Low")] = body_lo * 0.995                  # the source now shows an ordinary wick
+    assert data_sources.clip_bad_prints(fixed, "JPY_USD") is fixed
+
+
+def test_refresh_does_not_bring_a_bad_print_back(tmp_path, monkeypatch):
+    """Yahoo still serves the bad Low: a full download and an incremental refresh must both write the repaired bar."""
+    import core.data_engine as de_mod
+
+    monkeypatch.setattr(de_mod, "MATLAB_DATA_DIR", tmp_path / "matlab")
+    (tmp_path / "matlab").mkdir()
+    end = pd.Timestamp.now(tz="UTC").normalize()
+    raw = _quiet_bars(n=400)
+    raw.index = pd.bdate_range(end=end, periods=len(raw), tz="UTC")
+    bad_day = raw.index[-5]
+    raw.loc[bad_day, "Low"] = 0.58 * min(raw.loc[bad_day, "Open"], raw.loc[bad_day, "Close"])
+    eng = DataEngine(cache_dir=tmp_path / "cache")
+    monkeypatch.setattr(eng, "_fetch_yfinance", lambda symbol, max_retries=3, start=None: raw[raw.index >= pd.Timestamp(start, tz="UTC")].copy() if start else raw.copy())
+    for full in (True, False):
+        out = eng.fetch_data("EURUSD=X", asset_id="EUR_USD", force_refresh=True, full_history=full)
+        saved = pd.read_csv(tmp_path / "matlab" / "EUR_USD_1d.csv", index_col=0, parse_dates=True)
+        for frame in (out, saved):
+            row = frame.loc[frame.index.normalize() == bad_day].iloc[0]
+            assert np.isclose(row["Low"], min(row["Open"], row["Close"])), ("full" if full else "incremental")
+
+
+def test_island_bar_is_removed_and_real_moves_are_kept():
+    """A bar whose whole range sits far outside the bars on both sides carries another day's prices (Yahoo served the EUR_USD
+    bar of 2008-08-12, 1.49, as 2008-12-08 between 1.27 and 1.29). A crash, a gap that holds, close-only history and the
+    newest bar are not islands."""
+    from core import data_sources
+
+    df = _quiet_bars()
+    k = [df.columns.get_loc(c) for c in ("Open", "High", "Low", "Close")]
+    wrong_day = df.index[200]
+    df.iloc[200, k] = df.iloc[200, k].to_numpy() * 1.15                 # island: 15% above both neighbours
+    df.iloc[240:, k] = df.iloc[240:, k].to_numpy() * 0.88               # a gap that holds: the next bars trade down there too
+    df.iloc[270, k] = [df["Open"].iloc[270], df["Open"].iloc[270] * 1.001, df["Open"].iloc[270] * 0.85, df["Open"].iloc[270] * 0.86]
+    df.iloc[271, k] = [df["Close"].iloc[270], df["Close"].iloc[270] * 1.01, df["Close"].iloc[270] * 0.99, df["Close"].iloc[270]]
+    df.iloc[272:, k] = df.iloc[272:, k].to_numpy() * 0.86               # a crash day: its range starts at the previous close
+    df.iloc[-1, k] = df.iloc[-1, k].to_numpy() * 1.2                    # newest bar: nothing after it yet
+    out = data_sources.drop_island_bars(df, "EUR_USD")
+    assert len(out) == len(df) - 1 and wrong_day not in out.index
+    assert data_sources.drop_island_bars(out, "EUR_USD") is out
+
+    flat = _quiet_bars()                                                # close-only history: Open = High = Low = Close
+    for c in ("Open", "High", "Low"):
+        flat[c] = flat["Close"]
+    flat.iloc[200, k] = flat.iloc[200, k].to_numpy() * 0.85             # 1929-10-29 looks like this in the SP500 file
+    assert data_sources.drop_island_bars(flat, "SP500") is flat
+
+    through = DataEngine.__new__(DataEngine)._sanitize_dataframe(df.copy(), "EUR_USD")
+    assert wrong_day not in through.index and len(through) == len(df) - 1
+
+
+def test_reviewed_bars_replace_the_wrong_bar_and_fill_the_missing_day(tmp_path):
+    from core import data_sources
+
+    df = _quiet_bars(n=120, start="2008-06-02")
+    days = pd.DatetimeIndex(df.index).strftime("%Y-%m-%d")
+    wrong, missing = days[40], days[60]
+    k = [df.columns.get_loc(c) for c in ("Open", "High", "Low", "Close")]
+    right = df.iloc[40, k].to_numpy(float)
+    df.iloc[40, k] = right * 1.01                                       # too small for any automatic rule (EUR_USD 2008-04-08: 0.7%)
+    served = df.drop(df.index[60])
+    table = tmp_path / "price_corrections.csv"
+    pd.DataFrame([
+        ["EUR_USD", wrong, *right, served["Close"].iloc[40], "test"],
+        ["EUR_USD", missing, 1.5, 1.6, 1.4, 1.55, "", "test"],
+        ["EUR_USD", "2001-01-02", 1.0, 1.0, 1.0, 1.0, "", "before the frame starts"],
+        ["GOLD", days[10], 1.0, 1.0, 1.0, 1.0, served["Close"].iloc[10], "another asset"],
+    ], columns=["asset", "date", "open", "high", "low", "close", "replaces_close", "source"]).to_csv(table, index=False)
+
+    out = data_sources.apply_bar_corrections(served, "EUR_USD", path=table)
+    assert len(out) == len(df) and out.index.is_monotonic_increasing and str(out.index.tz) == "UTC"
+    assert np.allclose(out.iloc[40, k].to_numpy(float), right)
+    assert np.allclose(out.iloc[60, k].to_numpy(float), [1.5, 1.6, 1.4, 1.55]) and out.index[60] == df.index[60]
+    assert out["Volume"].iloc[40] == 0 and out["Volume"].iloc[60] == 0  # filled by the sanitizer like any missing volume
+    assert np.allclose(out.drop(out.index[[40, 60]])[["Open", "High", "Low", "Close"]], served.drop(served.index[40])[["Open", "High", "Low", "Close"]])
+    assert data_sources.apply_bar_corrections(out, "EUR_USD", path=table) is out          # nothing left to do
+    assert data_sources.apply_bar_corrections(served, "JPY_USD", path=table) is served   # no rows for this asset
+    assert data_sources.apply_bar_corrections(served, None, path=table) is served
+    fixed_upstream = served.copy()
+    fixed_upstream.iloc[40, k] = right * 0.999                          # the source now serves another value: its bar is kept
+    assert np.allclose(data_sources.apply_bar_corrections(fixed_upstream, "EUR_USD", path=table).iloc[40, k].to_numpy(float), right * 0.999)
+    short = served.iloc[70:]                                            # an incremental download does not reach those days
+    assert data_sources.apply_bar_corrections(short, "EUR_USD", path=table) is short
+
+
+def test_price_corrections_file_is_consistent():
+    from core import app_settings, data_sources
+
+    rows = data_sources.load_bar_corrections()
+    assert {"EUR_USD", "JPY_USD"} <= set(rows) and set(rows) <= set(app_settings.asset_ids())
+    for asset, t in rows.items():
+        o, h, l, c = (t[x].to_numpy(float) for x in ("open", "high", "low", "close"))
+        assert (h >= np.maximum(o, c) - 1e-12).all() and (l <= np.minimum(o, c) + 1e-12).all() and (l > 0).all(), asset
+        assert not t["date"].duplicated().any() and t["source"].str.len().gt(10).all(), asset
+        assert pd.to_datetime(t["date"]).dt.dayofweek.lt(5).all(), asset
+
+
+def test_full_reset_does_not_bring_the_swapped_2008_bars_back(tmp_path, monkeypatch):
+    """Yahoo still serves 1-12 August 2008 under the 8th of each month and nothing for 13-25 August. A Full Reset (whole
+    history downloaded again) must write the reviewed bars, into temporary folders here."""
+    import core.data_engine as de_mod
+    from core import data_sources
+
+    monkeypatch.setattr(de_mod, "MATLAB_DATA_DIR", tmp_path / "matlab")
+    (tmp_path / "matlab").mkdir()
+    table = data_sources.load_bar_corrections()["EUR_USD"]
+    wrong = table[table["replaces_close"].notna()]
+    raw = pd.read_csv(ROOT_DATA / "EUR_USD_1d.csv", index_col=0, parse_dates=True)        # the real file is only read
+    days = pd.DatetimeIndex(raw.index).strftime("%Y-%m-%d")
+    raw = raw[~days.isin(table.loc[table["replaces_close"].isna(), "date"])].copy()      # Yahoo has no bar on these days
+    raw["Volume"] = 0.0                                                                 # Yahoo's FX volume
+    days = pd.DatetimeIndex(raw.index).strftime("%Y-%m-%d")
+    k = [raw.columns.get_loc(c) for c in ("Open", "High", "Low", "Close")]
+    for r in wrong.itertuples(index=False):                             # the wrong closes Yahoo serves on the 8th of the month
+        i = int(np.flatnonzero(days == r.date)[0])
+        raw.iloc[i, k] = [r.replaces_close * 1.001, r.replaces_close * 1.002, r.replaces_close * 0.998, r.replaces_close]
+    eng = DataEngine(cache_dir=tmp_path / "cache")
+    monkeypatch.setattr(eng, "_fetch_yfinance", lambda symbol, max_retries=3, start=None: raw.copy())
+    out = eng.fetch_data("EURUSD=X", asset_id="EUR_USD", force_refresh=True, full_history=True)
+    saved = pd.read_csv(tmp_path / "matlab" / "EUR_USD_1d.csv", index_col=0, parse_dates=True)
+    for frame in (out, saved):
+        got = frame.set_axis(pd.DatetimeIndex(frame.index).strftime("%Y-%m-%d"))
+        want = table.set_index("date")
+        assert set(want.index) <= set(got.index)
+        assert np.allclose(got.loc[want.index, ["Open", "High", "Low", "Close"]].to_numpy(float), want[["open", "high", "low", "close"]].to_numpy(float))
+        assert (got.loc[want.index, "Volume"] > 0).all()
+        assert len(got) == len(raw) + int(table["replaces_close"].isna().sum())
+    assert not (ROOT_DATA / "EUR_USD_1d.csv").samefile(tmp_path / "matlab" / "EUR_USD_1d.csv")
+
+
+ROOT_DATA = root_dir / "matlab_engine" / "data"

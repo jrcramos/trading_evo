@@ -236,7 +236,7 @@ class DataEngine:
                     elif resolved_id == "BTC" and not is_binance_btc(df_raw):
                         logger.info("Cached BTC history is not the Binance series; rebuilding it.")
                     elif not df_raw.empty and len(df_raw) > 50:
-                        df_clean = drop_non_trading_days(self._sanitize_dataframe(df_raw), resolved_id)
+                        df_clean = drop_non_trading_days(self._sanitize_dataframe(df_raw, resolved_id), resolved_id)
                         if not df_clean.equals(df_raw):
                             self._write_price_files(df_clean, resolved_id, cache_file, matlab_file)
                         return df_clean
@@ -251,7 +251,7 @@ class DataEngine:
             logger.error("Binance BTC data unavailable; keeping the saved BTC history (no Yahoo fallback, so every BTC file stays one source).")
             for c_path in [cache_file, matlab_file]:
                 if c_path.exists():
-                    return drop_non_trading_days(self._sanitize_dataframe(pd.read_csv(c_path, index_col=0, parse_dates=True)), resolved_id)
+                    return drop_non_trading_days(self._sanitize_dataframe(pd.read_csv(c_path, index_col=0, parse_dates=True), resolved_id), resolved_id)
             raise ValueError("Could not retrieve BTC data from Binance and no saved history exists.")
 
         if not full_history:
@@ -273,7 +273,7 @@ class DataEngine:
             for c_path in [cache_file, matlab_file]:
                 if c_path.exists():
                     cached = drop_non_trading_days(
-                        self._sanitize_dataframe(pd.read_csv(c_path, index_col=0, parse_dates=True)), resolved_id
+                        self._sanitize_dataframe(pd.read_csv(c_path, index_col=0, parse_dates=True), resolved_id), resolved_id
                     )
                     ok, why = data_is_current(cached, resolved_id)
                     logger.log(
@@ -284,7 +284,7 @@ class DataEngine:
                     return cached
             raise ValueError(f"Could not retrieve sufficient OHLCV data for {symbol} (at least 50 bars required).")
 
-        df = drop_non_trading_days(self._sanitize_dataframe(df), resolved_id)
+        df = drop_non_trading_days(self._sanitize_dataframe(df, resolved_id), resolved_id)
         df = self._repair_source(df, resolved_id)
         if self._write_price_files(df, resolved_id, cache_file, matlab_file):
             self._record_full_refresh(resolved_id)
@@ -309,7 +309,7 @@ class DataEngine:
             return None
         if df is None or len(df) < 300:
             return None
-        return self._sanitize_dataframe(df)
+        return self._sanitize_dataframe(df, "BTC")
 
     def _write_price_files(self, df: pd.DataFrame, resolved_id: str, cache_file: Path, matlab_file: Path) -> bool:
         """Save to both data_cache and matlab_engine/data for native MATLAB consumption (written once, then copied)."""
@@ -398,7 +398,7 @@ class DataEngine:
         if source is None or last_full is None or now - last_full > timedelta(days=self.FULL_REFRESH_EVERY_DAYS):
             return None
         try:
-            saved = drop_non_trading_days(self._sanitize_dataframe(pd.read_csv(source, index_col=0, parse_dates=True)), resolved_id)
+            saved = drop_non_trading_days(self._sanitize_dataframe(pd.read_csv(source, index_col=0, parse_dates=True), resolved_id), resolved_id)
         except Exception as e:
             logger.warning(f"Could not read the saved history of {resolved_id} ({e}); downloading the whole history.")
             return None
@@ -409,7 +409,7 @@ class DataEngine:
         if recent is None or recent.empty:
             return None
         try:
-            recent = drop_non_trading_days(self._sanitize_dataframe(recent), resolved_id)
+            recent = drop_non_trading_days(self._sanitize_dataframe(recent, resolved_id), resolved_id)
             gaps = None
             if resolved_id == "WTOIL":
                 gaps = self._known_roll_gaps(saved, recent)
@@ -421,7 +421,7 @@ class DataEngine:
         merged = self._merge_recent(saved, recent)
         if merged is None:
             return None
-        merged = drop_non_trading_days(self._sanitize_dataframe(merged), resolved_id)
+        merged = drop_non_trading_days(self._sanitize_dataframe(merged, resolved_id), resolved_id)
         ok, why = data_is_current(merged, resolved_id)
         if not ok:
             logger.info(f"Incremental refresh of {resolved_id} is not current ({why}); downloading the whole history.")
@@ -480,8 +480,10 @@ class DataEngine:
                     logger.error(f"yfinance failed for {symbol} after {max_retries} attempts: {e}")
         return None
 
-    def _sanitize_dataframe(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Sanitizes columns, removes duplicates, handles zero volumes, and forward fills."""
+    def _sanitize_dataframe(self, df: pd.DataFrame, asset_id: Optional[str] = None, clip_prints: bool = True) -> pd.DataFrame:
+        """Sanitizes columns, removes duplicates, handles zero volumes, and forward fills. `asset_id` adds the reviewed bars
+        of that asset (config/price_corrections.csv, data_sources.BAD_PRINTS) to the automatic wrong-bar and bad-print rules;
+        clip_prints=False skips all of them (intraday chart bars)."""
         # Standardize column names
         rename_map = {}
         for col in df.columns:
@@ -512,6 +514,11 @@ class DataEngine:
 
         # Remove zero or negative close prices
         df = df[df["Close"] > 1e-6]
+
+        # Whole bars that carry another day's prices (Yahoo's 2008 EURUSD=X / JPY=X bars with day and month swapped): the
+        # reviewed bars of config/price_corrections.csv first, then any bar left that lies outside both of its neighbours.
+        if clip_prints:
+            df = data_sources.drop_island_bars(data_sources.apply_bar_corrections(df, asset_id), asset_id)
 
         # Inter-bar sanity check: detect single-bar scale jumps (e.g. GLD $377 injected into GC=F $4200 series)
         if len(df) >= 3:
@@ -545,6 +552,11 @@ class DataEngine:
         if np.any(bad_high):
             logger.warning(f"Detected {np.sum(bad_high)} corrupt High price tick(s). Sanitizing to max(Open, Close)...")
             df["High"] = np.where(bad_high, max_oc, df["High"].values)
+
+        # Stray Low / High ticks at any price level (the two checks above only see a 40% / 70% wick on prices above 10, so
+        # they never looked at an FX rate): see data_sources.clip_bad_prints.
+        if clip_prints:
+            df = data_sources.clip_bad_prints(df, asset_id)
 
         # Forward-fill and backward-fill missing data
         df = df.ffill().bfill()
@@ -654,13 +666,13 @@ class DataEngine:
                     if raw_df is not None and not raw_df.empty:
                         raw_df = raw_df.tail(32)
                 if raw_df is not None and not raw_df.empty:
-                    df = self._sanitize_dataframe(raw_df)
+                    df = self._sanitize_dataframe(raw_df, clip_prints=False)
                     dates = [d.strftime("%H:%M") for d in df.index]
 
             elif tf == "7d":
                 raw_df = ticker.history(period="7d", interval="1h", auto_adjust=False)
                 if raw_df is not None and not raw_df.empty:
-                    df = self._sanitize_dataframe(raw_df)
+                    df = self._sanitize_dataframe(raw_df, clip_prints=False)
                     dates = [d.strftime("%b %d %H:%M") for d in df.index]
 
             elif tf in ("30d", "1m", "1mo"):

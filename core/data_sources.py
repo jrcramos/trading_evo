@@ -15,6 +15,16 @@ Source-specific repairs and downloads for the daily price files (2026-10-05).
 * BTC: one source for every BTC file (data_cache/BTC_1d.csv, matlab_engine/data/BTC_1d.csv and BTCUSDT_1d.csv): Binance
   BTCUSDT daily candles (from 2017-08-17) with the volume summed over Binance, Bitfinex, Coinbase and Kraken, exactly what
   matlab_engine/get_historical_data.m built. Each exchange keeps its own incrementally updated file in matlab_engine/data.
+* Bad price prints (2026-11-10): Yahoo serves single daily bars whose Low or High is a stray tick far from every trade of
+  that day (EUR_USD 2012-01-27 Low 0.7606 on a 1.309 bar; holiday FX bars; BRK-B before its 2010 split). They fake stop /
+  take-profit / liquidation hits in every replay that walks the daily High and Low. `clip_bad_prints` pulls such a wick
+  back to the bar's own Open / Close: the reviewed bars in BAD_PRINTS, plus any wick more than PRINT_SIGMAS daily moves
+  beyond the bar's body that neither neighbouring bar trades into (a real crash has trading near its low the day before or after).
+* Wrong whole bars (2026-11-10): Yahoo's 2008 history of EURUSD=X and JPY=X has day and month swapped for 1-12 August:
+  the bar of 2008-08-01 is served as 2008-01-08, 08-04 as 04-08, ... 08-12 as 12-08 (Open, High, Low and Close all belong
+  to another day), and 13-25 August is missing. `apply_bar_corrections` rewrites the reviewed bars of
+  config/price_corrections.csv on every download; `drop_island_bars` removes, for any asset, a bar whose whole range lies
+  far outside the bars on both sides of it (the price cannot jump away and back without trading in between).
 """
 
 from __future__ import annotations
@@ -24,7 +34,7 @@ import json
 import logging
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -66,6 +76,166 @@ def fx_snapshot_fix(df: pd.DataFrame, since: pd.Timestamp = FX_SNAPSHOT_SINCE) -
     out["High"] = np.maximum(out["High"].to_numpy(), np.maximum(out["Open"].to_numpy(), out["Close"].to_numpy()))
     out["Low"] = np.minimum(out["Low"].to_numpy(), np.minimum(out["Open"].to_numpy(), out["Close"].to_numpy()))
     return out
+
+
+# ======================================================================================================
+# Bad price prints: a stray Low / High tick on one daily bar
+# ======================================================================================================
+PRINT_SIGMAS = 12.0      # wick length beyond the bar's body, in daily close-to-close standard deviations (prior 250 bars)
+PRINT_MIN_BARS = 60      # bars of history needed before the automatic rule judges a wick
+
+# Reviewed bad prints the automatic rule is too cautious to catch: asset -> [(day, column, wick as a fraction of the body
+# edge when reviewed, evidence)]. A listed wick is only clipped while it is still at least half that long, so a bar the
+# source later corrects (or rescales after a split) is left alone.
+BAD_PRINTS: Dict[str, List[Tuple[str, str, float, str]]] = {
+    "EUR_USD": [("2012-01-27", "Low", 0.419, "Low 0.7606 on a 1.3089 / 1.3093 bar; the days around it trade 1.29-1.32")],
+    "JPY_USD": [("2024-12-25", "Low", 0.069, "Low 146.20 on Christmas Day; the days around it trade 156.1-158.1"),
+                ("2020-01-01", "High", 0.025, "High 111.41 on New Year's Day; the days around it trade 107.9-109.6")],
+    "BRK_B": [("2009-01-29", "Low", 0.138, "Low 50.02; BRK-A / 1500 traded 58.27-59.83 that day"),
+              ("2009-02-03", "High", 0.148, "High 68.40; BRK-A / 1500 traded 59.13-60.33 that day")],
+    "BTC": [("2011-11-25", "High", 4.0, "Bitstamp High 15.00 on a 2.50 / 2.75 bar; the days around it trade 2.2-3.1")],
+}
+
+
+def clip_bad_prints(df: pd.DataFrame, asset_id: Optional[str] = None, sigmas: float = PRINT_SIGMAS) -> pd.DataFrame:
+    """Low / High prints that no trading supports are set to the bar's own min / max of Open and Close. Open and Close are
+    never changed. Two rules:
+    * the reviewed bars of BAD_PRINTS[asset_id];
+    * automatic: the wick reaches more than `sigmas` daily moves (standard deviation of the prior 250 close-to-close log
+      returns, at least PRINT_MIN_BARS of them) beyond the body AND neither the bar before nor the bar after trades past the
+      midpoint between body and print. The newest bar has no next bar yet: its print is clipped now and judged again on
+      the next refresh, which downloads it afresh. Real crashes pass (BTC 2013-04-10, 2020-03-12; WTOIL April 2020; COPPER 2025-07-30).
+    Expects sorted rows with positive Open / High / Low / Close; returns the frame unchanged when nothing is clipped."""
+    if df is None or len(df) == 0 or not {"Open", "High", "Low", "Close"}.issubset(df.columns):
+        return df
+    o, h, l, c = (df[k].to_numpy(float) for k in ("Open", "High", "Low", "Close"))
+    lo_body, hi_body = np.minimum(o, c), np.maximum(o, c)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ex_lo, ex_hi = np.log(lo_body / l), np.log(h / hi_body)          # wick lengths (log)
+        ret = pd.Series(np.log(c[1:] / c[:-1]))
+        sd = np.r_[np.nan, np.nan, ret.rolling(250, min_periods=PRINT_MIN_BARS).std().to_numpy()[:-1]] if len(c) > 2 else np.full(len(c), np.nan)
+        near_l = np.minimum(np.r_[l[1:], np.inf], np.r_[np.inf, l[:-1]])       # the lowest / highest the bars on either side traded
+        near_h = np.maximum(np.r_[h[1:], -np.inf], np.r_[-np.inf, h[:-1]])
+        bad_lo = (ex_lo > sigmas * sd) & ~(near_l <= np.sqrt(l * lo_body))
+        bad_hi = (ex_hi > sigmas * sd) & ~(near_h >= np.sqrt(h * hi_body))
+    days = pd.DatetimeIndex(df.index).strftime("%Y-%m-%d")
+    for day, col, wick, _why in BAD_PRINTS.get(str(asset_id or "").upper(), []):
+        at = np.flatnonzero(days == day)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            for i in at:
+                if col == "Low" and lo_body[i] / l[i] - 1 >= wick / 2:
+                    bad_lo[i] = True
+                elif col == "High" and h[i] / hi_body[i] - 1 >= wick / 2:
+                    bad_hi[i] = True
+    if not (bad_lo.any() or bad_hi.any()):
+        return df
+    out = df.copy()
+    for mask, col, old, new in ((bad_lo, "Low", l, lo_body), (bad_hi, "High", h, hi_body)):
+        for i in np.flatnonzero(mask):
+            logger.warning(f"{asset_id or 'price data'} {days[i]}: bad {col} print {old[i]:.6g} set to {new[i]:.6g} (bar Open {o[i]:.6g}, Close {c[i]:.6g}).")
+        out[col] = np.where(mask, new, old)
+    return out
+
+
+# ======================================================================================================
+# Wrong whole bars: a bar that carries another day's prices
+# ======================================================================================================
+CORRECTIONS_FILE = Path(__file__).resolve().parent.parent / "config" / "price_corrections.csv"
+ISLAND_SIGMAS = 4.0      # gap between a bar's range and BOTH neighbours' ranges, in daily standard deviations (prior 250 bars)
+_corrections_cache: Dict[str, Any] = {"stamp": None, "rows": {}}
+
+
+def load_bar_corrections(path: Optional[Path] = None) -> Dict[str, pd.DataFrame]:
+    """Reviewed bars by asset: columns date, open, high, low, close, replaces_close, source (see config/price_corrections.csv).
+    replaces_close = the wrong Close the source serves on that day; empty = the source has no bar on that day."""
+    path = Path(path or CORRECTIONS_FILE)
+    try:
+        stamp = (str(path), path.stat().st_mtime_ns)
+    except OSError:
+        return {}
+    if _corrections_cache["stamp"] != stamp:
+        try:
+            t = pd.read_csv(path, dtype={"asset": str, "date": str, "source": str})
+            t["asset"] = t["asset"].str.upper()
+            rows = {a: g.reset_index(drop=True) for a, g in t.groupby("asset")}
+        except Exception as e:
+            logger.error(f"Could not read {path.name} ({e}); no reviewed bars are applied.")
+            rows = {}
+        _corrections_cache.update(stamp=stamp, rows=rows)
+    return _corrections_cache["rows"]
+
+
+def apply_bar_corrections(df: pd.DataFrame, asset_id: Optional[str], path: Optional[Path] = None) -> pd.DataFrame:
+    """Reviewed bars of config/price_corrections.csv written into a daily frame (sorted, tz-aware UTC index):
+    * the frame has that day and its Close is still the wrong one on record (replaces_close): Open / High / Low / Close replaced;
+    * the frame has no bar on that day although it has bars before and after it: the bar is added;
+    * anything else (the source now serves another value, or the frame does not reach that day): left alone.
+    Volume of a rewritten bar is 0, which the sanitizer then fills like any other missing volume."""
+    table = load_bar_corrections(path).get(str(asset_id or "").upper())
+    if table is None or df is None or len(df) < 2:
+        return df
+    idx = pd.DatetimeIndex(df.index)
+    days = idx.strftime("%Y-%m-%d")
+    first, last = days.min(), days.max()
+    pos = {d: i for i, d in enumerate(days)}
+    close = df["Close"].to_numpy(float)
+    replace, add = [], []
+    for r in table.itertuples(index=False):
+        i = pos.get(r.date)
+        if i is None:
+            if first < r.date < last:
+                add.append(r)
+        elif pd.notna(r.replaces_close) and abs(close[i] / float(r.replaces_close) - 1) < 1e-4:
+            replace.append((i, r))
+    if not replace and not add:
+        return df
+    out = df.copy()
+    cols = [out.columns.get_loc(k) for k in ("Open", "High", "Low", "Close")]
+    vol = out.columns.get_loc("Volume") if "Volume" in out.columns else None
+    for i, r in replace:
+        out.iloc[i, cols] = [float(r.open), float(r.high), float(r.low), float(r.close)]
+        if vol is not None:
+            out.iloc[i, vol] = 0.0
+    if add:
+        stamps = pd.DatetimeIndex([pd.Timestamp(r.date) for r in add])
+        stamps = stamps.tz_localize(idx.tz) if idx.tz is not None else stamps
+        new = pd.DataFrame({"Open": [float(r.open) for r in add], "High": [float(r.high) for r in add],
+                            "Low": [float(r.low) for r in add], "Close": [float(r.close) for r in add]}, index=stamps)
+        if vol is not None:
+            new["Volume"] = 0.0
+        new.index.name = out.index.name
+        out = pd.concat([out, new.reindex(columns=out.columns)]).sort_index()
+    changed = sorted([r.date for _, r in replace] + [r.date for r in add])
+    logger.warning(f"{asset_id}: {len(replace)} wrong bar(s) rewritten and {len(add)} missing bar(s) added from "
+                   f"{Path(path or CORRECTIONS_FILE).name} ({', '.join(changed[:6])}{' ...' if len(changed) > 6 else ''}).")
+    return out
+
+
+def drop_island_bars(df: pd.DataFrame, asset_id: Optional[str] = None, sigmas: float = ISLAND_SIGMAS) -> pd.DataFrame:
+    """Removes a bar whose whole High-Low range lies more than `sigmas` daily moves (standard deviation of the prior 250
+    close-to-close log returns, at least PRINT_MIN_BARS of them) above the Highs, or below the Lows, of BOTH the bar before
+    and the bar after: the price would have left and come back without a single trade in between, so the bar belongs to
+    another day or another instrument. No price is made up: the day is simply absent, like a holiday. Only judged where both
+    neighbours have a real range (High > Low; close-only history such as SP500 before 1962 is left alone), so a crash day
+    is never an island: the day before or after trades through the same prices. The newest bar has no bar after it and is
+    never dropped. On the files of 2026-11-10 this finds the 2008 EUR_USD / JPY_USD bars and nothing else in any asset."""
+    if df is None or len(df) < 3 or not {"High", "Low", "Close"}.issubset(df.columns):
+        return df
+    h, l, c = (df[k].to_numpy(float) for k in ("High", "Low", "Close"))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ret = pd.Series(np.log(c[1:] / c[:-1]))
+        sd = np.r_[np.nan, np.nan, ret.rolling(250, min_periods=PRINT_MIN_BARS).std().to_numpy()[:-1]]
+        above = np.log(l[1:-1] / np.maximum(h[:-2], h[2:]))
+        below = np.log(np.minimum(l[:-2], l[2:]) / h[1:-1])
+        ranged = (h[:-2] > l[:-2]) & (h[2:] > l[2:])
+        island = np.r_[False, (np.maximum(above, below) > sigmas * sd[1:-1]) & ranged, False]
+    if not island.any():
+        return df
+    days = pd.DatetimeIndex(df.index).strftime("%Y-%m-%d")
+    for i in np.flatnonzero(island):
+        logger.warning(f"{asset_id or 'price data'} {days[i]}: bar removed, its range {l[i]:.6g}-{h[i]:.6g} is outside both neighbours "
+                       f"({l[i - 1]:.6g}-{h[i - 1]:.6g} before, {l[i + 1]:.6g}-{h[i + 1]:.6g} after). Add the right bar to config/price_corrections.csv.")
+    return df[~island]
 
 
 # ======================================================================================================

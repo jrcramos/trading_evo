@@ -124,3 +124,4 @@ closed bar and writes `matlab_engine/data/<ASSET>_evo_signal.json`. Then:
 | Date | Change | Notes |
 |---|---|---|
 | 2026-11-11 | First set | 13 of 14 assets have a strategy (run `live`, no KNN inputs, fair bar, prices after the 2026-11-09 repairs). NIKKEI found none in 59 restarts and stays on the KNN. |
+| 2026-11-11 | Second search: NIKKEI, EUR_USD, JPY_USD | NIKKEI: 4 hours, still none; stays on the KNN. JPY_USD: replaced (higher test-year growth, shallower test-year fall). EUR_USD: the new strategy passed but was weaker on train and validation years with the same test-year growth, so the first one was kept. |

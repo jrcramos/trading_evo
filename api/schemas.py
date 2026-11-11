@@ -50,6 +50,8 @@ class SettingsUpdateRequest(BaseModel):
     fan_min_risk_reward: Optional[float] = Field(None, ge=0.1, le=5.0)  # minimum risk:reward of a fan-bracket trade
     take_profit_cap_pct: Optional[float] = Field(None, ge=0.0, le=100.0)  # fan-bracket take-profit cap, % from entry (0 = off)
     tuned_gates_enabled: Optional[bool] = None          # per-asset tuned gates from Scenario 2 (core/gate_tuner.py)
+    trade_module: Optional[Literal["knn", "evo"]] = None  # who decides the trades (core/evo_strategy.py)
+    evo_assets: Optional[List[str]] = Field(None, max_length=64)   # assets traded by their evolved strategy when trade_module = evo
     discord_channels: Optional[List[DiscordChannel]] = None
     discord_webhook_url: Optional[str] = None
     discord_active_signals_webhook_url: Optional[str] = None

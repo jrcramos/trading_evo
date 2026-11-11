@@ -30,6 +30,7 @@ import numpy as np
 import pandas as pd
 
 from core import app_settings
+from core import evo_strategy
 from core.data_engine import DataEngine, data_is_current, get_asset_by_id, load_assets_registry
 from core import trade_costs
 from core.journal import TradeJournal
@@ -981,11 +982,89 @@ class OmniKNNPipeline:
                 except Exception as e:
                     logger.warning(f"TimesFM signal validation notice: {e}")
 
-        self._apply_short_policy(signal, asset_id)
-        self._apply_trend_filter(signal, asset_id)
+        if evo_strategy.is_enabled(asset_id, self.settings):
+            # Trade module = evolved strategy for this asset: it decides direction and size; the KNN's call, the short policy and the
+            # trend filter (rules for the KNN's calls) do not apply. The KNN's ranges stay on the card and the chart.
+            self._apply_evo_module(signal, asset_id)
+        else:
+            self._apply_short_policy(signal, asset_id)
+            self._apply_trend_filter(signal, asset_id)
         self._annotate_conformal(signal, asset_id, df=df)
         self._annotate_position_limits(signal)
         return signal
+
+    def _apply_evo_module(self, signal: Dict[str, Any], asset_id: str) -> None:
+        """
+        Trade module "evo" (Settings: trade_module, evo_assets; core/evo_strategy.py): the asset's evolved strategy sets the card's
+        direction and size from its reading of the last closed bar. No take-profit; the stop is the move that takes the asset's
+        whole share. A missing or out-of-date reading is NO TRADE with the reason, never a silent fall back to the KNN's call.
+        """
+        clean = asset_id.strip().upper()
+        r = evo_strategy.reading(clean)
+        knn_dir = str(signal.get("direction", "")).upper()
+        bar = str(signal.get("feature_date") or "")[:10]
+        problem = None
+        if r is None:
+            problem = "no reading yet (run the asset)"
+        elif bar and str(r.get("bar_date") or "") < bar:
+            problem = f"its reading is from {r.get('bar_date')}, older than the last closed bar {bar} (run the asset)"
+        entry = float(signal.get("entry_price") or 0.0)
+        capital = float(self.settings.get("capital", 1000.0) or 1000.0)
+        n_on = len(evo_strategy.enabled_assets(self.settings))
+        sz = None if problem else evo_strategy.sizing(float(r["position"]), entry, n_on, capital)
+        d = "ABSTAIN" if problem else {"LONG": "LONG", "SHORT": "SHORT"}.get(str(r["direction"]).upper(), "ABSTAIN")
+        trade = d in ("LONG", "SHORT")
+        signal["trade_module"] = "evo"
+        signal["knn_direction"] = knn_dir
+        signal["raw_matlab_direction"] = knn_dir
+        signal["direction"] = d
+        signal["status"] = "ACTIVE_TRADE" if trade else "NO_TRADE"
+        signal["status_badge"] = d if trade else ("NO TRADE (strategy reading missing)" if problem else "FLAT (evolved strategy)")
+        signal["engine"] = "Evolved strategy (per asset)"
+        signal["take_profit"], signal["tp_pct"], signal["risk_reward"] = 0.0, 0.0, 0.0
+        signal["stop_loss"] = round_price(sz["stop_price"]) if trade and sz.get("stop_price") else 0.0
+        signal["sl_pct"] = round(float(sz["liq_move_pct"]), 2) if signal["stop_loss"] else 0.0
+        if problem:
+            reason = f"Evolved strategy: {problem}."
+        else:
+            reason = (f"Evolved strategy reads {r['direction']} after the close of {r['bar_date']} "
+                      f"(position {float(r['position']):+.2f}x of the asset's share).")
+        signal["actionable_reason"] = reason
+        signal["governance_note"] = reason
+        signal.pop("risk_gate", None)
+        if trade:
+            cut = -min(sz["notional_pct"] * signal["sl_pct"] / 100.0, sz["share_pct"]) if signal["stop_loss"] else -sz["share_pct"]
+            signal["position_size"] = {
+                "margin_pct": round(sz["margin_pct"], 2), "notional_pct": round(sz["notional_pct"], 2), "leverage": sz["leverage"],
+                "loss_at_stop_pct": round(cut, 2), "gain_at_tp_pct": 0.0, "crypto": cluster_of(clean) == "crypto",
+                "capital": capital, "margin_usd": round(sz["margin_usd"], 2), "base_margin_pct": round(sz["margin_pct"], 2),
+                "trend_mult": 1.0, "trend_side": 0, "trend_label": "",
+                "rule": f"evolved strategy: {sz['n_assets_on']} asset(s) on the module, {sz['share_pct']:.1f}% of capital each"}
+        else:
+            signal["position_size"] = None
+        if r is None:
+            signal["evo_strategy"] = {"problem": problem}
+        else:
+            keep = ("bar_date", "direction", "position", "previous_position", "score", "since", "bars_in_side", "max_leverage",
+                    "strategy_created", "stats", "history")
+            signal["evo_strategy"] = {**{k: r.get(k) for k in keep}, "problem": problem, "sizing": sz}
+        signal["card_text"] = evo_strategy.card_text(clean, str(signal.get("date") or ""), entry, r, sz, problem,
+                                                     signal.get("card_text", ""))
+        if d == "ABSTAIN" and not problem:
+            # The strategy is flat: an open trade on this asset should be closed. Advice only, closing stays the user's action.
+            try:
+                existing = self.journal.find_open_position(clean, reconcile=False)
+            except Exception as e:
+                logger.info(f"Open-position lookup skipped ({e})")
+                existing = None
+            if existing:
+                old = str(existing.get("direction") or "").upper()
+                msg = (f"The evolved strategy for {clean} is flat after the close of {r['bar_date']} and recommends closing the open "
+                       f"{old} (opened {existing.get('date')}, entry {existing.get('entry_price')}). Closing is your decision.")
+                signal["close_recommendation"] = msg
+                signal["close_recommended_direction"] = old
+                signal["status_badge"] = f"CLOSE {old} RECOMMENDED"
+                signal["card_text"] = signal["card_text"].replace("\n  Advice Reason:", f"\n  CLOSE ADVICE:        {msg}\n  Advice Reason:", 1)
 
     def _short_edge_proven(self, asset_id: str) -> bool:
         """True only when this asset's SHORT calls beat their own base rate with 95% confidence in walk-forward."""
@@ -1560,6 +1639,20 @@ class OmniKNNPipeline:
             logger.warning(f"Macro indicators sync notice: {e}")
         _check_not_cancelled(epoch, clean_id)
 
+        # Trade module "evo": today's reading of the asset's evolved strategy from the fresh prices (MATLAB make_inputs, ~20 s).
+        # A failure leaves the old reading in place; the card then says the reading is out of date and takes no trade.
+        if evo_strategy.is_enabled(clean_id, self.settings):
+            if step_callback:
+                step_callback("Step 1/5: Evolved strategy", 0.2, f"Reading the evolved strategy for {clean_id}...")
+            try:
+                with _MATLAB_RUN_LOCK:
+                    res = evo_strategy.refresh([clean_id], self.settings)
+                if res.get(clean_id, {}).get("error"):
+                    logger.warning(f"Evolved strategy reading for {clean_id}: {res[clean_id]['error']}")
+            except Exception as e:
+                logger.warning(f"Evolved strategy reading for {clean_id} failed: {e}")
+            _check_not_cancelled(epoch, clean_id)
+
         # Check if asset has a dedicated trained model and backtest file; if not, auto-rebuild from scratch
         model_mat = MATLAB_DATA_DIR / f"{clean_id}_knn_model.mat"
         bt_file = MATLAB_DATA_DIR / f"{clean_id}_backtest.json"
@@ -1677,7 +1770,8 @@ class OmniKNNPipeline:
             # closed or opened here and no trade is journaled for the new reading.
             old_dir = str(existing.get("direction") or "").upper()
             new_dir = str(sig.get("direction") or "").upper()
-            msg = (f"OmniKNN now reads {new_dir} on {sig.get('asset_id')} and recommends closing the open {old_dir} "
+            who = "The evolved strategy" if sig.get("trade_module") == "evo" else "OmniKNN"
+            msg = (f"{who} now reads {new_dir} on {sig.get('asset_id')} and recommends closing the open {old_dir} "
                    f"(opened {existing.get('date')}, entry {existing.get('entry_price')}). Closing is your decision; "
                    f"the {new_dir} below is NOT opened as a trade while the {old_dir} is still open.")
             sig["close_recommendation"] = msg
@@ -1691,6 +1785,11 @@ class OmniKNNPipeline:
             msg = (f"OmniKNN still reads {d} on {sig.get('asset_id')}, in line with your open {d} "
                    f"(opened {existing.get('date')}, entry {existing.get('entry_price')}). It recommends considering "
                    f"an INCREASE in that position. Sizing is your decision; no new trade is journaled.")
+            if sig.get("trade_module") == "evo":
+                ps = sig.get("position_size") or {}
+                msg = (f"The evolved strategy still reads {d} on {sig.get('asset_id')}, in line with your open {d} "
+                       f"(opened {existing.get('date')}, entry {existing.get('entry_price')}). Its position today is notional "
+                       f"{ps.get('notional_pct', 0):g}% of capital; adjust the open position to it. No new trade is journaled.")
             sig["increase_recommendation"] = msg
             sig["governance_note"] = msg
             line = f"  INCREASE ADVICE:     {msg}"

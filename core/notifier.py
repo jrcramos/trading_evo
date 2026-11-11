@@ -281,6 +281,37 @@ class SignalNotifier:
             },
         ]
 
+        # Trade module "evo" (core/evo_strategy.py): the asset's evolved strategy decides; the KNN only gives the ranges below.
+        evo = signal_data.get("evo_strategy") if signal_data.get("trade_module") == "evo" else None
+        if evo is not None:
+            ps_e = signal_data.get("position_size") or {}
+            if evo.get("problem"):
+                what = f"**NO TRADE ⊘**\nReading unavailable: {evo['problem']}"
+            else:
+                what = (f"**{direction_label if 'ABSTAIN' not in raw_dir else 'FLAT ⊘'}**\n**Position:** `{float(evo.get('position') or 0):+.2f}x` of the "
+                        f"asset's share\n**Since:** {evo.get('since')} ({evo.get('bars_in_side')} bars) | bar {evo.get('bar_date')}")
+            if "ABSTAIN" in raw_dir:
+                levels = f"**Entry:** `{fmt_price(entry)}`\nNo position: the strategy is flat."
+                size = "`none`"
+            else:
+                stop_txt = f"`{fmt_price(sl)}` *({'+' if 'SHORT' in raw_dir else '-'}{sl_pct:.1f}%, takes the asset's whole share)*" if sl > 0 else "`none`"
+                levels = (f"**Entry:** `{fmt_price(entry)}`\n**Take-profit:** `none`\n**Stop:** {stop_txt}\n"
+                          f"**Exit:** when the strategy goes flat or changes side")
+                size = (f"**Notional:** `{ps_e.get('notional_pct', 0):g}%` of capital\n**Margin:** `{ps_e.get('margin_pct', 0):g}%` at "
+                        f"`{ps_e.get('leverage', 1):g}x`\n*{ps_e.get('rule', '')}*")
+            fields[:3] = [
+                {"name": "🧬 Evolved Strategy", "value": what[:1024], "inline": True},
+                {"name": "🎯 Execution", "value": levels[:1024], "inline": True},
+                {"name": "💼 Position Size", "value": size[:1024], "inline": True},
+            ]
+            st = (evo.get("stats") or {}).get("test") or {}
+            if st.get("growth") is not None:
+                fields.append({"name": "📜 Strategy Record (test years, never used in the fit)",
+                               "value": (f"`{st['growth']:+.1f}%` a year vs hold `{st['hold']:+.1f}%` | largest fall `{st['drawdown']:.0f}%` "
+                                         f"(hold `{st['hold_drawdown']:.0f}%`)")[:1024], "inline": False})
+            fields.append({"name": "📐 KNN (ranges only)", "value": f"The KNN's own call was `{signal_data.get('knn_direction') or 'n/a'}`; "
+                           "it does not decide this trade.", "inline": False})
+
         close_rec = signal_data.get("close_recommendation")
         if close_rec:
             fields.insert(0, {
@@ -291,12 +322,13 @@ class SignalNotifier:
 
         inc_rec = signal_data.get("increase_recommendation")
         if inc_rec:
-            fields.insert(0, {"name": f"📈 RECOMMENDATION: CONSIDER INCREASING THE OPEN {raw_dir}",
+            fields.insert(0, {"name": (f"📈 OPEN {raw_dir}: ADJUST TO TODAY'S STRATEGY POSITION" if evo is not None
+                                       else f"📈 RECOMMENDATION: CONSIDER INCREASING THE OPEN {raw_dir}"),
                               "value": str(inc_rec)[:1000], "inline": False})
 
         # Position size: the % of capital to put in as margin (Settings), and what the stop and the target do to the capital
         ps = signal_data.get("position_size") or {}
-        if ps.get("margin_pct", 0) > 0 and "ABSTAIN" not in raw_dir:
+        if ps.get("margin_pct", 0) > 0 and "ABSTAIN" not in raw_dir and evo is None:
             probe = f" (short probe: {ps['short_probe_scale']:.0%} of normal)" if ps.get("short_probe_scale") else ""
             fields.append({
                 "name": "💼 Position Size (% of your capital)",
@@ -311,7 +343,9 @@ class SignalNotifier:
                 ),
                 "inline": False,
             })
-        if "ABSTAIN" in raw_dir:
+        if evo is not None:
+            pass          # the three fields above already say what the strategy does and why
+        elif "ABSTAIN" in raw_dir:
             # The card's own reason (MATLAB's gate, or the rule that overrode MATLAB's call); it used to say "The model abstains." always.
             why = (signal_data.get("actionable_reason") or signal_data.get("governance_note") or signal_data.get("risk_gate")
                    or "The model abstains.")
@@ -324,7 +358,7 @@ class SignalNotifier:
         elif cd.get("status_str"):
             fields.append({"name": "🧭 Status", "value": str(cd["status_str"])[:1024], "inline": False})
 
-        if "ABSTAIN" not in raw_dir and cd.get("liq_price"):
+        if "ABSTAIN" not in raw_dir and cd.get("liq_price") and evo is None:
             lev_txt = f"`{cd.get('leverage')}x`" + (f" (auto-reduced from {cd.get('leverage_requested')}x: liquidation lay before the stop)"
                                                     if cd.get("leverage_auto_reduced") else "")
             lines = [f"• **Leverage:** {lev_txt} | **max safe** `{cd.get('max_safe_leverage')}x` (above it liquidation comes before the stop)",
@@ -355,6 +389,8 @@ class SignalNotifier:
 
         # Historical Accuracy validation badge if available
         acc = signal_data.get("historical_accuracy", {})
+        if evo is not None:
+            acc = {}          # the KNN's accuracy says nothing about a trade the evolved strategy decides
         if acc and acc.get("available") and (acc.get("walk_forward_accuracy_pct") is not None or acc.get("directional_accuracy_pct", 0) > 0):
             wf_acc = acc.get("walk_forward_accuracy_pct")
             ci = acc.get("walk_forward_ci95") or {}
@@ -401,7 +437,8 @@ class SignalNotifier:
             "title": (f"⚠️ {icon_emoji} {asset_id} Signal Flip — Close Advice — {signal_date}" if close_rec
                       else f"📈 {icon_emoji} {asset_id} Signal Confirmed — Consider Adding — {signal_date}" if inc_rec
                       else f"🚀 {icon_emoji} {asset_id} Trade Signal Card — {signal_date}"),
-            "description": f"**Asset:** {asset_name} | **Status:** `{status}`",
+            "description": (f"**Asset:** {asset_name} | **Module:** evolved strategy (the KNN draws the ranges only)" if evo is not None
+                            else f"**Asset:** {asset_name} | **Status:** `{status}`"),
             "color": color,
             "fields": fields,
             "footer": {
@@ -409,6 +446,14 @@ class SignalNotifier:
             },
             "timestamp": datetime.now(timezone.utc).isoformat(),   # when the card was made (was a fixed 18:00 UTC: Discord showed 7 PM)
         }
+
+        if evo is not None:
+            # The title says what the newest closed bar changed (open / hold / resize / side change / flat), not "Trade Signal Card":
+            # a strategy position is held for many days and must not read like a new trade each morning.
+            from core import evo_strategy
+            act = evo_strategy.action(evo)
+            head = {"open": "🚀", "flip": "⚠️", "close": "⚠️", "resize": "📐", "hold": "⏸️", "flat": "⏸️", "none": "⛔"}[act["code"]]
+            embed["title"] = f"{head} {icon_emoji} {asset_id} Evolved Strategy — {act['text']} — {signal_date}"
 
         # Locate forecast chart image on disk
         matlab_dir = Path(__file__).resolve().parent.parent / "matlab_engine"
@@ -437,6 +482,22 @@ class SignalNotifier:
                 logger.info(f"Attaching forecast chart image from {image_path} ({len(img_bytes)} bytes)")
             except Exception as e:
                 logger.warning(f"Could not read image file {image_path}: {e}")
+        extra_embeds = []
+        if evo is not None:
+            # The strategy's own chart leads; the KNN's forecast chart (its target and stop are NOT this trade's) follows in a second
+            # embed that says so.
+            png = evo_strategy.chart_png(asset_id, evo)
+            if png:
+                knn_file = files.get("files[0]")
+                files = {"files[0]": (f"{asset_id}_strategy.png", png, "image/png")}
+                embed["image"] = {"url": f"attachment://{asset_id}_strategy.png"}
+                if knn_file:
+                    files["files[1]"] = knn_file
+                    extra_embeds.append({"title": f"📐 {asset_id} KNN ranges (not deciding this trade)", "color": COLOR_ABSTAIN,
+                                         "description": "The KNN's forecast range. Any target / stop drawn on it is the KNN's own, not the strategy's.",
+                                         "image": {"url": f"attachment://{knn_file[0]}"}})
+            elif "image" in embed:
+                embed["footer"] = {"text": "Chart: the KNN's forecast range; its target / stop are not this trade's."}
         if card_text.strip():
             # The whole card as saved in the trade journal, as a text attachment: the embed carries the main lines only.
             files[f"files[{len(files)}]"] = (f"{asset_id}_{signal_date}_card.txt", card_text.encode("utf-8"), "text/plain")
@@ -444,7 +505,7 @@ class SignalNotifier:
         payload = {
             "username": self.bot_name,
             "avatar_url": self.avatar_url,
-            "embeds": [embed],
+            "embeds": [embed] + extra_embeds,
         }
 
         # Route by channel purpose: "all_signals" channels get every card; "active_signals"

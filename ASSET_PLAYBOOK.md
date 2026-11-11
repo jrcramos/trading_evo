@@ -61,6 +61,7 @@ range card stays on the KNN band until you retrain.
    `matlab_engine/data/moe_report.json`.
 6. `python scripts/asset_check.py <ID>` → all REQUIRED lines `yes` (the MoE line stays `no` until the retrain has run). Then `python -m pytest tests -q`.
 7. README: the asset line under *Quick start*.
+8. **Optional: an evolved strategy for the trade module.** After the Full Reset of step 3: `python -m scripts.research.evo.train_assets <ID>` (up to 1.5 hours; `EVO_STRATEGY_PLAYBOOK.md`). If one passes, commit `models/evo/<ID>.json`; the asset then appears under Settings → Trade module.
 
 ## Remove an asset
 
@@ -83,8 +84,9 @@ Nothing here should be done while a trade on the asset is open: close it first (
    shows the KNN band (the old model is refused, by design).
 8. **Docs:** README asset line and lists. Research write-ups keep their numbers; add a one-line note that pooled figures were measured
    with the asset included (as done for MSTR).
-9. `python scripts/asset_check.py <ID> --removed` → `OK` (or only the MoE retrain left). Then `python -m pytest tests -q`.
-10. **Next normal run** refits the meta and regime models without the asset and rewrites their reports.
+9. **Evolved strategy:** untick the asset under Settings → Trade module, delete `models/evo/<ID>.json` and `matlab_engine/data/<ID>_evo_signal.json` (the checker does not look there).
+10. `python scripts/asset_check.py <ID> --removed` → `OK` (or only the MoE retrain left). Then `python -m pytest tests -q`.
+11. **Next normal run** refits the meta and regime models without the asset and rewrites their reports.
 
 ## Log
 

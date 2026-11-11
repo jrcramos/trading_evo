@@ -65,6 +65,11 @@ DEFAULTS: Dict[str, Any] = {
     "take_profit_cap_pct": 0.0,
     # Per-asset tuned gates (core/gate_tuner.py, refreshed by every Scenario 2); written to fan_settings.json as tuned_gates.
     "tuned_gates_enabled": True,
+    # Trade module (2026-11-10, core/evo_strategy.py): "knn" = the KNN's calls decide the trades (as before); "evo" = for the assets in
+    # evo_assets the asset's evolved strategy decides direction and size, and the KNN only draws its ranges. Assets not in the list
+    # stay on the KNN. Default: nothing changes until the user switches it on.
+    "trade_module": "knn",
+    "evo_assets": [],
 
 }
 

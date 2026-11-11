@@ -1604,6 +1604,16 @@
                 <small class="form-help">On (since 2026-10-12): the margin above is multiplied by the first number when the call goes with the 200-day trend and by the second when it goes against it (so 30% becomes 45% or 15%; crypto 10% becomes 15% or 5%). The calls, stops and take-profits do not change, only the size, and every card says which case it is. It does NOT raise accuracy. Its 2026-10-12 evidence was deleted at the 2026-10-19 research reset (made on year blocks, not on the year permutations). Applies from the next run.</small>
               </div>
 
+              <div class="form-group" id="cfg-trade-module-group">
+                <label for="cfg-trade-module" style="font-weight: 600;">Trade module (who decides the trades):</label>
+                <select id="cfg-trade-module" class="text-input" style="max-width: 420px;">
+                  <option value="knn">KNN calls (as before)</option>
+                  <option value="evo">Evolved strategy per asset (KNN only draws the ranges)</option>
+                </select>
+                <div id="cfg-evo-assets" style="margin-top: 10px; display: grid; gap: 6px;"></div>
+                <small class="form-help">Evolved strategy (2026-11-10): one strategy per asset, evolved over the 214 price signals and the Fibonacci readings, picked on train and validation years against the asset's own buy-and-hold with drawdown in the score; test years were never used in the fit. For every asset ticked here the strategy decides LONG / SHORT / flat and the size after each daily close: no take-profit, exit when it goes flat or changes side. Capital is split evenly over the ticked assets. Assets not ticked stay on the KNN's calls. The KNN keeps drawing its ranges for every asset. Save, then run the assets.</small>
+              </div>
+
               <div class="form-group">
                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;">
                   <input type="checkbox" id="cfg-trend-filter" style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
@@ -2341,6 +2351,42 @@
                 </ul>
               </div>
             </div>
+          </div>
+
+          <!-- Card: Trade module (evolved strategy per asset) -->
+          <div class="guide-card" id="guide-sec-evo">
+            <div class="guide-card-header">
+              <div class="guide-card-title-group">
+                <span class="guide-step-number">4c</span>
+                <h3 class="guide-card-title">Trade Module: Who Decides the Trade?</h3>
+              </div>
+              <span class="guide-card-tag">Settings &amp; Alerts &middot; Off by Default</span>
+            </div>
+
+            <p class="guide-text">
+              The hub has two trade modules, chosen in <strong>Settings &amp; Alerts &rarr; Trade module</strong>. With <strong>KNN calls</strong> (the default) everything on this page applies:
+              the KNN decides LONG / SHORT / ABSTAIN. With <strong>Evolved strategy per asset</strong>, each asset you tick is traded by its own evolved strategy, and the KNN
+              only keeps drawing that asset's ranges (fan, chart, forecast lines). Assets you do not tick stay on the KNN's calls.
+            </p>
+            <p class="guide-text">
+              <strong>What a strategy is.</strong> One file per asset: a contribution for each of 230 daily inputs (the 214 price signals the KNN also uses and 16 Fibonacci readings; no KNN reading),
+              plus a lean, a dead-band, a gain and a smoothing. After each closed daily bar it gives one number, the position: its side (long, short or flat) and its size in units of the capital
+              given to the asset. The position is held until the next closed bar says otherwise. There is no take-profit; the only stop is the move that would take the asset's whole share.
+            </p>
+            <p class="guide-text">
+              <strong>How it was made.</strong> Per asset, an evolutionary search restarts until a strategy beats both the asset's own 1x buy-and-hold and a constant position of the strategy's own average size,
+              with a largest fall no deeper than buy-and-hold's, on the train years, the validation years and the test years. The search sees train and validation years only; the test years are only checked.
+              An asset where no strategy passes has no file and stays on the KNN. Each strategy's record is shown next to its tick box.
+            </p>
+            <p class="guide-text">
+              <strong>What changes for a ticked asset.</strong> The card opens with the strategy's section (side, position, since when, size as % of capital) and the KNN's card follows below, labelled as ranges only.
+              Your capital is split evenly over the ticked assets. The Discord post says what the newest closed bar changed (open, hold, size change, side change, went flat), shows the strategy's own chart first
+              and the KNN's forecast chart second. When the strategy goes flat or changes side while a trade is open, the card and Discord advise closing it; closing stays your action in the Journal.
+              If the strategy's reading is missing or older than the last closed bar, the card says so and takes no trade.
+            </p>
+            <p class="guide-text">
+              Making a strategy again, or for a new asset, is a long job outside this interface: see <code>EVO_STRATEGY_PLAYBOOK.md</code> in the project folder.
+            </p>
           </div>
 
           <div class="guide-card" id="guide-sec-abstention">

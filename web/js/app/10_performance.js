@@ -155,7 +155,7 @@ function tpslCalc(p, price) {
     unrealizedPct: unreal,
     gauge: band > 0 ? clamp(sgn * (price - sl) / band * 100) : 50,
     entryGauge: band > 0 ? clamp(sgn * (entry - sl) / band * 100) : 50,
-    progressToTp: tpDist > 0 ? unreal / tpDist * 100 : 0,
+    progressToTp: tp > 0 && tpDist > 0 ? unreal / tpDist * 100 : 0,   // no take-profit (evolved strategy): no progress figure
     r: slDist > 0 ? unreal / slDist : 0,
   };
 }
@@ -368,11 +368,11 @@ async function loadPerformanceDashboard(forceReload = false) {
           <td class="perf-cell-pct"><strong class="perf-unrealized-pct ${unPnlCls}">${p.unrealized_pct >= 0 ? '+' : ''}${p.unrealized_pct.toFixed(2)}%</strong></td>
           <td class="perf-cell-dollar"><strong class="perf-unrealized-dollar ${unDollarCls}">${p.unrealized_dollar >= 0 ? '+' : '-'}$${Math.abs(p.unrealized_dollar).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></td>
           <td>
-            <div class="tpsl-progress-wrapper" title="SL: ${fmtP(p.stop_loss)} | Entry: ${fmtP(p.entry_price)} | Current: ${fmtP(p.current_price)} | TP: ${fmtP(p.take_profit)}">
+            <div class="tpsl-progress-wrapper" title="SL: ${fmtP(p.stop_loss)} | Entry: ${fmtP(p.entry_price)} | Current: ${fmtP(p.current_price)} | TP: ${Number(p.take_profit) > 0 ? fmtP(p.take_profit) : 'none (evolved strategy)'}">
               <div class="tpsl-labels">
                 <span class="tpsl-label-sl">SL ${fmtP(p.stop_loss)}</span>
                 <span class="tpsl-label-pct"></span>
-                <span class="tpsl-label-tp">TP ${fmtP(p.take_profit)}</span>
+                <span class="tpsl-label-tp">TP ${Number(p.take_profit) > 0 ? fmtP(p.take_profit) : 'none'}</span>
               </div>
               <div class="tpsl-track">
                 <div class="tpsl-fill"></div>
@@ -524,7 +524,7 @@ function updatePerformanceLiveTicks(board) {
     applyGauge(tr, p);
 
     const wrapper = tr.querySelector('.tpsl-progress-wrapper');
-    if (wrapper) wrapper.title = `SL: ${fmtP(p.stop_loss)} | Entry: ${fmtP(p.entry_price)} | Current: ${fmtP(p.current_price)} | TP: ${fmtP(p.take_profit)}`;
+    if (wrapper) wrapper.title = `SL: ${fmtP(p.stop_loss)} | Entry: ${fmtP(p.entry_price)} | Current: ${fmtP(p.current_price)} | TP: ${Number(p.take_profit) > 0 ? fmtP(p.take_profit) : 'none (evolved strategy)'}`;
   });
 
   // Update floating PnL stat card and active count % without re-rendering everything

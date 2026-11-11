@@ -127,6 +127,24 @@ def get_settings(request: Request) -> Dict[str, Any]:
     return {"settings": settings_copy}
 
 
+@router.get("/evo/strategies")
+def evo_strategies() -> Dict[str, Any]:
+    """The evolved strategies on file (core/evo_strategy.py): per asset its record on train / validation / test years, whether the
+    module trades it now and its last saved reading. For the Settings page."""
+    from core import evo_strategy
+    s = pipeline.settings
+    on = set(evo_strategy.enabled_assets(s))
+    picked = {str(a).upper() for a in (s.get("evo_assets") or [])}
+    rows = []
+    for a in evo_strategy.available_assets():
+        st = evo_strategy.load_strategy(a) or {}
+        r = evo_strategy.reading(a) or {}
+        rows.append({"asset": a, "selected": a in picked, "trading": a in on, "max_leverage": st.get("max_leverage"),
+                     "created": st.get("created"), "stats": st.get("stats"),
+                     "reading": {k: r.get(k) for k in ("bar_date", "direction", "position", "since")} if r else None})
+    return {"trade_module": str(s.get("trade_module", "knn")), "strategies": rows}
+
+
 @router.post("/settings")
 def update_settings(req: SettingsUpdateRequest) -> Dict[str, Any]:
     """Updates application settings and synchronizes with MATLAB environment."""

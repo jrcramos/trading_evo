@@ -30,6 +30,9 @@ async function loadSettings() {
     if (cfgTrendDown && HubState.settings.trend_size_down != null) cfgTrendDown.value = HubState.settings.trend_size_down;
     const cfgTrendFilter = document.getElementById('cfg-trend-filter');
     if (cfgTrendFilter) cfgTrendFilter.checked = HubState.settings.trend_filter_enabled === true;
+    const cfgModule = document.getElementById('cfg-trade-module');
+    if (cfgModule) cfgModule.value = HubState.settings.trade_module === 'evo' ? 'evo' : 'knn';
+    loadEvoStrategies();
     const cfgCluster = document.getElementById('cfg-max-open-cluster');
     const cfgShorts = document.getElementById('cfg-shorts-mode');
     const cfgProbe = document.getElementById('cfg-short-probe-scale');
@@ -63,8 +66,47 @@ async function loadSettings() {
   }
 }
 
+// Evolved strategies on file (GET /api/evo/strategies): one tick box per asset with its record on the test years.
+async function loadEvoStrategies() {
+  const box = document.getElementById('cfg-evo-assets');
+  if (!box) return;
+  try {
+    const res = await fetch('/api/evo/strategies');
+    const data = await res.json();
+    const rows = data.strategies || [];
+    box.textContent = '';
+    if (!rows.length) {
+      box.textContent = 'No evolved strategy on file yet.';
+      return;
+    }
+    const pct = v => (v == null ? 'n/a' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
+    rows.forEach(r => {
+      const label = document.createElement('label');
+      label.style.cssText = 'display: flex; align-items: baseline; gap: 8px; cursor: pointer;';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'cfg-evo-asset';
+      cb.value = r.asset;
+      cb.checked = Boolean(r.selected);
+      cb.style.cssText = 'accent-color: var(--color-cyan); width: 16px; height: 16px;';
+      const t = (r.stats || {}).test || {};
+      const now = r.reading ? ` | now ${r.reading.direction} ${Number(r.reading.position).toFixed(2)}x (bar ${r.reading.bar_date})` : '';
+      const text = document.createElement('span');
+      text.textContent = `${r.asset}: test years ${pct(t.growth)} a year vs hold ${pct(t.hold)}, largest fall ${t.drawdown == null ? 'n/a' : Number(t.drawdown).toFixed(0) + '%'} `
+        + `(hold ${t.hold_drawdown == null ? 'n/a' : Number(t.hold_drawdown).toFixed(0) + '%'}), top position ${Number(r.max_leverage || 0).toFixed(1)}x${now}`;
+      label.appendChild(cb);
+      label.appendChild(text);
+      box.appendChild(label);
+    });
+  } catch (err) {
+    console.error('Failed to load the evolved strategies:', err);
+  }
+}
+
 async function savePortfolioSettings(e) {
   e.preventDefault();
+  const tradeModule = document.getElementById('cfg-trade-module')?.value === 'evo' ? 'evo' : 'knn';
+  const evoAssets = Array.from(document.querySelectorAll('.cfg-evo-asset')).filter(c => c.checked).map(c => c.value);
   const capital = parseFloat(document.getElementById('cfg-capital').value);
   const leverage = parseFloat(document.getElementById('cfg-leverage').value);
   const risk = parseFloat(document.getElementById('cfg-risk-pct').value);
@@ -117,11 +159,14 @@ async function savePortfolioSettings(e) {
         trend_filter_enabled: trendFilter,
         trend_size_up: trendUp,
         trend_size_down: trendDown,
+        trade_module: tradeModule,
+        evo_assets: evoAssets,
       }),
     });
     const data = await res.json();
     if (data.success) {
       HubState.settings = data.settings;
+      loadEvoStrategies();
       showToast('System and portfolio settings saved!');
     } else {
       // FastAPI's validation errors are a list of { loc, msg }: name the field and the rule, not raw JSON

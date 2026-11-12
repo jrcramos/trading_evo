@@ -123,7 +123,7 @@ def fib_features(asset: str, px: dict, ctx: dict) -> pd.DataFrame:
     return pd.DataFrame(cols, index=px["dates"])
 
 
-def feature_frame(asset: str, s: dict, with_knn: bool = True, feat_dir: Path | None = None):
+def feature_frame(asset: str, s: dict, with_knn: bool = True, feat_dir: Path | None = None, extra: bool | str = False):
     """Every input of every price date that has make_inputs features, INCLUDING the newest bar (the app's strategy module reads its
     last closed bar; the research rows below drop days without a next bar). with_knn=False leaves the KNN readings out: the
     walk-forward files they come from are written at training time, not daily, so a live strategy cannot use them."""
@@ -141,6 +141,9 @@ def feature_frame(asset: str, s: dict, with_knn: bool = True, feat_dir: Path | N
     if with_knn:
         df = df.join(knn_features(asset, pdates), how="left")
     df = df.join(fib_features(asset, px, ctx), how="left")
+    if extra:                                                 # mkt_* market stress and pos_* crypto positioning (extra_inputs.py)
+        from scripts.research.evo import extra_inputs
+        df = df.join(extra_inputs.extra_frame(asset, strict_stress_only=(extra == "stress_strict")), how="left")
     return df, px
 
 
@@ -158,8 +161,8 @@ def zscore(F: np.ndarray, mu: np.ndarray, sdv: np.ndarray, good: np.ndarray) -> 
     return np.nan_to_num(Z, nan=0.0)
 
 
-def build(asset: str, s: dict, with_knn: bool = True) -> dict:
-    df, px = feature_frame(asset, s, with_knn=with_knn)
+def build(asset: str, s: dict, with_knn: bool = True, extra: bool | str = False) -> dict:
+    df, px = feature_frame(asset, s, with_knn=with_knn, extra=extra)
     pdates = np.asarray(px["dates"])
     pos = pd.Series(np.arange(len(pdates)), index=pdates)
     i = pos.reindex(df.index).to_numpy().astype(int)

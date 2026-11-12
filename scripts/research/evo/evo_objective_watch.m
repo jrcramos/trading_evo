@@ -66,7 +66,7 @@ if fb < EVO_WATCH.best_f - 1e-12
     end
     EVO_WATCH.L(end + 1, :) = [EVO_WATCH.restart, EVO_WATCH.evals, s, min(s - EVO_WATCH.hold), nb];
     EVO_WATCH.X(:, end + 1) = x;
-    if (fair && all(sc(:, j) > 0) && all(all(pn(:, :, j) <= cfg.dd_tol))) || (hard && all(sc(:, j) > 0)) || (~hard && ~fair && all(s > EVO_WATCH.hold))
+    if ~(isfield(cfg, 'no_stop') && cfg.no_stop) && ((fair && all(sc(:, j) > 0) && all(all(pn(:, :, j) <= cfg.dd_tol))) || (hard && all(sc(:, j) > 0)) || (~hard && ~fair && all(s > EVO_WATCH.hold)))
         EVO_WATCH.winner = x;
         f(j) = -1e6;
     end

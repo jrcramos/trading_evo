@@ -1,4 +1,4 @@
-function run_evo_until(tag, drop_prefixes, seed0, per_restart, max_hours, fit_val, assets)
+function run_evo_until(tag, drop_prefixes, seed0, per_restart, max_hours, fit_val, assets, opt)
 % RUN_EVO_UNTIL  Open-ended evolution (2026-11-09, user: "training never stops, not until it beats buy and hold"): restart after
 % restart of REvo, each from the measured contributions of every input (evo_start.m) with a new seed, until one train leader
 % beats 1x spot buy-and-hold on train, validation and test years (evo_objective_watch.m), or max_hours have passed.
@@ -9,11 +9,16 @@ function run_evo_until(tag, drop_prefixes, seed0, per_restart, max_hours, fit_va
 if nargin < 4 || isempty(per_restart), per_restart = 40000; end
 if nargin < 5 || isempty(max_hours), max_hours = 10; end
 if nargin < 6 || isempty(fit_val), fit_val = false; end      % true: validation years enter the fitness (evo_objective_watch.m)
+% opt (2026-11-11, comparisons of input sets): .data_dir = folder under _work/evo with the datasets (default 'data');
+% .restarts = run exactly this many restarts and never stop on a pass, so the test years play no part in what is kept.
+if nargin < 8 || isempty(opt), opt = struct(); end
+if ~isfield(opt, 'data_dir'), opt.data_dir = 'data'; end
+if ~isfield(opt, 'restarts'), opt.restarts = 0; end
 global EVO_WATCH
 root = fileparts(mfilename('fullpath'));
 addpath(root); addpath(fullfile(root, 'revo'));
 work = fullfile(root, '..', '_work', 'evo');
-[D, names] = evo_load(fullfile(work, 'data'), drop_prefixes);
+[D, names] = evo_load(fullfile(work, opt.data_dir), drop_prefixes);
 F = numel(names);
 cfg = struct('Emax', 4, 'cost', 0.0008, 'liq', 0.95, 'lambda', 0, 'long_only', false, 'start', 'measured', ...
     'risk_lev', true, 'lev_min', 2, 'lev_max', 10, 'clean_prints', true);
@@ -22,6 +27,7 @@ if nargin >= 7 && ~isempty(assets), D = D(assets); end           % per-asset run
 x0 = evo_start(D, cfg, 21);
 cfg.fit_val = fit_val > 0;
 cfg.hard = fit_val == 2; cfg.fair = fit_val == 3; cfg.dd_cost = 0.25; cfg.dd_tol = 0.05;   % 3 = fair bar (evo_fair_scores.m)
+ cfg.no_stop = opt.restarts > 0;
  cfg.margin = 0.03; cfg.min_assets = ceil(9 / 14 * numel(D));   % fit_val 2 = the harder bar (evo_objective_watch.m)
 save(fullfile(work, 'runs', [tag '_cfg.mat']), 'cfg', 'drop_prefixes', 'x0');
 lb = [-ones(F, 1); -1; 0; 0; 0];
@@ -34,7 +40,7 @@ p = @(v) 100 * (exp(v) - 1);
 fprintf('[%s] %d inputs | spot hold: train %+.1f val %+.1f test %+.1f | leverage: %s\n', tag, F, p(hold), ...
     strjoin(arrayfun(@(d) sprintf('%s %.1fx', d.asset, d.lev * cfg.Emax), D(:)', 'uni', 0), ', '));
 t0 = tic; k = 0;
-while isempty(EVO_WATCH.winner) && toc(t0) < max_hours * 3600
+while (opt.restarts > 0 && k < opt.restarts) || (opt.restarts == 0 && isempty(EVO_WATCH.winner) && toc(t0) < max_hours * 3600)
     k = k + 1;
     EVO_WATCH.restart = k; EVO_WATCH.best_f = inf; EVO_WATCH.evals = 0;
     opts = struct('maxevals', per_restart, 'seed', seed0 + k, 'display', 0, 'phase_np', 4, 'target_f', -1e5);
@@ -53,7 +59,9 @@ while isempty(EVO_WATCH.winner) && toc(t0) < max_hours * 3600
     X = EVO_WATCH.X; winner = EVO_WATCH.winner; %#ok<NASGU>
     save(fullfile(work, 'runs', [tag '_leaders.mat']), 'T', 'X', 'names', 'cfg', 'winner');
 end
-if isempty(EVO_WATCH.winner)
+if opt.restarts > 0
+    fprintf('[%s] %d restarts done (fixed number, no stop on a pass)\n', tag, k);
+elseif isempty(EVO_WATCH.winner)
     fprintf('[%s] STOPPED by the %.0f h limit after %d restarts: no leader beat spot hold on all three year sets\n', tag, max_hours, k);
 else
     s = EVO_WATCH.L(end, 3:5);

@@ -125,6 +125,17 @@ def _direction(p: float) -> str:
     return "LONG" if p > 0 else "SHORT" if p < 0 else "FLAT"
 
 
+STRATEGY_ID_KEYS = ("feature_names", "w", "bias", "dead_band", "gain", "smoothing", "emax", "lev", "mu", "sd", "good")
+
+
+def strategy_id(strategy: Dict[str, Any]) -> str:
+    """Short fingerprint of the numbers that make the strategy's positions: a retrained file gets a new one (the 'created'
+    stamp is only a date, and two strategies of one asset were made on the same day)."""
+    import hashlib
+    body = json.dumps({k: strategy.get(k) for k in STRATEGY_ID_KEYS}, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
+
+
 def compute(asset: str, settings: Optional[Dict[str, Any]] = None, today: Optional[str] = None) -> Dict[str, Any]:
     """Today's reading of the asset's strategy from the exported features: the position after the last CLOSED bar."""
     asset = asset.strip().upper()
@@ -158,6 +169,7 @@ def compute(asset: str, settings: Optional[Dict[str, Any]] = None, today: Option
         "bars_in_side": int(len(dirs) - k),
         "max_leverage": round(float(strat["max_leverage"]), 2),
         "strategy_created": strat.get("created"),
+        "strategy_id": strategy_id(strat),
         "stats": strat.get("stats"),
         "history": {"dates": [str(x) for x in tail.index], "position": [round(float(x), 4) for x in tail["position"]]},
     }
@@ -179,7 +191,7 @@ def refresh(assets: Optional[List[str]] = None, settings: Optional[Dict[str, Any
         export_features(assets)
     for a in assets:
         try:
-            r = compute(a, s)
+            r = with_published(compute(a, s), reading(a))
             signal_path(a).write_text(json.dumps(r, indent=1), encoding="utf-8")
             out[a] = r
         except Exception as e:
@@ -198,6 +210,74 @@ def reading(asset: str) -> Optional[Dict[str, Any]]:
     except Exception as e:
         logger.warning(f"Cannot read {p.name} ({e})")
         return None
+
+
+PUBLISHED_BARS = 400      # readings the app has published, kept per asset (well past any position's life)
+
+
+def with_published(new: Dict[str, Any], old: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """The new reading plus the log of the readings the app has PUBLISHED (bar date -> position, strategy id), carried over from
+    the previous reading file. The journal closes trades on this log first: the 120-bar history is recomputed every day with the
+    current strategy file and the current prices, so after a retrain or a data repair it can say things the app never said.
+    strategy_since = first bar this strategy file read live (history before it was made by another file)."""
+    pub = (old or {}).get("published") or {}
+    rows = {str(d)[:10]: (float(p), str(sid or "")) for d, p, sid in
+            zip(pub.get("dates") or [], pub.get("position") or [], pub.get("strategy_id") or [])}
+    rows[str(new["bar_date"])[:10]] = (float(new["position"]), str(new.get("strategy_id") or ""))
+    keep = sorted(rows)[-PUBLISHED_BARS:]
+    new["published"] = {"dates": keep, "position": [rows[d][0] for d in keep], "strategy_id": [rows[d][1] for d in keep]}
+    same = bool(old) and old.get("strategy_id") and old.get("strategy_id") == new.get("strategy_id")
+    new["strategy_since"] = str((old or {}).get("strategy_since") or old.get("bar_date")) if same else str(new["bar_date"])
+    return new
+
+
+def _same_strategy(trade_evo: Dict[str, Any], r: Dict[str, Any]) -> bool:
+    """Was the trade opened by the strategy file that made this reading? Trades logged before the fingerprint existed are matched on
+    the file's 'created' date; with neither stamp the reading's file is taken as the trade's."""
+    a, b = trade_evo.get("strategy_id"), r.get("strategy_id")
+    if a and b:
+        return a == b
+    a, b = trade_evo.get("strategy_created"), r.get("strategy_created")
+    return a == b if (a and b) else True
+
+
+def trusted_positions(r: Optional[Dict[str, Any]], entry_bar: str, trade_evo: Optional[Dict[str, Any]] = None) -> List[Any]:
+    """[(bar_date, position)] of the bars after `entry_bar` that may decide an open trade, oldest first. A published reading always
+    counts (it is what the app said). A bar the app never published (no run that day) is filled from the recomputed history, but only
+    from the strategy file that opened the trade, or from the bars the current file has read live since it replaced it."""
+    if not r or r.get("error"):
+        return []
+    entry_bar = str(entry_bar or "")[:10]
+    trade_evo = trade_evo or {}
+    from_bar = entry_bar if _same_strategy(trade_evo, r) else max(entry_bar, str(r.get("strategy_since") or r.get("bar_date") or ""))
+    pos: Dict[str, float] = {}
+    h = r.get("history") or {}
+    for d, p in zip(h.get("dates") or [], h.get("position") or []):
+        d = str(d)[:10]
+        if d > entry_bar and d >= from_bar:
+            pos[d] = float(p)
+    if r.get("bar_date") and r.get("position") is not None and str(r["bar_date"])[:10] > entry_bar and str(r["bar_date"])[:10] >= from_bar:
+        pos[str(r["bar_date"])[:10]] = float(r["position"])
+    pub = r.get("published") or {}
+    for d, p in zip(pub.get("dates") or [], pub.get("position") or []):
+        d = str(d)[:10]
+        if d > entry_bar:
+            pos[d] = float(p)
+    return sorted(pos.items())
+
+
+def exit_signal(r: Optional[Dict[str, Any]], direction: str, entry_bar: str,
+                trade_evo: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    """The first closed bar after the trade's entry bar where the strategy no longer holds the trade's side: position 0 ('flat') or
+    the other side ('flip'). The whole position goes at that bar's close, as in the research run (evo_returns.m: position(t) is held
+    from the close of t to the close of t + 1, so a flat reading earns nothing from that close on). None = still held."""
+    d = str(direction or "").upper()
+    if d not in ("LONG", "SHORT"):
+        return None
+    for bar, p in trusted_positions(r, entry_bar, trade_evo):
+        if (d == "LONG" and p <= 0) or (d == "SHORT" and p >= 0):
+            return {"bar_date": bar, "position": p, "reason": "strategy_flat" if p == 0 else "strategy_flip"}
+    return None
 
 
 # ------------------------------------------------------------------------------------------------ Discord (core/notifier.py)
@@ -375,7 +455,8 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
             L += ["", "  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):"] + st
         status = ("ACTIVE — strategy position " + d) if d in ("LONG", "SHORT") else "NO TRADE — the strategy is flat"
         L += ["", f"  STATUS:          {status}",
-              "  HORIZON:         none of its own; the journal books the position in legs of 21 bars"]
+              "  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE",
+              "                   position is closed at that close (the journal books it there), as the strategy was tested"]
     L += [bar, ""]
     knn = knn_card or ""
     for old, new in KNN_LABELS:

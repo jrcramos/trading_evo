@@ -94,24 +94,49 @@ def correlation_matrix(
     return fixed / np.outer(d, d)
 
 
+def _evo_stop_loss_fraction(sig: Dict[str, Any], entry: float, sgn: float, sl: float) -> float:
+    """Effective per-unit-notional stop risk for an evolved strategy trade (uses liquidation stop or unleveraged cap)."""
+    if sl > 0 and entry > 0:
+        dist = -sgn * (sl - entry) / entry
+        if dist > 0:
+            return dist
+    ps = sig.get("position_size") or {}
+    notional_pct = float(ps.get("notional_pct") or 0.0)
+    loss_pct = abs(float(ps.get("loss_at_stop_pct") or 0.0))
+    if notional_pct > 0 and loss_pct > 0:
+        return loss_pct / notional_pct
+    return 0.50
+
+
 def _candidate_metrics(sig: Dict[str, Any], p_win: float, funding_pct: float) -> Optional[Dict[str, float]]:
     """Per-unit-notional payoff numbers for one signal, or None if the geometry is unusable."""
     try:
         entry = float(sig["entry_price"])
-        tp = float(sig["take_profit"])
-        sl = float(sig["stop_loss"])
+        tp = float(sig.get("take_profit") or 0.0)
+        sl = float(sig.get("stop_loss") or 0.0)
     except (KeyError, TypeError, ValueError):
         return None
-    if entry <= 0 or tp <= 0 or sl <= 0:
+    if entry <= 0:
         return None
     direction = str(sig.get("direction", "")).upper()
     sgn = 1.0 if direction == "LONG" else -1.0 if direction == "SHORT" else 0.0
     if sgn == 0.0:
         return None
-    gain = sgn * (tp - entry) / entry
-    loss = -sgn * (sl - entry) / entry  # stop distance as a positive fraction (<= 0 means wrong side)
-    if gain <= 0 or loss <= 0:
-        return None
+    if sig.get("trade_module") == "evo":
+        loss = _evo_stop_loss_fraction(sig, entry, sgn, sl)
+        exp_pct = ((sig.get("card_details") or {}).get("expected_move_pct")) if isinstance(sig.get("card_details"), dict) else None
+        gain = sgn * float(exp_pct) / 100.0 if exp_pct is not None and sgn * float(exp_pct) > 0 else max(loss * 1.5, 0.15)
+        if tp > 0:
+            tp_gain = sgn * (tp - entry) / entry
+            if tp_gain > 0:
+                gain = tp_gain
+    else:
+        if tp <= 0 or sl <= 0:
+            return None
+        gain = sgn * (tp - entry) / entry
+        loss = -sgn * (sl - entry) / entry  # stop distance as a positive fraction (<= 0 means wrong side)
+        if gain <= 0 or loss <= 0:
+            return None
     f = funding_pct / 100.0 * (1 if direction == "LONG" else -1)  # longs pay, shorts receive
     mu = p_win * (gain - f) - (1 - p_win) * (loss + f)
     sigma = math.sqrt(max(p_win * (1 - p_win), 1e-4)) * (gain + loss)
@@ -362,17 +387,24 @@ def _open_book(open_positions: List[Dict[str, Any]], capital: float) -> List[Dic
         if d not in ("LONG", "SHORT") or capital <= 0:
             continue
         try:
-            entry, sl = float(r["entry_price"]), float(r["stop_loss"])
+            entry = float(r["entry_price"])
+            sl = float(r.get("stop_loss") or 0.0)
             tp = float(r.get("take_profit") or 0.0)
         except (KeyError, TypeError, ValueError):
             continue
-        if entry <= 0 or sl <= 0:
+        if entry <= 0:
             continue
-        loss = abs(entry - sl) / entry
+        sgn = 1.0 if d == "LONG" else -1.0
+        if sl <= 0:
+            if r.get("trade_module") != "evo":
+                continue
+            loss = _evo_stop_loss_fraction(r, entry, sgn, sl)
+        else:
+            loss = abs(entry - sl) / entry
         gain = abs(tp - entry) / entry if tp > 0 else loss
         w = float(TradeJournal._position_notional(r)) / capital
         key = (str(r.get("asset_id") or "").upper(), d)
-        g = grouped.setdefault(key, {"asset_id": key[0], "sgn": 1.0 if d == "LONG" else -1.0, "w": 0.0, "lw": 0.0,
+        g = grouped.setdefault(key, {"asset_id": key[0], "direction": d, "sgn": sgn, "w": 0.0, "lw": 0.0,
                                      "gain": gain, "loss": loss})
         g["w"] += w
         g["lw"] += loss * w
@@ -507,11 +539,23 @@ def build_allocation(
     naive_heat = sum(
         min(max_risk_pct / 100 * (1.0 if c["edge_proven"] else 0.35), 1.0) * capital for c in cands
     )
+    open_book_out = [
+        {
+            "asset_id": b["asset_id"],
+            "direction": "LONG" if b["sgn"] > 0 else "SHORT",
+            "notional_usd": round(b["w"] * capital, 2),
+            "margin_usd": round(b["w"] * capital / leverage, 2),
+            "risk_usd": round(b["loss"] * b["w"] * capital, 2),
+            "risk_pct": round(b["loss"] * b["w"] * 100.0, 2),
+        }
+        for b in book
+    ]
     return {
         "capital": capital,
         "leverage": leverage,
         "kelly_fraction": kelly_fraction,
         "allocations": sorted(allocations, key=lambda a: -a["margin_usd"]),
+        "open_book": open_book_out,
         "skipped": skipped,
         "summary": {
             "total_notional_usd": round(total_notional, 2),
@@ -524,6 +568,7 @@ def build_allocation(
             "return_stdev_usd_21d": round(port_sd, 2),
             "independent_sizing_heat_usd": round(naive_heat, 2),
             "open_positions": len(book),
+            "open_notional_usd": round(sum(b["w"] for b in book) * capital, 2),
             "open_heat_usd": round(open_heat_pct / 100.0 * capital, 2),
             "open_heat_pct": round(open_heat_pct, 2),
             "open_margin_usd": round(sum(b["w"] for b in book) * capital / leverage, 2),

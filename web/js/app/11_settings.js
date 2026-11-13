@@ -30,8 +30,6 @@ async function loadSettings() {
     if (cfgTrendDown && HubState.settings.trend_size_down != null) cfgTrendDown.value = HubState.settings.trend_size_down;
     const cfgTrendFilter = document.getElementById('cfg-trend-filter');
     if (cfgTrendFilter) cfgTrendFilter.checked = HubState.settings.trend_filter_enabled === true;
-    const cfgModule = document.getElementById('cfg-trade-module');
-    if (cfgModule) cfgModule.value = HubState.settings.trade_module === 'evo' ? 'evo' : 'knn';
     loadEvoStrategies();
     const cfgCluster = document.getElementById('cfg-max-open-cluster');
     const cfgShorts = document.getElementById('cfg-shorts-mode');
@@ -66,47 +64,142 @@ async function loadSettings() {
   }
 }
 
-// Evolved strategies on file (GET /api/evo/strategies): one tick box per asset with its record on the test years.
+// Who trades each asset (GET /api/evo/strategies): one row per asset with a KNN / strategy choice, both modules' growth on the
+// validation and test years and the verdict (core/evo_compare.py). trade_module is derived on save: 'evo' when any asset is on it.
+function renderEvoTable(data) {
+  const body = document.getElementById('cfg-evo-assets');
+  const note = document.getElementById('cfg-evo-compare-note');
+  if (!body) return;
+  const rows = data.strategies || [];
+  const pct = v => (v == null ? 'n/a' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
+  const cmp = data.compare;
+  if (note) {
+    if (!cmp) {
+      note.textContent = 'No comparison yet: press "Recompute the comparison" (about 30 seconds).';
+    } else {
+      const k = cmp.knn_setup || {};
+      note.textContent = `Comparison of ${String(cmp.built_at || '').slice(0, 10)}. KNN replayed at ${k.leverage}x, margin ${k.margin_pct}% `
+        + `(crypto ${k.crypto_margin_pct}%)${k.trend_sizing ? ' with trend sizing' : ''}${k.longs_only ? ', longs only (shorts are off)' : ''}.`
+        + (data.compare_stale ? ' A strategy file changed since: recompute it.' : '')
+        + ` The strategy is better on both held-out sets for: ${(data.recommended || []).join(', ') || 'none'}.`;
+    }
+  }
+  body.textContent = '';
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    const td = (text, title) => {
+      const c = document.createElement('td');
+      c.textContent = text;
+      if (title) c.title = title;
+      tr.appendChild(c);
+      return c;
+    };
+    td(r.asset);
+    const selCell = document.createElement('td');
+    const sel = document.createElement('select');
+    sel.className = 'text-input cfg-evo-asset';
+    sel.dataset.asset = r.asset;
+    sel.dataset.verdict = r.verdict || '';
+    sel.style.cssText = 'min-width: 150px; padding: 4px 6px;';
+    const optK = new Option('KNN', 'knn');
+    const optE = new Option('Evolved strategy', 'evo');
+    sel.add(optK);
+    sel.add(optE);
+    if (!r.has_strategy) {
+      optE.disabled = true;
+      optE.text = 'Evolved strategy (none on file)';
+    }
+    sel.value = r.selected ? 'evo' : 'knn';
+    selCell.appendChild(sel);
+    tr.appendChild(selCell);
+    // one line per module, the larger of strategy / KNN in bold
+    const lines = (cell, items) => {
+      cell.style.whiteSpace = 'nowrap';
+      items.forEach(([label, text, bold, color]) => {
+        const div = document.createElement('div');
+        div.textContent = `${label} ${text}`;
+        if (bold) div.style.fontWeight = '700';
+        if (color) div.style.color = color;
+        cell.appendChild(div);
+      });
+    };
+    ['validation', 'test'].forEach(role => {
+      const e = ((r.evo || {})[role] || {}).growth;
+      const k = ((r.knn || {})[role] || {}).growth;
+      const h = (r.hold || {})[role];
+      const c = td('', `Growth a year on the ${role} years`);
+      const eWins = r.has_strategy && e != null && k != null && e > k;
+      lines(c, [['Strategy', r.has_strategy ? pct(e) : '—', eWins], ['KNN', pct(k), !eWins && k != null && r.has_strategy],
+                ['Hold', h == null ? '—' : pct(h), false, 'var(--text-muted)']]);
+    });
+    const v = r.verdict;
+    const vCell = td(v === 'evo' ? 'Strategy' : v === 'knn' ? 'KNN' : v === 'mixed' ? 'Mixed' : '—',
+      v === 'mixed' ? 'Each module wins one of the two held-out sets' : '');
+    if (v === 'evo') vCell.style.color = 'var(--emerald)';
+    vCell.style.fontWeight = '600';
+    const rd = r.reading;
+    const nowCell = td('');
+    if (rd && r.has_strategy) {
+      lines(nowCell, [[rd.direction, `${Number(rd.position).toFixed(2)}x`, false,
+        rd.direction === 'LONG' ? 'var(--emerald)' : rd.direction === 'SHORT' ? 'var(--crimson)' : ''],
+        ['bar', String(rd.bar_date || '').slice(5), false, 'var(--text-muted)']]);
+    } else {
+      nowCell.textContent = '—';
+    }
+    body.appendChild(tr);
+  });
+}
+
 async function loadEvoStrategies() {
-  const box = document.getElementById('cfg-evo-assets');
-  if (!box) return;
   try {
     const res = await fetch('/api/evo/strategies');
-    const data = await res.json();
-    const rows = data.strategies || [];
-    box.textContent = '';
-    if (!rows.length) {
-      box.textContent = 'No evolved strategy on file yet.';
-      return;
-    }
-    const pct = v => (v == null ? 'n/a' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
-    rows.forEach(r => {
-      const label = document.createElement('label');
-      label.style.cssText = 'display: flex; align-items: baseline; gap: 8px; cursor: pointer;';
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.className = 'cfg-evo-asset';
-      cb.value = r.asset;
-      cb.checked = Boolean(r.selected);
-      cb.style.cssText = 'accent-color: var(--color-cyan); width: 16px; height: 16px;';
-      const t = (r.stats || {}).test || {};
-      const now = r.reading ? ` | now ${r.reading.direction} ${Number(r.reading.position).toFixed(2)}x (bar ${r.reading.bar_date})` : '';
-      const text = document.createElement('span');
-      text.textContent = `${r.asset}: test years ${pct(t.growth)} a year vs hold ${pct(t.hold)}, largest fall ${t.drawdown == null ? 'n/a' : Number(t.drawdown).toFixed(0) + '%'} `
-        + `(hold ${t.hold_drawdown == null ? 'n/a' : Number(t.hold_drawdown).toFixed(0) + '%'}), top position ${Number(r.max_leverage || 0).toFixed(1)}x${now}`;
-      label.appendChild(cb);
-      label.appendChild(text);
-      box.appendChild(label);
-    });
+    renderEvoTable(await res.json());
   } catch (err) {
     console.error('Failed to load the evolved strategies:', err);
   }
 }
 
+document.addEventListener('click', async (e) => {
+  if (e.target && e.target.id === 'cfg-evo-use-better') {
+    document.querySelectorAll('.cfg-evo-asset').forEach(sel => {
+      sel.value = sel.dataset.verdict === 'evo' ? 'evo' : 'knn';
+    });
+    showToast('Picked the better module on every asset. Press Save to keep it.');
+  }
+  if (e.target && e.target.id === 'cfg-evo-rebuild') {
+    const btn = e.target;
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = 'Recomputing...';
+    try {
+      const res = await fetch('/api/evo/compare', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        // keep the choices on screen that are not saved yet
+        const chosen = {};
+        document.querySelectorAll('.cfg-evo-asset').forEach(sel => { chosen[sel.dataset.asset] = sel.value; });
+        renderEvoTable(data);
+        document.querySelectorAll('.cfg-evo-asset').forEach(sel => {
+          if (chosen[sel.dataset.asset] && !sel.querySelector(`option[value="${chosen[sel.dataset.asset]}"]`).disabled) {
+            sel.value = chosen[sel.dataset.asset];
+          }
+        });
+      } else {
+        showToast(`Comparison failed: ${data.detail || res.status}`);
+      }
+    } catch (err) {
+      console.error('Comparison failed:', err);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+});
+
 async function savePortfolioSettings(e) {
   e.preventDefault();
-  const tradeModule = document.getElementById('cfg-trade-module')?.value === 'evo' ? 'evo' : 'knn';
-  const evoAssets = Array.from(document.querySelectorAll('.cfg-evo-asset')).filter(c => c.checked).map(c => c.value);
+  const evoAssets = Array.from(document.querySelectorAll('.cfg-evo-asset')).filter(c => c.value === 'evo').map(c => c.dataset.asset);
+  const tradeModule = evoAssets.length ? 'evo' : 'knn';     // one choice per asset: the module is on when any asset uses it
   const capital = parseFloat(document.getElementById('cfg-capital').value);
   const leverage = parseFloat(document.getElementById('cfg-leverage').value);
   const risk = parseFloat(document.getElementById('cfg-risk-pct').value);

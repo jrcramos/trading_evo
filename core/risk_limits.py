@@ -10,6 +10,10 @@ logged or posted:
      refused as a conflict (the running trade decides, not the newest reading).
   2. Correlated assets share a cluster (BTC/ETH, the US equities, ...). At most `max_per_cluster` positions may be
      open in the same direction inside one cluster.
+
+Rule 2 is a rule of the KNN's calls. It does not apply to an asset traded by its evolved strategy (core/evo_strategy.py, 2026-11-13):
+each strategy was tested alone on its own share of the capital, so it opens whenever it holds a position, and its trades do not use up
+the KNN's cluster places either.
 """
 
 from __future__ import annotations
@@ -65,6 +69,7 @@ def check_new_position(
     asset_id: str,
     direction: str,
     max_per_cluster: int = DEFAULT_MAX_PER_CLUSTER,
+    cluster_cap: bool = True,
 ) -> Dict[str, Any]:
     """
     Decide whether a new LONG/SHORT on `asset_id` may be opened given the currently open trades.
@@ -88,8 +93,11 @@ def check_new_position(
                 "reason": f"{rd} already open since {r.get('date')}; the opposite {d} reading is not opened while it "
                           f"runs (no hedging the model against itself)."}
 
+    if not cluster_cap:                     # an evolved-strategy signal: rule 1 only
+        return {"allowed": True, "code": None, "reason": "", "existing": None, "cluster": cluster, "cluster_open": None}
     same_side = [r for r in open_list
-                 if str(r.get("direction") or "").strip().upper() == d and _rec_cluster(r) == cluster]
+                 if str(r.get("direction") or "").strip().upper() == d and _rec_cluster(r) == cluster
+                 and str(r.get("trade_module") or "").lower() != "evo"]
     if len(same_side) >= max(int(max_per_cluster), 1):
         held = ", ".join(sorted({str(r.get("asset_id")).upper() for r in same_side}))
         return {"allowed": False, "code": "cluster_cap", "existing": same_side[0], "cluster": cluster,

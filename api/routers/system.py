@@ -70,11 +70,11 @@ def get_capital_allocation(
     # Trades already open: they carry risk the allocator must not hand out again, and a signal that the position limits
     # would refuse (asset already open, correlated group full) must not be sized as if it could be opened.
     try:
-        open_now = pipeline.journal.open_positions(reconcile=False)
+        open_now = pipeline.journal.open_positions(reconcile=True)
         cap_cluster = int(s.get("max_open_per_cluster", DEFAULT_MAX_PER_CLUSTER))
         for aid, sig in signals.items():
             if str(sig.get("direction", "")).upper() in ("LONG", "SHORT"):
-                verdict = check_new_position(open_now, aid, sig["direction"], cap_cluster)
+                verdict = check_new_position(open_now, aid, sig["direction"], cap_cluster, cluster_cap=sig.get("trade_module") != "evo")
                 if not verdict["allowed"]:
                     sig["position_blocked"] = True
                     sig["governance_note"] = verdict["reason"]
@@ -127,22 +127,44 @@ def get_settings(request: Request) -> Dict[str, Any]:
     return {"settings": settings_copy}
 
 
-@router.get("/evo/strategies")
-def evo_strategies() -> Dict[str, Any]:
-    """The evolved strategies on file (core/evo_strategy.py): per asset its record on train / validation / test years, whether the
-    module trades it now and its last saved reading. For the Settings page."""
-    from core import evo_strategy
+def _evo_rows(cmp: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    from core import app_settings, evo_compare, evo_strategy
     s = pipeline.settings
     on = set(evo_strategy.enabled_assets(s))
     picked = {str(a).upper() for a in (s.get("evo_assets") or [])}
+    have = set(evo_strategy.available_assets())
     rows = []
-    for a in evo_strategy.available_assets():
+    for a in app_settings.asset_ids():
         st = evo_strategy.load_strategy(a) or {}
         r = evo_strategy.reading(a) or {}
-        rows.append({"asset": a, "selected": a in picked, "trading": a in on, "max_leverage": st.get("max_leverage"),
-                     "created": st.get("created"), "stats": st.get("stats"),
+        c = ((cmp or {}).get("assets") or {}).get(a) or {}
+        rows.append({"asset": a, "has_strategy": a in have, "selected": a in picked and a in have, "trading": a in on,
+                     "max_leverage": st.get("max_leverage"), "created": st.get("created"), "stats": st.get("stats"),
+                     "verdict": c.get("verdict"), "evo": c.get("evo"), "knn": c.get("knn"), "hold": c.get("hold"),
                      "reading": {k: r.get(k) for k in ("bar_date", "direction", "position", "since")} if r else None})
-    return {"trade_module": str(s.get("trade_module", "knn")), "strategies": rows}
+    return {"trade_module": str(s.get("trade_module", "knn")), "strategies": rows,
+            "compare": {k: (cmp or {}).get(k) for k in ("built_at", "knn_setup", "rule")} if cmp else None,
+            "compare_stale": evo_compare.stale(cmp), "recommended": evo_compare.recommended(cmp)}
+
+
+@router.get("/evo/strategies")
+def evo_strategies() -> Dict[str, Any]:
+    """Per asset, for the Settings page: which module trades it, and the evolved strategy against the KNN's calls on the validation and
+    the test years (core/evo_compare.py, models/evo/compare.json) with the verdict, plus the strategy's last reading."""
+    from core import evo_compare
+    return _evo_rows(evo_compare.load())
+
+
+@router.post("/evo/compare")
+def evo_compare_rebuild() -> Dict[str, Any]:
+    """Rebuild the evolved strategy vs KNN table with the current Settings (about 25 s for all assets; no MATLAB)."""
+    from core import evo_compare
+    try:
+        cmp = evo_compare.build(settings=pipeline.settings)
+    except Exception as e:
+        logger.error(f"Evolved strategy vs KNN table failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+    return _evo_rows(cmp)
 
 
 @router.post("/settings")

@@ -1046,25 +1046,63 @@ class OmniKNNPipeline:
             signal["evo_strategy"] = {"problem": problem}
         else:
             keep = ("bar_date", "direction", "position", "previous_position", "score", "since", "bars_in_side", "max_leverage",
-                    "strategy_created", "stats", "history")
+                    "strategy_created", "strategy_id", "stats", "history")
             signal["evo_strategy"] = {**{k: r.get(k) for k in keep}, "problem": problem, "sizing": sz}
         signal["card_text"] = evo_strategy.card_text(clean, str(signal.get("date") or ""), entry, r, sz, problem,
                                                      signal.get("card_text", ""))
-        if d == "ABSTAIN" and not problem:
-            # The strategy is flat: an open trade on this asset should be closed. Advice only, closing stays the user's action.
-            try:
-                existing = self.journal.find_open_position(clean, reconcile=False)
-            except Exception as e:
-                logger.info(f"Open-position lookup skipped ({e})")
-                existing = None
-            if existing:
-                old = str(existing.get("direction") or "").upper()
-                msg = (f"The evolved strategy for {clean} is flat after the close of {r['bar_date']} and recommends closing the open "
-                       f"{old} (opened {existing.get('date')}, entry {existing.get('entry_price')}). Closing is your decision.")
-                signal["close_recommendation"] = msg
-                signal["close_recommended_direction"] = old
-                signal["status_badge"] = f"CLOSE {old} RECOMMENDED"
-                signal["card_text"] = signal["card_text"].replace("\n  Advice Reason:", f"\n  CLOSE ADVICE:        {msg}\n  Advice Reason:", 1)
+        if not problem:
+            self._evo_close_note(signal, clean, r, d)
+
+    def _evo_close_note(self, signal: Dict[str, Any], clean: str, r: Dict[str, Any], d: str) -> None:
+        """
+        The card's line when this bar ends a position. A strategy trade (trade_module 'evo'; a KNN trade on a module asset is handed to
+        the strategy by the run) is closed WHOLE by the journal at the close of the bar where the strategy reads flat or the other side
+        (core/journal.py _evaluate_evo_trade; the run books it right after the reading, so it is already booked here): the card says so
+        and tells the user to close the whole position. Read-only.
+        """
+        bar = str(r.get("bar_date") or "")[:10]
+        # A trade the strategy ended since the previous published reading (several bars when a day's run was skipped)
+        prev_bar = max([str(x)[:10] for x in ((r.get("published") or {}).get("dates") or []) if str(x)[:10] < bar], default=bar)
+        msg, old, closed = None, None, None
+        try:
+            closed = next((t for t in self.journal.get_records(limit=None)
+                           if str(t.get("asset_id") or "").upper() == clean and t.get("trade_module") == "evo"
+                           and t.get("exit_reason") in ("strategy_flat", "strategy_flip")
+                           and (str(t.get("exit_date") or "")[:10] == bar or prev_bar < str(t.get("exit_date") or "")[:10] <= bar)
+                           and t.get("outcome") in ("WIN", "LOSS")), None)
+            existing = None if closed else self.journal.find_open_position(clean, reconcile=False)
+        except Exception as e:
+            logger.info(f"Open-position lookup skipped ({e})")
+            existing = None
+        what = "is flat" if d == "ABSTAIN" else f"reads {d}"
+        if closed:
+            old = str(closed.get("direction") or "").upper()
+            pnl, usd = float(closed.get("pnl_pct") or 0.0), float(closed.get("dollar_pnl") or 0.0)
+            ended = "went flat" if closed.get("exit_reason") == "strategy_flat" else "changed side"
+            msg = (f"The evolved strategy for {clean} {ended} after the close of {str(closed.get('exit_date'))[:10]}: CLOSE YOUR WHOLE "
+                   f"{old} (opened {closed.get('date')}, "
+                   f"entry {evo_strategy.fmt_price(closed.get('entry_price'))}). The journal closed all of it at that close, "
+                   f"{evo_strategy.fmt_price(closed.get('exit_price'))} ({pnl:+.2f}% after costs, {'+' if usd >= 0 else '-'}${abs(usd):,.2f}).")
+            signal["closed_trade_id"] = closed.get("id")
+            signal["closed_trade"] = {k: closed.get(k) for k in ("id", "direction", "date", "entry_price", "exit_price", "exit_date",
+                                                                  "pnl_pct", "dollar_pnl", "outcome", "exit_reason")}
+        elif existing:
+            old = str(existing.get("direction") or "").upper()
+            ends = d == "ABSTAIN" or d != old
+            if not ends:
+                return
+            # Not booked yet (the run hands KNN trades to the strategy and books the close before the card; this is a card built
+            # before that run): the strategy owns every trade on a module asset, so the advice is the same.
+            msg = (f"The evolved strategy for {clean} {what} after the close of {bar}: CLOSE YOUR WHOLE {old} (opened "
+                   f"{existing.get('date')}, entry {evo_strategy.fmt_price(existing.get('entry_price'))}). The journal closes all of "
+                   f"it at that close when the asset is run.")
+        if not msg:
+            return
+        signal["close_recommendation"] = msg
+        signal["close_recommended_direction"] = old
+        if d == "ABSTAIN":
+            signal["status_badge"] = f"CLOSED {old} (strategy flat)" if closed else f"CLOSE {old} RECOMMENDED"
+        signal["card_text"] = signal["card_text"].replace("\n  Advice Reason:", f"\n  CLOSE ADVICE:        {msg}\n  Advice Reason:", 1)
 
     def _short_edge_proven(self, asset_id: str) -> bool:
         """True only when this asset's SHORT calls beat their own base rate with 95% confidence in walk-forward."""
@@ -1640,17 +1678,13 @@ class OmniKNNPipeline:
         _check_not_cancelled(epoch, clean_id)
 
         # Trade module "evo": today's reading of the asset's evolved strategy from the fresh prices (MATLAB make_inputs, ~20 s).
-        # A failure leaves the old reading in place; the card then says the reading is out of date and takes no trade.
-        if evo_strategy.is_enabled(clean_id, self.settings):
+        # A failure leaves the old reading in place; the card then says the reading is out of date and takes no trade. An asset taken
+        # off the module keeps getting its reading while a strategy trade on it is still open, so the strategy that opened it closes it.
+        evo_on = evo_strategy.is_enabled(clean_id, self.settings)
+        if evo_on or self._open_evo_trade(clean_id):
             if step_callback:
                 step_callback("Step 1/5: Evolved strategy", 0.2, f"Reading the evolved strategy for {clean_id}...")
-            try:
-                with _MATLAB_RUN_LOCK:
-                    res = evo_strategy.refresh([clean_id], self.settings)
-                if res.get(clean_id, {}).get("error"):
-                    logger.warning(f"Evolved strategy reading for {clean_id}: {res[clean_id]['error']}")
-            except Exception as e:
-                logger.warning(f"Evolved strategy reading for {clean_id} failed: {e}")
+            self._refresh_evo_reading(clean_id, evo_on)
             _check_not_cancelled(epoch, clean_id)
 
         # Check if asset has a dedicated trained model and backtest file; if not, auto-rebuild from scratch
@@ -1693,6 +1727,7 @@ class OmniKNNPipeline:
         )
         if not mat_sig:
             raise RuntimeError(f"Native MATLAB engine execution did not produce a signal for {clean_id}.")
+        mat_sig = self._heal_stale_evo_reading(clean_id, mat_sig, epoch)
 
         if step_callback:
             step_callback("Step 4/5: Chart History & Journal", 0.85, f"Populating trajectory data and journal for {clean_id}...")
@@ -1709,11 +1744,14 @@ class OmniKNNPipeline:
                 "volume": [round(float(x), 2) for x in tail_df["Volume"]],
             }
 
-        # Step 4: Log to SQLite Trade Journal (a signal blocked by the position limits is NOT logged / re-posted as a new trade)
+        # Step 4: Log to SQLite Trade Journal (a signal blocked by the position limits is NOT logged / re-posted as a new trade).
+        # A strategy trade that this bar ends was already closed by the journal check after the reading (see above).
         already_open = self._flag_if_already_open(mat_sig)
         _check_not_cancelled(epoch, clean_id)  # last checkpoint: past it the run journals and posts
         if not already_open:
             self.journal.log_signal(mat_sig)
+        elif mat_sig.get("position_block_code") == "already_open" and mat_sig.get("trade_module") == "evo" and mat_sig.get("existing_trade_id"):
+            self.journal.update_open_evo_trade(mat_sig["existing_trade_id"], mat_sig)
 
         # Step 5: Optional Discord Broadcast
         if dispatch_discord and self.notifier.has_signal_targets():
@@ -1732,6 +1770,60 @@ class OmniKNNPipeline:
 
         return mat_sig
 
+    def _open_evo_trade(self, clean_id: str) -> Optional[Dict[str, Any]]:
+        try:
+            return next((r for r in self.journal.open_positions(reconcile=False)
+                         if str(r.get("asset_id") or "").upper() == clean_id and str(r.get("trade_module") or "").lower() == "evo"), None)
+        except Exception as e:
+            logger.info(f"Open strategy-trade lookup skipped ({e})")
+            return None
+
+    def _refresh_evo_reading(self, clean_id: str, evo_on: bool) -> None:
+        """New strategy reading, then the journal: an open KNN trade on a module asset is handed to the strategy, and every strategy trade
+        the new reading ends (flat or the other side) is closed whole at that bar's close BEFORE the card is built, so the card can say
+        so and a side change opens the new side in this same run."""
+        try:
+            with _MATLAB_RUN_LOCK:
+                res = evo_strategy.refresh([clean_id], self.settings)
+            if res.get(clean_id, {}).get("error"):
+                logger.warning(f"Evolved strategy reading for {clean_id}: {res[clean_id]['error']}")
+        except Exception as e:
+            logger.warning(f"Evolved strategy reading for {clean_id} failed: {e}")
+        if evo_on:
+            try:
+                self.journal.adopt_into_evo(clean_id)
+            except Exception as e:
+                logger.warning(f"Handing open {clean_id} trades to the strategy skipped: {e}")
+        try:
+            self.journal.reconcile_and_persist_trades()
+        except Exception as e:
+            logger.warning(f"Journal check after the {clean_id} strategy reading skipped: {e}")
+
+    def _heal_stale_evo_reading(self, clean_id: str, sig: Dict[str, Any], epoch: Optional[int] = None) -> Dict[str, Any]:
+        """
+        The strategy is read BEFORE the KNN's MATLAB run. On 2026-11-12 the US stocks and indices (SP500, NVDA, GOOGL, BRK_B, NASDAQ) got
+        a reading one bar older than the bar the KNN then used, so every one of them was NO TRADE that day although the strategy held a
+        position. When that happens the price file now holds the newer bar: read the strategy again and rebuild the card from the saved
+        outputs (no second MATLAB KNN run). If it is still behind, the card keeps saying why there is no trade.
+        """
+        problem = str((sig.get("evo_strategy") or {}).get("problem") or "") if sig.get("trade_module") == "evo" else ""
+        if "older than the last closed bar" not in problem:
+            return sig
+        logger.info(f"{clean_id}: the strategy reading was a bar behind the KNN's ({problem}); reading it again.")
+        self._refresh_evo_reading(clean_id, evo_strategy.is_enabled(clean_id, self.settings))
+        if epoch is not None:
+            _check_not_cancelled(epoch, clean_id)
+        fresh = self._load_matlab_signal_built(clean_id, df=None, refresh=False)
+        if not fresh:
+            return sig
+        for k in ("chart_history",):
+            if k in sig and k not in fresh:
+                fresh[k] = sig[k]
+        still = str((fresh.get("evo_strategy") or {}).get("problem") or "")
+        if still:
+            logger.warning(f"{clean_id}: the strategy reading is still behind after a second read ({still}).")
+        return fresh
+
     def _flag_if_already_open(self, sig: Dict[str, Any]) -> bool:
         """
         True when this signal must NOT become a new trade (it is then not logged and not posted): the asset already has
@@ -1743,7 +1835,8 @@ class OmniKNNPipeline:
             return False
         try:
             cap = int(self.settings.get("max_open_per_cluster", DEFAULT_MAX_PER_CLUSTER))
-            verdict = check_new_position(self.journal.open_positions(), sig.get("asset_id"), direction, cap)
+            verdict = check_new_position(self.journal.open_positions(), sig.get("asset_id"), direction, cap,
+                                         cluster_cap=sig.get("trade_module") != "evo")
         except Exception as e:
             logger.warning(f"Open-position check failed (treating as not open): {e}")
             return False
@@ -1814,7 +1907,8 @@ class OmniKNNPipeline:
             return
         try:
             cap = int(self.settings.get("max_open_per_cluster", DEFAULT_MAX_PER_CLUSTER))
-            verdict = check_new_position(self.journal.open_positions(reconcile=False), signal.get("asset_id"), direction, cap)
+            verdict = check_new_position(self.journal.open_positions(reconcile=False), signal.get("asset_id"), direction, cap,
+                                         cluster_cap=signal.get("trade_module") != "evo")
         except Exception as e:
             logger.info(f"Position-limit annotation skipped ({e})")
             return

@@ -1,0 +1,651 @@
+{
+ "built_at": "2026-11-13T12:49:17+00:00",
+ "knn_setup": {
+  "leverage": 4.0,
+  "margin_pct": 30.0,
+  "crypto_margin_pct": 10.0,
+  "trend_sizing": true,
+  "longs_only": true
+ },
+ "rule": "evo = the evolved strategy grows more than the KNN on both the validation and the test years",
+ "assets": {
+  "BTC": {
+   "has_strategy": true,
+   "strategy_id": "109a45fc53aa",
+   "evo": {
+    "train": {
+     "growth": 264.98,
+     "drawdown": -61.13,
+     "flat_pct": 0.03
+    },
+    "validation": {
+     "growth": 772.31,
+     "drawdown": -63.63,
+     "flat_pct": 0.0
+    },
+    "test": {
+     "growth": 139.48,
+     "drawdown": -28.73,
+     "flat_pct": 0.0
+    }
+   },
+   "knn": {
+    "train": {
+     "growth": 20.04,
+     "years": 9.74,
+     "trades": 132,
+     "wins": 70
+    },
+    "validation": {
+     "growth": 52.34,
+     "years": 2.72,
+     "trades": 44,
+     "wins": 24
+    },
+    "test": {
+     "growth": 45.71,
+     "years": 1.0,
+     "trades": 12,
+     "wins": 7
+    }
+   },
+   "hold": {
+    "train": 52.54,
+    "validation": 222.19,
+    "test": 120.95
+   },
+   "verdict": "evo"
+  },
+  "SP500": {
+   "has_strategy": true,
+   "strategy_id": "7e0018eeedf0",
+   "evo": {
+    "train": {
+     "growth": 13.14,
+     "drawdown": -59.11,
+     "flat_pct": 22.63
+    },
+    "validation": {
+     "growth": 25.21,
+     "drawdown": -36.32,
+     "flat_pct": 19.02
+    },
+    "test": {
+     "growth": 2.33,
+     "drawdown": -64.56,
+     "flat_pct": 26.81
+    }
+   },
+   "knn": {
+    "train": {
+     "growth": -0.93,
+     "years": 67.3,
+     "trades": 297,
+     "wins": 154
+    },
+    "validation": {
+     "growth": 7.99,
+     "years": 15.01,
+     "trades": 68,
+     "wins": 45
+    },
+    "test": {
+     "growth": -2.05,
+     "years": 14.0,
+     "trades": 53,
+     "wins": 32
+    }
+   },
+   "hold": {
+    "train": 5.52,
+    "validation": 15.57,
+    "test": -1.37
+   },
+   "verdict": "evo"
+  },
+  "GOLD": {
+   "has_strategy": true,
+   "strategy_id": "81f126eed5c1",
+   "evo": {
+    "train": {
+     "growth": 20.34,
+     "drawdown": -22.44,
+     "flat_pct": 95.42
+    },
+    "validation": {
+     "growth": 32.97,
+     "drawdown": -31.6,
+     "flat_pct": 88.65
+    },
+    "test": {
+     "growth": 14.64,
+     "drawdown": -11.27,
+     "flat_pct": 96.41
+    }
+   },
+   "knn": {
+    "train": {
+     "growth": 10.79,
+     "years": 16.61,
+     "trades": 148,
+     "wins": 86
+    },
+    "validation": {
+     "growth": 2.0,
+     "years": 4.01,
+     "trades": 34,
+     "wins": 19
+    },
+    "test": {
+     "growth": -16.62,
+     "years": 3.0,
+     "trades": 27,
+     "wins": 13
+    }
+   },
+   "hold": {
+    "train": 12.0,
+    "validation": 14.9,
+    "test": 2.86
+   },
+   "verdict": "evo"
+  },
+  "JPY_USD": {
+   "has_strategy": true,
+   "strategy_id": "4d3cd846dd6b",
+   "evo": {
+    "train": {
+     "growth": 12.65,
+     "drawdown": -23.08,
+     "flat_pct": 82.49
+    },
+    "validation": {
+     "growth": 13.3,
+     "drawdown": -31.59,
+     "flat_pct": 81.43
+    },
+    "test": {
+     "growth": 5.42,
+     "drawdown": -5.23,
+     "flat_pct": 86.11
+    }
+   },
+   "knn": {
+    "train": {
+     "growth": -0.73,
+     "years": 18.7,
+     "trades": 63,
+     "wins": 35
+    },
+    "validation": {
+     "growth": 1.97,
+     "years": 5.0,
+     "trades": 19,
+     "wins": 9
+    },
+    "test": {
+     "growth": -2.57,
+     "years": 3.82,
+     "trades": 11,
+     "wins": 5
+    }
+   },
+   "hold": {
+    "train": 1.92,
+    "validation": -1.01,
+    "test": -3.11
+   },
+   "verdict": "evo"
+  },
+  "ETH": {
+   "has_strategy": true,
+   "strategy_id": "3b1c0ea98899",
+   "evo": {
+    "train": {
+     "growth": 65.65,
+     "drawdown": -75.57,
+     "flat_pct": 52.82
+    },
+    "validation": {
+     "growth": 275.33,
+     "drawdown": -52.16,
+     "flat_pct": 46.99
+    },
+    "test": {
+     "growth": 9.68,
+     "drawdown": -62.31,
+     "flat_pct": 53.42
+    }
+   },
+   "knn": {
+    "train": {
+     "growth": 8.97,
+     "years": 5.89,
+     "trades": 84,
+     "wins": 39
+    },
+    "validation": {
+     "growth": 26.69,
+     "years": 2.0,
+     "trades": 30,
+     "wins": 19
+    },
+    "test": {
+     "growth": 35.05,
+     "years": 1.0,
+     "trades": 13,
+     "wins": 8
+    }
+   },
+   "hold": {
+    "train": 32.74,
+    "validation": 208.71,
+    "test": -2.82
+   },
+   "verdict": "mixed"
+  },
+  "NVDA": {
+   "has_strategy": true,
+   "strategy_id": "121ac4af4945",
+   "evo": {
+    "train": {
+     "growth": 28.61,
+     "drawdown": -74.74,
+     "flat_pct": 8.41
+    },
+    "validation": {
+     "growth": 112.22,
+     "drawdown": -59.02,
+     "flat_pct": 2.98
+    },
+    "test": {
+     "growth": 37.7,
+     "drawdown": -62.32,
+     "flat_pct": 6.08
+    }
+   },
+   "knn": {
+    "train": {
+     "growth": 11.96,
+     "years": 18.26,
+     "trades": 140,
+     "wins": 74
+    },
+    "validation": {
+     "growth": 44.1,
+     "years": 3.99,
+     "trades": 29,
+     "wins": 18
+    },
+    "test": {
+     "growth": 24.08,
+     "years": 3.01,
+     "trades": 27,
+     "wins": 14
+    }
+   },
+   "hold": {
+    "train": 22.38,
+    "validation": 92.5,
+    "test": 1.16
+   },
+   "verdict": "evo"
+  },
+  "GOOGL": {
+   "has_strategy": true,
+   "strategy_id": "ffbe522e6852",
+   "evo": {
+    "train": {
+     "growth": 49.44,
+     "drawdown": -62.85,
+     "flat_pct": 14.92
+    },
+    "validation": {
+     "growth": 75.64,
+     "drawdown": -31.88,
+     "flat_pct": 19.94
+    },
+    "test": {
+     "growth": 39.36,
+     "drawdown": -36.58,
+     "flat_pct": 28.17
+    }
+   },
+   "knn": {
+    "train": {
+     "growth": 0.74,
+     "years": 13.67,
+     "trades": 119,
+     "wins": 60
+    },
+    "validation": {
+     "growth": 23.27,
+     "years": 4.01,
+     "trades": 34,
+     "wins": 23
+    },
+    "test": {
+     "growth": -7.96,
+     "years": 2.01,
+     "trades": 20,
+     "wins": 9
+    }
+   },
+   "hold": {
+    "train": 13.89,
+    "validation": 31.73,
+    "test": 13.88
+   },
+   "verdict": "evo"
+  },
+  "BRK_B": {
+   "has_strategy": true,
+   "strategy_id": "4a904a9d1d81",
+   "evo": {
+    "train": {
+     "growth": 12.15,
+     "drawdown": -43.19,
+     "flat_pct": 68.57
+    },
+    "validation": {
+     "growth": 29.21,
+     "drawdown": -22.25,
+     "flat_pct": 75.12
+    },
+    "test": {
+     "growth": 12.14,
+     "drawdown": -36.83,
+     "flat_pct": 66.27
+    }
+   },
+   "knn": {
+    "train": {
+     "growth": -8.12,
+     "years": 19.98,
+     "trades": 188,
+     "wins": 87
+    },
+    "validation": {
+     "growth": 19.56,
+     "years": 4.0,
+     "trades": 37,
+     "wins": 23
+    },
+    "test": {
+     "growth": 6.81,
+     "years": 4.0,
+     "trades": 37,
+     "wins": 22
+    }
+   },
+   "hold": {
+    "train": 8.82,
+    "validation": 24.82,
+    "test": 6.5
+   },
+   "verdict": "evo"
+  },
+  "WTOIL": {
+   "has_strategy": true,
+   "strategy_id": "12e8186c1e2f",
+   "evo": {
+    "train": {
+     "growth": 30.46,
+     "drawdown": -63.82,
+     "flat_pct": 66.75
+    },
+    "validation": {
+     "growth": 22.91,
+     "drawdown": -22.12,
+     "flat_pct": 70.06
+    },
+    "test": {
+     "growth": 55.76,
+     "drawdown": -36.29,
+     "flat_pct": 52.83
+    }
+   },
+   "knn": {
+    "train": {
+     "growth": 2.58,
+     "years": 16.65,
+     "trades": 68,
+     "wins": 40
+    },
+    "validation": {
+     "growth": 11.37,
+     "years": 4.99,
+     "trades": 15,
+     "wins": 11
+    },
+    "test": {
+     "growth": 39.85,
+     "years": 2.0,
+     "trades": 10,
+     "wins": 8
+    }
+   },
+   "hold": {
+    "train": 1.64,
+    "validation": -11.86,
+    "test": 47.35
+   },
+   "verdict": "evo"
+  },
+  "US10Y": {
+   "has_strategy": true,
+   "strategy_id": "7c0a2e5a466b",
+   "evo": {
+    "train": {
+     "growth": 5.51,
+     "drawdown": -13.72,
+     "flat_pct": 91.65
+    },
+    "validation": {
+     "growth": 7.43,
+     "drawdown": -5.41,
+     "flat_pct": 95.45
+    },
+    "test": {
+     "growth": 3.58,
+     "drawdown": -4.13,
+     "flat_pct": 97.35
+    }
+   },
+   "knn": {
+    "train": {
+     "growth": -2.34,
+     "years": 15.58,
+     "trades": 47,
+     "wins": 18
+    },
+    "validation": {
+     "growth": -2.11,
+     "years": 4.99,
+     "trades": 13,
+     "wins": 5
+    },
+    "test": {
+     "growth": -4.48,
+     "years": 3.0,
+     "trades": 14,
+     "wins": 6
+    }
+   },
+   "hold": {
+    "train": -0.47,
+    "validation": 1.87,
+    "test": 0.5
+   },
+   "verdict": "evo"
+  },
+  "EUR_USD": {
+   "has_strategy": true,
+   "strategy_id": "0064a5e36ce3",
+   "evo": {
+    "train": {
+     "growth": 30.56,
+     "drawdown": -22.11,
+     "flat_pct": 82.27
+    },
+    "validation": {
+     "growth": 31.22,
+     "drawdown": -12.24,
+     "flat_pct": 82.25
+    },
+    "test": {
+     "growth": 3.93,
+     "drawdown": -7.03,
+     "flat_pct": 94.63
+    }
+   },
+   "knn": {
+    "train": {
+     "growth": 1.61,
+     "years": 13.72,
+     "trades": 48,
+     "wins": 25
+    },
+    "validation": {
+     "growth": -0.83,
+     "years": 3.76,
+     "trades": 10,
+     "wins": 5
+    },
+    "test": {
+     "growth": 1.2,
+     "years": 3.0,
+     "trades": 9,
+     "wins": 5
+    }
+   },
+   "hold": {
+    "train": 0.3,
+    "validation": -1.72,
+    "test": -4.02
+   },
+   "verdict": "evo"
+  },
+  "COPPER": {
+   "has_strategy": true,
+   "strategy_id": "19bc83892e00",
+   "evo": {
+    "train": {
+     "growth": 25.22,
+     "drawdown": -34.37,
+     "flat_pct": 87.01
+    },
+    "validation": {
+     "growth": 66.64,
+     "drawdown": -26.88,
+     "flat_pct": 77.49
+    },
+    "test": {
+     "growth": 22.24,
+     "drawdown": -41.87,
+     "flat_pct": 81.54
+    }
+   },
+   "knn": {
+    "train": {
+     "growth": 2.47,
+     "years": 15.72,
+     "trades": 120,
+     "wins": 69
+    },
+    "validation": {
+     "growth": 15.03,
+     "years": 5.0,
+     "trades": 42,
+     "wins": 26
+    },
+    "test": {
+     "growth": 10.27,
+     "years": 2.91,
+     "trades": 22,
+     "wins": 9
+    }
+   },
+   "hold": {
+    "train": 2.11,
+    "validation": 33.64,
+    "test": 13.97
+   },
+   "verdict": "evo"
+  },
+  "NIKKEI": {
+   "has_strategy": false,
+   "strategy_id": null,
+   "evo": null,
+   "knn": {
+    "train": {
+     "growth": 5.28,
+     "years": 41.23,
+     "trades": 235,
+     "wins": 132
+    },
+    "validation": {
+     "growth": -1.49,
+     "years": 10.02,
+     "trades": 60,
+     "wins": 36
+    },
+    "test": {
+     "growth": -1.7,
+     "years": 7.99,
+     "trades": 46,
+     "wins": 27
+    }
+   },
+   "hold": null,
+   "verdict": "knn"
+  },
+  "NASDAQ": {
+   "has_strategy": true,
+   "strategy_id": "3420c7206881",
+   "evo": {
+    "train": {
+     "growth": 29.76,
+     "drawdown": -62.32,
+     "flat_pct": 16.11
+    },
+    "validation": {
+     "growth": 43.37,
+     "drawdown": -17.35,
+     "flat_pct": 8.5
+    },
+    "test": {
+     "growth": 21.49,
+     "drawdown": -45.25,
+     "flat_pct": 22.34
+    }
+   },
+   "knn": {
+    "train": {
+     "growth": 6.18,
+     "years": 27.59,
+     "trades": 216,
+     "wins": 118
+    },
+    "validation": {
+     "growth": 1.21,
+     "years": 7.0,
+     "trades": 43,
+     "wins": 25
+    },
+    "test": {
+     "growth": -7.84,
+     "years": 4.01,
+     "trades": 31,
+     "wins": 15
+    }
+   },
+   "hold": {
+    "train": 14.44,
+    "validation": 22.31,
+    "test": -3.75
+   },
+   "verdict": "evo"
+  }
+ }
+}

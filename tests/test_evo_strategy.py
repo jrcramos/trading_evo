@@ -99,6 +99,9 @@ def test_pipeline_module_sets_direction_or_refuses_a_stale_reading(tmp_path, mon
         def find_open_position(self, *a, **k):
             return None
 
+        def get_records(self, limit=None):
+            return []
+
     p = pl.OmniKNNPipeline.__new__(pl.OmniKNNPipeline)
     p.settings = {"capital": 1000.0, "trade_module": "evo", "evo_assets": ["GOLD"]}
     p.journal = J()
@@ -144,3 +147,217 @@ def test_chart_is_a_png_and_never_raises(tmp_path, monkeypatch):
     assert png is not None and png[:8] == b"\x89PNG\r\n\x1a\n"
     assert evo.chart_png("TEST", {"history": {"dates": dates[:2], "position": [0.0, 0.0]}}) is None     # too short to draw
     assert evo.chart_png("MISSING", r) is None                                                          # no price file
+
+
+# ------------------------------------------------------------------ closing a position when the strategy goes flat / turns (2026-11-13)
+
+def _reading(dates, pos, sid="s1", **over):
+    r = {"asset": "GOLD", "bar_date": dates[-1], "position": pos[-1], "previous_position": pos[-2] if len(pos) > 1 else 0.0,
+         "direction": evo._direction(pos[-1]), "strategy_id": sid, "strategy_created": "2026-11-01",
+         "history": {"dates": list(dates), "position": list(pos)}}
+    r.update(over)
+    return r
+
+
+def test_strategy_id_changes_with_the_numbers_only():
+    a = evo.strategy_id(_strategy())
+    assert a == evo.strategy_id({**_strategy(), "stats": {"x": 1}, "created": "2027-01-01"})    # labels do not count
+    assert a != evo.strategy_id(_strategy(w=[1.0, -0.9]))
+
+
+def test_published_log_is_carried_over_and_strategy_since_tracks_a_retrain():
+    r1 = evo.with_published(_reading(["d1", "d2"], [1.0, 1.0]), None)
+    assert r1["published"]["dates"] == ["d2"] and r1["strategy_since"] == "d2"
+    r2 = evo.with_published(_reading(["d2", "d3"], [1.0, 0.5]), r1)
+    assert r2["published"] == {"dates": ["d2", "d3"], "position": [1.0, 0.5], "strategy_id": ["s1", "s1"]}
+    assert r2["strategy_since"] == "d2"                                  # same file: since its first live bar
+    r3 = evo.with_published(_reading(["d3", "d4"], [0.0, 0.7], sid="s2"), r2)
+    assert r3["strategy_since"] == "d4" and r3["published"]["dates"] == ["d2", "d3", "d4"]   # retrained: since today
+
+
+def test_exit_signal_flat_flip_published_wins_and_retrain_cutoff():
+    dates = ["d1", "d2", "d3", "d4", "d5"]
+    snap = {"strategy_id": "s1"}
+    assert evo.exit_signal(_reading(dates, [1.0, 1.2, 0.8, 0.0, 0.0]), "LONG", "d1", snap) == \
+        {"bar_date": "d4", "position": 0.0, "reason": "strategy_flat"}
+    assert evo.exit_signal(_reading(dates, [-1.0, -1.0, 0.3, 0.0, 0.0]), "SHORT", "d1", snap)["reason"] == "strategy_flip"
+    assert evo.exit_signal(_reading(dates, [1.0, 1.0, 1.0, 0.5, 0.2]), "LONG", "d1", snap) is None    # smaller is still held
+    assert evo.exit_signal(_reading(dates, [0.0, 0.0, 1.0, 1.0, 1.0]), "LONG", "d3", snap) is None    # flat BEFORE entry ignored
+    # the app published d3 = 0 (what the user was told) although the recomputed history says 1.0: the published reading wins
+    r = _reading(dates, [1.0, 1.0, 1.0, 1.0, 1.0], published={"dates": ["d3"], "position": [0.0], "strategy_id": ["s0"]})
+    assert evo.exit_signal(r, "LONG", "d1", snap)["bar_date"] == "d3"
+    # retrained file (s2, live since d4): its recomputed d2 flat never happened for this trade; its live d5 flat counts
+    r = _reading(dates, [1.0, 0.0, 1.0, 1.0, 0.0], sid="s2", strategy_since="d4")
+    assert evo.exit_signal(r, "LONG", "d1", snap)["bar_date"] == "d5"
+    assert evo.exit_signal(r, "LONG", "d1", {"strategy_id": "s2"})["bar_date"] == "d2"       # same file: the whole history
+    assert evo.exit_signal(None, "LONG", "d1", snap) is None
+
+
+def _journal_with_trade(tmp_path, monkeypatch, closes, direction="LONG", stop=0.0, entry_bar="2026-10-01"):
+    from core.journal import TradeJournal
+    days = pd.bdate_range(entry_bar, periods=len(closes)).strftime("%Y-%m-%d")
+    df = pd.DataFrame({"_DateStr": days, "Open": closes, "High": [c * 1.01 for c in closes], "Low": [c * 0.99 for c in closes],
+                       "Close": closes})
+    monkeypatch.setattr(TradeJournal, "_load_prices", staticmethod(lambda aid: df))
+    j = TradeJournal(db_path=tmp_path / "j.db", txt_path=tmp_path / "j.txt")
+    j.log_signal({"id": "t1", "asset_id": "GOLD", "date": entry_bar, "direction": direction, "entry_price": closes[0],
+                  "take_profit": 0.0, "stop_loss": stop, "exit_date": days[min(21, len(days) - 1)], "status": "ACTIVE_TRADE",
+                  "trade_module": "evo", "evo_strategy": {"bar_date": entry_bar, "strategy_id": "s1"},
+                  "position_size": {"margin_usd": 50.0, "leverage": 2.0, "notional_pct": 10.0}})
+    return j, list(days)
+
+
+def test_journal_closes_the_whole_trade_at_the_flat_bar_close(tmp_path, monkeypatch):
+    closes = [100.0, 102.0, 104.0, 103.0, 101.0, 99.0]
+    j, days = _journal_with_trade(tmp_path, monkeypatch, closes)
+    monkeypatch.setattr(evo, "reading", lambda a: _reading(days, [1.0, 1.0, 1.5, 0.0, 0.0, 0.0]))
+    res = j.reconcile_and_persist_trades(live_prices={})
+    assert res["reconciled_count"] == 1
+    t = j.get_records()[0]
+    assert t["outcome"] == "WIN" and t["exit_date"] == days[3] and t["exit_price"] == 103.0     # that bar's close, not later
+    assert t["exit_reason"] == "strategy_flat" and t["gross_pnl_pct"] == pytest.approx(3.0)
+    assert t["dollar_pnl"] == pytest.approx(100.0 * t["pnl_pct"] / 100.0, abs=0.01)              # entry size: $50 x 2
+
+
+def test_journal_flip_closes_and_a_short_runs_past_21_bars(tmp_path, monkeypatch):
+    closes = list(np.linspace(100, 80, 30))
+    j, days = _journal_with_trade(tmp_path, monkeypatch, closes, direction="SHORT")
+    monkeypatch.setattr(evo, "reading", lambda a: _reading(days, [-1.0] * 30))
+    j.reconcile_and_persist_trades(live_prices={})
+    t = j.get_records()[0]
+    assert t["outcome"] is None and "WIN" not in str(t["status"])                               # 30 bars, no horizon close
+    ev = j._evaluate_live_signal(dict(t), live_prices={})
+    assert ev["outcome"] == "ACTIVE" and ev["exit_date"] is None
+    monkeypatch.setattr(evo, "reading", lambda a: _reading(days, [-1.0] * 25 + [0.4] * 5))
+    j.reconcile_and_persist_trades(live_prices={})
+    t = j.get_records()[0]
+    assert t["exit_reason"] == "strategy_flip" and t["exit_date"] == days[25] and t["outcome"] == "WIN"
+
+
+def test_journal_keeps_the_trade_open_without_a_reading(tmp_path, monkeypatch):
+    j, days = _journal_with_trade(tmp_path, monkeypatch, [100.0] * 30)
+    monkeypatch.setattr(evo, "reading", lambda a: None)
+    assert j.reconcile_and_persist_trades(live_prices={})["reconciled_count"] == 0           # never closed on a guess
+
+
+def test_journal_stop_before_the_flat_bar(tmp_path, monkeypatch):
+    closes = [100.0, 98.0, 60.0, 61.0, 62.0]
+    j, days = _journal_with_trade(tmp_path, monkeypatch, closes, stop=70.0)
+    monkeypatch.setattr(evo, "reading", lambda a: _reading(days, [1.0, 1.0, 1.0, 0.0, 0.0]))
+    j.reconcile_and_persist_trades(live_prices={})
+    t = j.get_records()[0]
+    assert t["exit_reason"] == "stop" and t["exit_date"] == days[2] and t["exit_price"] == 60.0 and t["outcome"] == "LOSS"
+
+
+def test_hold_update_keeps_the_entry_size_and_stop(tmp_path, monkeypatch):
+    j, days = _journal_with_trade(tmp_path, monkeypatch, [100.0] * 5, stop=55.0)
+    j.update_open_evo_trade("t1", {"stop_loss": 81.0, "position_size": {"notional_pct": 30.0, "margin_usd": 75.0, "leverage": 4.0},
+                                   "evo_strategy": {"bar_date": days[-1], "position": 4.0}})
+    t = j.get_records()[0]
+    assert t["stop_loss"] == 55.0 and t["position_size"]["margin_usd"] == 50.0 and t["evo_strategy"]["bar_date"] == "2026-10-01"
+    assert t["evo_latest"] == {"bar_date": days[-1], "position": 4.0, "notional_pct": 30.0, "margin_pct": None, "leverage": 4.0,
+                               "stop_price": 81.0}
+
+
+def test_card_says_the_strategy_closed_the_trade():
+    from core import pipeline as pl
+
+    closed = {"id": "t1", "asset_id": "GOLD", "trade_module": "evo", "direction": "LONG", "date": "2026-11-02", "entry_price": 4000.0,
+              "exit_price": 4100.0, "exit_date": "2026-11-09", "pnl_pct": 2.3, "dollar_pnl": 4.6, "outcome": "WIN",
+              "exit_reason": "strategy_flat"}
+
+    class J:
+        def get_records(self, limit=None):
+            return [closed]
+
+        def find_open_position(self, *a, **k):
+            return None
+
+    p = pl.OmniKNNPipeline.__new__(pl.OmniKNNPipeline)
+    p.journal = J()
+    card = "  ACTIONABLE ADVICE:   NO TRADE\n  Advice Reason:       flat\n"
+    sig = {"card_text": card}
+    p._evo_close_note(sig, "GOLD", {"bar_date": "2026-11-09", "published": {"dates": ["2026-11-06", "2026-11-09"]}}, "ABSTAIN")
+    assert sig["closed_trade_id"] == "t1" and sig["status_badge"] == "CLOSED LONG (strategy flat)"
+    assert "CLOSE YOUR WHOLE LONG" in sig["close_recommendation"] and "$4,100.00" in sig["close_recommendation"]
+    assert "CLOSE ADVICE:" in sig["card_text"]
+    # a day's run was skipped: the trade the strategy closed on the 9th is still reported on the next published bar
+    sig = {"card_text": card}
+    p._evo_close_note(sig, "GOLD", {"bar_date": "2026-11-11", "published": {"dates": ["2026-11-06", "2026-11-11"]}}, "ABSTAIN")
+    assert sig.get("closed_trade_id") == "t1"
+    sig = {"card_text": card}                                     # ... but not again once a later bar has been published
+    p._evo_close_note(sig, "GOLD", {"bar_date": "2026-11-12", "published": {"dates": ["2026-11-11", "2026-11-12"]}}, "ABSTAIN")
+    assert "closed_trade_id" not in sig and "close_recommendation" not in sig
+
+
+def test_cluster_limit_is_a_knn_rule_only():
+    from core.risk_limits import check_new_position
+    open_ = [{"asset_id": "GOOGL", "direction": "SHORT", "trade_module": "evo", "date": "2026-11-12"},
+             {"asset_id": "SP500", "direction": "SHORT", "trade_module": "evo", "date": "2026-11-12"}]
+    assert check_new_position(open_, "BRK_B", "SHORT", 2, cluster_cap=False)["allowed"]            # the strategy opens
+    assert check_new_position(open_, "NASDAQ", "SHORT", 2)["allowed"]                             # strategy trades use no KNN place
+    knn = [dict(r, trade_module=None) for r in open_]
+    assert check_new_position(knn, "NASDAQ", "SHORT", 2)["code"] == "cluster_cap"                 # the KNN keeps its rule
+    v = check_new_position(open_, "GOOGL", "SHORT", 2, cluster_cap=False)
+    assert v["code"] == "already_open"                                                            # one position per asset stays
+
+
+def test_open_knn_trade_is_handed_to_the_strategy(tmp_path, monkeypatch):
+    closes = [100.0, 101.0, 102.0, 99.0, 98.0]
+    start = (pd.Timestamp.utcnow().normalize() - pd.offsets.BDay(6)).strftime("%Y-%m-%d")     # its 21 bars are not over yet
+    j, days = _journal_with_trade(tmp_path, monkeypatch, closes, entry_bar=start)
+    with j._get_connection() as conn:                                          # make it a KNN trade with a target and 21 bars
+        conn.execute("UPDATE signals SET take_profit = 150.0, extra_json = json_remove(extra_json, '$.trade_module', '$.evo_strategy') "
+                     "WHERE id = 't1';")
+        conn.commit()
+    monkeypatch.setattr(evo, "reading", lambda a: _reading(days, [1.0, 1.0, 0.0, 0.0, 0.0]))
+    assert j.reconcile_and_persist_trades(live_prices={})["reconciled_count"] == 0     # KNN rules: target far, 21 bars not reached
+    assert j.adopt_into_evo("GOLD") == ["t1"] and j.adopt_into_evo("GOLD") == []
+    j.reconcile_and_persist_trades(live_prices={})
+    t = j.get_records()[0]
+    assert t["trade_module"] == "evo" and t["exit_reason"] == "strategy_flat" and t["exit_date"] == days[2] and t["exit_price"] == 102.0
+
+
+def test_a_reading_a_bar_behind_is_read_again(monkeypatch):
+    from core import pipeline as pl
+    p = pl.OmniKNNPipeline.__new__(pl.OmniKNNPipeline)
+    p.settings = {}
+    calls = []
+    monkeypatch.setattr(p, "_refresh_evo_reading", lambda a, on: calls.append(a), raising=False)
+    monkeypatch.setattr(evo, "is_enabled", lambda a, s=None: True)
+    fresh = {"trade_module": "evo", "direction": "SHORT", "evo_strategy": {"problem": None}}
+    monkeypatch.setattr(p, "_load_matlab_signal_built", lambda a, df=None, refresh=True: dict(fresh), raising=False)
+    stale = {"trade_module": "evo", "direction": "ABSTAIN", "chart_history": {"x": 1},
+             "evo_strategy": {"problem": "its reading is from 2026-11-10, older than the last closed bar 2026-11-11 (run the asset)"}}
+    out = p._heal_stale_evo_reading("SP500", stale)
+    assert calls == ["SP500"] and out["direction"] == "SHORT" and out["chart_history"] == {"x": 1}
+    ok = {"trade_module": "evo", "direction": "LONG", "evo_strategy": {"problem": None}}
+    assert p._heal_stale_evo_reading("SP500", ok) is ok and calls == ["SP500"]                    # nothing to heal: untouched
+    knn = {"trade_module": None, "direction": "LONG"}
+    assert p._heal_stale_evo_reading("NIKKEI", knn) is knn
+
+
+def test_verdict_needs_both_held_out_sets():
+    from core import evo_compare as ec
+    g = lambda v, t: {"validation": {"growth": v}, "test": {"growth": t}}      # noqa: E731
+    assert ec.verdict(g(30, 12), g(20, 7)) == "evo"
+    assert ec.verdict(g(275, 9.7), g(27, 35)) == "mixed"                       # ETH on 2026-11-13
+    assert ec.verdict(g(1, 1), g(5, 5)) == "knn"
+    assert ec.verdict(None, g(1, 1)) == "knn"                                  # no strategy file
+    assert ec.verdict(g(None, 3), g(1, 1)) == "mixed"
+    cmp = {"assets": {"A": {"verdict": "evo"}, "B": {"verdict": "mixed"}, "C": {"verdict": "evo"}}}
+    assert ec.recommended(cmp) == ["A", "C"]
+
+
+def test_closure_alert_names_the_strategy_exit():
+    from unittest.mock import MagicMock, patch
+    from core.notifier import SignalNotifier
+
+    n = SignalNotifier()
+    with patch("requests.post") as post:
+        post.return_value = MagicMock(status_code=204)
+        n.send_trade_closure_alert({"asset_id": "GOLD", "direction": "LONG", "outcome": "WIN", "entry_price": 4000.0, "exit_price": 4100.0,
+                                    "pnl_pct": 2.3, "dollar_pnl": 4.6, "exit_date": "2026-11-09", "exit_reason": "strategy_flat",
+                                    "trade_module": "evo"}, webhook_url_override="https://discord.com/api/webhooks/dummy/1")
+        title = post.call_args.kwargs["json"]["embeds"][0]["title"]
+    assert "STRATEGY WENT FLAT" in title and "CLOSE THE WHOLE LONG" in title and "21-BAR" not in title

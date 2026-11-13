@@ -305,7 +305,8 @@ function renderForecastSignal(signal) {
   if (metaStatus) {
     if (signal.position_blocked) {
       if (signal.position_block_code === 'already_open' || signal.already_open) {
-        metaStatus.textContent = 'Position Already Open (HOLD)';
+        const holdDir = (signal.direction === 'LONG' || signal.direction === 'SHORT') ? ` ${signal.direction}` : '';
+        metaStatus.textContent = `Position Already Open (HOLD${holdDir})`;
         metaStatus.className = 'exec-val text-amber';
       } else if (signal.position_block_code === 'cluster_cap') {
         metaStatus.textContent = 'Blocked (Cluster Full)';
@@ -359,7 +360,8 @@ function renderForecastSignal(signal) {
 
   if (dirBadge) {
     if (isBlocked) {
-      const bText = (signal.position_block_code === 'already_open' || signal.already_open) ? '[HOLD]' : (signal.position_block_code === 'cluster_cap' ? '[BLOCKED (Cluster)]' : '[BLOCKED]');
+      const holdBadge = (dir === 'LONG' || dir === 'SHORT') ? `[HOLD ${dir}]` : '[HOLD]';
+      const bText = (signal.position_block_code === 'already_open' || signal.already_open) ? holdBadge : (signal.position_block_code === 'cluster_cap' ? '[BLOCKED (Cluster)]' : '[BLOCKED]');
       dirBadge.textContent = bText;
       dirBadge.className = `card-direction-badge ${(signal.position_block_code === 'already_open' || signal.already_open) ? 'badge-hold' : 'badge-blocked'}`;
       dirBadge.title = signal.governance_note || '';

@@ -386,9 +386,10 @@ class TradeJournal:
                 continue
             if str(r.get("status") or "").upper().startswith("CLOSED"):
                 continue
-            exit_d = self._scheduled_exit(r)
-            if exit_d and exit_d[0].isdigit() and exit_d < today_str:
-                continue  # holding horizon already elapsed; reconcile closes it
+            if r.get("trade_module") != "evo":
+                exit_d = self._scheduled_exit(r)
+                if exit_d and exit_d[0].isdigit() and exit_d < today_str:
+                    continue  # holding horizon already elapsed; reconcile closes it
             out.append(r)
         return out
 
@@ -623,6 +624,9 @@ class TradeJournal:
         # If already closed with realized pnl, return as is
         if signal.get("pnl_pct") is not None and signal.get("outcome") in ("WIN", "LOSS"):
             return signal
+
+        if str(signal.get("trade_module") or "").lower() == "evo":
+            return self._evaluate_evo_trade(signal, live_prices)
 
         asset_id = (signal.get("asset_id") or "").strip().upper()
         entry_price = float(signal.get("entry_price") or 0)
@@ -897,6 +901,106 @@ class TradeJournal:
 
         return signal
 
+    def _evaluate_evo_trade(self, signal: Dict[str, Any], live_prices: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
+        """
+        A trade of the evolved-strategy module (trade_module 'evo'). The rule the strategy was tested on (evo_returns.m): the
+        position read after the close of bar t is held to the close of t + 1, and a flat reading is position 0. So the WHOLE trade
+        ends at the close of the first bar after its entry bar where the strategy reads flat or the other side (exit_reason
+        strategy_flat / strategy_flip), or earlier if a bar touches the stop (the move that takes the asset's whole share; the
+        research run books that day as liquidated). No take-profit and no 21-bar horizon. Without a usable reading the trade stays
+        open, marked to the market: it is never closed on a guess. P&L uses the size the trade was opened at.
+        """
+        direction = str(signal.get("direction") or "").upper()
+        asset_id = (signal.get("asset_id") or "").strip().upper()
+        entry_price = float(signal.get("entry_price") or 0)
+        sl_price = float(signal.get("stop_loss") or 0)
+        signal_date = str(signal.get("date") or "")[:10]
+        snap = signal.get("evo_strategy") if isinstance(signal.get("evo_strategy"), dict) else {}
+        entry_bar = str(snap.get("bar_date") or signal.get("feature_date") or signal_date)[:10]
+        if direction not in ("LONG", "SHORT") or not asset_id or entry_price <= 0 or not signal_date:
+            return signal
+        try:
+            df = self._load_prices(asset_id)
+            if df is None:
+                return signal
+            try:
+                from core import evo_strategy
+                ex = evo_strategy.exit_signal(evo_strategy.reading(asset_id), direction, entry_bar, snap)
+            except Exception as e:
+                logger.warning(f"Evolved strategy reading for the {asset_id} trade not usable ({e}); the trade stays open")
+                ex = None
+
+            today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            live_p = (live_prices.get(asset_id) if live_prices else None) or (
+                live_prices.get("BTCUSDT") if live_prices and asset_id == "BTC" else None)
+            outcome_reason, exit_price, exit_date = None, None, None
+            for _, row in df[df["_DateStr"] > entry_bar].iterrows():
+                row_date = str(row["_DateStr"])
+                if ex and row_date > ex["bar_date"]:
+                    break                                   # the exit bar is missing from the price file: booked below
+                bar_c = float(row.get("Close", entry_price))
+                if sl_price > 0:
+                    hi, lo = float(row.get("High", bar_c)), float(row.get("Low", bar_c))
+                    bar_open = float(row.get("Open", bar_c))
+                    if entry_price > 10.0:                  # bad tick guard, as for the KNN trades
+                        if lo <= 0 or lo < 0.60 * entry_price:
+                            lo = min(bar_open, bar_c, entry_price)
+                        if hi <= 0 or hi > 1.80 * entry_price:
+                            hi = max(bar_open, bar_c, entry_price)
+                        if bar_open < 0.60 * entry_price or bar_open > 1.80 * entry_price:
+                            bar_open = entry_price
+                    hit = lo <= sl_price if direction == "LONG" else hi >= sl_price
+                    if hit and row_date == today_str and live_p and (
+                            live_p > 1.05 * sl_price if direction == "LONG" else live_p < 0.95 * sl_price):
+                        hit = False                         # today's forming bar: a wick the live price does not confirm
+                    if hit:
+                        exit_price = min(sl_price, bar_open) if direction == "LONG" else max(sl_price, bar_open)
+                        outcome_reason, exit_date = "stop", row_date
+                        break
+                if ex and row_date == ex["bar_date"]:
+                    outcome_reason, exit_price, exit_date = ex["reason"], bar_c, row_date
+                    break
+            if outcome_reason is None and ex:
+                prior = df[df["_DateStr"] <= ex["bar_date"]]
+                if len(prior):
+                    outcome_reason, exit_date = ex["reason"], ex["bar_date"]
+                    exit_price = float(prior["Close"].iloc[-1])   # the last close on or before the exit bar
+
+            if outcome_reason is None:
+                curr_c = float(df["Close"].iloc[-1])
+                if live_p and live_p > 0 and not (entry_price > 10.0 and (live_p < 0.60 * entry_price or live_p > 1.80 * entry_price)):
+                    curr_c = float(live_p)
+                if sl_price > 0 and (curr_c <= sl_price if direction == "LONG" else curr_c >= sl_price):
+                    outcome_reason, exit_date = "stop", today_str
+                    exit_price = min(sl_price, curr_c) if direction == "LONG" else max(sl_price, curr_c)
+                else:
+                    unrealized = ((curr_c - entry_price) if direction == "LONG" else (entry_price - curr_c)) / entry_price * 100
+                    unrealized -= trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, today_str), asset_id=asset_id)
+                    signal["outcome"] = "ACTIVE"
+                    signal["exit_price"] = round(curr_c, 4)
+                    signal["pnl_pct"] = round(unrealized, 2)
+                    signal["dollar_pnl"] = round(self._position_notional(signal) * (unrealized / 100.0), 2)
+                    signal["status"] = f"ACTIVE ({'+' if unrealized >= 0 else ''}{unrealized:.2f}%)"
+                    signal["exit_date"] = None              # no date of its own: it ends when the strategy goes flat or turns
+                    return signal
+
+            gross = ((exit_price - entry_price) if direction == "LONG" else (entry_price - exit_price)) / entry_price * 100
+            cost = trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, exit_date), asset_id=asset_id)
+            pnl = gross - cost
+            outcome = "WIN" if pnl > 0 else "LOSS"
+            signal["gross_pnl_pct"] = round(gross, 2)
+            signal["cost_pct"] = round(cost, 2)
+            signal["outcome"] = outcome
+            signal["exit_price"] = round(exit_price, 4)
+            signal["exit_date"] = exit_date
+            signal["exit_reason"] = outcome_reason
+            signal["pnl_pct"] = round(pnl, 2)
+            signal["dollar_pnl"] = round(self._position_notional(signal) * (pnl / 100.0), 2)
+            signal["status"] = f"{outcome} ({'+' if pnl >= 0 else ''}{pnl:.2f}%)"
+        except Exception as e:
+            logger.warning(f"Error evaluating evolved-strategy trade: {e}")
+        return signal
+
     def close_trade_manually(
         self,
         trade_id: str,
@@ -938,14 +1042,14 @@ class TradeJournal:
             "outcome": outcome, "exit_price": round(px, 4), "exit_date": today, "pnl_pct": round(pnl, 2),
             "gross_pnl_pct": round(gross, 2), "cost_pct": round(cost, 2),
             "dollar_pnl": round(self._position_notional(rec) * (pnl / 100.0), 2),
-            "status": f"CLOSED_{outcome} ({'+' if pnl >= 0 else ''}{pnl:.2f}%)", "manual_close": True,
+            "status": f"CLOSED_{outcome} ({'+' if pnl >= 0 else ''}{pnl:.2f}%)", "manual_close": True, "exit_reason": "manual",
         })
         with self._get_connection() as conn:
             conn.execute(
                 """
                 UPDATE signals SET outcome = ?, exit_price = ?, exit_date = ?, pnl_pct = ?, dollar_pnl = ?, status = ?,
                     extra_json = json_set(COALESCE(NULLIF(extra_json, ''), '{}'), '$.gross_pnl_pct', ?, '$.cost_pct', ?,
-                                          '$.manual_close', json('true'))
+                                          '$.manual_close', json('true'), '$.exit_reason', 'manual')
                 WHERE id = ?;
                 """,
                 (outcome, closed["exit_price"], today, closed["pnl_pct"], closed["dollar_pnl"], closed["status"],
@@ -957,6 +1061,54 @@ class TradeJournal:
         except Exception as e:
             logger.warning(f"Manual-close alert dispatch skipped: {e}")
         return closed
+
+    def adopt_into_evo(self, asset_id: str) -> List[str]:
+        """
+        The asset is now traded by its evolved strategy (user 2026-11-13: "it should replace knn in the stocks i choose"): an open trade
+        the KNN opened on it is handed to the strategy. From here on it ends like a strategy trade, at the close of the first bar after
+        its entry where the strategy is flat or on the other side (or at its stop); the KNN's target and 21-bar horizon no longer apply.
+        The trade itself (entry, size, stop) is not changed. Returns the ids handed over.
+        """
+        clean = str(asset_id or "").strip().upper()
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        ids = []
+        for r in self.open_positions(reconcile=False):
+            if str(r.get("asset_id") or "").strip().upper() != clean or str(r.get("trade_module") or "").lower() == "evo":
+                continue
+            entry_bar = str(r.get("feature_date") or r.get("date") or "")[:10]
+            try:
+                with self._get_connection() as conn:
+                    conn.execute(
+                        "UPDATE signals SET extra_json = json_set(COALESCE(NULLIF(extra_json, ''), '{}'), '$.trade_module', 'evo', "
+                        "'$.evo_adopted_on', ?, '$.evo_strategy', json(?)) WHERE id = ?;",
+                        (today, json.dumps({"bar_date": entry_bar, "adopted": True}), r["id"]))
+                    conn.commit()
+                ids.append(r["id"])
+                logger.info(f"Open KNN {r.get('direction')} {clean} ({r['id']}) handed to the evolved strategy (entry bar {entry_bar}).")
+            except Exception as e:
+                logger.warning(f"Could not hand trade {r.get('id')} to the evolved strategy: {e}")
+        return ids
+
+    def update_open_evo_trade(self, trade_id: str, sig: Dict[str, Any]) -> None:
+        """
+        Notes today's strategy position on an open evolved-strategy trade (extra field `evo_latest`), for display only. The trade's
+        own size, stop and entry snapshot stay as they were when it opened: its P&L is booked at the size it was opened at, and a
+        stop recomputed from today's close must not be tested against the bars before today.
+        """
+        if not trade_id or not isinstance(sig, dict):
+            return
+        evo = sig.get("evo_strategy") if isinstance(sig.get("evo_strategy"), dict) else {}
+        ps = sig.get("position_size") if isinstance(sig.get("position_size"), dict) else {}
+        latest = {"bar_date": evo.get("bar_date"), "position": evo.get("position"), "notional_pct": ps.get("notional_pct"),
+                  "margin_pct": ps.get("margin_pct"), "leverage": ps.get("leverage"), "stop_price": _safe_float(sig.get("stop_loss"))}
+        try:
+            with self._get_connection() as conn:
+                conn.execute(
+                    "UPDATE signals SET extra_json = json_set(COALESCE(NULLIF(extra_json, ''), '{}'), '$.evo_latest', json(?)) "
+                    "WHERE id = ?;", (json.dumps(latest), trade_id))
+                conn.commit()
+        except Exception as e:
+            logger.warning(f"Failed to note today's strategy position on trade {trade_id}: {e}")
 
     def reconcile_and_persist_trades(self, live_prices: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
         """
@@ -1002,6 +1154,7 @@ class TradeJournal:
                     status_str,
                     evaluated.get("gross_pnl_pct"),
                     evaluated.get("cost_pct"),
+                    evaluated.get("exit_reason"),
                     r["id"]
                 ))
                 reconciled += 1
@@ -1021,7 +1174,8 @@ class TradeJournal:
                             pnl_pct = ?,
                             dollar_pnl = ?,
                             status = ?,
-                            extra_json = json_set(COALESCE(NULLIF(extra_json, ''), '{}'), '$.gross_pnl_pct', ?, '$.cost_pct', ?)
+                            extra_json = json_set(COALESCE(NULLIF(extra_json, ''), '{}'), '$.gross_pnl_pct', ?, '$.cost_pct', ?,
+                                                  '$.exit_reason', ?)
                         WHERE id = ?;
                         """,
                         updates_to_persist

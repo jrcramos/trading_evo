@@ -146,7 +146,8 @@ function updateHeaderStats() {
   HubState.assets.forEach(asset => {
     const sig = HubState.signalsCache[asset.id];
     const isBlocked = !!(sig && sig.position_blocked);
-    if (sig && (sig.direction === 'LONG' || sig.direction === 'SHORT') && !isBlocked) {
+    const isHold = isBlocked && (sig.position_block_code === 'already_open' || sig.already_open);
+    if (sig && (sig.direction === 'LONG' || sig.direction === 'SHORT') && (!isBlocked || isHold)) {
       activeCount++;
     } else {
       abstainCount++;
@@ -253,7 +254,7 @@ function renderAssetsGrid() {
         sigClass = 'sig-hold';
         badgeClass = 'badge-hold';
         dirIcon = '🛡️';
-        badgeLabel = 'HOLD';
+        badgeLabel = (dir === 'LONG' || dir === 'SHORT') ? `HOLD ${dir}` : 'HOLD';
         badgeTitle = sig.governance_note || 'Position already open in trade journal';
       } else if (blockCode === 'cluster_cap') {
         sigClass = 'sig-blocked';

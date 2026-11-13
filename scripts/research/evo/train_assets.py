@@ -88,6 +88,12 @@ def main() -> None:
         else:
             print(f"  {a}: no strategy passed in {args.hours:g} h; " + ("the earlier file is kept" if evo_strategy.load_strategy(a) else "it stays on the KNN"))
     print(f"Report: {prep.WORK / 'runs' / (PREFIX + '_report.csv')} and {prep.WORK / (PREFIX + '_report.png')}")
+    try:                                    # the Settings table "Who trades each asset" (strategy vs KNN on held-out years)
+        from core import evo_compare
+        cmp = evo_compare.build()
+        print(f"Strategy vs KNN table rebuilt: the strategy is better on both held-out sets for {', '.join(evo_compare.recommended(cmp)) or 'none'}")
+    except Exception as e:
+        print(f"Strategy vs KNN table not rebuilt ({e}); use 'Recompute the comparison' in Settings")
 
 
 if __name__ == "__main__":

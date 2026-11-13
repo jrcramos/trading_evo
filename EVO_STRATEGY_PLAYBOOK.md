@@ -115,8 +115,10 @@ closed bar and writes `matlab_engine/data/<ASSET>_evo_signal.json`. Then:
   first image is the strategy's own chart (price with long / short days shaded, position below). The KNN's forecast chart follows in a
   second block labelled as ranges only. The fields give position, entry, stop, size and the strategy's test-year record; the KNN's
   target, stop, leverage check and accuracy are left out because they do not belong to this trade.
-- **Exits:** when the strategy goes flat or changes side while a trade is open, the card and Discord advise closing it; closing stays
-  your action. The journal books trades in legs of at most 21 bars.
+- **Exits (2026-11-13):** when the strategy reads flat or the other side after a close, the WHOLE position goes at that close, as tested.
+  The journal closes the whole trade there (exit reason strategy_flat / strategy_flip), the card says "CLOSE YOUR WHOLE ...", and a
+  side change opens the new side in the same run. No 21-bar horizon. Published readings decide first; the recomputed history only
+  fills unpublished bars of the strategy file that opened the trade (see README, Trade module). A retrain changes `strategy_id`.
 - **Missing or old reading:** NO TRADE with the reason. It never falls back to the KNN's call silently.
 
 ## Log
@@ -126,3 +128,5 @@ closed bar and writes `matlab_engine/data/<ASSET>_evo_signal.json`. Then:
 | 2026-11-11 | First set | 13 of 14 assets have a strategy (run `live`, no KNN inputs, fair bar, prices after the 2026-11-09 repairs). NIKKEI found none in 59 restarts and stays on the KNN. |
 | 2026-11-11 | Second search: NIKKEI, EUR_USD, JPY_USD | NIKKEI: 4 hours, still none; stays on the KNN. JPY_USD: replaced (higher test-year growth, shallower test-year fall). EUR_USD: the new strategy passed but was weaker on train and validation years with the same test-year growth, so the first one was kept. |
 | 2026-11-12 | Extra inputs tested, not adopted | Market-wide stress (the app's market panel) and crypto positioning (funding, perpetual against spot, open interest) as extra inputs: `extra_inputs.py`, `run_evo_inputs_test.m`. Same seeds, fixed restarts, no stop on a pass. Stress helped BTC and hurt ETH on their test years, and was worse on the SP500 and NVDA test years that have stress data; positioning changed little. The strategies keep their 230 inputs. |
+| 2026-11-13 | Exits match the tested rule | Flat / flip closes the whole trade at that bar's close in the journal (one place: `core/journal.py _evaluate_evo_trade`, run right after the reading); no 21-bar legs; entry size and stop kept for P&L; readings logged as `published`; strategy fingerprint `strategy_id` so a retrain cannot close an open trade retroactively. |
+| 2026-11-13 | Strategy replaces the KNN on its assets; per-asset choice | The KNN's cluster limit (2 per correlated group) had kept BRK_B's SHORT from opening; it no longer applies to strategy assets, and strategy trades use no KNN place. Open KNN trades on a strategy asset are handed to the strategy (`journal.adopt_into_evo`). A reading a bar behind the KNN's is read again after the MATLAB run. Settings: one table per asset with strategy vs KNN vs hold on validation and test years (`core/evo_compare.py`, rebuilt by `train_assets`); strategy better on both for 12 of 13, ETH mixed, so ETH went back to the KNN. |

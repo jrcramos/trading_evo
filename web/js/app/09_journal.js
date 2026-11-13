@@ -177,7 +177,8 @@ async function loadJournal() {
 
       // Entry / Exit dates
       const entryDate = r.date || (r.logged_at ? r.logged_at.substring(0, 10) : '--');
-      const exitDate = r.exit_date ? (outcomeIsActive(r) ? `${r.exit_date} (scheduled)` : r.exit_date) : '--';
+      const exitDate = r.exit_date ? (outcomeIsActive(r) ? `${r.exit_date} (scheduled)` : r.exit_date)
+        : (r.trade_module === 'evo' && outcomeIsActive(r) ? 'when the strategy exits' : '--');
 
       // Confidence
       const confStr = (r.confidence != null) ? `${Number(r.confidence).toFixed(1)}%` : '--';

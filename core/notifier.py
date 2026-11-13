@@ -315,7 +315,9 @@ class SignalNotifier:
         close_rec = signal_data.get("close_recommendation")
         if close_rec:
             fields.insert(0, {
-                "name": f"⚠️ RECOMMENDATION: CLOSE THE OPEN {signal_data.get('close_recommended_direction', '')}",
+                "name": (f"⚠️ CLOSE YOUR WHOLE {signal_data.get('close_recommended_direction', '')}: THE STRATEGY CLOSED IT"
+                         if signal_data.get("closed_trade_id") else
+                         f"⚠️ RECOMMENDATION: CLOSE THE OPEN {signal_data.get('close_recommended_direction', '')}"),
                 "value": str(close_rec)[:1000],
                 "inline": False,
             })
@@ -518,7 +520,11 @@ class SignalNotifier:
             or "ABSTAIN" in str(signal_data.get("status_badge", "")).upper()
             or "SKIP" in str(signal_data.get("actionable_recommendation", "")).upper()
         )
-        is_active_trade = raw_dir in ("LONG", "SHORT") and not is_abstain
+        is_active_trade = (
+            (raw_dir in ("LONG", "SHORT") and not is_abstain)
+            or bool(signal_data.get("close_recommendation"))
+            or bool(signal_data.get("closed_trade_id"))
+        )
 
         if webhook_url_override:
             targets = [{"name": "override", "webhook_url": webhook_url_override, "purposes": []}]
@@ -595,8 +601,20 @@ class SignalNotifier:
         is_win = outcome == "WIN" or pnl_pct >= 0
         color = COLOR_LONG if is_win else COLOR_SHORT
 
-        # Determine trigger reason
-        if tp_price > 0 and abs(exit_price - tp_price) / tp_price < 0.001:
+        # Determine trigger reason (exit_reason is set by the journal for evolved-strategy and manual closes)
+        reason = str(trade_data.get("exit_reason") or "")
+        if reason in ("strategy_flat", "strategy_flip"):
+            what = "went flat" if reason == "strategy_flat" else "changed side"
+            title = f"🧬 STRATEGY {'WENT FLAT' if reason == 'strategy_flat' else 'CHANGED SIDE'} — CLOSE THE WHOLE {direction} {asset_id}"
+            desc = (f"The evolved strategy for **{asset_name}** ({asset_id}) {what} after the close of `{exit_date}`. The journal "
+                    f"closed the whole {direction} at that close, as the strategy was tested. Close your whole position.")
+        elif reason == "manual":
+            title = f"✋ CLOSED BY YOU — {direction} {asset_id}"
+            desc = f"**{asset_name}** ({asset_id}) was closed by hand before its own exit."
+        elif reason == "stop" and str(trade_data.get("trade_module") or "") == "evo":
+            title = f"🛑 STOP TOUCHED — {direction} {asset_id}"
+            desc = f"**{asset_name}** ({asset_id}) moved far enough against the position to take the asset's whole share."
+        elif tp_price > 0 and abs(exit_price - tp_price) / tp_price < 0.001:
             title = f"🎯 TAKE-PROFIT TARGET HIT — {direction} {asset_id}"
             desc = f"**{asset_name}** ({asset_id}) has reached its quantitative **Take-Profit** target."
         elif sl_price > 0 and abs(exit_price - sl_price) / sl_price < 0.001:

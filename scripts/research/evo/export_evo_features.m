@@ -18,9 +18,13 @@ for i = 1:numel(assets)
     if cut > 0
         data = data(1:end - cut, :);
     end
+    pad = data(end, :);
+    for cn = {'Open', 'High', 'Low'}
+        if ismember(cn{1}, pad.Properties.VariableNames), pad.(cn{1}) = pad.Close; end
+    end
     assignin('base', 'asset_name', a);
     t0 = tic;
-    [X, ~, ~, ~, ~, ~, feature_names, start_price] = make_inputs(data);
+    [X, ~, ~, ~, ~, ~, feature_names, start_price] = make_inputs([data; pad]);
     vn = data.Properties.VariableNames;
     d_col = find(strcmpi(vn, 'Date'), 1);
     raw = string(data{:, d_col});

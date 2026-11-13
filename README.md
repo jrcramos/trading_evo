@@ -325,12 +325,21 @@ best orthogonal candidates; macro series (10-year yield, dollar index, TIPS, oil
 
 ## 🧬 Trade module: evolved strategy per asset
 
-Since 2026-11-10 the hub has two modules, chosen in **Settings & Alerts → Trade module**:
+Since 2026-11-10 the hub has two modules, chosen PER ASSET in **Settings & Alerts → "Who trades each asset"** (2026-11-13: one table
+instead of a module switch plus tick boxes):
 
-- **KNN calls** (default): the KNN decides the trades, as described above.
-- **Evolved strategy per asset**: for every asset you tick, that asset's own evolved strategy decides LONG / SHORT / flat and the
-  size. The KNN keeps predicting the ranges for every asset (fan, chart, forecast lines); it only stops deciding the trade for the
-  ticked ones. Assets you do not tick stay on the KNN's calls.
+- **KNN**: the KNN decides that asset's trades, as described above.
+- **Evolved strategy**: that asset's own evolved strategy decides LONG / SHORT / flat and the size, and replaces the KNN completely
+  for trading it: it opens whenever it holds a position (the KNN's cluster limit does not apply), and a KNN trade still open on the
+  asset is handed to it. The KNN keeps predicting the ranges for every asset (fan, chart, forecast lines).
+
+**Which one is better on each asset** (`core/evo_compare.py`, `models/evo/compare.json`). The table shows, per asset, growth a year on
+its validation and test years for the strategy (its saved record), the KNN (the app's own calls replayed with your setup: leverage,
+margin 30% / crypto 10%, trend sizing, costs, longs only while shorts are off) and buy-and-hold, and which is better on BOTH held-out
+sets. "Pick the better one on every asset" sets each asset to it; "Recompute the comparison" rebuilds the table (about 30 s; a strategy
+retrain rebuilds it too). Test years are the cleanest check: the strategy never saw them, its validation years were in its search,
+and the KNN's year split was picked on validation + test error. 2026-11-13: the strategy is better on both for 12 of the 13 assets
+that have one; ETH is mixed (test year: strategy +9.7% vs KNN +35.0%) and NIKKEI has no strategy, so both are on the KNN.
 
 **What a strategy is.** One file per asset, `models/evo/<ASSET>.json`: a weight for each of 230 daily inputs (the 214 price signals
 the KNN also uses, from `matlab_engine/make_inputs.m`, and 16 Fibonacci readings; no KNN reading), plus four settings (lean, dead-band,
@@ -360,12 +369,27 @@ leverage check and accuracy are left out of the post.
 **Sizing.** Your capital is split evenly over the ticked assets. A strategy position of 1.5x on an asset with a 25% share is a
 notional of 37.5% of capital; the card gives the margin at the smallest whole leverage that carries it.
 
-**Exits.** When the strategy goes flat or changes side while a trade is open, the card and Discord advise closing it; closing stays
-your action (Journal → close). The journal still books every trade in legs of at most 21 bars: a position the strategy keeps longer
-is closed at the 21st bar and reopened by the next run.
+**Exits (2026-11-13).** The strategy was tested holding exactly its position after every daily close, so a flat reading (position 0)
+means the WHOLE position goes at that close. When the strategy reads flat or the other side after a close, the journal closes the whole
+trade at that bar's close (exit reason "strategy flat" / "strategy flip"); a side change opens the new side in the same run. The card
+says "CLOSE YOUR WHOLE LONG/SHORT" with the booked exit, and the closed-trades channel gets a "strategy went flat / changed side"
+alert. Closing the position on the exchange is still yours to do. A strategy trade has no 21-bar horizon and no take-profit: it ends on
+flat / flip or at the stop (the move that takes the asset's whole share). If the reading cannot be read the trade stays open; it is
+never closed on a guess.
 
-**If the reading is missing or older than the last closed bar** (MATLAB failed, the asset was not run), the card says so and takes no
-trade. It never falls back to the KNN's call silently.
+**What decides the close.** The readings the app published come first (each run adds its bar to the `published` log in
+`<ASSET>_evo_signal.json`). A bar that was never published (no run that day) is filled from the recomputed 120-bar history, but only
+when the strategy file that made it is the one that opened the trade (fingerprint `strategy_id`), or from the bars a retrained file has
+read live since it took over (`strategy_since`). So a retrain or a data repair cannot close a trade on a day the app never said flat.
+
+**Size changes.** The strategy also resizes every day (e.g. 1.83x -> 1.26x). The card shows today's size ("adjust the open position
+to it"); the journal books the trade at the size it was opened at, and keeps today's size beside it (`evo_latest`) for display only.
+
+**If the reading is a bar behind the KNN's** (2026-11-12: SP500, NVDA, GOOGL, BRK_B and NASDAQ all got a reading one bar old and
+were NO TRADE although the strategy held a position), the run reads the strategy again right after the KNN's MATLAB run, when the
+price file has the newer bar, and rebuilds the card. If it is still missing or old (MATLAB failed, the asset was not run), the card
+says so and takes no trade. It never falls back to the KNN's call silently. An asset taken off the strategy keeps getting its reading
+while a strategy trade on it is open, so that trade still closes on the strategy's rule.
 
 ---
 
@@ -425,7 +449,7 @@ Standard mode on the same day held S&P 500 20.5%, Berkshire 16.1%, Alphabet 6.5%
 | Margin per Trade / per Crypto Trade (% of capital) | 30 / 10 | The card's base position size: margin as % of capital (crypto = BTC / ETH). The journal sizes each trade's dollar P&L with it |
 | Size by the 200-day trend (with / against multipliers) | on, 1.5 / 0.5 | Since 2026-10-12 the base margin is multiplied by 1.5 when the call goes with the 200-day trend (LONG above / SHORT below the 200-day average of closed daily closes) and by 0.5 against it (30% becomes 45% or 15%; crypto 10% becomes 15% or 5%). Only the size changes, not the calls, stops or take-profits, and it does not raise accuracy. Chosen as the best of 58 ideas tried on the walk-forward calls (`scratch/papers_2026-10-12`, local only), so the forward ledger is the real test. Every card has a "Trend sizing" line |
 | Block LONGs below the 200-day average | off (was on, hidden, 2026-10-04 to 2026-10-26) | A LONG whose last closed daily close is below its 200-day average is not traded; the card and Discord say *ABSTAIN (Below 200d SMA)* and why |
-| Trade module / assets on the evolved strategy | KNN calls / none | Who decides the trades: the KNN (as before), or for the ticked assets their evolved strategy, with the KNN only drawing the ranges (see [Trade module](#-trade-module-evolved-strategy-per-asset)) |
+| Who trades each asset (KNN / Evolved strategy) | KNN on every asset | Per asset: the KNN's calls, or the asset's evolved strategy with the KNN only drawing the ranges; the table shows which is better on the held-out years (see [Trade module](#-trade-module-evolved-strategy-per-asset)). Saved as `evo_assets`; `trade_module` is `evo` when any asset is on it |
 | Default Max Leverage | 3× | The leverage the cards are computed at (the card also shows a 2-7× table and the maximum safe leverage) |
 | Max Account Risk per Trade (%) | 2.0 | A stop-out costs at most this share of capital (35% of it when the edge is unproven) |
 | Max Open Trades per Correlated Group | 2 | Same-direction positions allowed inside one group; each asset also holds one open trade at a time |

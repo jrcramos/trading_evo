@@ -370,18 +370,26 @@ LIQ_SHARE = 0.95          # the research run books a day as liquidated when the 
 
 def sizing(position: float, entry: float, n_assets_on: int, capital: float) -> Dict[str, Any]:
     """What the strategy's position means in the app's terms. The capital is split evenly over the assets the module trades; the
-    position is in units of the asset's share. Leverage is the smallest whole number that carries the position."""
+    position is in units of the asset's share.
+
+    Margin = the asset's WHOLE share (user 2026-11-13), as the strategy was tested: evo_returns.m books a day as liquidated only when the
+    move against the position takes 95% of the share, i.e. the whole share backs the position. With less margin (the old rule: notional
+    / the next whole leverage, e.g. 1.29x -> 2x -> about half the share) an isolated position is liquidated at about a 50% move, before
+    the strategy's stop at 0.95 / 1.29 = 74%. leverage = notional / margin = the position itself (what P&L and the journal use);
+    exchange_leverage = the whole number to set on the exchange, with the rest of the share added as margin."""
     p = abs(float(position))
     n = max(1, int(n_assets_on))
-    notional_pct = 100.0 * p / n
-    lev = float(max(1, int(np.ceil(p - 1e-9))))
-    margin_pct = notional_pct / lev
+    share_pct = 100.0 / n
+    notional_pct = share_pct * p
+    margin_pct = share_pct if p > 0 else 0.0
+    lev = notional_pct / margin_pct if margin_pct > 0 else 0.0              # effective leverage on the share = the position
+    lev_set = float(max(1, int(np.ceil(p - 1e-9))))
     liq_move = LIQ_SHARE / p if p > 0 else None                     # adverse move (fraction) that takes the whole share
     stop = None
     if liq_move is not None and liq_move < 1 and entry > 0:
         stop = entry * (1 - liq_move) if position > 0 else entry * (1 + liq_move)
-    return {"position": float(position), "share_pct": 100.0 / n, "n_assets_on": n, "notional_pct": notional_pct, "leverage": lev,
-            "margin_pct": margin_pct, "margin_usd": capital * margin_pct / 100.0, "capital": capital,
+    return {"position": float(position), "share_pct": share_pct, "n_assets_on": n, "notional_pct": notional_pct, "leverage": lev,
+            "exchange_leverage": lev_set, "margin_pct": margin_pct, "margin_usd": capital * margin_pct / 100.0, "capital": capital,
             "liq_move_pct": None if liq_move is None else 100.0 * liq_move, "stop_price": stop}
 
 
@@ -449,7 +457,9 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
                   f"  POSITION SIZE (% of your capital; {sz['n_assets_on']} asset(s) on the strategy module, {sz['share_pct']:.1f}% of capital each):",
                   f"  - Strategy position: {abs(p):.2f}x of the asset's share (top position of this strategy {r['max_leverage']:g}x)",
                   f"  - Notional:          {sz['notional_pct']:.1f}% of capital",
-                  f"  - Margin:            {sz['margin_pct']:.1f}% of capital at {sz['leverage']:g}x"]
+                  f"  - Margin:            {sz['margin_pct']:.1f}% of capital = the asset's whole share, as the strategy was tested",
+                  f"  - On the exchange:   set {sz.get('exchange_leverage', sz['leverage']):g}x and put the whole share behind it (isolated: add "
+                  f"margin up to {sz['margin_pct']:.1f}%; effective {sz['leverage']:.2f}x), so the stop comes before liquidation"]
         st = _fmt_stats(r.get("stats"))
         if st:
             L += ["", "  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):"] + st

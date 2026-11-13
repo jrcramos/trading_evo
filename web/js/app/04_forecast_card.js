@@ -28,13 +28,16 @@ async function renderAllocationWidget() {
         row.className = 'k-metric';
         const lbl = document.createElement('span');
         lbl.className = 'k-lbl';
-        lbl.textContent = `${r.asset_id} ${r.direction}${r.edge_proven ? '' : ' (probe, edge unproven)'}`;
+        const byEvo = r.sized_by === 'evo';
+        lbl.textContent = `${r.asset_id} ${r.direction}${byEvo ? ' (evolved strategy)' : (r.edge_proven ? '' : ' (probe, edge unproven)')}`;
         const val = document.createElement('span');
         val.className = 'k-val text-emerald';
         val.textContent = `${usd(r.margin_usd)} margin`;
         const sub = document.createElement('span');
         sub.className = 'k-sub';
-        sub.textContent = `notional ${usd(r.notional_usd)} | risk ${usd(r.risk_usd)} (${r.risk_pct}%) | p_win ${(r.p_win_used * 100).toFixed(1)}%`;
+        sub.textContent = byEvo
+          ? `notional ${usd(r.notional_usd)} (effective ${Number(r.leverage).toFixed(2)}x on the whole share) | worst case ${usd(r.risk_usd)} (${r.risk_pct}%) | the strategy's own size`
+          : `notional ${usd(r.notional_usd)} | risk ${usd(r.risk_usd)} (${r.risk_pct}%) | p_win ${(r.p_win_used * 100).toFixed(1)}%`;
         row.append(lbl, val, sub);
         rowsEl.appendChild(row);
       });
@@ -392,14 +395,18 @@ function renderForecastSignal(signal) {
   if (elKPosUsd) elKPosUsd.textContent = ps ? `${ps.margin_pct}%` : 'No trade';
   const elKPosPct = document.getElementById('k-pos-pct');
   if (elKPosPct) elKPosPct.textContent = ps
-    ? `of capital | notional ${ps.notional_pct}%${ps.short_probe_scale ? ' (short probe)' : ''}${ps.trend_label ? ` | base ${ps.base_margin_pct}% x${ps.trend_mult} ${ps.trend_mult >= 1 ? 'with' : 'against'} the 200-day trend` : ''}`
+    ? (ps.whole_share_margin
+      ? `of capital = the asset's whole share | notional ${ps.notional_pct}%`
+      : `of capital | notional ${ps.notional_pct}%${ps.short_probe_scale ? ' (short probe)' : ''}${ps.trend_label ? ` | base ${ps.base_margin_pct}% x${ps.trend_mult} ${ps.trend_mult >= 1 ? 'with' : 'against'} the 200-day trend` : ''}`)
     : 'Capital stays in cash';
   const elKRiskUsd = document.getElementById('k-risk-usd');
   if (elKRiskUsd) elKRiskUsd.textContent = ps ? pctTxt(ps.loss_at_stop_pct) : '--';
   const elKRiskPct = document.getElementById('k-risk-pct');
   if (elKRiskPct) elKRiskPct.textContent = ps ? `of capital (take-profit ${pctTxt(ps.gain_at_tp_pct)})` : 'of capital';
   const elKLev = document.getElementById('k-leverage');
-  if (elKLev) elKLev.textContent = ps ? `${ps.leverage}x` : '--';
+  if (elKLev) elKLev.textContent = ps
+    ? (ps.whole_share_margin ? `set ${ps.exchange_leverage}x (effective ${Number(ps.leverage).toFixed(2)}x)` : `${ps.leverage}x`)
+    : '--';
 
   renderAllocationWidget();
 

@@ -297,8 +297,13 @@ class SignalNotifier:
                 stop_txt = f"`{fmt_price(sl)}` *({'+' if 'SHORT' in raw_dir else '-'}{sl_pct:.1f}%, takes the asset's whole share)*" if sl > 0 else "`none`"
                 levels = (f"**Entry:** `{fmt_price(entry)}`\n**Take-profit:** `none`\n**Stop:** {stop_txt}\n"
                           f"**Exit:** when the strategy goes flat or changes side")
-                size = (f"**Notional:** `{ps_e.get('notional_pct', 0):g}%` of capital\n**Margin:** `{ps_e.get('margin_pct', 0):g}%` at "
-                        f"`{ps_e.get('leverage', 1):g}x`\n*{ps_e.get('rule', '')}*")
+                if ps_e.get("whole_share_margin"):
+                    size = (f"**Notional:** `{ps_e.get('notional_pct', 0):g}%` of capital\n**Margin:** `{ps_e.get('margin_pct', 0):g}%` = the "
+                            f"asset's whole share\n**Exchange:** set `{ps_e.get('exchange_leverage', 1):g}x`, add margin up to the share "
+                            f"(effective `{float(ps_e.get('leverage') or 0):.2f}x`)\n*{ps_e.get('rule', '')}*")
+                else:
+                    size = (f"**Notional:** `{ps_e.get('notional_pct', 0):g}%` of capital\n**Margin:** `{ps_e.get('margin_pct', 0):g}%` at "
+                            f"`{ps_e.get('leverage', 1):g}x`\n*{ps_e.get('rule', '')}*")
             fields[:3] = [
                 {"name": "🧬 Evolved Strategy", "value": what[:1024], "inline": True},
                 {"name": "🎯 Execution", "value": levels[:1024], "inline": True},

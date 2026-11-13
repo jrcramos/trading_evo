@@ -49,10 +49,15 @@ def test_positions_refuse_missing_input():
 def test_sizing_splits_capital_and_sets_the_stop():
     sz = evo.sizing(-1.5, 100.0, 4, 1000.0)
     assert sz["share_pct"] == 25.0 and sz["notional_pct"] == pytest.approx(37.5)
-    assert sz["leverage"] == 2.0 and sz["margin_pct"] == pytest.approx(18.75) and sz["margin_usd"] == pytest.approx(187.5)
+    # margin = the asset's whole share (as tested); leverage = notional / margin = the position; the exchange setting rounds up
+    assert sz["margin_pct"] == pytest.approx(25.0) and sz["margin_usd"] == pytest.approx(250.0)
+    assert sz["leverage"] == pytest.approx(1.5) and sz["exchange_leverage"] == 2.0
+    assert sz["margin_usd"] * sz["leverage"] == pytest.approx(1000.0 * 0.375)   # the journal's notional is unchanged
     assert sz["stop_price"] == pytest.approx(100 * (1 + 0.95 / 1.5))         # a short's stop lies above the entry
     small = evo.sizing(0.4, 100.0, 1, 1000.0)
-    assert small["stop_price"] is None and small["leverage"] == 1.0          # a move of 237% cannot happen to a long
+    assert small["stop_price"] is None and small["exchange_leverage"] == 1.0  # a move of 237% cannot happen to a long
+    assert small["margin_usd"] == pytest.approx(1000.0) and small["leverage"] == pytest.approx(0.4)
+    assert evo.sizing(0.0, 100.0, 4, 1000.0)["margin_usd"] == 0.0
 
 
 def test_enabled_needs_module_selection_and_file(tmp_path, monkeypatch):
@@ -267,8 +272,8 @@ def test_card_says_the_strategy_closed_the_trade():
               "exit_reason": "strategy_flat"}
 
     class J:
-        def get_records(self, limit=None):
-            return [closed]
+        def strategy_closes(self, asset, since):
+            return [c for c in [closed] if c["asset_id"] == asset and c["exit_date"] >= since]
 
         def find_open_position(self, *a, **k):
             return None
@@ -288,6 +293,19 @@ def test_card_says_the_strategy_closed_the_trade():
     sig = {"card_text": card}                                     # ... but not again once a later bar has been published
     p._evo_close_note(sig, "GOLD", {"bar_date": "2026-11-12", "published": {"dates": ["2026-11-11", "2026-11-12"]}}, "ABSTAIN")
     assert "closed_trade_id" not in sig and "close_recommendation" not in sig
+
+
+def test_journal_reads_only_the_rows_it_needs(tmp_path, monkeypatch):
+    j, days = _journal_with_trade(tmp_path, monkeypatch, [100.0, 101.0, 102.0, 103.0])
+    for i in range(3):
+        j.log_signal({"id": f"a{i}", "asset_id": "GOLD", "date": days[0], "direction": "ABSTAIN", "status": "NO_TRADE"})
+    j.log_signal({"id": "c1", "asset_id": "GOLD", "date": days[0], "direction": "LONG", "entry_price": 1.0, "outcome": "WIN",
+                  "pnl_pct": 1.0, "status": "CLOSED_WIN (+1.00%)", "exit_date": days[2], "trade_module": "evo",
+                  "exit_reason": "strategy_flat"})
+    assert [r["id"] for r in j.get_records(limit=None, where=j.OPEN_ROWS_SQL)] == ["t1"]
+    assert [r["id"] for r in j.open_positions(reconcile=False)] == ["t1"]
+    assert [r["id"] for r in j.strategy_closes("gold", days[1])] == ["c1"] and j.strategy_closes("GOLD", days[3]) == []
+    assert len(j.get_records(limit=None)) == 5
 
 
 def test_cluster_limit_is_a_knn_rule_only():
@@ -312,10 +330,11 @@ def test_open_knn_trade_is_handed_to_the_strategy(tmp_path, monkeypatch):
         conn.commit()
     monkeypatch.setattr(evo, "reading", lambda a: _reading(days, [1.0, 1.0, 0.0, 0.0, 0.0]))
     assert j.reconcile_and_persist_trades(live_prices={})["reconciled_count"] == 0     # KNN rules: target far, 21 bars not reached
-    assert j.adopt_into_evo("GOLD") == ["t1"] and j.adopt_into_evo("GOLD") == []
+    assert j.adopt_into_evo("GOLD", from_bar=days[2]) == ["t1"] and j.adopt_into_evo("GOLD") == []
     j.reconcile_and_persist_trades(live_prices={})
     t = j.get_records()[0]
-    assert t["trade_module"] == "evo" and t["exit_reason"] == "strategy_flat" and t["exit_date"] == days[2] and t["exit_price"] == 102.0
+    # flat since days[2], but bars up to days[2] were the KNN's: the strategy's first say is days[3], so it closes there
+    assert t["trade_module"] == "evo" and t["exit_reason"] == "strategy_flat" and t["exit_date"] == days[3] and t["exit_price"] == 99.0
 
 
 def test_a_reading_a_bar_behind_is_read_again(monkeypatch):

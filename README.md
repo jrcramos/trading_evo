@@ -366,8 +366,12 @@ leverage check and accuracy are left out of the post.
 
 **Making a strategy again, or for a new asset:** [EVO_STRATEGY_PLAYBOOK.md](EVO_STRATEGY_PLAYBOOK.md) (`python -m scripts.research.evo.train_assets <ASSET>`).
 
-**Sizing.** Your capital is split evenly over the ticked assets. A strategy position of 1.5x on an asset with a 25% share is a
-notional of 37.5% of capital; the card gives the margin at the smallest whole leverage that carries it.
+**Sizing.** Your capital is split evenly over the strategy assets. A strategy position of 1.5x on an asset with a 25% share is a
+notional of 37.5% of capital. The margin is the asset's WHOLE share (25%), as the strategy was tested (2026-11-13): its record books a
+day as liquidated only when the move against the position takes 95% of the share, so the whole share backs the position. The card says
+which whole leverage to set on the exchange (2x here) and to add margin up to the share (isolated), so the effective leverage is the
+position (1.5x) and the stop comes before liquidation. With only notional / 2x as margin, an isolated position would be liquidated at
+about a 50% move, before the stop at 0.95 / 1.5 = 63%. The journal's notional (and so its P&L) is the same either way.
 
 **Exits (2026-11-13).** The strategy was tested holding exactly its position after every daily close, so a flat reading (position 0)
 means the WHOLE position goes at that close. When the strategy reads flat or the other side after a close, the journal closes the whole
@@ -382,12 +386,17 @@ never closed on a guess.
 when the strategy file that made it is the one that opened the trade (fingerprint `strategy_id`), or from the bars a retrained file has
 read live since it took over (`strategy_since`). So a retrain or a data repair cannot close a trade on a day the app never said flat.
 
+**Allocation widget (Forecast tab).** A strategy asset's new trade is shown at the strategy's own size and is not re-sized with the
+KNN's win rate and target; the KNN trades are sized around it.
+
 **Size changes.** The strategy also resizes every day (e.g. 1.83x -> 1.26x). The card shows today's size ("adjust the open position
 to it"); the journal books the trade at the size it was opened at, and keeps today's size beside it (`evo_latest`) for display only.
 
 **If the reading is a bar behind the KNN's** (2026-11-12: SP500, NVDA, GOOGL, BRK_B and NASDAQ all got a reading one bar old and
-were NO TRADE although the strategy held a position), the run reads the strategy again right after the KNN's MATLAB run, when the
-price file has the newer bar, and rebuilds the card. If it is still missing or old (MATLAB failed, the asset was not run), the card
+were NO TRADE although the strategy held a position; cause: `make_inputs.m` gives the newest price row no feature row, and US stocks
+have no forming row for today before their session, so `export_evo_features.m` now pads the last row), the run reads the strategy
+again right after the KNN's MATLAB run and rebuilds the card. Opening an asset in the web only shows its saved card: the strategy is
+read (MATLAB, ~20 s) and the journal touched only by a real run. If it is still missing or old (MATLAB failed, the asset was not run), the card
 says so and takes no trade. It never falls back to the KNN's call silently. An asset taken off the strategy keeps getting its reading
 while a strategy trade on it is open, so that trade still closes on the strategy's rule.
 

@@ -302,16 +302,23 @@ class TradeJournal:
             except Exception as e:
                 logger.error(f"Failed to append journal TXT: {e}")
 
-    def get_records(self, limit: Optional[int] = 100) -> List[Dict[str, Any]]:
-        """Retrieves historical journal records from SQLite, newest first."""
+    # Rows that can still be an open trade (columns only: no extra_json is parsed for the others). Every row parsed costs ~2 ms
+    # (the card's full signal is in extra_json), and open_positions() is called many times per page load.
+    OPEN_ROWS_SQL = ("direction IN ('LONG', 'SHORT') AND (outcome IS NULL OR outcome NOT IN ('WIN', 'LOSS')) "
+                     "AND (status IS NULL OR UPPER(status) NOT LIKE 'CLOSED%')")
+
+    def get_records(self, limit: Optional[int] = 100, where: Optional[str] = None, params: tuple = ()) -> List[Dict[str, Any]]:
+        """Retrieves historical journal records from SQLite, newest first. `where` = an optional SQL filter on the table's own
+        columns (with `params`), so callers that need a few rows do not parse every row's extra fields."""
         if not self.db_path.exists():
             return []
         try:
             with self._get_connection() as conn:
+                cond = f" WHERE {where}" if where else ""
                 if limit is not None and limit > 0:
-                    cursor = conn.execute("SELECT * FROM signals ORDER BY rowid DESC LIMIT ?;", (limit,))
+                    cursor = conn.execute(f"SELECT * FROM signals{cond} ORDER BY rowid DESC LIMIT ?;", (*params, limit))
                 else:
-                    cursor = conn.execute("SELECT * FROM signals ORDER BY rowid DESC;")
+                    cursor = conn.execute(f"SELECT * FROM signals{cond} ORDER BY rowid DESC;", params)
                 rows = cursor.fetchall()
 
             records = []
@@ -379,7 +386,7 @@ class TradeJournal:
 
         today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         out: List[Dict[str, Any]] = []
-        for r in self.get_records(limit=None):
+        for r in self.get_records(limit=None, where=self.OPEN_ROWS_SQL):
             if not self._is_trade(r):
                 continue
             if r.get("outcome") in ("WIN", "LOSS"):
@@ -1062,12 +1069,14 @@ class TradeJournal:
             logger.warning(f"Manual-close alert dispatch skipped: {e}")
         return closed
 
-    def adopt_into_evo(self, asset_id: str) -> List[str]:
+    def adopt_into_evo(self, asset_id: str, from_bar: Optional[str] = None) -> List[str]:
         """
         The asset is now traded by its evolved strategy (user 2026-11-13: "it should replace knn in the stocks i choose"): an open trade
-        the KNN opened on it is handed to the strategy. From here on it ends like a strategy trade, at the close of the first bar after
-        its entry where the strategy is flat or on the other side (or at its stop); the KNN's target and 21-bar horizon no longer apply.
-        The trade itself (entry, size, stop) is not changed. Returns the ids handed over.
+        the KNN opened on it is handed to the strategy. From the handover on it ends like a strategy trade, at the close of the first
+        bar where the strategy is flat or on the other side (or at its stop); the KNN's target and 21-bar horizon no longer apply.
+        `from_bar` = the last bar BEFORE the strategy's first reading of the asset: bars up to it were the KNN's, so the strategy's
+        readings of them never close the trade (only bars after it count). The trade itself (entry, size, stop) is not changed.
+        Returns the ids handed over.
         """
         clean = str(asset_id or "").strip().upper()
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -1075,7 +1084,7 @@ class TradeJournal:
         for r in self.open_positions(reconcile=False):
             if str(r.get("asset_id") or "").strip().upper() != clean or str(r.get("trade_module") or "").lower() == "evo":
                 continue
-            entry_bar = str(r.get("feature_date") or r.get("date") or "")[:10]
+            entry_bar = max(str(r.get("feature_date") or r.get("date") or "")[:10], str(from_bar or "")[:10])
             try:
                 with self._get_connection() as conn:
                     conn.execute(
@@ -1088,6 +1097,12 @@ class TradeJournal:
             except Exception as e:
                 logger.warning(f"Could not hand trade {r.get('id')} to the evolved strategy: {e}")
         return ids
+
+    def strategy_closes(self, asset_id: str, since: str) -> List[Dict[str, Any]]:
+        """Strategy trades of the asset closed on or after `since` (a date) for flat / flip, newest first (the card's close note)."""
+        return [r for r in self.get_records(limit=None, where="UPPER(asset_id) = ? AND outcome IN ('WIN', 'LOSS') AND exit_date >= ?",
+                                            params=(str(asset_id or "").strip().upper(), str(since or "")[:10]))
+                if r.get("trade_module") == "evo" and r.get("exit_reason") in ("strategy_flat", "strategy_flip")]
 
     def update_open_evo_trade(self, trade_id: str, sig: Dict[str, Any]) -> None:
         """
@@ -1128,9 +1143,12 @@ class TradeJournal:
             except Exception:
                 live_prices = {}
 
-        records = self.get_records(limit=None)
-        if not records:
-            return {"reconciled_count": 0, "active_count": 0, "closed_trades": []}
+        # Only rows that can still settle (the skip rule below, in SQL): NO TRADE cards and settled trades are ~95% of the table and
+        # each carries the card's whole signal (~40 KB of JSON), so parsing them all made every reconcile take ~1 s.
+        records = self.get_records(limit=None, where=(
+            "COALESCE(UPPER(direction), '') <> 'ABSTAIN' AND NOT (outcome IN ('WIN', 'LOSS', 'ABSTAIN') AND pnl_pct IS NOT NULL "
+            "AND (status LIKE 'WIN%' OR status LIKE 'LOSS%' OR status LIKE 'ABSTAIN%' OR status LIKE 'CLOSED%'))"))
+        # (no early return when nothing is open: an earlier closure whose alert failed is still re-sent below)
 
         reconciled = 0
         still_active = 0

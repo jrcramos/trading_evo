@@ -122,21 +122,12 @@ def _candidate_metrics(sig: Dict[str, Any], p_win: float, funding_pct: float) ->
     sgn = 1.0 if direction == "LONG" else -1.0 if direction == "SHORT" else 0.0
     if sgn == 0.0:
         return None
-    if sig.get("trade_module") == "evo":
-        loss = _evo_stop_loss_fraction(sig, entry, sgn, sl)
-        exp_pct = ((sig.get("card_details") or {}).get("expected_move_pct")) if isinstance(sig.get("card_details"), dict) else None
-        gain = sgn * float(exp_pct) / 100.0 if exp_pct is not None and sgn * float(exp_pct) > 0 else max(loss * 1.5, 0.15)
-        if tp > 0:
-            tp_gain = sgn * (tp - entry) / entry
-            if tp_gain > 0:
-                gain = tp_gain
-    else:
-        if tp <= 0 or sl <= 0:
-            return None
-        gain = sgn * (tp - entry) / entry
-        loss = -sgn * (sl - entry) / entry  # stop distance as a positive fraction (<= 0 means wrong side)
-        if gain <= 0 or loss <= 0:
-            return None
+    if tp <= 0 or sl <= 0:
+        return None
+    gain = sgn * (tp - entry) / entry
+    loss = -sgn * (sl - entry) / entry  # stop distance as a positive fraction (<= 0 means wrong side)
+    if gain <= 0 or loss <= 0:
+        return None
     f = funding_pct / 100.0 * (1 if direction == "LONG" else -1)  # longs pay, shorts receive
     mu = p_win * (gain - f) - (1 - p_win) * (loss + f)
     sigma = math.sqrt(max(p_win * (1 - p_win), 1e-4)) * (gain + loss)
@@ -444,6 +435,7 @@ def build_allocation(
     funding_pct = daily_funding_pct * HORIZON_DAYS      # the crypto rate; other assets use their own, below
     cands: List[Dict[str, Any]] = []
     skipped: List[Dict[str, Any]] = []
+    evo_new: List[Dict[str, Any]] = []
     for aid, sig in signals.items():
         direction = str(sig.get("direction", "")).upper()
         if direction not in ("LONG", "SHORT"):
@@ -454,6 +446,11 @@ def build_allocation(
             continue
         if sig.get("position_blocked"):
             skipped.append({"asset_id": aid, "reason": sig.get("governance_note") or "blocked by the position limits"})
+            continue
+        if sig.get("trade_module") == "evo":
+            # The evolved strategy sizes its own trade (its share of the capital x its position, core/evo_strategy.sizing): it is
+            # not re-sized here with the KNN's win rate and target. It is shown at that size and counts as fixed exposure.
+            evo_new.append(sig)
             continue
         sizing = (validations.get(aid) or {}).get("sizing_inputs") or {"p_win": 0.50, "edge_proven": False, "source": "none"}
         inputs = direction_inputs(sizing, direction)
@@ -478,16 +475,18 @@ def build_allocation(
 
     ids = [c["asset_id"] for c in cands]
     book = _open_book(open_positions or [], capital)
-    all_ids = list(dict.fromkeys(ids + [b["asset_id"] for b in book]))
+    evo_book = _open_book(evo_new, capital)       # today's new strategy trades, at the strategy's own size
+    book_all = book + evo_book
+    all_ids = list(dict.fromkeys(ids + [b["asset_id"] for b in book_all]))
     corr_all = corr_fn(all_ids, data_dir=data_dir) if len(all_ids) > 1 else np.eye(max(len(all_ids), 1))
     pos = {a: i for i, a in enumerate(all_ids)}
     corr = corr_all[np.ix_([pos[a] for a in ids], [pos[a] for a in ids])] if ids else np.eye(1)
     existing = None
-    if book and ids:
+    if book_all and ids:
         existing = {
-            "sgn": np.array([b["sgn"] for b in book]), "sigma": np.array([b["sigma"] for b in book]),
-            "loss": np.array([b["loss"] for b in book]), "w": np.array([b["w"] for b in book]),
-            "corr": corr_all[np.ix_([pos[a] for a in ids], [pos[b["asset_id"]] for b in book])],
+            "sgn": np.array([b["sgn"] for b in book_all]), "sigma": np.array([b["sigma"] for b in book_all]),
+            "loss": np.array([b["loss"] for b in book_all]), "w": np.array([b["w"] for b in book_all]),
+            "corr": corr_all[np.ix_([pos[a] for a in ids], [pos[b["asset_id"]] for b in book_all])],
         }
 
     mode_str = str(allocation_mode).lower().strip()
@@ -525,6 +524,31 @@ def build_allocation(
             "edge_proven": c["edge_proven"],
             "risk_reward": round(c["rr"], 2),
             "expected_return_usd": round(notional * c["mu"], 2),
+        })
+
+    for sig in evo_new:
+        from core.journal import TradeJournal
+        ps = sig.get("position_size") or {}
+        notional = float(TradeJournal._position_notional(sig))
+        lev_e = float(ps.get("leverage") or 1.0)
+        entry = float(sig.get("entry_price") or 0.0)
+        risk_usd = abs(float(ps.get("loss_at_stop_pct") or 0.0)) / 100.0 * capital
+        allocations.append({
+            "asset_id": sig.get("asset_id"),
+            "direction": str(sig.get("direction")).upper(),
+            "notional_usd": round(notional, 2),
+            "margin_usd": round(notional / lev_e, 2),
+            "units": round(notional / entry, 6) if entry > 0 else None,
+            "pct_of_capital": round(notional / lev_e / capital * 100, 2) if capital else 0.0,
+            "risk_usd": round(risk_usd, 2),
+            "risk_pct": round(risk_usd / capital * 100, 2) if capital else 0.0,
+            "p_win_used": None,
+            "p_win_source": "evolved strategy's own size",
+            "sized_by": "evo",
+            "leverage": lev_e,
+            "edge_proven": True,
+            "risk_reward": None,
+            "expected_return_usd": 0.0,
         })
 
     total_notional = sum(a["notional_usd"] for a in allocations)
@@ -580,6 +604,8 @@ def build_allocation(
             "Win probabilities are per direction, from the accuracy on the asset's HELD-OUT years (MATLAB's own calls on "
             "the validation + test years of its year permutation) shrunk toward the asset's base rate for that direction. Where the model does not beat that "
             "base rate with 95% confidence, the position is capped at a small probe size. "
+            "Assets on the evolved strategy keep the strategy's own size (its share of the capital x its position) and are not "
+            "re-sized here; the KNN trades are sized around them. "
             "Sizes are an aid, not advice; the stop is never tightened to fit the size."
         ),
     }

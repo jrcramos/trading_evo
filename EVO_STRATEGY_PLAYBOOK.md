@@ -109,8 +109,9 @@ For a ticked asset the daily run recomputes the inputs from the fresh prices (ab
 closed bar and writes `matlab_engine/data/<ASSET>_evo_signal.json`. Then:
 
 - **Card:** the strategy's section on top (side, position, since when, size as % of capital, stop), the KNN's card below as ranges only.
-- **Sizing:** capital split evenly over the ticked assets; the position is in units of the asset's share; leverage is the smallest whole
-  number that carries it. No take-profit. The only stop is the move that would take the asset's whole share.
+- **Sizing:** capital split evenly over the strategy assets; the position is in units of the asset's share; margin = the asset's WHOLE
+  share (2026-11-13, as tested), so the effective leverage is the position; the card names the whole leverage to set on the exchange,
+  with margin added up to the share. No take-profit. The only stop is the move that would take the asset's whole share.
 - **Discord:** the title says what the newest closed bar changed (open, hold, size change, side change, went flat, no reading). The
   first image is the strategy's own chart (price with long / short days shaded, position below). The KNN's forecast chart follows in a
   second block labelled as ranges only. The fields give position, entry, stop, size and the strategy's test-year record; the KNN's

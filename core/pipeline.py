@@ -1035,7 +1035,8 @@ class OmniKNNPipeline:
         if trade:
             cut = -min(sz["notional_pct"] * signal["sl_pct"] / 100.0, sz["share_pct"]) if signal["stop_loss"] else -sz["share_pct"]
             signal["position_size"] = {
-                "margin_pct": round(sz["margin_pct"], 2), "notional_pct": round(sz["notional_pct"], 2), "leverage": sz["leverage"],
+                "margin_pct": round(sz["margin_pct"], 2), "notional_pct": round(sz["notional_pct"], 2),
+                "leverage": round(sz["leverage"], 4), "exchange_leverage": sz["exchange_leverage"], "whole_share_margin": True,
                 "loss_at_stop_pct": round(cut, 2), "gain_at_tp_pct": 0.0, "crypto": cluster_of(clean) == "crypto",
                 "capital": capital, "margin_usd": round(sz["margin_usd"], 2), "base_margin_pct": round(sz["margin_pct"], 2),
                 "trend_mult": 1.0, "trend_side": 0, "trend_label": "",
@@ -1065,11 +1066,8 @@ class OmniKNNPipeline:
         prev_bar = max([str(x)[:10] for x in ((r.get("published") or {}).get("dates") or []) if str(x)[:10] < bar], default=bar)
         msg, old, closed = None, None, None
         try:
-            closed = next((t for t in self.journal.get_records(limit=None)
-                           if str(t.get("asset_id") or "").upper() == clean and t.get("trade_module") == "evo"
-                           and t.get("exit_reason") in ("strategy_flat", "strategy_flip")
-                           and (str(t.get("exit_date") or "")[:10] == bar or prev_bar < str(t.get("exit_date") or "")[:10] <= bar)
-                           and t.get("outcome") in ("WIN", "LOSS")), None)
+            closed = next((t for t in self.journal.strategy_closes(clean, min(prev_bar, bar))
+                           if (str(t.get("exit_date") or "")[:10] == bar or prev_bar < str(t.get("exit_date") or "")[:10] <= bar)), None)
             existing = None if closed else self.journal.find_open_position(clean, reconcile=False)
         except Exception as e:
             logger.info(f"Open-position lookup skipped ({e})")
@@ -1677,16 +1675,6 @@ class OmniKNNPipeline:
             logger.warning(f"Macro indicators sync notice: {e}")
         _check_not_cancelled(epoch, clean_id)
 
-        # Trade module "evo": today's reading of the asset's evolved strategy from the fresh prices (MATLAB make_inputs, ~20 s).
-        # A failure leaves the old reading in place; the card then says the reading is out of date and takes no trade. An asset taken
-        # off the module keeps getting its reading while a strategy trade on it is still open, so the strategy that opened it closes it.
-        evo_on = evo_strategy.is_enabled(clean_id, self.settings)
-        if evo_on or self._open_evo_trade(clean_id):
-            if step_callback:
-                step_callback("Step 1/5: Evolved strategy", 0.2, f"Reading the evolved strategy for {clean_id}...")
-            self._refresh_evo_reading(clean_id, evo_on)
-            _check_not_cancelled(epoch, clean_id)
-
         # Check if asset has a dedicated trained model and backtest file; if not, auto-rebuild from scratch
         model_mat = MATLAB_DATA_DIR / f"{clean_id}_knn_model.mat"
         bt_file = MATLAB_DATA_DIR / f"{clean_id}_backtest.json"
@@ -1710,6 +1698,18 @@ class OmniKNNPipeline:
                     res = self.notifier.send_discord_signal(cached_sig)
                     cached_sig["discord_dispatched"] = res.get("success", False)
                 return cached_sig
+
+        # Trade module "evo": today's reading of the asset's evolved strategy from the fresh prices (MATLAB make_inputs, ~20 s).
+        # Only on a real run (the saved-card shortcut above returns first, so opening an asset in the web never starts MATLAB or
+        # touches the journal). A failure leaves the old reading in place; the card then says the reading is out of date and takes no
+        # trade. An asset taken off the module keeps getting its reading while a strategy trade on it is still open, so the strategy
+        # that opened it closes it.
+        evo_on = evo_strategy.is_enabled(clean_id, self.settings)
+        if evo_on or self._open_evo_trade(clean_id):
+            if step_callback:
+                step_callback("Step 1/5: Evolved strategy", 0.2, f"Reading the evolved strategy for {clean_id}...")
+            self._refresh_evo_reading(clean_id, evo_on)
+            _check_not_cancelled(epoch, clean_id)
 
         # Refresh the walk-forward sizing inputs from the latest per-bar export before MATLAB sizes the trade
         self._refresh_validation(clean_id)
@@ -1791,7 +1791,12 @@ class OmniKNNPipeline:
             logger.warning(f"Evolved strategy reading for {clean_id} failed: {e}")
         if evo_on:
             try:
-                self.journal.adopt_into_evo(clean_id)
+                # the strategy takes over from its newest reading: bars before it were the KNN's (no retroactive close)
+                r = evo_strategy.reading(clean_id) or {}
+                dates = [str(d)[:10] for d in ((r.get("history") or {}).get("dates") or [])]
+                bar = str(r.get("bar_date") or "")[:10]
+                before = [d for d in dates if d < bar]
+                self.journal.adopt_into_evo(clean_id, from_bar=before[-1] if before else bar)
             except Exception as e:
                 logger.warning(f"Handing open {clean_id} trades to the strategy skipped: {e}")
         try:
@@ -1801,10 +1806,12 @@ class OmniKNNPipeline:
 
     def _heal_stale_evo_reading(self, clean_id: str, sig: Dict[str, Any], epoch: Optional[int] = None) -> Dict[str, Any]:
         """
-        The strategy is read BEFORE the KNN's MATLAB run. On 2026-11-12 the US stocks and indices (SP500, NVDA, GOOGL, BRK_B, NASDAQ) got
-        a reading one bar older than the bar the KNN then used, so every one of them was NO TRADE that day although the strategy held a
-        position. When that happens the price file now holds the newer bar: read the strategy again and rebuild the card from the saved
-        outputs (no second MATLAB KNN run). If it is still behind, the card keeps saying why there is no trade.
+        Safety net for a strategy reading older than the bar the KNN used. Cause found 2026-11-13: make_inputs.m never gives the newest
+        price row a feature row, so the reading was the SECOND-to-last row. Crypto / FX / futures files carry a forming row for today, so
+        that was yesterday's closed bar; US stocks and indices before their session have none, so it was two bars ago (SP500, NVDA,
+        GOOGL, BRK_B, NASDAQ were all NO TRADE on 2026-11-12 while the strategy held positions). export_evo_features.m now pads the last
+        row. If a reading is still behind (the price file changed between the two reads), read the strategy again and rebuild the card
+        from the saved outputs (no second MATLAB KNN run). If it is still behind, the card keeps saying why there is no trade.
         """
         problem = str((sig.get("evo_strategy") or {}).get("problem") or "") if sig.get("trade_module") == "evo" else ""
         if "older than the last closed bar" not in problem:

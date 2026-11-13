@@ -1,7 +1,7 @@
 {
   "asset": "EUR_USD",
   "mode": "directions",
-  "tuned_at": "2026-11-09T09:22:04Z",
+  "tuned_at": "2026-11-13T09:17:30Z",
   "window": [
     "2006-03-24",
     "2026-09-17"
@@ -26,8 +26,8 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 66.6,
-    "trades": 171,
+    "final_from_100": 57.9,
+    "trades": 169,
     "win_rate_pct": 45.0,
     "hold_from_100": 93.2
   },

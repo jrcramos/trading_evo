@@ -354,6 +354,12 @@ score the evolution climbs sees train and validation years only; the test years 
 liquidation are in every number. Top position per asset follows how much it moves: 2x for BTC / ETH up to 10x for the calmest.
 An asset without a strategy file found none that passes and stays on the KNN.
 
+**Extra inputs (2026-11-13).** Next to the 230 inputs, every dataset now carries 109 more, built by `core/evo_extra_inputs.py` for
+research and for the app alike: astral (planet positions, retrogrades, stations, aspects, Moon phase, the Cosmic Energy Index of the
+user's astro study; Swiss Ephemeris, pinned), calendar, and other markets (from their bars before the row's date). Which of these
+groups an asset's strategy uses is decided per asset on held-out years by a group test and kept in `models/evo/input_groups.json`;
+a strategy may also be the average of several passing strategies. How to run, repeat and extend it: `EVO_STRATEGY_PLAYBOOK.md`.
+
 **Daily use.** Nothing changes in the routine: run the assets once a day after 00:00 UTC. For a ticked asset the run first recomputes
 its inputs from the fresh prices (about 20 seconds more) and writes `matlab_engine/data/<ASSET>_evo_signal.json`. The card then opens
 with the strategy's own section (side, position, since when, size as % of your capital), and the KNN's card follows below under

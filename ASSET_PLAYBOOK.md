@@ -61,7 +61,7 @@ range card stays on the KNN band until you retrain.
    `matlab_engine/data/moe_report.json`.
 6. `python scripts/asset_check.py <ID>` → all REQUIRED lines `yes` (the MoE line stays `no` until the retrain has run). Then `python -m pytest tests -q`.
 7. README: the asset line under *Quick start*.
-8. **Optional: an evolved strategy for the trade module.** After the Full Reset of step 3: `python -m scripts.research.evo.train_assets <ID>` (up to 1.5 hours; `EVO_STRATEGY_PLAYBOOK.md`). If one passes, commit `models/evo/<ID>.json`; the asset then appears under Settings → Trade module.
+8. **Optional: an evolved strategy for the trade module.** After the Full Reset of step 3: `python -m scripts.research.evo.train_assets --groups-test <ID>` (which extra input groups it uses, then the candidates), then `--export-choice <ID>` (`EVO_STRATEGY_PLAYBOOK.md`, "A new asset"). Commit `models/evo/<ID>.json` and `models/evo/input_groups.json`; the asset then appears under Settings → "Who trades each asset".
 
 ## Remove an asset
 

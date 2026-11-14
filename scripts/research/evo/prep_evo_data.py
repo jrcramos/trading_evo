@@ -42,6 +42,7 @@ WORK = ROOT / "scripts" / "research" / "_work" / "evo"
 FEAT = WORK / "features"
 DATA = gate_tuner.DATA_DIR
 ROLE_CODE = {"train": 1, "validation": 2, "test": 3}
+EXTRA_GROUPS = ("ast", "cal", "xm")            # core/evo_extra_inputs.GROUPS (kept here so this file loads without core imports first)
 SLOW = ["wk", "s2", "s3", "s4", "s5", "s6"]
 
 
@@ -123,10 +124,13 @@ def fib_features(asset: str, px: dict, ctx: dict) -> pd.DataFrame:
     return pd.DataFrame(cols, index=px["dates"])
 
 
-def feature_frame(asset: str, s: dict, with_knn: bool = True, feat_dir: Path | None = None, extra: bool | str = False):
+def feature_frame(asset: str, s: dict, with_knn: bool = True, feat_dir: Path | None = None, extra: bool | str = False,
+                  groups: tuple = EXTRA_GROUPS):
     """Every input of every price date that has make_inputs features, INCLUDING the newest bar (the app's strategy module reads its
     last closed bar; the research rows below drop days without a next bar). with_knn=False leaves the KNN readings out: the
-    walk-forward files they come from are written at training time, not daily, so a live strategy cannot use them."""
+    walk-forward files they come from are written at training time, not daily, so a live strategy cannot use them.
+    groups: the extra input groups of core/evo_extra_inputs.py (ast_ astral, cal_ calendar, xm_ other markets), all by default, so
+    every dataset carries them and a run leaves out the ones an asset does not use (models/evo/input_groups.json)."""
     m = sio.loadmat((feat_dir or FEAT) / f"{asset}_features.mat")
     names = [str(x[0]).strip() for x in np.ravel(m["feature_names"])]
     xdates = [str(x).strip() for x in m["dates"]]
@@ -141,6 +145,9 @@ def feature_frame(asset: str, s: dict, with_knn: bool = True, feat_dir: Path | N
     if with_knn:
         df = df.join(knn_features(asset, pdates), how="left")
     df = df.join(fib_features(asset, px, ctx), how="left")
+    if groups:
+        from core import evo_extra_inputs
+        df = df.join(evo_extra_inputs.extra_frame(asset, list(df.index), groups), how="left")
     if extra:                                                 # mkt_* market stress and pos_* crypto positioning (extra_inputs.py)
         from scripts.research.evo import extra_inputs
         df = df.join(extra_inputs.extra_frame(asset, strict_stress_only=(extra == "stress_strict")), how="left")

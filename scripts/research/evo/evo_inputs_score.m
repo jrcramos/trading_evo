@@ -7,11 +7,11 @@ function evo_inputs_score(which)
 root = fileparts(mfilename('fullpath')); addpath(root);
 work = fullfile(root, '..', '_work', 'evo');
 if nargin < 1 || isempty(which), which = 'crypto'; end
-[sets, assets, data_dir] = evo_inputs_plan(which);
+[sets, assets, data_dir, tag0] = evo_inputs_plan(which);
 rows = {}; yrows = {};
 for a = 1:numel(assets)
     for s = 1:size(sets, 1)
-        tag = sprintf('x_%s_%s', sets{s, 1}, assets{a});
+        tag = sprintf('%s_%s_%s', tag0, sets{s, 1}, assets{a});
         f = fullfile(work, 'runs', [tag '_leaders.mat']);
         if ~isfile(f), continue; end
         S = load(f);
@@ -20,6 +20,7 @@ for a = 1:numel(assets)
         d = D(strcmp({D.asset}, assets{a}));
         F = numel(names);
         im = startsWith(names, 'mkt_'); ip = startsWith(names, 'pos_');
+        ig = [startsWith(names, 'ast_'); startsWith(names, 'cal_'); startsWith(names, 'xm_')];
         rs = unique(S.T.restart)';
         for k = rs
             j = find(S.T.restart == k, 1, 'last');
@@ -36,13 +37,14 @@ for a = 1:numel(assets)
                 yrows(end + 1, :) = {assets{a}, sets{s, 1}, k, y, sum(G(my)), h1, hb, sum(G(my)) - max(h1, hb)}; %#ok<AGROW>
             end
             rows(end + 1, :) = {assets{a}, sets{s, 1}, k, F, sc(1), sc(2), sc(3), 100 * (exp(g(1)) - 1), 100 * (exp(g(2)) - 1), 100 * (exp(g(3)) - 1), ...
-                pen(1), pen(2), pen(3), sum(w(im)) / sum(w), sum(w(ip)) / sum(w), 100 * mean(P(m) ~= 0), mean(abs(P(m)))}; %#ok<AGROW>
+                pen(1), pen(2), pen(3), sum(w(im)) / sum(w), sum(w(ip)) / sum(w), sum(w(ig(1, :))) / sum(w), sum(w(ig(2, :))) / sum(w), ...
+                sum(w(ig(3, :))) / sum(w), 100 * mean(P(m) ~= 0), mean(abs(P(m)))}; %#ok<AGROW>
         end
     end
 end
 T = cell2table(rows, 'VariableNames', {'asset', 'inputs', 'restart', 'n_inputs', 'score_train', 'score_validation', 'score_test', ...
     'growth_train', 'growth_validation', 'growth_test', 'deeper_fall_train', 'deeper_fall_validation', 'deeper_fall_test', ...
-    'weight_share_mkt', 'weight_share_pos', 'test_days_in_market_pct', 'test_avg_size'});
+    'weight_share_mkt', 'weight_share_pos', 'weight_share_ast', 'weight_share_cal', 'weight_share_xm', 'test_days_in_market_pct', 'test_avg_size'});
 sfx = ''; if ~strcmp(which, 'crypto'), sfx = ['_' which]; end
 writetable(T, fullfile(work, 'runs', ['x_inputs_scores' sfx '.csv']));
 Y = cell2table(yrows, 'VariableNames', {'asset', 'inputs', 'restart', 'year', 'log_growth', 'log_hold', 'log_same_size_hold', 'excess'});

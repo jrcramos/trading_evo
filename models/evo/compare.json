@@ -1,5 +1,5 @@
 {
- "built_at": "2026-11-13T12:49:17+00:00",
+ "built_at": "2026-11-14T20:14:50+00:00",
  "knn_setup": {
   "leverage": 4.0,
   "margin_pct": 30.0,
@@ -199,22 +199,22 @@
   },
   "ETH": {
    "has_strategy": true,
-   "strategy_id": "3b1c0ea98899",
+   "strategy_id": "dd1a6e155b40",
    "evo": {
     "train": {
-     "growth": 65.65,
-     "drawdown": -75.57,
-     "flat_pct": 52.82
+     "growth": 2428.65,
+     "drawdown": -49.93,
+     "flat_pct": 0.0
     },
     "validation": {
-     "growth": 275.33,
-     "drawdown": -52.16,
-     "flat_pct": 46.99
+     "growth": 5613.45,
+     "drawdown": -32.51,
+     "flat_pct": 0.0
     },
     "test": {
-     "growth": 9.68,
-     "drawdown": -62.31,
-     "flat_pct": 53.42
+     "growth": 25.72,
+     "drawdown": -61.56,
+     "flat_pct": 0.0
     }
    },
    "knn": {
@@ -238,7 +238,7 @@
     }
    },
    "hold": {
-    "train": 32.74,
+    "train": 30.91,
     "validation": 208.71,
     "test": -2.82
    },
@@ -246,22 +246,22 @@
   },
   "NVDA": {
    "has_strategy": true,
-   "strategy_id": "121ac4af4945",
+   "strategy_id": "14ea03cd75cc",
    "evo": {
     "train": {
-     "growth": 28.61,
-     "drawdown": -74.74,
-     "flat_pct": 8.41
+     "growth": 173.55,
+     "drawdown": -55.5,
+     "flat_pct": 0.0
     },
     "validation": {
-     "growth": 112.22,
-     "drawdown": -59.02,
-     "flat_pct": 2.98
+     "growth": 341.91,
+     "drawdown": -45.8,
+     "flat_pct": 0.0
     },
     "test": {
-     "growth": 37.7,
-     "drawdown": -62.32,
-     "flat_pct": 6.08
+     "growth": 70.2,
+     "drawdown": -84.62,
+     "flat_pct": 0.0
     }
    },
    "knn": {
@@ -285,7 +285,7 @@
     }
    },
    "hold": {
-    "train": 22.38,
+    "train": 21.63,
     "validation": 92.5,
     "test": 1.16
    },
@@ -481,22 +481,22 @@
   },
   "EUR_USD": {
    "has_strategy": true,
-   "strategy_id": "0064a5e36ce3",
+   "strategy_id": "b5b3e67ceeb1",
    "evo": {
     "train": {
-     "growth": 30.56,
-     "drawdown": -22.11,
-     "flat_pct": 82.27
+     "growth": 72.2,
+     "drawdown": -14.34,
+     "flat_pct": 0.08
     },
     "validation": {
-     "growth": 31.22,
-     "drawdown": -12.24,
-     "flat_pct": 82.25
+     "growth": 66.28,
+     "drawdown": -5.91,
+     "flat_pct": 0.0
     },
     "test": {
-     "growth": 3.93,
-     "drawdown": -7.03,
-     "flat_pct": 94.63
+     "growth": 48.62,
+     "drawdown": -9.74,
+     "flat_pct": 0.0
     }
    },
    "knn": {
@@ -520,7 +520,7 @@
     }
    },
    "hold": {
-    "train": 0.3,
+    "train": 0.2,
     "validation": -1.72,
     "test": -4.02
    },

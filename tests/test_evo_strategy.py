@@ -368,6 +368,48 @@ def test_verdict_needs_both_held_out_sets():
     assert ec.recommended(cmp) == ["A", "C"]
 
 
+def test_members_trade_their_average_position():
+    f = pd.DataFrame({"a": [0.0, 2.0, -2.0, 5.0], "b": [0.0, 0.0, 0.0, -5.0]}, index=["d1", "d2", "d3", "d4"])
+    one = _strategy()
+    two = _strategy(w=[-1.0, 1.0])
+    both = {**_strategy(), "members": [{k: one[k] for k in ("w", "bias", "dead_band", "gain", "smoothing")},
+                                       {k: two[k] for k in ("w", "bias", "dead_band", "gain", "smoothing")}]}
+    for k in ("w", "bias", "dead_band", "gain", "smoothing"):
+        both.pop(k)
+    avg = (evo.positions(one, f)["position"] + evo.positions(two, f)["position"]) / 2
+    assert list(evo.positions(both, f)["position"]) == pytest.approx(list(avg))
+    assert evo.strategy_id(both) != evo.strategy_id(one)
+    assert evo.strategy_id(one) == evo.strategy_id({**one, "stats": {"x": 1}})
+
+
+def test_extra_inputs_are_deterministic_and_never_look_ahead(tmp_path):
+    from core import evo_extra_inputs as ex
+    days = pd.date_range("2024-01-01", "2024-12-31", freq="D")
+    a = ex._astro_features(ex._ephemeris(days))
+    b = ex._astro_features(ex._ephemeris(days))
+    assert a.shape[1] == 71 and float((a - b).abs().max().max()) == 0.0               # the same numbers every time
+    assert set(a["ast_mercury_retro"].unique()) == {0.0, 1.0} and a["ast_cei"].max() > 0
+    # other markets: a bar dated on the row's own day is never used
+    d = pd.bdate_range("2023-01-02", periods=300)
+    for ref in ex.XM_REFS:
+        pd.DataFrame({"Date": d.strftime("%Y-%m-%d"), "Close": np.exp(np.linspace(0, 1, 300))}).to_csv(tmp_path / f"{ref}_1d.csv", index=False)
+    rows = [d[250].strftime("%Y-%m-%d"), d[251].strftime("%Y-%m-%d")]
+    x = ex.cross_frame(rows, tmp_path)
+    px = pd.Series(np.exp(np.linspace(0, 1, 300)), index=d)
+    assert x.loc[rows[0], "xm_sp500_r5"] == pytest.approx(np.log(px.iloc[249] / px.iloc[244]))   # from the bar BEFORE the row's date
+    c = ex.calendar_frame(["2026-12-31", "2026-07-03"])
+    assert c.loc["2026-12-31", "cal_turn_of_month"] == 1.0 and c.loc["2026-07-03", "cal_to_holiday"] < 0.2
+
+
+def test_retrain_leaves_out_the_groups_an_asset_does_not_use(tmp_path, monkeypatch):
+    from scripts.research.evo import train_assets as ta
+    f = tmp_path / "input_groups.json"
+    f.write_text(json.dumps({"default": [], "assets": {"GOLD": {"groups": ["ast", "xm"]}}}), encoding="utf-8")
+    monkeypatch.setattr(ta, "GROUPS_FILE", f)
+    assert ta.drop_prefixes("GOLD") == ["knn_", "cal_"]
+    assert ta.drop_prefixes("BTC") == ["knn_", "ast_", "cal_", "xm_"]                 # not tested yet: the base inputs
+
+
 def test_closure_alert_names_the_strategy_exit():
     from unittest.mock import MagicMock, patch
     from core.notifier import SignalNotifier

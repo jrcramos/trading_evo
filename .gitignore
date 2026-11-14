@@ -97,3 +97,5 @@ matlab_engine/_perm_work/
 
 # global network training cache (scripts/training/global_nn)
 scripts/training/global_nn/_work/
+# derived astral inputs of the evolved strategies (core/evo_extra_inputs.py), rebuilt on demand
+data_cache/evo_astro_daily_*.parquet

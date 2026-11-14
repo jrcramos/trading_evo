@@ -84,15 +84,55 @@ Rules when repeating:
   file), but it was evolved on the old prices: retrain it if the repair was large.
 - Commit the changed `models/evo/*.json` (a code commit, not a `data:` commit).
 
+## Extra input groups and averaged strategies (2026-11-13)
+
+User: "do them all ... add movements of the other zodiac planets ... everything has to be reproducible in future retrains and new
+assets". Three groups of inputs sit next to the 230, built by **one** function (`core/evo_extra_inputs.py`) that both the research
+datasets and the app's daily reading call, so a strategy always reads in the app exactly what it was trained on:
+
+| Prefix | Inputs | What |
+|---|---|---|
+| `ast_` | 71 | Astral, after the user's study `E:/GitHub/astro_trading_prediction`: tropical geocentric positions at 12:00 UTC (Swiss Ephemeris, built-in Moshier model: no ephemeris file, identical on any machine with `pyswisseph==2.10.3.2`) of Sun, Moon, Mercury ... Pluto and the mean node: zodiac position, speed, retrograde, nearness of a station, declination and out-of-bounds, Moon phase and distance, eclipse season, the study's five priority pairs, Merriman's solar-lunar reversals and the study's Cosmic Energy Index |
+| `cal_` | 14 | Calendar: day of week, month, turn of the month, US holidays, quarter end, January, May-October, presidential cycle |
+| `xm_` | 24 | Other markets: 5 / 21 / 63-day return and 200-day trend of SP500, US10Y, EUR_USD, GOLD, BTC, WTOIL, from their last bar dated **before** the row |
+
+Checked 2026-11-13 (`python -m core.evo_extra_inputs`): the astral inputs are identical when recomputed; the other-markets inputs do
+not change on any day when the last 400 bars of those markets are removed (nothing from the future). The astral numbers are cached
+in `data_cache/evo_astro_daily_v<version>_swe<version>.parquet` (git-ignored, rebuilt automatically).
+
+**Which groups an asset uses** is in `models/evo/input_groups.json` (commit it). It is decided by the group test:
+
+```
+python -m scripts.research.evo.train_assets --groups-test --all --seed 26111     every asset (2 MATLAB processes, hours)
+python -m scripts.research.evo.train_assets --groups-test NEWASSET                one new asset
+```
+
+Per asset, the same seeds and 12 restarts (no stop on a pass, so the test years choose nothing during the search) for five input sets:
+base (the 230), +ast, +cal, +xm, +all. Every restart's final leader is scored on train, validation and test years
+(`evo_inputs_score.m`, `runs/x_inputs_scores_groups.csv`). The set whose leaders pass all three most often wins (ties: higher median
+test growth, then fewer inputs) and goes into `input_groups.json` with the seed, restarts and the whole table. An asset not in the
+file uses `default` (the base 230). Every later retrain (`train_assets <ASSET>`) leaves out the groups the asset does not use.
+
+**Averaged strategies.** The group test leaves up to 60 leaders per asset. `evo_choose.m` (run at the end of the group test) scores,
+with the fair bar on all three year sets: the strategy the app trades now, the best single leader (by its worse of train and
+validation), the average position of the chosen set's leaders that pass train and validation, and the average of every set's
+passers. The pick is the one with the best **worst** score of the three year sets (the user's rule: least overfit, test included);
+the live strategy stays if nothing beats it. `runs/choose_<ASSET>.csv` lists them all. A pick goes into the app only with
+`python -m scripts.research.evo.train_assets --export-choice <ASSETS>` (written only if Python = MATLAB on every day). A strategy file
+with `members` trades the average of its members' positions (`core/evo_strategy.positions`).
+
 ## A new asset
 
 Do the whole of `ASSET_PLAYBOOK.md` first. The strategy needs the asset's price file and its fixed year permutation
 (`matlab_engine/data/<ID>_year_splits.json`), which the first Full Reset writes. Then:
 
-1. `python -m scripts.research.evo.train_assets <ID>` (or ask Claude).
-2. Read the result lines and the report. No winner: try `--hours 4`, or leave the asset on the KNN.
-3. Settings & Alerts → Trade module: the asset now appears in the list with its record. Tick it if you want the strategy to trade it.
-4. Commit `models/evo/<ID>.json`.
+1. `python -m scripts.research.evo.train_assets --groups-test <ID>` (or ask Claude): which extra input groups it uses, and the
+   candidates of `evo_choose.m`.
+2. Read `runs/choose_<ID>.csv` and the report. `--export-choice <ID>` writes the pick; or `train_assets <ID>` for the classic search
+   (first passer) with the groups the test chose. No winner: try `--hours 4`, or leave the asset on the KNN.
+3. Settings & Alerts → "Who trades each asset": the asset appears with its strategy vs KNN record. Choose it if you want the strategy
+   to trade it.
+4. Commit `models/evo/<ID>.json` and `models/evo/input_groups.json`.
 
 Nothing else has to be registered: the Settings list, the daily run, the card and the Discord post all follow the files in `models/evo`.
 
@@ -131,3 +171,4 @@ closed bar and writes `matlab_engine/data/<ASSET>_evo_signal.json`. Then:
 | 2026-11-12 | Extra inputs tested, not adopted | Market-wide stress (the app's market panel) and crypto positioning (funding, perpetual against spot, open interest) as extra inputs: `extra_inputs.py`, `run_evo_inputs_test.m`. Same seeds, fixed restarts, no stop on a pass. Stress helped BTC and hurt ETH on their test years, and was worse on the SP500 and NVDA test years that have stress data; positioning changed little. The strategies keep their 230 inputs. |
 | 2026-11-13 | Exits match the tested rule | Flat / flip closes the whole trade at that bar's close in the journal (one place: `core/journal.py _evaluate_evo_trade`, run right after the reading); no 21-bar legs; entry size and stop kept for P&L; readings logged as `published`; strategy fingerprint `strategy_id` so a retrain cannot close an open trade retroactively. |
 | 2026-11-13 | Strategy replaces the KNN on its assets; per-asset choice | The KNN's cluster limit (2 per correlated group) had kept BRK_B's SHORT from opening; it no longer applies to strategy assets, and strategy trades use no KNN place. Open KNN trades on a strategy asset are handed to the strategy (`journal.adopt_into_evo`). A reading a bar behind the KNN's is read again after the MATLAB run. Settings: one table per asset with strategy vs KNN vs hold on validation and test years (`core/evo_compare.py`, rebuilt by `train_assets`); strategy better on both for 12 of 13, ETH mixed, so ETH went back to the KNN. |
+| 2026-11-14 | Extra input groups + averaged strategies: first full run | `train_assets --groups-test --all --seed 26111` (5 sets x 12 restarts, ~15 h on 2 MATLAB processes). Groups chosen per asset in `models/evo/input_groups.json` (ast: GOLD, ETH, WTOIL, COPPER; cal: JPY_USD, BRK_B, EUR_USD; xm: NVDA; all: SP500, GOOGL; base: BTC, US10Y, NIKKEI, NASDAQ). Chooser with the fair bar enforced: new strategies (average of 12) for EUR_USD (cal; test +48.6%/yr vs +4.0 before, hold -4.0), NVDA (xm; test +70.2 vs +37.9, hold +1.2, test-year fall -85% vs -62% before, hold -90%) and ETH (ast; test +25.7 vs +9.7, hold -2.8; ETH stays on the KNN: KNN +35 on its test year). The other ten keep their strategy; NIKKEI still none. Old files in `_work/evo/strategy_backup_2026-11-14`. Recomputed on the new data, the BRK_B, COPPER, NVDA (old) and US10Y strategies sit at the edge of the bar. |

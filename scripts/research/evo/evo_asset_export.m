@@ -6,15 +6,18 @@ function evo_asset_export(prefix)
 if nargin < 1 || isempty(prefix), prefix = 'peras'; end      % 'fair' = the runs with the fair bar
 root = fileparts(mfilename('fullpath')); addpath(root);
 work = fullfile(root, '..', '_work', 'evo'); runs = fullfile(work, 'runs');
-drop = {};
-c = dir(fullfile(runs, [prefix '_*_cfg.mat']));
-if ~isempty(c), K = load(fullfile(c(1).folder, c(1).name)); drop = K.drop_prefixes; end   % the inputs the run left out
-[D, names] = evo_load(fullfile(work, 'data'), drop);
-F = numel(names);
+D0 = evo_load(fullfile(work, 'data'), {});
+assets = {D0.asset}; clear D0
 rows = {};
-for a = 1:numel(D)
-    f = fullfile(runs, [prefix '_' D(a).asset '_leaders.mat']);
+for a = 1:numel(assets)
+    f = fullfile(runs, [prefix '_' assets{a} '_leaders.mat']);
     if ~isfile(f), continue, end
+    % each asset's own run settings: since 2026-11-13 assets may use different extra input groups (models/evo/input_groups.json)
+    drop = {};
+    cf = fullfile(runs, [prefix '_' assets{a} '_cfg.mat']);
+    if isfile(cf), K = load(cf); drop = K.drop_prefixes; end
+    [D, names] = evo_load(fullfile(work, 'data'), drop);
+    F = numel(names);
     S = load(f);
     if isempty(S.winner), fprintf('%s: no winner\n', D(a).asset); continue, end
     Dp = evo_prepare(D, S.cfg); d = Dp(a);

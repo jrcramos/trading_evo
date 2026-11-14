@@ -80,7 +80,8 @@ def is_enabled(asset: str, settings: Optional[Dict[str, Any]] = None) -> bool:
 
 
 def positions(strategy: Dict[str, Any], frame: pd.DataFrame) -> pd.DataFrame:
-    """Score and position of the strategy on every row of `frame` (one row per bar, columns = raw inputs by name)."""
+    """Score and position of the strategy on every row of `frame` (one row per bar, columns = raw inputs by name). A strategy with
+    "members" (scripts/research/evo/evo_choose.m) trades the AVERAGE of its members' positions; its score is their average score."""
     names = list(strategy["feature_names"])
     missing = [n for n in names if n not in frame.columns]
     if missing:
@@ -91,17 +92,23 @@ def positions(strategy: Dict[str, Any], frame: pd.DataFrame) -> pd.DataFrame:
     Z = np.zeros_like(F)
     Z[:, good] = np.clip((F[:, good] - mu[good]) / sd[good], -5, 5)
     Z = np.nan_to_num(Z, nan=0.0)
-    raw = Z @ np.asarray(strategy["w"], float) / np.sqrt(len(names)) + float(strategy["bias"])
-    al = float(strategy["smoothing"])
-    score = raw.copy()
-    if al > 0:
-        prev = 0.0
-        for t in range(len(raw)):                  # MATLAB filter(1 - al, [1, -al], raw): starts from 0
-            prev = (1 - al) * raw[t] + al * prev
-            score[t] = prev
-    size = np.minimum(float(strategy["emax"]), float(strategy["gain"]) * np.maximum(0.0, np.abs(score) - float(strategy["dead_band"])))
-    pos = np.sign(score) * size * float(strategy["lev"])
-    return pd.DataFrame({"score": score, "position": pos}, index=frame.index)
+    members = strategy.get("members") or [strategy]
+    score_sum = np.zeros(len(frame))
+    pos_sum = np.zeros(len(frame))
+    for m in members:
+        raw = Z @ np.asarray(m["w"], float) / np.sqrt(len(names)) + float(m["bias"])
+        al = float(m["smoothing"])
+        score = raw.copy()
+        if al > 0:
+            prev = 0.0
+            for t in range(len(raw)):                  # MATLAB filter(1 - al, [1, -al], raw): starts from 0
+                prev = (1 - al) * raw[t] + al * prev
+                score[t] = prev
+        size = np.minimum(float(strategy["emax"]), float(m["gain"]) * np.maximum(0.0, np.abs(score) - float(m["dead_band"])))
+        pos_sum += np.sign(score) * size * float(strategy["lev"])
+        score_sum += score
+    k = float(len(members))
+    return pd.DataFrame({"score": score_sum / k, "position": pos_sum / k}, index=frame.index)
 
 
 def export_features(assets: List[str], timeout_sec: int = 900) -> None:
@@ -125,14 +132,14 @@ def _direction(p: float) -> str:
     return "LONG" if p > 0 else "SHORT" if p < 0 else "FLAT"
 
 
-STRATEGY_ID_KEYS = ("feature_names", "w", "bias", "dead_band", "gain", "smoothing", "emax", "lev", "mu", "sd", "good")
+STRATEGY_ID_KEYS = ("feature_names", "w", "bias", "dead_band", "gain", "smoothing", "members", "emax", "lev", "mu", "sd", "good")
 
 
 def strategy_id(strategy: Dict[str, Any]) -> str:
     """Short fingerprint of the numbers that make the strategy's positions: a retrained file gets a new one (the 'created'
     stamp is only a date, and two strategies of one asset were made on the same day)."""
     import hashlib
-    body = json.dumps({k: strategy.get(k) for k in STRATEGY_ID_KEYS}, sort_keys=True, separators=(",", ":"))
+    body = json.dumps({k: strategy.get(k) for k in STRATEGY_ID_KEYS if k in strategy}, sort_keys=True, separators=(",", ":"))
     return hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
 
 

@@ -40,20 +40,39 @@ def main(prefix: str, only: list | None = None) -> None:
             continue
         m = sio.loadmat(f)
         names = [str(x[0]).strip() for x in np.ravel(m["feature_names"])]
-        x = np.ravel(m["x"]).astype(float)
         F = len(names)
+        if "X" in m:
+            # evo_choose.m: one or more members (columns), contributions on the union of inputs scaled to sqrt(F_union). Inputs no
+            # member uses are dropped and the contributions rescaled, so score = Z w / sqrt(len(feature_names)) + bias is unchanged.
+            X = np.asarray(m["X"], float).reshape(F + 4, -1)
+            keep = np.flatnonzero(np.any(X[:F] != 0, axis=1))
+            scale = np.sqrt(len(keep) / F)
+            members = [{"w": [float(v) for v in X[keep, j] * scale], "bias": float(X[F, j]), "dead_band": float(X[F + 1, j]),
+                        "gain": float(X[F + 2, j]), "smoothing": float(X[F + 3, j])} for j in range(X.shape[1])]
+            names = [names[i] for i in keep]
+            F = len(names)
+        else:
+            x = np.ravel(m["x"]).astype(float)
+            members = [{"w": [float(v) for v in x[:F]], "bias": float(x[F]), "dead_band": float(x[F + 1]), "gain": float(x[F + 2]),
+                        "smoothing": float(x[F + 3])}]
         b = prep.build(asset, s, with_knn=False)                                   # the research rows: names, train mean / sd
         col = {n: i for i, n in enumerate(b["feature_names"])}
         idx = [col[n] for n in names]
         strat = {
             "asset": asset, "created": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "source_run": prefix,
-            "feature_names": names, "w": [float(v) for v in x[:F]],
-            "bias": float(x[F]), "dead_band": float(x[F + 1]), "gain": float(x[F + 2]), "smoothing": float(x[F + 3]),
+            "feature_names": names,
             "emax": float(np.ravel(m["emax"])[0]), "lev": float(np.ravel(m["lev"])[0]),
             "mu": [float(v) if np.isfinite(v) else 0.0 for v in b["mu"][idx]],
             "sd": [float(v) if np.isfinite(v) else 0.0 for v in b["sd"][idx]],
             "good": [bool(v) for v in b["good"][idx]],
         }
+        if len(members) == 1:
+            strat.update(members[0])                                             # the classic single-strategy layout
+        else:
+            strat["members"] = members                                           # the app trades their average position
+        if "candidate" in m:
+            strat["candidate"] = str(np.ravel(m["candidate"])[0])
+        strat["input_groups"] = sorted({n.split("_")[0] for n in names if n.startswith(("ast_", "cal_", "xm_"))})
         strat["max_leverage"] = strat["emax"] * strat["lev"]
         if R is not None:
             strat["stats"] = {r["years"]: {k: (None if pd.isna(r[k]) else round(float(r[k]), 2)) for k in (

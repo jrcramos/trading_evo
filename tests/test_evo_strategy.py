@@ -122,6 +122,16 @@ def test_pipeline_module_sets_direction_or_refuses_a_stale_reading(tmp_path, mon
     assert sig["direction"] == "SHORT" and sig["knn_direction"] == "LONG" and sig["status"] == "ACTIVE_TRADE"
     assert sig["take_profit"] == 0.0 and sig["stop_loss"] == pytest.approx(4000 * (1 + 0.95 / 2), rel=1e-4)
     assert sig["position_size"]["notional_pct"] == 200.0 and sig["position_size"]["leverage"] == 2.0
+    # the matrix card's "Today": a 1x -> 2x short adds 100% of capital (the share is 100%: one asset on the module)
+    assert sig["evo_strategy"]["today"]["code"] == "resize" and sig["evo_strategy"]["today"]["delta_pct"] == pytest.approx(100.0)
+    assert sig["position_size"]["loss_at_stop_pct"] == pytest.approx(-95.0)          # the stop takes 0.95 of the share
+
+    # under the share there is no stop: the most at risk is the isolated margin (the order itself at 1x), not the whole share
+    monkeypatch.setattr(evo, "reading", lambda asset: {**reading, "position": -0.5, "previous_position": -0.5})
+    sig = dict(base)
+    p._apply_evo_module(sig, "GOLD")
+    assert sig["stop_loss"] == 0.0 and sig["position_size"]["loss_at_stop_pct"] == pytest.approx(-50.0)
+    assert sig["evo_strategy"]["today"]["code"] == "hold"
 
     monkeypatch.setattr(evo, "reading", lambda asset: {**reading, "bar_date": "2026-11-06"})    # older than the card's closed bar
     sig = dict(base)

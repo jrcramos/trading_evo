@@ -1033,7 +1033,10 @@ class OmniKNNPipeline:
         signal["governance_note"] = reason
         signal.pop("risk_gate", None)
         if trade:
-            cut = -min(sz["notional_pct"] * signal["sl_pct"] / 100.0, sz["share_pct"]) if signal["stop_loss"] else -sz["share_pct"]
+            # At the stop the position loses ~0.95 of the share; with no stop (position under the share) the most it can lose is the
+            # isolated margin it holds (the order itself at 1x), not the whole share
+            cut = (-min(sz["notional_pct"] * signal["sl_pct"] / 100.0, sz["share_pct"]) if signal["stop_loss"]
+                   else -float(sz.get("total_margin_pct", sz["share_pct"])))
             signal["position_size"] = {
                 "margin_pct": round(sz["margin_pct"], 2), "notional_pct": round(sz["notional_pct"], 2),
                 "leverage": round(sz["leverage"], 4), "exchange_leverage": sz["exchange_leverage"], "whole_share_margin": True,
@@ -1052,7 +1055,9 @@ class OmniKNNPipeline:
         else:
             keep = ("bar_date", "direction", "position", "previous_position", "score", "since", "bars_in_side", "max_leverage",
                     "strategy_created", "strategy_id", "stats", "history")
-            signal["evo_strategy"] = {**{k: r.get(k) for k in keep}, "problem": problem, "sizing": sz}
+            # today: what to trade on the exchange after this bar (open / add / reduce / flip / keep), for the matrix card
+            signal["evo_strategy"] = {**{k: r.get(k) for k in keep}, "problem": problem, "sizing": sz,
+                                      "today": None if problem else evo_strategy.order_change(r, sz)}
         signal["card_text"] = evo_strategy.card_text(clean, str(signal.get("date") or ""), entry, r, sz, problem,
                                                      signal.get("card_text", ""))
         if not problem:

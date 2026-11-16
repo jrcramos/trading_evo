@@ -154,6 +154,11 @@ closed bar and writes `matlab_engine/data/<ASSET>_evo_signal.json`. Then:
   order exactly as placed, in % of capital: order size, the whole leverage to set (isolated), the margin to add up to the share (none
   at 1x or less) and today's change from the bar before; the KNN card below it has its own sizing / leverage table taken out
   (`evo_strategy.knn_ranges_only`). No take-profit. The only stop is the move that would take the asset's whole share.
+- **Web (2026-11-16):** the Market Matrix card follows the asset's module (`MATRIX_CARD_MODULES` in `web/js/app/03_data_loaders.js`):
+  a strategy asset shows *Order: X% of capital*, ENTRY / SET LEV / MARGIN / STOP, its held-out years against hold and **Today**
+  (`evo_strategy.order_change`, passed as `evo_strategy.today` in the signal), not the KNN's confidence, accuracy, gates or 21-day
+  target. The Forecast tab's strips do the same (`applyModuleExecMeta` in `04_forecast_card.js`). Below the share there is no stop,
+  so the "most at risk" is the isolated margin (`position_size.loss_at_stop_pct` = -total margin), not the whole share.
 - **Discord:** the title says what the newest closed bar changed (open, hold, size change, side change, went flat, no reading). The
   first image is the strategy's own chart (price with long / short days shaded, position below). The KNN's forecast chart follows in a
   second block labelled as ranges only. The fields give position, entry, stop, size and the strategy's test-year record; the KNN's

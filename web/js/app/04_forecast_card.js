@@ -303,6 +303,7 @@ function renderForecastSignal(signal) {
     }
   }
   renderTrustStrip(acc, signal.regime_context);
+  applyModuleExecMeta(signal, fcAccPill);
 
   const metaStatus = document.getElementById('meta-sig-status');
   if (metaStatus) {
@@ -408,8 +409,15 @@ function renderForecastSignal(signal) {
     : 'Capital stays in cash';
   const elKRiskUsd = document.getElementById('k-risk-usd');
   if (elKRiskUsd) elKRiskUsd.textContent = ps ? pctTxt(ps.loss_at_stop_pct) : '--';
+  // The strategy has no take-profit; below its share it has no stop either, and the most it can lose is the isolated margin
+  const evoStop = evoOrder && Number(signal.stop_loss) > 0;
+  const elKRiskLbl = document.getElementById('k-risk-lbl');
+  if (elKRiskLbl) elKRiskLbl.textContent = (evoOrder && !evoStop) ? 'Most at Risk' : 'At the Stop-Loss';
   const elKRiskPct = document.getElementById('k-risk-pct');
-  if (elKRiskPct) elKRiskPct.textContent = ps ? `of capital (take-profit ${pctTxt(ps.gain_at_tp_pct)})` : 'of capital';
+  if (elKRiskPct) elKRiskPct.textContent = !ps ? 'of capital'
+    : (evoOrder
+      ? (evoStop ? 'of capital (no take-profit: it ends flat or flip)' : 'of capital: the margin (no stop at this size, no take-profit)')
+      : `of capital (take-profit ${pctTxt(ps.gain_at_tp_pct)})`);
   const elKLev = document.getElementById('k-leverage');
   if (elKLev) elKLev.textContent = ps
     ? (evoOrder ? `${ps.exchange_leverage}x`
@@ -418,7 +426,7 @@ function renderForecastSignal(signal) {
   const elKLevSub = document.getElementById('k-lev-sub');
   if (elKLevSub) elKLevSub.textContent = evoOrder
     ? `set it, isolated margin${addMargin > 0.005 ? `; then add ${ps.add_margin_pct}% margin` : '; nothing to add'}`
-    : 'reduced when the stop lies beyond liquidation';
+    : (signal.trade_module === 'evo' ? 'no position: the strategy is flat' : 'reduced when the stop lies beyond liquidation');
 
   renderAllocationWidget();
 
@@ -536,6 +544,65 @@ function updateAnalogTableOverlayStates() {
  * `acc` is the signal's historical_accuracy (edge_status, walk-forward numbers), `ctx` its regime_context.
  * Everything shown is walk-forward and always next to the number it has to beat.
  */
+// One execution cell: its label (the KNN's label is kept in data-knn-label and put back when `label` is null), value, class, hover.
+function setExecCell(id, label, text, cls, title) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const lbl = el.previousElementSibling;
+  if (lbl) {
+    if (lbl.dataset.knnLabel === undefined) lbl.dataset.knnLabel = lbl.textContent;
+    lbl.textContent = label != null ? label : lbl.dataset.knnLabel;
+  }
+  if (text != null) el.textContent = text;
+  if (cls != null) el.className = cls;
+  if (title != null) el.title = title;
+}
+
+// The execution strips follow the module that trades the asset. The KNN fills them above; an asset on the evolved strategy shows
+// the strategy's own numbers instead: no 21-day horizon or target exit (it re-reads every close and ends flat or flip), and its
+// record on the held-out years against holding the asset in place of the KNN's accuracy. The strips serve every asset, so the
+// KNN's labels are put back for KNN assets.
+function applyModuleExecMeta(signal, fcAccPill) {
+  const ids = ['meta-sig-horizon', 'meta-sig-exit', 'meta-sig-accuracy', 'meta-edge-status', 'meta-wf-accuracy', 'meta-context-record'];
+  if (!signal || signal.trade_module !== 'evo') {
+    ids.forEach((id) => setExecCell(id, null));
+    return;
+  }
+  const e = signal.evo_strategy || {};
+  const st = e.stats || {};
+  const v = st.validation || {};
+  const t = st.test || {};
+  const yr = (x) => (x == null ? '--' : `${Number(x) >= 0 ? '+' : ''}${Number(x).toFixed(1)}%`);
+  const beats = (x) => x.growth != null && x.hold != null && x.growth > x.hold;
+  const rule = 'Yearly growth with trading costs and funding. The strategy was fitted on the train years and picked on the validation years; the test years were never used.';
+  setExecCell('meta-sig-horizon', 'Holding Period', 'Until flat or flip', 'exec-val',
+    'No fixed horizon: the strategy re-reads every closed bar.');
+  setExecCell('meta-sig-exit', 'Exit', 'Flat or flip', 'exec-val text-indigo',
+    'No take-profit and no target date: the journal closes the whole position at the close where the strategy goes flat or changes side.');
+  if (t.growth == null) {
+    setExecCell('meta-sig-accuracy', 'Test Years', '--', 'exec-val text-slate', 'No strategy record in the reading.');
+    setExecCell('meta-edge-status', 'Strategy vs Hold', '--', 'exec-val exec-wrap text-slate', '');
+    setExecCell('meta-wf-accuracy', 'Validation Years', '--', 'exec-val exec-wrap text-slate', '');
+    setExecCell('meta-context-record', 'Largest Fall (test)', '--', 'exec-val exec-wrap text-slate', '');
+    if (fcAccPill) fcAccPill.textContent = '🧬 Evolved strategy: no record in the reading';
+    return;
+  }
+  const both = beats(t) && beats(v);
+  setExecCell('meta-sig-accuracy', 'Test Years', `${yr(t.growth)}/yr`, `exec-val ${beats(t) ? 'text-emerald' : (t.growth > 0 ? 'text-amber' : 'text-rose')}`,
+    `${rule} Holding the asset: ${yr(t.hold)} a year.`);
+  setExecCell('meta-edge-status', 'Strategy vs Hold',
+    both ? 'Beats hold on validation and test' : (beats(t) ? 'Beats hold on test only' : (beats(v) ? 'Beats hold on validation only' : 'Below hold')),
+    `exec-val exec-wrap ${both ? 'text-emerald' : (beats(t) || beats(v) ? 'text-amber' : 'text-rose')}`, rule);
+  setExecCell('meta-wf-accuracy', 'Validation Years', `${yr(v.growth)}/yr (hold ${yr(v.hold)})`,
+    `exec-val exec-wrap ${beats(v) ? 'text-emerald' : 'text-amber'}`, rule);
+  setExecCell('meta-context-record', 'Largest Fall (test)', `${Number(t.drawdown || 0).toFixed(0)}% (hold ${Number(t.hold_drawdown || 0).toFixed(0)}%)`,
+    'exec-val exec-wrap text-slate', 'Deepest fall from a peak on the test years, the strategy against holding the asset.');
+  if (fcAccPill) {
+    fcAccPill.textContent = `🧬 Strategy: test ${yr(t.growth)}/yr (hold ${yr(t.hold)}) · validation ${yr(v.growth)}/yr (hold ${yr(v.hold)})`;
+    fcAccPill.title = rule;
+  }
+}
+
 function renderTrustStrip(acc, ctx) {
   const set = (id, text, cls, title) => {
     const el = document.getElementById(id);

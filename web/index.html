@@ -16,7 +16,7 @@
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=43">
+  <link rel="stylesheet" href="/static/css/style.css?v=44">
   <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
   <script>
     (function preApplyTheme() {
@@ -308,7 +308,7 @@
         <div class="section-toolbar">
           <div class="toolbar-title">
             <h2>Multi-Asset Directional Matrix</h2>
-            <p class="section-desc">21-day regime-conditional consensus forecasts with selective abstention filtering</p>
+            <p class="section-desc">Each card follows the module that trades the asset (Settings): the KNN's 21-day forecast or the evolved strategy's daily order</p>
           </div>
           <div class="toolbar-filters">
             <button class="filter-pill active" data-filter="all">All Assets</button>
@@ -493,7 +493,7 @@
                       <span class="k-sub" id="k-pos-pct">of capital</span>
                     </div>
                     <div class="k-metric">
-                      <span class="k-lbl">At the Stop-Loss</span>
+                      <span class="k-lbl" id="k-risk-lbl">At the Stop-Loss</span>
                       <span class="k-val text-rose" id="k-risk-usd">--</span>
                       <span class="k-sub" id="k-risk-pct">of capital</span>
                     </div>
@@ -3028,8 +3028,8 @@ for analog in data.get('analogs', [])[:3]:
   <!-- The client app: plain scripts sharing globals, loaded in this order (split from js/app.js on 2026-10-23; see js/app/README.md) -->
   <script src="/static/js/app/01_core.js?v=63"></script>
   <script src="/static/js/app/02_api_explorer.js?v=61"></script>
-  <script src="/static/js/app/03_data_loaders.js?v=62"></script>
-  <script src="/static/js/app/04_forecast_card.js?v=64"></script>
+  <script src="/static/js/app/03_data_loaders.js?v=63"></script>
+  <script src="/static/js/app/04_forecast_card.js?v=65"></script>
   <script src="/static/js/app/05_live_board.js?v=61"></script>
   <script src="/static/js/app/06_horizons.js?v=61"></script>
   <script src="/static/js/app/07_jobs.js?v=61"></script>

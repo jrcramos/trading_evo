@@ -155,6 +155,8 @@ function updateHeaderStats() {
 
     // Walk-forward accuracy only: the tuned-block backtest figure was measured on the data used to choose the
     // thresholds, so averaging it under an "out-of-sample" label overstated the model.
+    // KNN-traded assets only: an asset on another module (evolved strategy) is not traded on the KNN's calls.
+    if (matrixCardModule(sig) !== 'knn') return;
     const acc = asset.historical_accuracy || (sig ? sig.historical_accuracy : null);
     if (acc && acc.available && acc.walk_forward_accuracy_pct != null) {
       sumAcc += Number(acc.walk_forward_accuracy_pct);
@@ -171,7 +173,7 @@ function updateHeaderStats() {
     avgAccEl.textContent = countAcc > 0 ? `${(sumAcc / countAcc).toFixed(1)}%` : '--%';
   }
   const avgAccSub = document.getElementById('stat-avg-accuracy-sub');
-  if (avgAccSub) avgAccSub.textContent = countAcc > 0 ? `${provenCount} of ${countAcc} assets beat their baseline with confidence` : 'Held-out years; compare with always-long';
+  if (avgAccSub) avgAccSub.textContent = countAcc > 0 ? `KNN-traded assets: ${provenCount} of ${countAcc} beat their baseline with confidence` : 'No asset is traded by the KNN';
 }
 
 
@@ -213,6 +215,243 @@ function tunedGatesStrip(t) {
         ${unseen ? `<span class="acc-sep">•</span>${unseen}` : ''}
       </div>
     </div>`;
+}
+
+// --- Matrix card per trade module ---
+// Each asset is traded by one module (Settings: KNN or the evolved strategy; the pipeline sets sig.trade_module). The card's header,
+// badge and buttons are shared; the size slot, the four levels, the record strips and the timeline come from that module, so a card
+// shows only its own module's numbers. A new module adds an entry here (an unknown one shows the KNN body).
+const MATRIX_CARD_MODULES = {
+  knn: {
+    tag: '<span class="module-tag module-knn" title="Traded by the KNN (Settings)">KNN</span>',
+    body: knnCardBody,
+  },
+  evo: {
+    tag: '<span class="module-tag module-evo" title="Traded by the evolved strategy (Settings); the KNN only draws the ranges">🧬 Strategy</span>',
+    body: evoCardBody,
+  },
+};
+
+function matrixCardModule(sig) {
+  const m = String((sig && sig.trade_module) || 'knn').toLowerCase();
+  return MATRIX_CARD_MODULES[m] ? m : 'knn';
+}
+
+function matrixSideColor(dir, isBlocked) {
+  if (isBlocked) return 'text-amber';
+  return dir === 'LONG' ? 'text-emerald' : (dir === 'SHORT' ? 'text-rose' : 'text-slate');
+}
+
+// Whole dollars above $1,000 (the matrix card is narrow); below that enough decimals for FX and copper (EUR_USD showed $1.12).
+function matrixLevel(v) {
+  return Number(v) > 1000 ? `$${Number(v).toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : fmtPriceLevel(v);
+}
+
+// KNN: confidence, the 21-day fan bracket (TP / SL / R:R), held-out accuracy and the per-asset gates, a 21-day target date.
+function knnCardBody(asset, sig, c) {
+  const { dir, isBlocked, blockCode, isRiskGate, mkt, badgeTitle } = c;
+  const targetDate = (sig && sig.dates && sig.dates.length > 0) ? sig.dates[sig.dates.length - 1] : '+21D';
+  let timelineInfo = '';
+  if (isBlocked) {
+    if (blockCode === 'already_open' || (sig && sig.already_open)) {
+      timelineInfo = 'Existing trade open';
+    } else if (blockCode === 'cluster_cap') {
+      timelineInfo = 'Cluster cap full (not entered)';
+    } else if (blockCode === 'opposite_open') {
+      timelineInfo = 'Opposite trade open';
+    } else {
+      timelineInfo = 'Entry blocked by risk rules';
+    }
+  } else if (isRiskGate) {
+    timelineInfo = 'Vetoed: Negative EV / R:R';
+  } else if (dir === 'LONG' || dir === 'SHORT') {
+    timelineInfo = `Target: ${targetDate} (21D)`;
+  } else {
+    timelineInfo = `Capital Preserved`;
+  }
+
+  const entryVal = (sig && sig.entry_price) ? sig.entry_price : (mkt.current_price || 0);
+  const entryStr = entryVal > 0 ? matrixLevel(entryVal) : '--';
+
+  // The averaged-fan bracket takes profit at the fan's P95 (P5 for a short), not at the median.
+  const fanTp = sig && sig.bracket_rule === 'fan_p95_p5';
+  const capTp = fanTp && sig.tp_capped;
+  const tpLbl = capTp ? `TP (${dir === 'SHORT' ? '-' : '+'}${sig.tp_cap_pct}% cap)` : (fanTp ? (dir === 'SHORT' ? 'TP (P5)' : 'TP (P95)') : 'TP (P50)');
+  const tpTitle = capTp ? `21-day take-profit capped at ${sig.tp_cap_pct}% from the entry (fan ${dir === 'SHORT' ? 'P5' : 'P95'}: ${sig.tp_fan_price})`
+    : (fanTp ? (sig.bracket_source === 'slow6_bar21'
+      ? '21-day take-profit: P95 (long) / P5 (short) of the 6 slower KNNs at bar 21, the rule the gate backtest replays'
+      : '21-day take-profit: outer line of the averaged fan (P95 long / P5 short)') : '21-Day Median Target (P50)');
+  const tpStr = (sig && sig.take_profit && (dir !== 'ABSTAIN' || isRiskGate)) ? matrixLevel(sig.take_profit) : '--';
+  const slStr = (sig && sig.stop_loss && (dir !== 'ABSTAIN' || isRiskGate)) ? matrixLevel(sig.stop_loss) : '--';
+  const rrStr = (sig && sig.risk_reward && (dir !== 'ABSTAIN' || isRiskGate))
+    ? (isRiskGate ? `1 : ${sig.risk_reward} ⚠️` : `1 : ${sig.risk_reward}`)
+    : '--';
+
+  // Historical Accuracy & Causal Backtest Performance
+  const acc = asset.historical_accuracy || (sig ? sig.historical_accuracy : null) || {};
+  let accHtml = '';
+  if (acc && acc.available && (acc.walk_forward_accuracy_pct != null || acc.directional_accuracy_pct > 0)) {
+    const wf = acc.walk_forward_accuracy_pct;
+    const base = acc.walk_forward_baseline_pct;
+    // green only when the edge is statistically proven; amber when merely above the blind-guess baseline
+    const accColor = wf == null ? 'text-slate' : (acc.edge_proven ? 'text-emerald' : (base != null && wf > base ? 'text-amber' : 'text-rose'));
+    accHtml = `
+      <div class="asset-accuracy-strip" title="Held-out years: the daily KNN's calls as MATLAB traded them (thresholds tuned on the TRAIN years only), scored on the validation + test years of this asset's picked year permutation, one trade per 21 days. Changes only after a Scenario 2.">
+        <div class="acc-badge">
+          <span class="acc-icon">🎯</span>
+          <span class="acc-title">Held-out accuracy</span>
+          <strong class="acc-value ${accColor}">${wf != null ? Number(wf).toFixed(1) + '%' : 'n/a'}</strong>
+        </div>
+        <div class="acc-meta">
+          ${acc.walk_forward_independent_trades != null ? `<span class="acc-detail">${acc.walk_forward_independent_trades} trades</span><span class="acc-sep">•</span>` : ''}
+          <span class="acc-detail">blind guess ${base != null ? base + '%' : '--'}</span>
+        </div>
+      </div>
+      ${tunedGatesStrip(acc.tuned_gates)}
+    `;
+  } else {
+    accHtml = `
+      <div class="asset-accuracy-strip" title="21-Day causal walk-forward model calibration">
+        <div class="acc-badge">
+          <span class="acc-icon">🎯</span>
+          <span class="acc-title">Causal Accuracy:</span>
+          <strong class="acc-value text-slate">Calibrating...</strong>
+        </div>
+        <div class="acc-meta">
+          <span class="acc-detail">21D Regime Adaptive</span>
+        </div>
+      </div>
+    `;
+  }
+
+  const color = matrixSideColor(dir, isBlocked);
+  return {
+    metric: `<span class="text-dim">Confidence:</span> <span class="conf-val ${color}">${sig ? sig.confidence : '--'}%</span>`,
+    levels: [
+      { lbl: 'ENTRY', val: entryStr, cls: 'text-slate', title: 'Baseline entry reference price at signal generation' },
+      { lbl: tpLbl, val: tpStr, cls: isRiskGate ? 'text-slate' : 'text-emerald', title: tpTitle },
+      { lbl: 'SL (TAIL)', val: slStr, cls: isRiskGate ? 'text-slate' : 'text-rose', title: 'Adverse Tail Stop-Loss' },
+      { lbl: 'R : R', val: rrStr, cls: isRiskGate ? 'text-amber' : 'text-indigo', title: isRiskGate && sig.risk_gate ? sig.risk_gate : 'Risk to Reward Ratio' },
+    ],
+    strips: accHtml,
+    timeline: { text: timelineInfo, cls: color, icon: isBlocked ? '🛡️' : (isRiskGate ? '⚠️' : '⏱️'), title: badgeTitle || '21-Day forecast target horizon' },
+    madeTitle: 'Prediction generation date',
+    recordOpensBacktest: true,
+  };
+}
+
+// Evolved strategy: the order in % of capital, the leverage to set, the margin and the stop; its record on the held-out years
+// against holding the asset; what to trade today. No take-profit and no target date: it re-reads every closed bar and the
+// position ends when it goes flat or changes side.
+function evoCardBody(asset, sig, c) {
+  const { dir, isBlocked, blockCode, mkt } = c;
+  const e = (sig && sig.evo_strategy) || {};
+  const ps = (sig && sig.position_size) || {};
+  const today = e.today || {};
+  const problem = !sig || !!e.problem;
+  const trade = !problem && (dir === 'LONG' || dir === 'SHORT');
+  const status = String((sig && sig.status_badge) || '');
+  const closing = /^CLOSED? (LONG|SHORT)/.exec(status);
+  const reason = (sig && (sig.close_recommendation || sig.governance_note || sig.actionable_reason)) || '';
+  const pct = (v) => `${Number(v || 0).toFixed(2)}%`;
+  const yr = (v) => (v == null ? '--' : `${Number(v) >= 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
+  const color = matrixSideColor(dir, isBlocked);
+
+  // LONG / SHORT / HOLD / CLOSE ADVICE come from the shared badge rules; the strategy's own no-position states are named here.
+  let badge = null;
+  if (!isBlocked) {
+    if (problem) {
+      badge = { sigClass: 'sig-abstain', badgeClass: 'badge-abstain', dirIcon: '⚪', badgeLabel: 'NO TRADE (no reading)',
+        badgeTitle: reason || 'No strategy reading yet: run the asset' };
+    } else if (closing) {
+      badge = { sigClass: 'sig-blocked', badgeClass: 'badge-warn', dirIcon: '⚠️', badgeLabel: `CLOSE ${closing[1]}`, badgeTitle: reason };
+    } else if (!trade) {
+      badge = { sigClass: 'sig-abstain', badgeClass: 'badge-abstain', dirIcon: '⚪', badgeLabel: 'FLAT',
+        badgeTitle: reason || 'The strategy holds no position' };
+    }
+  }
+
+  const entryVal = (sig && sig.entry_price) ? sig.entry_price : (mkt.current_price || 0);
+  const stopSet = trade && Number(sig.stop_loss) > 0;
+  const lev = Number(ps.exchange_leverage || 1);
+  const levels = [
+    { lbl: 'ENTRY', val: entryVal > 0 ? matrixLevel(entryVal) : '--', cls: 'text-slate', title: 'The close the strategy read: the price its order is sized at' },
+    { lbl: 'SET LEV', val: trade ? `${lev}x` : '--', cls: 'text-indigo', title: 'Leverage to set on the exchange, isolated margin' },
+    { lbl: 'MARGIN', val: trade ? pct(ps.total_margin_pct) : '--', cls: 'text-amber',
+      title: !trade ? '' : (Number(ps.add_margin_pct) > 0.005
+        ? `Margin in total, % of capital: the ${lev}x order takes ${pct(ps.order_margin_pct)}; add ${pct(ps.add_margin_pct)} to the position's margin so the stop comes before liquidation`
+        : 'Margin, % of capital: the order itself at 1x; nothing to add') },
+    { lbl: 'STOP', val: stopSet ? matrixLevel(sig.stop_loss) : (trade ? 'none' : '--'), cls: 'text-rose',
+      title: stopSet ? `Stop: a ${Number(sig.sl_pct).toFixed(1)}% move against the position takes the asset's whole share. No take-profit: the position ends when the strategy goes flat or changes side.`
+        : (trade ? "No stop: the position is smaller than the asset's share. No take-profit: the position ends when the strategy goes flat or changes side." : '') },
+  ];
+
+  // Record on the held-out years (yearly growth with costs and funding; the test years were never used in the fit)
+  const st = e.stats || {};
+  const v = st.validation || {};
+  const t = st.test || {};
+  let strips = '';
+  if (t.growth != null) {
+    const beats = (x) => x.growth != null && x.hold != null && x.growth > x.hold;
+    const recColor = beats(t) && beats(v) ? 'text-emerald' : (t.growth > 0 ? 'text-amber' : 'text-rose');
+    strips += `
+      <div class="asset-accuracy-strip" title="Yearly growth with trading costs and funding, against holding the asset. The strategy was fitted on the train years and picked on the validation years; the test years were never used.">
+        <div class="acc-badge">
+          <span class="acc-icon">🧬</span>
+          <span class="acc-title">Held-out years</span>
+          <strong class="acc-value ${recColor}">test ${yr(t.growth)}/yr</strong>
+        </div>
+        <div class="acc-meta">
+          <span class="acc-detail">hold ${yr(t.hold)}/yr on test</span><span class="acc-sep">•</span>
+          <span class="acc-detail">validation ${yr(v.growth)}/yr (hold ${yr(v.hold)})</span>
+        </div>
+        <div class="acc-meta">
+          <span class="acc-detail">largest fall on test ${Number(t.drawdown || 0).toFixed(0)}% (hold ${Number(t.hold_drawdown || 0).toFixed(0)}%)</span>
+        </div>
+      </div>`;
+  }
+  // What to trade today, and how long the strategy has held this side
+  const todayCode = { open: 'OPEN', flip: 'FLIP', close: 'CLOSE', flat: 'STAY OUT', hold: 'KEEP', none: '--' }[today.code]
+    || (today.code === 'resize' ? `${Number(today.delta_pct) > 0 ? 'ADD' : 'REDUCE'} ${Math.abs(Number(today.delta_pct || 0)).toFixed(2)}%` : '--');
+  const held = (trade && e.since) ? `${dir} since ${e.since} (${e.bars_in_side} bar${Number(e.bars_in_side) === 1 ? '' : 's'})` : '';
+  const nFlips = Math.round(Number(t.flips_per_year));
+  const flips = t.flips_per_year != null ? `${nFlips} side change${nFlips === 1 ? '' : 's'} a year` : '';
+  // The strategy's largest size in % of capital (its top position x the asset's share), not an "x" that reads like a leverage
+  const share = Number(ps.share_pct || (e.sizing || {}).share_pct || 0);
+  const largest = (e.max_leverage != null && share > 0) ? `largest order ${(Number(e.max_leverage) * share).toFixed(0)}% of capital` : '';
+  const extra = [held, largest, flips].filter(Boolean);
+  const todayText = problem ? (e.problem ? `Evolved strategy: ${e.problem}` : 'No strategy reading yet: run the asset') : (today.text || reason);
+  strips += `
+    <div class="asset-tuned-strip" title="${escapeHtml(reason)}">
+      <div class="acc-badge">
+        <span class="acc-icon">🔁</span>
+        <span class="acc-title">Today</span>
+        <strong class="acc-value ${problem ? 'text-slate' : color}">${todayCode}</strong>
+      </div>
+      <div class="acc-meta"><span class="acc-detail acc-wrap">${escapeHtml(todayText)}</span></div>
+      ${extra.length ? `<div class="acc-meta">${extra.map(x => `<span class="acc-detail">${x}</span>`).join('<span class="acc-sep">•</span>')}</div>` : ''}
+    </div>`;
+
+  let timeline;
+  if (problem) timeline = { text: 'Run the asset for a reading', cls: 'text-amber', icon: '⚠️' };
+  else if (closing) timeline = { text: `Close the whole ${closing[1]}`, cls: 'text-amber', icon: '⚠️' };
+  else if (isBlocked) timeline = { text: blockCode === 'opposite_open' ? 'Opposite trade open' : 'Existing trade open', cls: 'text-amber', icon: '🛡️' };
+  else if (trade) timeline = { text: 'Exit: flat or flip', cls: color, icon: '🔁' };
+  else timeline = { text: 'Re-reads each close', cls: 'text-slate', icon: '⏸️' };
+  timeline.title = 'No target date: the strategy re-reads every closed bar; the position ends when it goes flat or changes side.';
+
+  return {
+    badge,
+    metric: trade
+      ? `<span class="text-dim">Order:</span> <span class="conf-val ${color}">${pct(ps.order_pct)}</span> <span class="text-dim">of capital</span>`
+      : '<span class="text-dim">Order:</span> <span class="conf-val text-slate">none</span>',
+    metricTitle: trade ? `${dir} ${pct(ps.order_pct)} of capital: the position's value, the size you type in on the exchange (${Math.abs(Number(e.position || 0)).toFixed(2)}x of the asset's ${pct(ps.share_pct)} share)` : 'No position',
+    levels,
+    strips,
+    timeline,
+    madeTitle: `Card date; the strategy read the close of ${e.bar_date || '--'}`,
+    recordOpensBacktest: false,
+  };
 }
 
 function renderAssetsGrid() {
@@ -303,87 +542,11 @@ function renderAssetsGrid() {
         : (rule ? `ABSTAIN (${rule[1].toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())})` : 'ABSTAIN');
     }
 
+    // The card's body comes from the module that trades the asset (KNN, evolved strategy, ...)
+    const mod = matrixCardModule(sig);
+    const body = MATRIX_CARD_MODULES[mod].body(asset, sig, { dir, isBlocked, blockCode, isRiskGate, mkt, badgeTitle });
+    if (body.badge) ({ sigClass, badgeClass, dirIcon, badgeLabel, badgeTitle } = body.badge);
     const sigDate = sig && sig.date ? sig.date : 'Recent';
-    const targetDate = (sig && sig.dates && sig.dates.length > 0) ? sig.dates[sig.dates.length - 1] : '+21D';
-    let timelineInfo = '';
-    if (isBlocked) {
-      if (blockCode === 'already_open' || (sig && sig.already_open)) {
-        timelineInfo = 'Existing trade open';
-      } else if (blockCode === 'cluster_cap') {
-        timelineInfo = 'Cluster cap full (not entered)';
-      } else if (blockCode === 'opposite_open') {
-        timelineInfo = 'Opposite trade open';
-      } else {
-        timelineInfo = 'Entry blocked by risk rules';
-      }
-    } else if (isRiskGate) {
-      timelineInfo = 'Vetoed: Negative EV / R:R';
-    } else if (dir === 'LONG') {
-      timelineInfo = `Target: ${targetDate} (21D)`;
-    } else if (dir === 'SHORT') {
-      timelineInfo = `Target: ${targetDate} (21D)`;
-    } else {
-      timelineInfo = `Capital Preserved`;
-    }
-
-    // Format price levels
-    const entryVal = (sig && sig.entry_price) ? sig.entry_price : (mkt.current_price || 0);
-    // Whole dollars above $1,000 (the matrix card is narrow); below that enough decimals for FX and copper (EUR_USD showed $1.12).
-    const lvlStr = (v) => (Number(v) > 1000 ? `$${Number(v).toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : fmtPriceLevel(v));
-    const entryStr = entryVal > 0 ? lvlStr(entryVal) : '--';
-
-    // The averaged-fan bracket takes profit at the fan's P95 (P5 for a short), not at the median.
-    const fanTp = sig && sig.bracket_rule === 'fan_p95_p5';
-    const capTp = fanTp && sig.tp_capped;
-    const tpLbl = capTp ? `TP (${dir === 'SHORT' ? '-' : '+'}${sig.tp_cap_pct}% cap)` : (fanTp ? (dir === 'SHORT' ? 'TP (P5)' : 'TP (P95)') : 'TP (P50)');
-    const tpTitle = capTp ? `21-day take-profit capped at ${sig.tp_cap_pct}% from the entry (fan ${dir === 'SHORT' ? 'P5' : 'P95'}: ${sig.tp_fan_price})`
-      : (fanTp ? (sig.bracket_source === 'slow6_bar21'
-        ? '21-day take-profit: P95 (long) / P5 (short) of the 6 slower KNNs at bar 21, the rule the gate backtest replays'
-        : '21-day take-profit: outer line of the averaged fan (P95 long / P5 short)') : '21-Day Median Target (P50)');
-    const tpStr = (sig && sig.take_profit && (dir !== 'ABSTAIN' || isRiskGate)) ? lvlStr(sig.take_profit) : '--';
-
-    const slStr = (sig && sig.stop_loss && (dir !== 'ABSTAIN' || isRiskGate)) ? lvlStr(sig.stop_loss) : '--';
-
-    const rrStr = (sig && sig.risk_reward && (dir !== 'ABSTAIN' || isRiskGate))
-      ? (isRiskGate ? `1 : ${sig.risk_reward} ⚠️` : `1 : ${sig.risk_reward}`)
-      : '--';
-
-    // Historical Accuracy & Causal Backtest Performance
-    const acc = asset.historical_accuracy || (sig ? sig.historical_accuracy : null) || {};
-    let accHtml = '';
-    if (acc && acc.available && (acc.walk_forward_accuracy_pct != null || acc.directional_accuracy_pct > 0)) {
-      const wf = acc.walk_forward_accuracy_pct;
-      const base = acc.walk_forward_baseline_pct;
-      // green only when the edge is statistically proven; amber when merely above the blind-guess baseline
-      const accColor = wf == null ? 'text-slate' : (acc.edge_proven ? 'text-emerald' : (base != null && wf > base ? 'text-amber' : 'text-rose'));
-      accHtml = `
-        <div class="asset-accuracy-strip" title="Held-out years: the daily KNN's calls as MATLAB traded them (thresholds tuned on the TRAIN years only), scored on the validation + test years of this asset's picked year permutation, one trade per 21 days. Changes only after a Scenario 2.">
-          <div class="acc-badge">
-            <span class="acc-icon">🎯</span>
-            <span class="acc-title">Held-out accuracy</span>
-            <strong class="acc-value ${accColor}">${wf != null ? Number(wf).toFixed(1) + '%' : 'n/a'}</strong>
-          </div>
-          <div class="acc-meta">
-            ${acc.walk_forward_independent_trades != null ? `<span class="acc-detail">${acc.walk_forward_independent_trades} trades</span><span class="acc-sep">•</span>` : ''}
-            <span class="acc-detail">blind guess ${base != null ? base + '%' : '--'}</span>
-          </div>
-        </div>
-        ${tunedGatesStrip(acc.tuned_gates)}
-      `;
-    } else {
-      accHtml = `
-        <div class="asset-accuracy-strip" title="21-Day causal walk-forward model calibration">
-          <div class="acc-badge">
-            <span class="acc-icon">🎯</span>
-            <span class="acc-title">Causal Accuracy:</span>
-            <strong class="acc-value text-slate">Calibrating...</strong>
-          </div>
-          <div class="acc-meta">
-            <span class="acc-detail">21D Regime Adaptive</span>
-          </div>
-        </div>
-      `;
-    }
 
     const isTargeted = HubState.selectedTargetAssets.has(asset.id);
     const targetRingClass = (HubState.selectedTargetAssets.size < HubState.assets.length && isTargeted) ? 'asset-card-targeted' : '';
@@ -401,7 +564,7 @@ function renderAssetsGrid() {
               ${isTargeted ? '✓ Target' : '+ Target'}
             </button>
           </h3>
-          <span class="asset-name">${asset.name}</span>
+          <span class="asset-name">${asset.name} ${MATRIX_CARD_MODULES[mod].tag}</span>
         </div>
         <div class="asset-price-box">
           <div class="asset-price">${price}</div>
@@ -411,43 +574,23 @@ function renderAssetsGrid() {
 
       <div class="asset-card-signal-row">
         <span class="direction-badge ${badgeClass}" ${badgeTitle ? `title="${escapeHtml(badgeTitle)}"` : ''}>${dirIcon} ${badgeLabel}</span>
-        <div class="confidence-metric">
-          <span class="text-dim">Confidence:</span>
-          <span class="conf-val ${!isBlocked && dir === 'LONG' ? 'text-emerald' : (!isBlocked && dir === 'SHORT' ? 'text-rose' : (isBlocked ? 'text-amber' : 'text-slate'))}">
-            ${sig ? sig.confidence : '--'}%
-          </span>
-        </div>
+        <div class="confidence-metric" ${body.metricTitle ? `title="${escapeHtml(body.metricTitle)}"` : ''}>${body.metric}</div>
       </div>
 
       <div class="asset-levels-grid">
-        <div class="level-col" title="Baseline entry reference price at signal generation">
-          <span class="lvl-lbl">ENTRY</span>
-          <span class="lvl-val text-slate">${entryStr}</span>
-        </div>
-        <div class="level-col" title="${tpTitle}">
-          <span class="lvl-lbl">${tpLbl}</span>
-          <span class="lvl-val ${isRiskGate ? 'text-slate' : 'text-emerald'}">${tpStr}</span>
-        </div>
-        <div class="level-col" title="Adverse Tail Stop-Loss">
-          <span class="lvl-lbl">SL (TAIL)</span>
-          <span class="lvl-val ${isRiskGate ? 'text-slate' : 'text-rose'}">${slStr}</span>
-        </div>
-        <div class="level-col" title="${isRiskGate && sig.risk_gate ? escapeHtml(sig.risk_gate) : 'Risk to Reward Ratio'}">
-          <span class="lvl-lbl">R : R</span>
-          <span class="lvl-val ${isRiskGate ? 'text-amber' : 'text-indigo'}">${rrStr}</span>
-        </div>
+        ${body.levels.map(l => `<div class="level-col" title="${escapeHtml(l.title || '')}"><span class="lvl-lbl">${l.lbl}</span><span class="lvl-val ${l.cls || 'text-slate'}">${l.val}</span></div>`).join('')}
       </div>
 
-      ${accHtml}
+      ${body.strips}
 
       <div class="asset-timeline-bar">
-        <div class="timeline-item" title="Prediction generation date">
+        <div class="timeline-item" title="${escapeHtml(body.madeTitle || '')}">
           <span class="t-icon">📅</span>
           <span class="t-text">Made: ${sigDate}</span>
         </div>
-        <div class="timeline-item ${!isBlocked && dir === 'LONG' ? 'text-emerald' : (!isBlocked && dir === 'SHORT' ? 'text-rose' : (isBlocked ? 'text-amber' : 'text-slate'))}" title="${badgeTitle ? escapeHtml(badgeTitle) : '21-Day forecast target horizon'}">
-          <span class="t-icon">${isBlocked ? '🛡️' : (isRiskGate ? '⚠️' : '⏱️')}</span>
-          <span class="t-text">${timelineInfo}</span>
+        <div class="timeline-item ${body.timeline.cls}" title="${escapeHtml(body.timeline.title || '')}">
+          <span class="t-icon">${body.timeline.icon}</span>
+          <span class="t-text">${body.timeline.text}</span>
         </div>
       </div>
 
@@ -490,7 +633,7 @@ function renderAssetsGrid() {
     });
 
     const accStrip = card.querySelector('.asset-accuracy-strip');
-    if (accStrip) {
+    if (accStrip && body.recordOpensBacktest) {
       accStrip.style.cursor = 'pointer';
       accStrip.title = 'Click to open Backtest & Model Studio for this asset';
       accStrip.addEventListener('click', () => {

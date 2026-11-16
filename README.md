@@ -42,7 +42,7 @@ automatically in the background.
 
 | Tab | What it is for |
 |---|---|
-| 📊 **Market Matrix** | One card per asset: signal, entry / take-profit / stop-loss, walk-forward accuracy next to a blind guess. **Your daily glance.** |
+| 📊 **Market Matrix** | One card per asset, in the form of the module that trades it: the KNN's signal, levels and held-out accuracy, or the evolved strategy's order, leverage, stop and record. **Your daily glance.** |
 | 🎯 **Forecast & Trade Card** | The full trade card, the 21-day forecast fan, the market-context line, TimesFM, the pretrained network and the **mixture-of-experts range** (cyan band and card), sizing, copy / post to Discord |
 | 📈 **TradingView Studio** | Price charts with indicators, the matched historical analogs and the fan (dated by trading bar, so a stock's +21D is the card's exit date), the signal's levels, drawing tools (trend / horizontal line, Fibonacci, Gann, measure; drag to move, Ctrl+Z to undo). The price axis fits the bars in view while you zoom or pan; 1 YEAR is one calendar year for every asset |
 | 🧪 **Backtest & Model Studio** | Per-asset backtest (the tuned figures are labelled optimistic, the walk-forward ones are the honest ones); run a Full Reset for one asset |
@@ -131,9 +131,22 @@ If a card is blocked, the status says why: **HOLD (position already open)**, **N
 
 ### The Market Matrix card
 
-Signal chip (**LONG / SHORT / ⚪ ABSTAIN**), *Confidence*, **ENTRY / TP (P50) / SL (TAIL) / R:R** (dashes when abstaining), **walk-forward accuracy with the number of independent trades and the blind-guess figure beside it**,
-the tuned backtest figure (marked *optimistic*), the date made, and buttons for the Forecast, the Studio, the History and a Discord post.
-The header cards summarise the day: how many signals are active, how many abstain, the **average held-out accuracy** and how many of the assets beat their baseline with confidence.
+Each card follows the **module that trades the asset** (Settings: KNN or evolved strategy; a tag under the name says which). The header,
+the signal chip and the buttons (Forecast, Studio, History, Discord post) are the same; the rest is the module's own:
+
+- **KNN** card: *Confidence*, **ENTRY / TP / SL (TAIL) / R:R** (dashes when abstaining), **held-out accuracy with the number of
+  independent trades and the blind-guess figure beside it**, the per-asset gates, and a 21-day target date.
+- **Evolved strategy** card (2026-11-16): chip LONG / SHORT / HOLD / **FLAT** / **CLOSE X** / NO TRADE, *Order: X% of capital*,
+  **ENTRY / SET LEV / MARGIN / STOP** (*none* when the position is smaller than the share), its **held-out years** (test and validation
+  growth a year against holding the asset, largest fall on test), **Today** (open / add X% / reduce by X% / flip / keep / stay out, with
+  how long it has held the side and its largest order in % of capital) and no target date (it ends flat or flip). The KNN's confidence,
+  accuracy and gates are not on it: they rate calls the strategy does not use.
+
+The **Forecast** tab does the same for its strips: on a strategy asset they show the holding rule, the test and validation years
+against hold and the largest fall instead of the KNN's horizon, target exit and accuracy (the chart stays the KNN's 21-day ranges).
+A new module adds its card body in `web/js/app/03_data_loaders.js` (`MATRIX_CARD_MODULES`).
+The header cards summarise the day: how many signals are active, how many abstain, the **average held-out accuracy of the KNN-traded
+assets** and how many of them beat their baseline with confidence.
 
 ### The trade card, line by line (real card, JPY/USD 2026-09-30, abridged; the *Daily Analogs*, *Historical Accuracy* and *Expected Move* lines are shown in the format of 2026-10-23 with illustrative numbers)
 

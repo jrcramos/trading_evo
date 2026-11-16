@@ -1011,7 +1011,7 @@ class OmniKNNPipeline:
         entry = float(signal.get("entry_price") or 0.0)
         capital = float(self.settings.get("capital", 1000.0) or 1000.0)
         n_on = len(evo_strategy.enabled_assets(self.settings))
-        sz = None if problem else evo_strategy.sizing(float(r["position"]), entry, n_on, capital)
+        sz = None if problem else evo_strategy.sizing(float(r["position"]), entry, n_on, capital, r.get("previous_position"))
         d = "ABSTAIN" if problem else {"LONG": "LONG", "SHORT": "SHORT"}.get(str(r["direction"]).upper(), "ABSTAIN")
         trade = d in ("LONG", "SHORT")
         signal["trade_module"] = "evo"
@@ -1040,6 +1040,10 @@ class OmniKNNPipeline:
                 "loss_at_stop_pct": round(cut, 2), "gain_at_tp_pct": 0.0, "crypto": cluster_of(clean) == "crypto",
                 "capital": capital, "margin_usd": round(sz["margin_usd"], 2), "base_margin_pct": round(sz["margin_pct"], 2),
                 "trend_mult": 1.0, "trend_side": 0, "trend_label": "",
+                # the order as placed on the exchange (card / Discord / web 'On the exchange'), all in % of capital
+                "order_pct": round(sz["order_pct"], 2), "order_margin_pct": round(sz["order_margin_pct"], 2),
+                "add_margin_pct": round(sz["add_margin_pct"], 2), "total_margin_pct": round(sz["total_margin_pct"], 2),
+                "prev_order_pct": round(sz["prev_order_pct"], 2), "share_pct": round(sz["share_pct"], 2),
                 "rule": f"evolved strategy: {sz['n_assets_on']} asset(s) on the module, {sz['share_pct']:.1f}% of capital each"}
         else:
             signal["position_size"] = None
@@ -1888,8 +1892,10 @@ class OmniKNNPipeline:
             if sig.get("trade_module") == "evo":
                 ps = sig.get("position_size") or {}
                 msg = (f"The evolved strategy still reads {d} on {sig.get('asset_id')}, in line with your open {d} "
-                       f"(opened {existing.get('date')}, entry {existing.get('entry_price')}). Its position today is notional "
-                       f"{ps.get('notional_pct', 0):g}% of capital; adjust the open position to it. No new trade is journaled.")
+                       f"(opened {existing.get('date')}, entry {existing.get('entry_price')}). Adjust the open position to today's "
+                       f"order: {d} {ps.get('order_pct', ps.get('notional_pct', 0)):g}% of capital at "
+                       f"{ps.get('exchange_leverage', 1):g}x isolated, {ps.get('total_margin_pct', ps.get('margin_pct', 0)):g}% margin in "
+                       f"total. No new trade is journaled.")
             sig["increase_recommendation"] = msg
             sig["governance_note"] = msg
             line = f"  INCREASE ADVICE:     {msg}"

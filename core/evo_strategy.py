@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -299,17 +300,23 @@ def action(r: Optional[Dict[str, Any]]) -> Dict[str, str]:
         return {"code": "none", "text": "No reading: no trade"}
     p, q = float(r.get("position") or 0.0), float(r.get("previous_position") or 0.0)
     side = _direction(p)
+    # Sizes in % of capital when the reading carries its sizing (the card's signal does): "1.18x" read like a leverage to set.
+    sz = r.get("sizing") if isinstance(r.get("sizing"), dict) else {}
+    share = float(sz.get("share_pct") or 0.0)
+    lev = f" at {float(sz.get('exchange_leverage') or 1):g}x" if share else ""
+    size = (lambda x: f"{share * abs(x):.2f}% of capital") if share else (lambda x: f"{abs(x):.2f}x of the share")
     if p == 0 and q == 0:
         return {"code": "flat", "text": "Flat: no position"}
     if p == 0:
         return {"code": "close", "text": f"Went flat: close the {_direction(q)}"}
     if q == 0:
-        return {"code": "open", "text": f"Open {side} {abs(p):.2f}x"}
+        return {"code": "open", "text": f"Open {side} {size(p)}{lev}"}
     if (p > 0) != (q > 0):
-        return {"code": "flip", "text": f"Changed side: close the {_direction(q)}, open {side} {abs(p):.2f}x"}
+        return {"code": "flip", "text": f"Changed side: close the {_direction(q)}, open {side} {size(p)}{lev}"}
     if abs(abs(p) - abs(q)) >= SIZE_STEP:
-        return {"code": "resize", "text": f"Hold {side}, size {abs(q):.2f}x -> {abs(p):.2f}x"}
-    return {"code": "hold", "text": f"Hold {side} {abs(p):.2f}x"}
+        old = f"{share * abs(q):.2f}%" if share else f"{abs(q):.2f}x"
+        return {"code": "resize", "text": f"Hold {side}, size {old} -> {size(p)}{lev}"}
+    return {"code": "hold", "text": f"Hold {side} {size(p)}{lev}"}
 
 
 def chart_png(asset: str, r: Optional[Dict[str, Any]] = None) -> Optional[bytes]:
@@ -355,9 +362,10 @@ def chart_png(asset: str, r: Optional[Dict[str, Any]] = None) -> Optional[bytes]
         a1.set_ylabel("Close", color=INK)
         a1.set_title(f"{asset.upper()} evolved strategy: {action(r)['text']}  (closed bar {r.get('bar_date')})", loc="left", fontsize=11, color=INK)
         a1.text(0.995, 0.03, "green = long, red = short, white = flat", transform=a1.transAxes, ha="right", va="bottom", fontsize=8, color="#6b7280")
-        a2.bar(x, pos, width=0.9, color=[LONG if v > 0 else SHORT for v in pos], linewidth=0)
+        share = float(((r or {}).get("sizing") or {}).get("share_pct") or 0.0)
+        a2.bar(x, pos * share if share else pos, width=0.9, color=[LONG if v > 0 else SHORT for v in pos], linewidth=0)
         a2.axhline(0, color=INK, linewidth=0.8)
-        a2.set_ylabel("Position (x of share)", color=INK, fontsize=8)
+        a2.set_ylabel("Order, % of capital" if share else "Position (x of share)", color=INK, fontsize=8)
         step = max(1, len(x) // 6)
         a2.set_xticks(x[::step])
         a2.set_xticklabels([dates[i] for i in x[::step]], fontsize=8)
@@ -375,7 +383,8 @@ def chart_png(asset: str, r: Optional[Dict[str, Any]] = None) -> Optional[bytes]
 LIQ_SHARE = 0.95          # the research run books a day as liquidated when the move against the position reaches 95% of the share
 
 
-def sizing(position: float, entry: float, n_assets_on: int, capital: float) -> Dict[str, Any]:
+def sizing(position: float, entry: float, n_assets_on: int, capital: float,
+           previous_position: Optional[float] = None) -> Dict[str, Any]:
     """What the strategy's position means in the app's terms. The capital is split evenly over the assets the module trades; the
     position is in units of the asset's share.
 
@@ -383,7 +392,13 @@ def sizing(position: float, entry: float, n_assets_on: int, capital: float) -> D
     move against the position takes 95% of the share, i.e. the whole share backs the position. With less margin (the old rule: notional
     / the next whole leverage, e.g. 1.29x -> 2x -> about half the share) an isolated position is liquidated at about a 50% move, before
     the strategy's stop at 0.95 / 1.29 = 74%. leverage = notional / margin = the position itself (what P&L and the journal use);
-    exchange_leverage = the whole number to set on the exchange, with the rest of the share added as margin."""
+    exchange_leverage = the whole number to set on the exchange, with the rest of the share added as margin.
+
+    The order as the user places it (2026-11-16, the card was found confusing): order_pct = the order size (notional) as % of capital;
+    set exchange_leverage (isolated); the order then takes order_margin_pct; add add_margin_pct so total_margin_pct backs it. Above 1x
+    the total is the whole share (the stop then comes before liquidation); at 1x or less the order itself is the margin (a long cannot
+    lose more than it, and a short is liquidated only near a doubling of the price), so nothing is added. prev_order_pct = the order of
+    the bar before on the same side (0 when it was flat or the other side)."""
     p = abs(float(position))
     n = max(1, int(n_assets_on))
     share_pct = 100.0 / n
@@ -395,9 +410,36 @@ def sizing(position: float, entry: float, n_assets_on: int, capital: float) -> D
     stop = None
     if liq_move is not None and liq_move < 1 and entry > 0:
         stop = entry * (1 - liq_move) if position > 0 else entry * (1 + liq_move)
+    order_margin = notional_pct / lev_set if p > 0 else 0.0
+    add_margin = max(0.0, share_pct - order_margin) if p > 1 + 1e-9 else 0.0
+    q = float(previous_position or 0.0)
+    prev_order = share_pct * abs(q) if (q != 0 and p > 0 and np.sign(q) == np.sign(position)) else 0.0
     return {"position": float(position), "share_pct": share_pct, "n_assets_on": n, "notional_pct": notional_pct, "leverage": lev,
             "exchange_leverage": lev_set, "margin_pct": margin_pct, "margin_usd": capital * margin_pct / 100.0, "capital": capital,
-            "liq_move_pct": None if liq_move is None else 100.0 * liq_move, "stop_price": stop}
+            "liq_move_pct": None if liq_move is None else 100.0 * liq_move, "stop_price": stop,
+            "order_pct": notional_pct, "order_margin_pct": order_margin, "add_margin_pct": add_margin,
+            "total_margin_pct": order_margin + add_margin, "prev_order_pct": prev_order}
+
+
+def order_change(r: Optional[Dict[str, Any]], sz: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """What to do on the exchange after this closed bar, in % of capital: code (open | flip | resize | hold | close | flat | none),
+    a short `text` for the card / Discord, and the signed change of the order (`delta_pct`, + = add to the position)."""
+    act = action(r)
+    if not sz or act["code"] in ("none", "flat", "close"):
+        return {"code": act["code"], "text": act["text"], "delta_pct": 0.0}
+    side = _direction(float(r.get("position") or 0.0))
+    old = _direction(float(r.get("previous_position") or 0.0))
+    now, prev = float(sz.get("order_pct") or 0.0), float(sz.get("prev_order_pct") or 0.0)
+    if act["code"] == "open":
+        return {"code": "open", "text": f"new position: OPEN the {side}", "delta_pct": now}
+    if act["code"] == "flip":
+        return {"code": "flip", "text": f"the strategy changed side: CLOSE your whole {old}, then OPEN this {side}", "delta_pct": now}
+    d = now - prev
+    if act["code"] == "resize":
+        what = f"ADD {abs(d):.2f}% of capital to your {side}" if d > 0 else f"REDUCE your {side} by {abs(d):.2f}% of capital"
+        return {"code": "resize", "text": f"{what} (the bar before: {prev:.2f}%)", "delta_pct": d}
+    return {"code": "hold", "text": f"nothing: keep your {side} (the bar before: {prev:.2f}%, too small a change to trade)",
+            "delta_pct": d}
 
 
 def fmt_price(x: Any) -> str:
@@ -448,9 +490,12 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
             change = "larger" if abs(p) > abs(prev) else "smaller"
         else:
             change = "new side"
+        share = float(sz["share_pct"])
+        size_now = f"{d} {share * abs(p):.2f}% of capital" if d in ("LONG", "SHORT") else "flat"
         L += [f"  ACTIONABLE ADVICE:   {arrow}",
-              f"  Advice Reason:       Evolved strategy for {asset} after the close of {r['bar_date']}: position {p:+.2f}x of the asset's "
-              f"share (score {r['score']:+.3f}; {d} since {r['since']}, {r['bars_in_side']} bars; the bar before {prev:+.2f}x, {change}).",
+              f"  Advice Reason:       Evolved strategy for {asset} after the close of {r['bar_date']}: {size_now} (position {p:+.2f}x of "
+              f"the asset's {share:.2f}% share; score {r['score']:+.3f}; {d} since {r['since']}, {r['bars_in_side']} bars; the bar "
+              f"before {prev:+.2f}x, {change}).",
               "", f"  Entry Price:     {fmt_price(entry)}  (current close)"]
         if d in ("LONG", "SHORT"):
             if sz.get("stop_price"):
@@ -458,15 +503,22 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
                              f"far takes the asset's whole share)")
             else:
                 stop_line = "  Stop-Loss:       none (the position is smaller than the asset's share)"
+            lev = float(sz.get("exchange_leverage") or 1.0)
+            order, add = float(sz.get("order_pct", sz["notional_pct"])), float(sz.get("add_margin_pct") or 0.0)
+            if add > 0.005:
+                margin = [f"  - Margin:            the {lev:g}x order takes {float(sz['order_margin_pct']):.2f}%; ADD {add:.2f}% to the position's "
+                          f"margin -> {float(sz['total_margin_pct']):.2f}%",
+                          "                       in total (the asset's whole share, as tested), so the stop comes before liquidation"]
+            else:
+                margin = [f"  - Margin:            {float(sz.get('total_margin_pct', order)):.2f}% = the order itself at 1x; nothing to add"]
             L += ["  Take-Profit:     none (the strategy has no target)",
                   "  Exit:            when the strategy goes flat or changes side, read after every daily close",
                   stop_line, "",
-                  f"  POSITION SIZE (% of your capital; {sz['n_assets_on']} asset(s) on the strategy module, {sz['share_pct']:.1f}% of capital each):",
-                  f"  - Strategy position: {abs(p):.2f}x of the asset's share (top position of this strategy {r['max_leverage']:g}x)",
-                  f"  - Notional:          {sz['notional_pct']:.1f}% of capital",
-                  f"  - Margin:            {sz['margin_pct']:.1f}% of capital = the asset's whole share, as the strategy was tested",
-                  f"  - On the exchange:   set {sz.get('exchange_leverage', sz['leverage']):g}x and put the whole share behind it (isolated: add "
-                  f"margin up to {sz['margin_pct']:.1f}%; effective {sz['leverage']:.2f}x), so the stop comes before liquidation"]
+                  f"  ON THE EXCHANGE (% of your capital; {sz['n_assets_on']} asset(s) on the strategy, {share:.2f}% of capital each):",
+                  f"  - Order size:        {d} {order:.2f}% of capital (the position's value: the size you type in)",
+                  f"  - Leverage to set:   {lev:g}x, isolated margin"] + margin + [
+                  f"  - Today:             {order_change(r, sz)['text']}",
+                  "  - Only these numbers size this trade; the KNN card below gives ranges only (its own sizing is left out)."]
         st = _fmt_stats(r.get("stats"))
         if st:
             L += ["", "  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):"] + st
@@ -475,7 +527,50 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
               "  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE",
               "                   position is closed at that close (the journal books it there), as the strategy was tested"]
     L += [bar, ""]
-    knn = knn_card or ""
+    knn = knn_ranges_only(knn_card or "")
     for old, new in KNN_LABELS:
         knn = knn.replace(old, new)
     return "\n".join(L) + knn
+
+
+KNN_LEVEL_LABELS = (("  Take-Profit:     ", "  KNN take-profit: "), ("  Stop-Loss:       ", "  KNN stop-loss:   "),
+                    ("  Risk:Reward:     ", "  KNN risk:reward: "))
+_LEVERAGED = re.compile(r", [+-]?[\d.]+% leveraged\)")
+_MOVE_AT_LEV = re.compile(r"(Expected Move:\s+[+-]?[\d.]+% asset) \([^)]*\bat \d+x\)")
+
+
+def knn_ranges_only(knn: str) -> str:
+    """The KNN's card as it goes under a strategy card: its ranges and votes, without the KNN's own trade sizing (the POSITION SIZE
+    and KELLY lines with the Settings margin and 4x, the funding block at 4x, the liquidation line, the 2x-7x LEVERAGE RISK ANALYSIS
+    table and its advisory, and the 'leveraged' / 'at 4x' figures). Those size a trade the KNN would make, not the strategy's, and
+    read like a second set of instructions (user 2026-11-16). Its take-profit / stop-loss lines stay, labelled as the KNN's."""
+    lines, out, i = knn.split("\n"), [], 0
+    while i < len(lines):
+        t = lines[i].strip()
+        if t.startswith("LEVERAGE RISK ANALYSIS"):
+            # bar, title, bar, table, bar, advisory, bar (trade_signal.m): drop the bar before and everything through the third bar
+            if out and out[-1].strip().startswith("===="):
+                out.pop()
+            j, bars = i + 1, 0
+            while j < len(lines) and bars < 3:
+                bars += lines[j].strip().startswith("====")
+                j += 1
+            i = j + (1 if j < len(lines) and not lines[j].strip() else 0)
+            continue
+        if t.startswith(("FUNDING DISCOUNT ANALYSIS", "POSITION SIZE (", "KELLY REFERENCE")):
+            j = i + 1                                       # the block (POSITION SIZE runs on into KELLY) ends at the next blank line
+            while j < len(lines) and lines[j].strip():
+                j += 1
+            i = j + (1 if j < len(lines) else 0)
+            continue
+        if t.startswith("Liquidation:"):
+            i += 1
+            continue
+        s = _MOVE_AT_LEV.sub(r"\1", _LEVERAGED.sub(")", lines[i]))
+        for old, new in KNN_LEVEL_LABELS:
+            if s.startswith(old):
+                s = new + s[len(old):]
+        if not (s.strip() == "" and out and out[-1].strip() == ""):      # no double blank where a block was taken out
+            out.append(s)
+        i += 1
+    return "\n".join(out)

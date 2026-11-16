@@ -92,7 +92,8 @@ def test_card_keeps_one_advice_and_status_label():
     txt = evo.card_text("GOLD", "2026-11-10", 4000.0, r, sz, None, knn)
     assert txt.count("ACTIONABLE ADVICE:") == 1 and txt.count("Advice Reason:") == 1 and txt.count("\n  STATUS:") == 1
     assert "ACTIONABLE ADVICE:   LONG" in txt and "KNN's own call:      SHORT" in txt
-    assert "Take-Profit:     none" in txt and "60.0% of capital" in txt       # 1.2x of a 50% share
+    assert "Take-Profit:     none" in txt and "LONG 60.00% of capital" in txt       # 1.2x of a 50% share
+    assert "Leverage to set:   2x, isolated" in txt and "ADD 20.00%" in txt and "50.00%" in txt    # 2x takes 30%, add 20% -> the share
     stale = evo.card_text("GOLD", "2026-11-10", 4000.0, None, None, "no reading yet (run the asset)", knn)
     assert "ACTIONABLE ADVICE:   NO TRADE" in stale and "no reading yet" in stale
 
@@ -138,7 +139,10 @@ def test_action_says_what_the_closed_bar_changed():
     a = lambda p, q: evo.action({"position": p, "previous_position": q})["code"]      # noqa: E731
     assert a(1.2, 0.0) == "open" and a(-1.0, 0.8) == "flip" and a(0.0, 1.0) == "close" and a(0.0, 0.0) == "flat"
     assert a(1.5, 1.2) == "resize" and a(1.22, 1.2) == "hold"
-    assert evo.action({"position": -2.0, "previous_position": 1.0})["text"] == "Changed side: close the LONG, open SHORT 2.00x"
+    assert evo.action({"position": -2.0, "previous_position": 1.0})["text"] == "Changed side: close the LONG, open SHORT 2.00x of the share"
+    # with the card's sizing the title speaks in % of capital and names the leverage to set ("1.18x" read like a leverage)
+    sz = evo.sizing(-1.18, 1.1, 12, 1000.0, -1.61)
+    assert evo.action({"position": -1.18, "previous_position": -1.61, "sizing": sz})["text"] ==         "Hold SHORT, size 13.42% -> 9.83% of capital at 2x"
     assert evo.action(None)["code"] == "none" and evo.action({"position": 1.0, "problem": "old reading"})["code"] == "none"
 
 
@@ -422,3 +426,88 @@ def test_closure_alert_names_the_strategy_exit():
                                     "trade_module": "evo"}, webhook_url_override="https://discord.com/api/webhooks/dummy/1")
         title = post.call_args.kwargs["json"]["embeds"][0]["title"]
     assert "STRATEGY WENT FLAT" in title and "CLOSE THE WHOLE LONG" in title and "21-BAR" not in title
+
+
+# ------------------------------------------------------------------ the order as placed on the exchange (2026-11-16)
+
+def test_sizing_gives_the_order_leverage_and_margin_to_add():
+    big = evo.sizing(-1.18, 1.1, 12, 1000.0, -1.61)                 # EUR_USD 2026-11-16: 12 assets, 8.33% each
+    assert big["order_pct"] == pytest.approx(100 / 12 * 1.18) and big["exchange_leverage"] == 2.0
+    assert big["order_margin_pct"] == pytest.approx(big["order_pct"] / 2)
+    assert big["order_margin_pct"] + big["add_margin_pct"] == pytest.approx(100 / 12)     # the whole share backs it
+    assert big["prev_order_pct"] == pytest.approx(100 / 12 * 1.61)
+    small = evo.sizing(-0.25, 590.0, 12, 1000.0, -0.18)              # under 1x: the order is the margin, nothing to add
+    assert small["exchange_leverage"] == 1.0 and small["add_margin_pct"] == 0.0
+    assert small["total_margin_pct"] == pytest.approx(small["order_pct"])
+    assert evo.sizing(1.0, 100.0, 4, 1000.0, -1.0)["prev_order_pct"] == 0.0               # other side the bar before
+    assert evo.sizing(-1.5, 100.0, 4, 1000.0)["margin_usd"] * 1.5 == pytest.approx(375.0)  # journal notional unchanged
+
+
+def test_order_change_says_what_to_trade_today():
+    def ch(p, q):
+        r = {"position": p, "previous_position": q}
+        return evo.order_change(r, evo.sizing(p, 100.0, 4, 1000.0, q))
+    assert ch(-1.18, -1.61)["code"] == "resize" and ch(-1.18, -1.61)["text"].startswith("REDUCE your SHORT by 10.75% of capital")
+    assert ch(1.5, 1.0)["text"].startswith("ADD 12.50% of capital to your LONG")
+    assert ch(1.0, 0.0)["text"] == "new position: OPEN the LONG"
+    assert ch(-1.0, 1.0)["text"] == "the strategy changed side: CLOSE your whole LONG, then OPEN this SHORT"
+    assert ch(1.21, 1.2)["code"] == "hold" and ch(1.21, 1.2)["text"].startswith("nothing: keep your LONG")
+
+
+KNN_SIZED = """========================================================================
+  TRADE SIGNAL CARD — 2026-11-13
+========================================================================
+  ACTIONABLE ADVICE:   LONG ▲
+
+  Entry Price:     $592.940  (current close)
+  Take-Profit:     $675.847  (+14.0% asset, +55.9% leveraged)  [P95 of the 6 slower KNNs at bar 21]
+  Stop-Loss:       $560.280  (-5.5% asset, -22.0% leveraged)
+  Risk:Reward:     1 : 2.54
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Stop-Loss PnL:    -23.7% leveraged (Funding Discounted)
+
+  POSITION SIZE (% of your capital; Settings: 30% per trade, 10% for crypto):
+  - Margin:            45.0% of capital  (notional 180.0% at 4x)
+  KELLY REFERENCE (margin as % of capital | p_win = 61.3% [held-out years long], edge unproven: probe size):
+  - Quarter Kelly 3.2% | Half Kelly 3.2% | Full Kelly 3.2%
+
+  Liquidation:     $446.940  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move:   +2.7% asset (+10.9% on a LONG at 4x) over 21 days (fan mean [average of 7 KNNs])
+  Forecast Range:  $562.407 (P5) -> $671.140 (P95) [average of 7 KNNs]
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+     4x                +55.9%        -22.0%              $446.940      -24.6%      +19.1%  SAFE (Active)
+========================================================================
+  LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  Weekly KNN:              +5.5% mean
+  STATUS:          STRONG TRADE
+"""
+
+
+def test_strategy_card_drops_the_knns_own_sizing_and_leverage():
+    out = evo.knn_ranges_only(KNN_SIZED)
+    for gone in ("POSITION SIZE", "KELLY", "45.0% of capital", "FUNDING", "Liquidation", "LEVERAGE RISK", "Recommended Leverage",
+                 "at 4x", "leveraged"):
+        assert gone not in out, gone
+    for kept in ("KNN take-profit: $675.847  (+14.0% asset)  [P95", "KNN stop-loss:   $560.280  (-5.5% asset)",
+                 "KNN risk:reward: 1 : 2.54", "Expected Move:   +2.7% asset over 21 days", "Forecast Range:", "TIMESFM",
+                 "Weekly KNN:", "STATUS:          STRONG TRADE"):
+        assert kept in out, kept
+    assert out.count("=" * 72) == 4          # card head (2) + TimesFM head (2): the leverage section's 4 bars are gone
+    r = {"direction": "SHORT", "position": -0.25, "previous_position": -0.18, "score": -0.7, "bar_date": "2026-11-13",
+         "since": "2026-11-10", "bars_in_side": 4, "max_leverage": 5.3, "stats": None}
+    txt = evo.card_text("BRK_B", "2026-11-13", 592.94, r, evo.sizing(-0.25, 592.94, 12, 1000.0, -0.18), None, KNN_SIZED)
+    assert "Order size:        SHORT 2.08% of capital" in txt and "Leverage to set:   1x" in txt and "nothing to add" in txt
+    assert txt.count("ACTIONABLE ADVICE:") == 1 and "45.0% of capital" not in txt and "Recommended Leverage" not in txt

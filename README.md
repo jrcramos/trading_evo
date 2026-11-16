@@ -379,6 +379,15 @@ which whole leverage to set on the exchange (2x here) and to add margin up to th
 position (1.5x) and the stop comes before liquidation. With only notional / 2x as margin, an isolated position would be liquidated at
 about a 50% move, before the stop at 0.95 / 1.5 = 63%. The journal's notional (and so its P&L) is the same either way.
 
+**What the card tells you to do (2026-11-16).** Everything in % of your capital, under *ON THE EXCHANGE* (Discord: *Position Size*,
+web: the size widget): the **order size** (side and the position's value, the size you type in: 37.5% above), the **leverage to set**
+(the next whole number, isolated: 2x), the **margin** (the 2x order takes 18.75%; add 6.25% so the whole 25% share backs it; at 1x or
+less the order is the margin and nothing is added) and **today's change** from the bar before (open, add X%, reduce by X%, nothing,
+or close the old side and open the new one). The Discord title says the same in % of capital (*Hold SHORT, size 13.45% -> 9.85% of
+capital at 2x*); the strategy's own "x of the share" is kept only as the *Reading*. The KNN card below it keeps its ranges, votes and
+its own take-profit / stop (labelled *KNN take-profit*), but its trade sizing (Settings margin, 4x, funding at 4x, liquidation, the
+2x-7x leverage table) is left out: it sized a trade the KNN would make, not the strategy's.
+
 **Exits (2026-11-13).** The strategy was tested holding exactly its position after every daily close, so a flat reading (position 0)
 means the WHOLE position goes at that close. When the strategy reads flat or the other side after a close, the journal closes the whole
 trade at that bar's close (exit reason "strategy flat" / "strategy flip"); a side change opens the new side in the same run. The card

@@ -488,7 +488,7 @@
                 <div class="widget-body" id="kelly-widget-body">
                   <div class="kelly-metrics-grid">
                     <div class="k-metric">
-                      <span class="k-lbl">Margin</span>
+                      <span class="k-lbl" id="k-pos-lbl">Margin</span>
                       <span class="k-val text-emerald" id="k-pos-usd">--</span>
                       <span class="k-sub" id="k-pos-pct">of capital</span>
                     </div>
@@ -500,7 +500,7 @@
                     <div class="k-metric">
                       <span class="k-lbl">Leverage</span>
                       <span class="k-val" id="k-leverage">--</span>
-                      <span class="k-sub">reduced when the stop lies beyond liquidation</span>
+                      <span class="k-sub" id="k-lev-sub">reduced when the stop lies beyond liquidation</span>
                     </div>
                   </div>
                 </div>
@@ -3029,7 +3029,7 @@ for analog in data.get('analogs', [])[:3]:
   <script src="/static/js/app/01_core.js?v=63"></script>
   <script src="/static/js/app/02_api_explorer.js?v=61"></script>
   <script src="/static/js/app/03_data_loaders.js?v=62"></script>
-  <script src="/static/js/app/04_forecast_card.js?v=63"></script>
+  <script src="/static/js/app/04_forecast_card.js?v=64"></script>
   <script src="/static/js/app/05_live_board.js?v=61"></script>
   <script src="/static/js/app/06_horizons.js?v=61"></script>
   <script src="/static/js/app/07_jobs.js?v=61"></script>

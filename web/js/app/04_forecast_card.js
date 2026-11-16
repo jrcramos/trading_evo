@@ -391,11 +391,18 @@ function renderForecastSignal(signal) {
   // 5. Position size: margin as % of capital (Settings), and what the stop-loss / take-profit do to the capital
   const ps = signal.position_size || null;
   const pctTxt = (v) => `${v > 0 ? '+' : ''}${Number(v || 0).toFixed(1)}%`;
+  // Evolved strategy (order_pct set, 2026-11-16): the order exactly as placed: size, leverage to set, margin to add
+  const evoOrder = !!(ps && ps.order_pct !== undefined && ps.order_pct !== null);
+  const addMargin = evoOrder ? Number(ps.add_margin_pct || 0) : 0;
+  const elKPosLbl = document.getElementById('k-pos-lbl');
+  if (elKPosLbl) elKPosLbl.textContent = evoOrder ? 'Order size' : 'Margin';
   const elKPosUsd = document.getElementById('k-pos-usd');
-  if (elKPosUsd) elKPosUsd.textContent = ps ? `${ps.margin_pct}%` : 'No trade';
+  if (elKPosUsd) elKPosUsd.textContent = ps ? `${evoOrder ? ps.order_pct : ps.margin_pct}%` : 'No trade';
   const elKPosPct = document.getElementById('k-pos-pct');
   if (elKPosPct) elKPosPct.textContent = ps
-    ? (ps.whole_share_margin
+    ? (evoOrder
+      ? `of capital (${dir}) | margin ${ps.total_margin_pct}% in total${addMargin > 0.005 ? `: the order takes ${ps.order_margin_pct}%, add ${ps.add_margin_pct}%` : ' (the order itself)'}`
+      : ps.whole_share_margin
       ? `of capital = the asset's whole share | notional ${ps.notional_pct}%`
       : `of capital | notional ${ps.notional_pct}%${ps.short_probe_scale ? ' (short probe)' : ''}${ps.trend_label ? ` | base ${ps.base_margin_pct}% x${ps.trend_mult} ${ps.trend_mult >= 1 ? 'with' : 'against'} the 200-day trend` : ''}`)
     : 'Capital stays in cash';
@@ -405,8 +412,13 @@ function renderForecastSignal(signal) {
   if (elKRiskPct) elKRiskPct.textContent = ps ? `of capital (take-profit ${pctTxt(ps.gain_at_tp_pct)})` : 'of capital';
   const elKLev = document.getElementById('k-leverage');
   if (elKLev) elKLev.textContent = ps
-    ? (ps.whole_share_margin ? `set ${ps.exchange_leverage}x (effective ${Number(ps.leverage).toFixed(2)}x)` : `${ps.leverage}x`)
+    ? (evoOrder ? `${ps.exchange_leverage}x`
+      : ps.whole_share_margin ? `set ${ps.exchange_leverage}x (effective ${Number(ps.leverage).toFixed(2)}x)` : `${ps.leverage}x`)
     : '--';
+  const elKLevSub = document.getElementById('k-lev-sub');
+  if (elKLevSub) elKLevSub.textContent = evoOrder
+    ? `set it, isolated margin${addMargin > 0.005 ? `; then add ${ps.add_margin_pct}% margin` : '; nothing to add'}`
+    : 'reduced when the stop lies beyond liquidation';
 
   renderAllocationWidget();
 

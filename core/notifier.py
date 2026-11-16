@@ -285,11 +285,15 @@ class SignalNotifier:
         evo = signal_data.get("evo_strategy") if signal_data.get("trade_module") == "evo" else None
         if evo is not None:
             ps_e = signal_data.get("position_size") or {}
+            from core import evo_strategy
             if evo.get("problem"):
                 what = f"**NO TRADE ⊘**\nReading unavailable: {evo['problem']}"
             else:
-                what = (f"**{direction_label if 'ABSTAIN' not in raw_dir else 'FLAT ⊘'}**\n**Position:** `{float(evo.get('position') or 0):+.2f}x` of the "
-                        f"asset's share\n**Since:** {evo.get('since')} ({evo.get('bars_in_side')} bars) | bar {evo.get('bar_date')}")
+                share = float(ps_e.get("share_pct") or (evo.get("sizing") or {}).get("share_pct") or 0.0)
+                pos_txt = (f"`{float(evo.get('position') or 0):+.2f}x` of its `{share:.2f}%` share" if share else
+                           f"`{float(evo.get('position') or 0):+.2f}x` of the asset's share")
+                what = (f"**{direction_label if 'ABSTAIN' not in raw_dir else 'FLAT ⊘'}**\n**Reading:** {pos_txt}\n"
+                        f"**Since:** {evo.get('since')} ({evo.get('bars_in_side')} bars) | bar {evo.get('bar_date')}")
             if "ABSTAIN" in raw_dir:
                 levels = f"**Entry:** `{fmt_price(entry)}`\nNo position: the strategy is flat."
                 size = "`none`"
@@ -297,7 +301,17 @@ class SignalNotifier:
                 stop_txt = f"`{fmt_price(sl)}` *({'+' if 'SHORT' in raw_dir else '-'}{sl_pct:.1f}%, takes the asset's whole share)*" if sl > 0 else "`none`"
                 levels = (f"**Entry:** `{fmt_price(entry)}`\n**Take-profit:** `none`\n**Stop:** {stop_txt}\n"
                           f"**Exit:** when the strategy goes flat or changes side")
-                if ps_e.get("whole_share_margin"):
+                if ps_e.get("order_pct") is not None:
+                    # The order exactly as placed (2026-11-16): size, leverage to set, margin to add, what changed since the bar before
+                    side = "SHORT" if "SHORT" in raw_dir else "LONG"
+                    lev_set, add = float(ps_e.get("exchange_leverage") or 1), float(ps_e.get("add_margin_pct") or 0)
+                    margin = (f"**Margin:** order takes `{ps_e.get('order_margin_pct', 0):.2f}%`, **add** `{add:.2f}%` → "
+                              f"`{ps_e.get('total_margin_pct', 0):.2f}%` in total" if add > 0.005 else
+                              f"**Margin:** `{ps_e.get('total_margin_pct', 0):.2f}%` (the order itself, nothing to add)")
+                    today = evo_strategy.order_change(evo, {**(evo.get("sizing") or {}), **ps_e})["text"]
+                    size = (f"**Order:** {side} `{float(ps_e['order_pct']):.2f}%` of capital\n**Leverage:** set `{lev_set:g}x` isolated\n"
+                            f"{margin}\n**Today:** {today}")
+                elif ps_e.get("whole_share_margin"):
                     size = (f"**Notional:** `{ps_e.get('notional_pct', 0):g}%` of capital\n**Margin:** `{ps_e.get('margin_pct', 0):g}%` = the "
                             f"asset's whole share\n**Exchange:** set `{ps_e.get('exchange_leverage', 1):g}x`, add margin up to the share "
                             f"(effective `{float(ps_e.get('leverage') or 0):.2f}x`)\n*{ps_e.get('rule', '')}*")
@@ -457,7 +471,6 @@ class SignalNotifier:
         if evo is not None:
             # The title says what the newest closed bar changed (open / hold / resize / side change / flat), not "Trade Signal Card":
             # a strategy position is held for many days and must not read like a new trade each morning.
-            from core import evo_strategy
             act = evo_strategy.action(evo)
             head = {"open": "🚀", "flip": "⚠️", "close": "⚠️", "resize": "📐", "hold": "⏸️", "flat": "⏸️", "none": "⛔"}[act["code"]]
             embed["title"] = f"{head} {icon_emoji} {asset_id} Evolved Strategy — {act['text']} — {signal_date}"

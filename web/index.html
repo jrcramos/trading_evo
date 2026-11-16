@@ -16,7 +16,7 @@
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=44">
+  <link rel="stylesheet" href="/static/css/style.css?v=45">
   <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
   <script>
     (function preApplyTheme() {
@@ -240,6 +240,14 @@
       <button type="button" class="btn btn-xs btn-outline" id="btn-dismiss-readings-notice" title="Dismiss">Dismiss</button>
     </div>
 
+    <!-- The app's code was updated after the server started: the page is new, the server still runs the old code until restarted -->
+    <div class="readings-notice is-updated" id="code-notice" style="display: none;" role="status">
+      <span class="readings-notice-icon" aria-hidden="true">⚠</span>
+      <span class="readings-notice-text" id="code-notice-text"></span>
+      <button type="button" class="btn btn-xs btn-primary" id="btn-restart-hub" title="Restart the hub so it runs the updated code">Restart the app</button>
+      <button type="button" class="btn btn-xs btn-outline" id="btn-dismiss-code-notice" title="Hide until the page is reloaded">Later</button>
+    </div>
+
     <!-- Navigation Tabs -->
     <nav class="hub-nav">
       <button class="nav-tab active" data-tab="tab-dashboard" id="nav-tab-dashboard">
@@ -308,7 +316,8 @@
         <div class="section-toolbar">
           <div class="toolbar-title">
             <h2>Multi-Asset Directional Matrix</h2>
-            <p class="section-desc">Each card follows the module that trades the asset (Settings): the KNN's 21-day forecast or the evolved strategy's daily order</p>
+            <p class="section-desc">Each card follows the module that trades the asset: the KNN's 21-day forecast or the evolved strategy's daily order</p>
+            <p class="section-desc matrix-module-summary" id="matrix-module-summary"></p>
           </div>
           <div class="toolbar-filters">
             <button class="filter-pill active" data-filter="all">All Assets</button>
@@ -1953,9 +1962,9 @@
                 </h2>
               </div>
               <p class="guide-hero-desc">
-                A guide to the <strong>MATLAB R2025b</strong> KNN quantitative core, 
-                63-model volatility-regime ensembles, Spearman tied-rank analog clustering, 5-pillar feature screener, 
-                and dynamic Half-Kelly position sizing.
+                Each asset is traded by one of two <strong>trade modules</strong>: the <strong>MATLAB R2025b</strong> KNN (63-model volatility-regime ensembles,
+                Spearman tied-rank analogs, a 21-day call with take-profit and stop) or the asset's <strong>evolved strategy</strong> (a daily position and size).
+                The KNN draws the 21-day ranges for every asset either way.
               </p>
               <div class="guide-hero-badges">
                 <span class="guide-hero-badge badge-matlab">⚙️ MATLAB R2025b KNN Engine</span>
@@ -1964,6 +1973,7 @@
                 <span class="guide-hero-badge badge-causal">🛡️ Causal Walk-Forward Validation</span>
                 <span class="guide-hero-badge">🎯 21-Day Monte Carlo Cone (P5-P95)</span>
                 <span class="guide-hero-badge">💰 Dynamic Kelly Position Sizing</span>
+                <span class="guide-hero-badge">⇄ Two Trade Modules (KNN / Evolved Strategy)</span>
               </div>
             </div>
           </div>
@@ -1971,6 +1981,7 @@
           <!-- Sticky Quick-Jump Navigation -->
           <div class="guide-quicknav" id="guide-quicknav">
             <button type="button" class="guide-quicknav-btn active" data-target="guide-sec-routine">▶ Daily Routine</button>
+            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-evo">⇄ Trade Modules</button>
             <button type="button" class="guide-quicknav-btn" data-target="guide-sec-brain">🧠 Quantitative Brain</button>
             <button type="button" class="guide-quicknav-btn" data-target="guide-sec-pillars">⚡ 5-Pillar Screener</button>
             <button type="button" class="guide-quicknav-btn" data-target="guide-sec-analogs">🎯 21-Day Analog Fan</button>
@@ -1993,8 +2004,9 @@
             </div>
 
             <p class="guide-text">
-              The KNN reads only <strong>closed</strong> daily bars, so one run per day is all it can use. Run it once, after 00:00 UTC (that is when
-              yesterday's close is final for every asset). It never places orders: it gives a card, records it in the journal and tells you when a tracked trade closes.
+              Both trade modules read only <strong>closed</strong> daily bars, so one run per day is all they can use. Run it once, after 00:00 UTC (that is when
+              yesterday's close is final for every asset). The hub never places orders: it gives a card, records it in the journal and tells you when a tracked trade closes.
+              What a card asks of you depends on the module that trades the asset (the selector under the asset's name; see <em>Trade Modules</em> below).
             </p>
 
             <div class="guide-table-wrap">
@@ -2005,17 +2017,25 @@
                 <tbody>
                   <tr>
                     <td><strong>Every day</strong><br>2 min of clicks, 15 - 20 min of waiting</td>
-                    <td>Choose <strong>MODE: Scenario 1</strong> and <strong>TARGET: All Assets</strong>, press <strong>Run All (Today's Prediction)</strong> and wait for the banner to finish (or switch on <em>Daily Automated Execution</em> at about 00:30 UTC and just read the result). Then read the Market Matrix: <strong>ABSTAIN means do nothing</strong>; only a LONG or SHORT card needs a look.</td>
+                    <td>Choose <strong>MODE: Scenario 1</strong> and <strong>TARGET: All Assets</strong>, press <strong>Run All (Today's Prediction)</strong> and wait for the banner to finish (or switch on <em>Daily Automated Execution</em> at about 00:30 UTC and just read the result). Then read the Market Matrix. On a <strong>KNN</strong> asset ABSTAIN means do nothing; only a new LONG or SHORT card needs a look. On a <strong>strategy</strong> asset read the card's <em>Today</em> line every day.</td>
                     <td>Header, then Market Matrix</td>
                   </tr>
                   <tr>
-                    <td><strong>When a card says LONG or SHORT</strong></td>
+                    <td><strong>A strategy asset</strong> (every day)</td>
+                    <td>Do what <em>Today</em> says on the exchange: open, add X%, reduce by X%, flip (close the whole old side, open the new one), keep, close or stay out.
+                      The card gives the order in % of capital, the leverage to set (isolated margin) and the margin; add margin only when it says so.
+                      There is no take-profit and no exit date: the position ends when the strategy goes flat or changes side, and the card then says CLOSE YOUR WHOLE LONG / SHORT.</td>
+                    <td>Market Matrix, Forecast &amp; Trade Card</td>
+                  </tr>
+                  <tr>
+                    <td><strong>A KNN card says LONG or SHORT</strong></td>
                     <td>Read the <em>Advice Reason</em>, entry / take-profit / stop-loss and risk:reward, the suggested size (Half Kelly; unproven edges and shorts are probe-sized), the <em>Edge status</em> (No edge / Unproven / Edge supported) and the <em>Market context</em> line. The edge is unproven for every asset, so treat it as a small, risk-limited tilt, not a forecast. The journal tracks the card's prices; your own fills are yours to record.</td>
                     <td>Forecast &amp; Trade Card</td>
                   </tr>
                   <tr>
                     <td><strong>While trades are open</strong></td>
-                    <td>Nothing to do: the monitor checks take-profit, stop-loss and the 21st bar on its schedule (every 30 minutes by default; Settings) and posts a closure alert to Discord. Look at live P&amp;L, the scoreboard and the forward test when you like.</td>
+                    <td>KNN trades: nothing to do, the monitor checks take-profit, stop-loss and the 21st bar on its schedule (every 30 minutes by default; Settings) and posts a closure alert to Discord.
+                      Strategy trades: the journal closes them at the close where the strategy goes flat or changes side (the run books it right after reading the strategy; the monitor checks the same rule and the stop) and posts a <em>strategy went flat / changed side</em> alert. Look at live P&amp;L, the scoreboard and the forward test when you like.</td>
                     <td>Live PnL &amp; Performance</td>
                   </tr>
                   <tr>
@@ -2035,13 +2055,91 @@
             <div class="guide-grid-2">
               <div class="guide-feature-box box-amber">
                 <h4 class="guide-feature-title">What to expect</h4>
-                <p class="guide-feature-desc">Most days most assets say ABSTAIN. In the honest walk-forward test only WTOIL and ETH beat simply holding, and by margins within noise (2026-10-14), so a LONG or SHORT card is a low-conviction tilt with a hard stop, never a certainty.</p>
+                <p class="guide-feature-desc">KNN assets: most days most say ABSTAIN, and in the honest walk-forward test only WTOIL and ETH beat simply holding, by margins within noise (2026-10-14), so a LONG or SHORT card is a low-conviction tilt with a hard stop. Strategy assets: a position most days, resized often; each beat holding on its test years, which it never saw, but its falls can be as deep as holding's. Neither is a certainty.</p>
               </div>
               <div class="guide-feature-box box-emerald">
                 <h4 class="guide-feature-title">What not to do</h4>
                 <p class="guide-feature-desc">Do not run a Full Reset daily, do not judge the model by the tuned backtest numbers, and do not size up shorts or stack the same bet in correlated assets (the limits will block it, and the card says why).</p>
               </div>
             </div>
+          </div>
+
+          <!-- Card: Trade modules (who trades each asset) -->
+          <div class="guide-card" id="guide-sec-evo">
+            <div class="guide-card-header">
+              <div class="guide-card-title-group">
+                <span class="guide-step-number">⇄</span>
+                <h3 class="guide-card-title">Trade Modules: Who Trades Each Asset?</h3>
+              </div>
+              <span class="guide-card-tag">Per asset &middot; Market Matrix or Settings</span>
+            </div>
+
+            <p class="guide-text">
+              Every asset is traded by exactly one <strong>trade module</strong>. There are two today: the <strong>KNN</strong> (everything from section 01 on) and the asset's
+              <strong>evolved strategy</strong>. The line under the Market Matrix title says which module trades how many assets. To change one, use the selector under the
+              asset's name on its card (or the table <em>Who trades each asset</em> in <strong>Settings &amp; Alerts</strong>, which also shows both modules' record and has
+              <em>Pick the better one on every asset</em>). The card switches at once; trades follow from the next run. An asset without a strategy file (NIKKEI) can only be on the KNN.
+            </p>
+
+            <div class="guide-table-wrap">
+              <table class="guide-table">
+                <thead>
+                  <tr><th></th><th>KNN</th><th>Evolved strategy</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>What decides</strong></td>
+                    <td>The 63-model analog vote, gated by confidence, the 7-KNN agreement and the risk:reward</td>
+                    <td>A fixed formula per asset over 230 daily inputs (the price signals the KNN also uses and Fibonacci readings; no KNN reading), read after every closed bar</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Answer</strong></td>
+                    <td>LONG, SHORT or ABSTAIN for the next 21 bars</td>
+                    <td>A position every day: its side (long, short or flat) and its size</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Size</strong></td>
+                    <td>Settings margin (30%, crypto 10%) &times; the trend multiplier, at the Settings leverage</td>
+                    <td>Your capital split evenly over the strategy assets (e.g. 12 assets: 8.33% each) &times; the position. The card gives the <em>order</em> in % of capital, the <em>leverage to set</em> (isolated) and the <em>margin</em>: at 1x or less the order is the margin; above it, add margin up to the asset's share</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Exit</strong></td>
+                    <td>Take-profit, stop-loss or the 21st bar (the monitor closes it)</td>
+                    <td>No take-profit, no horizon: the whole position goes at the close where the strategy reads flat or the other side. The stop is the move that would take the asset's whole share (none when the position is smaller than the share)</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Every day</strong></td>
+                    <td>Act only on a new LONG / SHORT card</td>
+                    <td>Read the card's <em>Today</em> line: open, add X%, reduce by X%, flip, keep, close or stay out, and adjust the position on the exchange</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Its record on the card</strong></td>
+                    <td>Held-out accuracy against a blind guess, the per-asset gates</td>
+                    <td>Growth a year on the test and validation years against holding the asset, the largest fall</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <p class="guide-text">
+              On a strategy asset the KNN still draws the ranges (the fan, the chart, the forecast lines and the KNN card below the strategy's section, labelled as ranges
+              only); its confidence, accuracy, gates, take-profit and sizing are left off the strategy's cards and Discord posts because they rate a trade the strategy does not make.
+            </p>
+            <p class="guide-text">
+              <strong>How a strategy was made.</strong> Per asset, an evolutionary search restarts until a strategy beats both the asset's own 1x buy-and-hold and a constant
+              position of the strategy's own average size, with a largest fall no deeper than buy-and-hold's, on the train, the validation and the test years. The search sees
+              train and validation years only; the test years are only checked. Costs, funding on longs and liquidation are in every number. An asset where no strategy passes
+              has no file and stays on the KNN.
+            </p>
+            <p class="guide-text">
+              <strong>Switching.</strong> To the strategy: an open KNN trade on the asset is handed to the strategy at the next run, and until the asset is run its card may say
+              NO TRADE (the strategy must have read the last closed bar). To the KNN: an open strategy trade is still closed by the strategy's own rule (flat or flip).
+              The journal holds a strategy trade whenever the strategy holds a position (the KNN's correlated-group limit does not apply to it); the journal books it at the size it
+              was opened at, and the card shows today's size.
+            </p>
+            <p class="guide-text">
+              Making a strategy again, or for a new asset, is a long job outside this interface: see <code>EVO_STRATEGY_PLAYBOOK.md</code> in the project folder.
+            </p>
           </div>
 
           <!-- SECTION 1: Quantitative Brain & System Architecture -->
@@ -2380,50 +2478,13 @@
             </div>
           </div>
 
-          <!-- Card: Trade module (evolved strategy per asset) -->
-          <div class="guide-card" id="guide-sec-evo">
-            <div class="guide-card-header">
-              <div class="guide-card-title-group">
-                <span class="guide-step-number">4c</span>
-                <h3 class="guide-card-title">Trade Module: Who Decides the Trade?</h3>
-              </div>
-              <span class="guide-card-tag">Settings &amp; Alerts &middot; Off by Default</span>
-            </div>
-
-            <p class="guide-text">
-              The hub has two trade modules, chosen per asset in <strong>Settings &amp; Alerts</strong> (table "Who trades each asset"). On a KNN asset everything on this page applies:
-              the KNN decides LONG / SHORT / ABSTAIN. On a strategy asset its own evolved strategy decides, and the KNN only keeps drawing that asset's ranges (fan, chart, forecast lines).
-              The table shows both modules' growth a year on the asset's validation and test years and which one is better on both; "Pick the better one on every asset" sets each asset to it.
-            </p>
-            <p class="guide-text">
-              <strong>What a strategy is.</strong> One file per asset: a contribution for each of 230 daily inputs (the 214 price signals the KNN also uses and 16 Fibonacci readings; no KNN reading),
-              plus a lean, a dead-band, a gain and a smoothing. After each closed daily bar it gives one number, the position: its side (long, short or flat) and its size in units of the capital
-              given to the asset. The position is held until the next closed bar says otherwise. There is no take-profit; the only stop is the move that would take the asset's whole share.
-            </p>
-            <p class="guide-text">
-              <strong>How it was made.</strong> Per asset, an evolutionary search restarts until a strategy beats both the asset's own 1x buy-and-hold and a constant position of the strategy's own average size,
-              with a largest fall no deeper than buy-and-hold's, on the train years, the validation years and the test years. The search sees train and validation years only; the test years are only checked.
-              An asset where no strategy passes has no file and stays on the KNN. Each strategy's record is shown next to its tick box.
-            </p>
-            <p class="guide-text">
-              <strong>What changes for a ticked asset.</strong> The card opens with the strategy's section (side, position, since when, size as % of capital) and the KNN's card follows below, labelled as ranges only.
-              Your capital is split evenly over the ticked assets. The Discord post says what the newest closed bar changed (open, hold, size change, side change, went flat), shows the strategy's own chart first
-              and the KNN's forecast chart second. The journal holds a trade whenever the strategy holds a position (the KNN's cluster limit does not apply to strategy assets, and a KNN trade still open on the asset is handed to the strategy).
-              When the strategy goes flat or changes side, the journal closes the WHOLE trade at that daily close, as the strategy was tested, and the card and Discord tell you to close your whole position.
-              If the strategy's reading is a bar behind, the run reads it again; if it is still missing, the card says so and takes no trade.
-            </p>
-            <p class="guide-text">
-              Making a strategy again, or for a new asset, is a long job outside this interface: see <code>EVO_STRATEGY_PLAYBOOK.md</code> in the project folder.
-            </p>
-          </div>
-
           <div class="guide-card" id="guide-sec-abstention">
             <div class="guide-card-header">
               <div class="guide-card-title-group">
                 <span class="guide-step-number">04</span>
                 <h3 class="guide-card-title">Selective Thresholding & Capital Preservation (Why Abstain?)</h3>
               </div>
-              <span class="guide-card-tag">Risk Management</span>
+              <span class="guide-card-tag">KNN Assets &middot; Risk Management</span>
             </div>
 
             <p class="guide-text">
@@ -2457,11 +2518,11 @@
                 <span class="guide-step-number">05</span>
                 <h3 class="guide-card-title">Institutional Trade Cards, Funding Drag, & Kelly Position Sizing</h3>
               </div>
-              <span class="guide-card-tag">Execution Math</span>
+              <span class="guide-card-tag">KNN Assets &middot; Execution Math</span>
             </div>
 
             <p class="guide-text">
-              Every signal is synthesized into an actionable institutional Trade Card featuring exact entry, take-profit, stop-loss, 
+              Every KNN signal is synthesized into an actionable institutional Trade Card (a strategy asset's card gives its own order, leverage and margin instead: see Trade Modules) featuring exact entry, take-profit, stop-loss, 
               21-day funding drag calculations, and mathematically optimal position sizing.
             </p>
 
@@ -3028,8 +3089,8 @@ for analog in data.get('analogs', [])[:3]:
   <!-- The client app: plain scripts sharing globals, loaded in this order (split from js/app.js on 2026-10-23; see js/app/README.md) -->
   <script src="/static/js/app/01_core.js?v=63"></script>
   <script src="/static/js/app/02_api_explorer.js?v=61"></script>
-  <script src="/static/js/app/03_data_loaders.js?v=63"></script>
-  <script src="/static/js/app/04_forecast_card.js?v=65"></script>
+  <script src="/static/js/app/03_data_loaders.js?v=64"></script>
+  <script src="/static/js/app/04_forecast_card.js?v=66"></script>
   <script src="/static/js/app/05_live_board.js?v=61"></script>
   <script src="/static/js/app/06_horizons.js?v=61"></script>
   <script src="/static/js/app/07_jobs.js?v=61"></script>

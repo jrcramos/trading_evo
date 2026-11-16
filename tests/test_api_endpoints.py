@@ -118,6 +118,32 @@ def test_api_settings_lifecycle():
     client.post("/api/settings", json={"capital": orig_cap})
 
 
+def test_api_code_status_and_one_assets_card():
+    # the page's "code was updated, restart" notice reads this
+    st = client.get("/api/system/code-status").json()
+    assert {"started_at", "stale", "changed", "n_changed", "changed_at"} <= set(st)
+    # the Market Matrix redraws one card right after its module is switched
+    assert client.get("/api/assets/NOPE/signal").status_code == 404
+    one = client.get("/api/assets/GOLD/signal")
+    assert one.status_code == 200 and one.json()["id"] == "GOLD" and "last_signal" in one.json()
+
+
+def test_api_restart_refused_while_a_run_is_in_progress(monkeypatch):
+    # never restarts here (that would end the test process): only the refusal is checked
+    import core.job_manager as jm
+
+    class Busy:
+        status = "RUNNING"
+
+    class Manager:
+        def get_active_job(self):
+            return Busy()
+
+    monkeypatch.setattr(jm, "get_job_manager", lambda: Manager())
+    res = client.post("/api/system/restart")
+    assert res.status_code == 409 and "run is in progress" in res.json()["detail"]
+
+
 def test_api_journal():
     response = client.get("/api/journal?limit=10")
     assert response.status_code == 200

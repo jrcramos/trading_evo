@@ -54,6 +54,17 @@ def list_assets() -> Dict[str, Any]:
     return {"assets": summaries, "readings_refresh": refresh_status}
 
 
+@router.get("/assets/{asset_id}/signal")
+def asset_signal(asset_id: str) -> Dict[str, Any]:
+    """One asset's saved card, as /assets gives it (no run, no refresh): the Market Matrix redraws a card right after its trade module
+    is switched instead of waiting for all assets to be rebuilt."""
+    clean = asset_id.strip().upper()
+    if not get_asset_by_id(clean):
+        raise HTTPException(status_code=404, detail=f"Unknown asset '{clean}'.")
+    return {"id": clean, "last_signal": pipeline.load_matlab_signal(clean, refresh=False),
+            "historical_accuracy": pipeline.get_asset_accuracy(clean)}
+
+
 @router.get("/readings/refresh-status")
 def readings_refresh_status() -> Dict[str, Any]:
     """Whether the background refresh of today's readings is running, and what it changed when it finished."""

@@ -2,7 +2,7 @@
 
 async function loadAssetsMatrix() {
   try {
-    const res = await fetch('/api/assets');
+    const [res] = await Promise.all([fetch('/api/assets'), loadModuleRows()]);
     const data = await res.json();
     HubState.assets = data.assets || [];
     trackReadingsRefresh(data.readings_refresh);
@@ -60,6 +60,103 @@ function hideReadingsNotice() {
 function initReadingsNotice() {
   const btn = document.getElementById('btn-dismiss-readings-notice');
   if (btn) btn.addEventListener('click', hideReadingsNotice);
+  initCodeNotice();
+}
+
+// --- The app's code was updated while it runs ---
+// The page (static files) is always the newest, but the server keeps its Python code from when it started: after an update its cards
+// lack the new fields (2026-11-16: the strategy cards showed a 0.00% order). The notice says so and restarts the app from the page.
+let _codeNoticeHidden = false;
+
+async function checkCodeStatus() {
+  try {
+    const res = await fetch('/api/system/code-status');
+    const box = document.getElementById('code-notice');
+    const label = document.getElementById('code-notice-text');
+    const restartBtn = document.getElementById('btn-restart-hub');
+    if (res.status === 404) {
+      // a server from before this check existed: it cannot restart itself yet
+      if (box && label && !_codeNoticeHidden) {
+        label.textContent = 'The app is running code from before an update (older than this page), so some cards may miss numbers. '
+          + 'Close its black window and start run_hub.bat again, once; from then on this notice can restart it for you.';
+        if (restartBtn) restartBtn.style.display = 'none';
+        box.style.display = 'flex';
+      }
+      return null;
+    }
+    if (!res.ok) return null;
+    const st = await res.json();
+    if (restartBtn) restartBtn.style.display = '';
+    if (box && label) {
+      if (!st.stale || _codeNoticeHidden) {
+        box.style.display = 'none';
+      } else {
+        const at = (iso) => new Date(iso).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+        const files = st.changed.slice(0, 3).join(', ') + (st.n_changed > 3 ? ` and ${st.n_changed - 3} more` : '');
+        label.textContent = `The app's code was updated (${at(st.changed_at)}) after the app started (${at(st.started_at)}): ${files}. `
+          + 'This page is already the new one, but the app still builds the cards with the old code until it restarts.';
+        box.style.display = 'flex';
+      }
+    }
+    return st;
+  } catch (err) {
+    return null;
+  }
+}
+
+async function restartHub() {
+  const before = await checkCodeStatus();
+  if (!window.confirm('Restart the app now?\n\nIt takes about half a minute; this page reloads by itself when the app is back. '
+    + 'Nothing is lost: the journal, settings and saved cards stay as they are. A run in progress must finish first.')) return;
+  const btn = document.getElementById('btn-restart-hub');
+  const label = document.getElementById('code-notice-text');
+  try {
+    const res = await fetch('/api/system/restart', { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(`Not restarted: ${data.detail || res.status}`, 'warn');
+      return;
+    }
+  } catch (err) {
+    showToast('Restart request failed', 'error');
+    return;
+  }
+  if (btn) btn.disabled = true;
+  if (label) label.textContent = 'Restarting the app... this page reloads by itself when it is back.';
+  const oldStart = before && before.started_at;
+  const t0 = Date.now();
+  const poll = setInterval(async () => {
+    try {
+      const r = await fetch('/api/system/code-status', { cache: 'no-store' });
+      if (r.ok) {
+        const st = await r.json();
+        if (st.started_at !== oldStart) {
+          clearInterval(poll);
+          location.reload();
+        }
+      }
+    } catch (err) {
+      // still restarting
+    }
+    if (Date.now() - t0 > 180000) {
+      clearInterval(poll);
+      if (label) label.textContent = 'The app did not come back within 3 minutes: start it again with run_hub.bat.';
+      if (btn) btn.disabled = false;
+    }
+  }, 2000);
+}
+
+function initCodeNotice() {
+  const restart = document.getElementById('btn-restart-hub');
+  if (restart) restart.addEventListener('click', restartHub);
+  const later = document.getElementById('btn-dismiss-code-notice');
+  if (later) later.addEventListener('click', () => {
+    _codeNoticeHidden = true;
+    const box = document.getElementById('code-notice');
+    if (box) box.style.display = 'none';
+  });
+  checkCodeStatus();
+  setInterval(checkCodeStatus, 10 * 60 * 1000);
 }
 
 function trackReadingsRefresh(status) {
@@ -220,17 +317,114 @@ function tunedGatesStrip(t) {
 // --- Matrix card per trade module ---
 // Each asset is traded by one module (Settings: KNN or the evolved strategy; the pipeline sets sig.trade_module). The card's header,
 // badge and buttons are shared; the size slot, the four levels, the record strips and the timeline come from that module, so a card
-// shows only its own module's numbers. A new module adds an entry here (an unknown one shows the KNN body).
+// shows only its own module's numbers. A new module adds an entry here (an unknown one shows the KNN body) and a way to save the choice
+// in switchTradeModule (today the choice is Settings' evo_assets: an asset is on the strategy when listed, else on the KNN).
 const MATRIX_CARD_MODULES = {
   knn: {
-    tag: '<span class="module-tag module-knn" title="Traded by the KNN (Settings)">KNN</span>',
+    label: 'KNN',
+    name: 'the KNN',
     body: knnCardBody,
+    available: () => true,
   },
   evo: {
-    tag: '<span class="module-tag module-evo" title="Traded by the evolved strategy (Settings); the KNN only draws the ranges">🧬 Strategy</span>',
+    label: '🧬 Strategy',
+    name: 'the evolved strategy',
     body: evoCardBody,
+    // an asset with no strategy file (NIKKEI) cannot be put on it
+    available: (assetId) => { const r = (HubState.evoRows || {})[assetId]; return !r || !!r.has_strategy; },
   },
 };
+
+// The module selector under the asset's name: who trades the asset, changed right here (the same setting as Settings' table)
+function matrixModuleSwitch(assetId, mod) {
+  const opts = Object.entries(MATRIX_CARD_MODULES).map(([key, m]) => {
+    const ok = key === mod || m.available(assetId);
+    return `<option value="${key}" ${key === mod ? 'selected' : ''} ${ok ? '' : 'disabled'}>${m.label}${ok ? '' : ' (none on file)'}</option>`;
+  }).join('');
+  return `<select class="module-tag module-select module-${mod}" data-module-asset="${assetId}" aria-label="Who trades ${assetId}"
+    title="Who trades ${assetId}: ${MATRIX_CARD_MODULES[mod].name}. Change it here or in Settings.">${opts}</select>`;
+}
+
+// Who trades each asset (GET /api/evo/strategies): has a strategy file, picked, and both modules' record on the held-out years
+async function loadModuleRows() {
+  try {
+    const res = await fetch('/api/evo/strategies');
+    if (!res.ok) return;
+    const data = await res.json();
+    HubState.evoRows = {};
+    (data.strategies || []).forEach((r) => { HubState.evoRows[r.asset] = r; });
+  } catch (err) {
+    // the selector then allows every module; the server refuses an asset without a strategy file
+  }
+}
+
+async function switchTradeModule(assetId, to, sel) {
+  const rows = HubState.evoRows || {};
+  const evo = new Set(Object.values(rows).filter((x) => x.selected).map((x) => x.asset));
+  if (!Object.keys(rows).length) {
+    HubState.assets.forEach((a) => { if (matrixCardModule(HubState.signalsCache[a.id]) === 'evo') evo.add(a.id); });
+  }
+  const from = evo.has(assetId) ? 'evo' : 'knn';
+  if (from === to) return;
+  if (to === 'evo') evo.add(assetId); else evo.delete(assetId);
+  const r = rows[assetId] || {};
+  const pct = (v) => (v == null ? 'n/a' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
+  const rec = (m) => `validation ${pct(((r[m] || {}).validation || {}).growth)}, test ${pct(((r[m] || {}).test || {}).growth)}`;
+  const lines = [];
+  if (r.evo || r.knn) {
+    lines.push('Growth a year on its held-out years:', `  Strategy: ${rec('evo')}`, `  KNN: ${rec('knn')}`);
+    if (r.hold) lines.push(`  Hold: validation ${pct(r.hold.validation)}, test ${pct(r.hold.test)}`);
+    lines.push(`  Better on both: ${{ evo: 'the strategy', knn: 'the KNN', mixed: 'neither (mixed)' }[r.verdict] || 'not compared yet'}`, '');
+  }
+  const effect = to === 'evo'
+    ? `The card changes now. From the next run the strategy trades ${assetId}: an open KNN trade on it is handed to the strategy. `
+      + 'Until the asset is run, its card may say NO TRADE (the strategy must have read the last closed bar).'
+    : `The card changes now. From the next run the KNN trades ${assetId}. An open strategy trade on it is still closed by the `
+      + "strategy's own rule (when it goes flat or changes side).";
+  // the capital is split evenly over the strategy assets, so every strategy card's order changes with their number
+  const nOld = evo.size + (to === 'evo' ? -1 : 1);
+  const share = (n) => (n > 0 ? `${(100 / n).toFixed(2)}%` : '-');
+  const split = `Strategy assets: ${nOld} -> ${evo.size}, so each one's share of the capital goes from ${share(nOld)} to ${share(evo.size)} `
+    + '(every strategy card resizes).';
+  const ok = window.confirm(`Trade ${assetId} with ${MATRIX_CARD_MODULES[to].name} instead of ${MATRIX_CARD_MODULES[from].name}?\n\n`
+    + `${lines.join('\n')}\n${effect}\n\n${split}`);
+  if (!ok) {
+    if (sel) sel.value = from;
+    return;
+  }
+  if (sel) sel.disabled = true;
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trade_module: evo.size ? 'evo' : 'knn', evo_assets: [...evo] }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || res.status);
+    if (data.settings) HubState.settings = data.settings;
+    if (rows[assetId]) rows[assetId].selected = to === 'evo';
+    // this card at once; the others follow in the background (their share of the capital changed; ~45 s for all assets)
+    try {
+      const one = await (await fetch(`/api/assets/${encodeURIComponent(assetId)}/signal`)).json();
+      if (one && one.last_signal) HubState.signalsCache[assetId] = one.last_signal;
+      const a = HubState.assets.find((x) => x.id === assetId);
+      if (a && one && one.historical_accuracy) a.historical_accuracy = one.historical_accuracy;
+      renderAssetsGrid();
+      updateHeaderStats();
+    } catch (err) {
+      // the full reload below redraws it
+    }
+    showToast(`${assetId} is now traded by ${MATRIX_CARD_MODULES[to].name}. The other strategy cards update in the background.`);
+    loadAssetsMatrix();
+    if (typeof loadEvoStrategies === 'function') loadEvoStrategies();     // keep the Settings table in step
+  } catch (err) {
+    showToast(`Not changed: ${err.message || err}`, 'error');
+    if (sel) {
+      sel.value = from;
+      sel.disabled = false;
+    }
+  }
+}
 
 function matrixCardModule(sig) {
   const m = String((sig && sig.trade_module) || 'knn').toLowerCase();
@@ -343,10 +537,28 @@ function knnCardBody(asset, sig, c) {
 // Evolved strategy: the order in % of capital, the leverage to set, the margin and the stop; its record on the held-out years
 // against holding the asset; what to trade today. No take-profit and no target date: it re-reads every closed bar and the
 // position ends when it goes flat or changes side.
+// The strategy's order as placed, in % of capital. A signal built by a server that predates these fields (running since before an
+// update) has no order_pct / total_margin_pct: derive them from the position's value and the leverage to set (margin = the order
+// itself at 1x or less, else up to the asset's whole share), so the card never shows a 0.00% order.
+function evoOrderNumbers(sig) {
+  const ps = Object.assign({}, (sig && sig.position_size) || {});
+  if (ps.order_pct == null && ps.notional_pct != null) {
+    const r2 = (v) => Math.round(v * 100) / 100;
+    const lev = Number(ps.exchange_leverage || 1);
+    const share = Number(ps.share_pct || ps.margin_pct || 0);
+    const order = Number(ps.notional_pct);
+    const orderMargin = order / lev;
+    const total = lev > 1 ? Math.max(share, orderMargin) : orderMargin;
+    Object.assign(ps, { order_pct: r2(order), order_margin_pct: r2(orderMargin), total_margin_pct: r2(total),
+      add_margin_pct: r2(Math.max(0, total - orderMargin)), share_pct: r2(share) });
+  }
+  return ps;
+}
+
 function evoCardBody(asset, sig, c) {
   const { dir, isBlocked, blockCode, mkt } = c;
   const e = (sig && sig.evo_strategy) || {};
-  const ps = (sig && sig.position_size) || {};
+  const ps = evoOrderNumbers(sig);
   const today = e.today || {};
   const problem = !sig || !!e.problem;
   const trade = !problem && (dir === 'LONG' || dir === 'SHORT');
@@ -454,9 +666,28 @@ function evoCardBody(asset, sig, c) {
   };
 }
 
+// The line under the matrix title: which module trades how many assets, and where to change it
+function renderModuleSummary() {
+  const el = document.getElementById('matrix-module-summary');
+  if (!el) return;
+  const by = {};
+  HubState.assets.forEach((a) => {
+    const m = matrixCardModule(HubState.signalsCache[a.id]);
+    (by[m] = by[m] || []).push(a.id);
+  });
+  const parts = Object.keys(MATRIX_CARD_MODULES).filter((m) => by[m]).sort((a, b) => by[b].length - by[a].length).map((m) => {
+    const ids = by[m];
+    const list = ids.length <= 4 ? ` (${ids.join(', ')})` : '';
+    return `<strong>${MATRIX_CARD_MODULES[m].label}</strong> on ${ids.length} asset${ids.length === 1 ? '' : 's'}${list}`;
+  });
+  el.innerHTML = `Trade modules: ${parts.join(' · ') || 'none yet'}. Change an asset's module with the selector under its name `
+    + `(or in Settings). <a href="#guide-sec-evo" onclick="switchTab('tab-guide')" class="matrix-module-link">How the modules work &rarr;</a>`;
+}
+
 function renderAssetsGrid() {
   const container = document.getElementById('assets-grid');
   if (!container) return;
+  renderModuleSummary();
 
   const filtered = HubState.assets.filter(a => {
     if (HubState.activeFilter === 'all') return true;
@@ -564,7 +795,7 @@ function renderAssetsGrid() {
               ${isTargeted ? '✓ Target' : '+ Target'}
             </button>
           </h3>
-          <span class="asset-name">${asset.name} ${MATRIX_CARD_MODULES[mod].tag}</span>
+          <span class="asset-name">${asset.name} ${matrixModuleSwitch(asset.id, mod)}</span>
         </div>
         <div class="asset-price-box">
           <div class="asset-price">${price}</div>
@@ -652,6 +883,9 @@ function renderAssetsGrid() {
     card.querySelector('.btn-view-hist').addEventListener('click', () => {
       openHistoryModal(asset.id);
     });
+
+    const modSel = card.querySelector('.module-select');
+    if (modSel) modSel.addEventListener('change', () => switchTradeModule(asset.id, modSel.value, modSel));
 
     card.querySelector('.btn-dispatch-card').addEventListener('click', () => {
       dispatchDiscord(asset.id);

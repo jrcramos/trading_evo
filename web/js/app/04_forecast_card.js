@@ -390,7 +390,8 @@ function renderForecastSignal(signal) {
   }
 
   // 5. Position size: margin as % of capital (Settings), and what the stop-loss / take-profit do to the capital
-  const ps = signal.position_size || null;
+  // a strategy signal from a server that predates the order fields gets them derived (evoOrderNumbers, 03_data_loaders.js)
+  const ps = signal.position_size ? (signal.trade_module === 'evo' ? evoOrderNumbers(signal) : signal.position_size) : null;
   const pctTxt = (v) => `${v > 0 ? '+' : ''}${Number(v || 0).toFixed(1)}%`;
   // Evolved strategy (order_pct set, 2026-11-16): the order exactly as placed: size, leverage to set, margin to add
   const evoOrder = !!(ps && ps.order_pct !== undefined && ps.order_pct !== null);

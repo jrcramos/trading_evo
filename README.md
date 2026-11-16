@@ -6,17 +6,24 @@
 [![Alerts](https://img.shields.io/badge/Broadcast-Discord%20Rich%20Embeds-5865F2?style=flat-square&logo=discord)]()
 [![Evidence](https://img.shields.io/badge/Evidence-Honest%20Walk--Forward-F59E0B?style=flat-square)]()
 
-A local web app that watches **fourteen markets** and, once a day, answers one question for each of them: *over the next 21 trading days, LONG, SHORT or ABSTAIN?*
-Every answer comes as a trade card (entry, take-profit, stop-loss, risk:reward, position size). Every actionable card is tracked in a cost-aware
-journal as a forward trade and judged against what simply holding the asset would have done. Next to the signals sits a **risk-managed, long-only
-portfolio page** that forecasts nothing.
+A local web app that watches **fourteen markets** and, once a day after the close, tells you what to do in each of them. Every asset is
+traded by one of two **trade modules**, chosen per asset ([Trade modules](#-trade-modules-who-trades-each-asset); the selector under the
+asset's name on the Market Matrix, or Settings):
+
+- **KNN**: *over the next 21 trading days, LONG, SHORT or ABSTAIN?*, with entry, take-profit, stop-loss, risk:reward and position size.
+- **Evolved strategy**: the asset's own formula gives a **position every day** (long, short or flat, and its size): the order in % of
+  capital, the leverage to set and the margin, what to change today, no take-profit, and an exit when it goes flat or changes side.
+
+On 2026-11-16 the strategy trades 12 assets and the KNN 2 (ETH, NIKKEI); the KNN draws the 21-day ranges for all of them. Every trade
+is tracked in a cost-aware journal as a forward trade and judged against what simply holding the asset would have done. Next to the
+signals sits a **risk-managed, long-only portfolio page** that forecasts nothing.
 
 > [!IMPORTANT]
 > **Track record.** Every backtest number this README used to quote was reset on 2026-10-07: the gates, the fan and the leverage rule have changed
 > since, so those results no longer apply. From here on the record is the live one: the trade journal, the Performance tab's scoreboard and the forward ledger.
 > The hub places no orders and nothing here is financial advice.
 
-**Contents:** [Quick start](#-quick-start) · [Run it every day](#-run-it-every-day-for-advice) · [Reading the advice](#-reading-the-advice) · [How it works](#-how-it-works) ·
+**Contents:** [Quick start](#-quick-start) · [Run it every day](#-run-it-every-day-for-advice) · [Reading the advice](#-reading-the-advice) · [Trade modules](#-trade-modules-who-trades-each-asset) · [How it works](#-how-it-works) ·
 [Track record](#-track-record) · [Risk-managed portfolio](#-risk-managed-portfolio-the-trade-brain) · [Guard rails](#-guard-rails) · [Settings](#-settings-reference) ·
 [Discord](#-discord) · [Backups](#-backups) · [REST API](#-rest-api) · [Repository](#-repository-structure) · [Maintenance](#-maintenance--troubleshooting)
 
@@ -61,8 +68,8 @@ automatically in the background.
 | When | What you do | Where | Time |
 |---|---|---|---|
 | **Once a day, after 00:00 UTC** | Set **MODE: Scenario 1 · Today's Prediction** and **TARGET: All Assets**, press the big button (it reads **Run All (Today's Prediction)**), wait for the progress banner to finish. (Or switch on the automatic daily run, see below.) | Header | 2 min of clicking, 15-20 min of waiting |
-| After the run | Read the **Market Matrix**. **ABSTAIN = do nothing.** A LONG or SHORT card is worth opening. | Market Matrix → Forecast & Trade Card | 1-3 min |
-| While trades are open | Nothing: the monitor closes them at take-profit, stop-loss or the 21st bar and posts an alert. Look at the scoreboard when you like. | Live PnL & Performance | — |
+| After the run | Read the **Market Matrix**. **KNN asset:** ABSTAIN = do nothing; a new LONG or SHORT card is worth opening. **Strategy asset:** do what the card's **Today** line says (open, add X%, reduce by X%, flip, keep, close, stay out) at the order size, leverage and margin it gives. | Market Matrix → Forecast & Trade Card | 1-5 min |
+| While trades are open | Nothing. KNN trades: the monitor closes them at take-profit, stop-loss or the 21st bar. Strategy trades: the journal closes them at the close where the strategy goes flat or changes side (or at its stop). Both post an alert. Look at the scoreboard when you like. | Live PnL & Performance | — |
 | **Weekly**, after the last trading day's close | Compare *Holding* with *Target if rebalanced today*; trade toward the target at the next close. | Risk-Managed Portfolio | 5 min |
 | **About once a quarter**, or when you add or repair an asset | **MODE: Scenario 2 · Full Reset**, then make a backup snapshot. | Header; Settings → Backups | roughly 1 h for nine assets (unattended; training measured 2026-10-14: GOLD about 2 min, SP500 15-30 min) |
 | **Once a year** | Retrain the pretrained network and the range engine ([Maintenance](#-maintenance--troubleshooting)). | — | ~25 min + ~2 h |
@@ -81,7 +88,10 @@ information. Running more than once a day adds nothing. (00:00 UTC is 01:00 in U
 3. Runs six more KNNs over the full price history: **weekly** (weekly closes ending on the forecast day's weekday) and **2-, 3-, 4-, 5- and 6-bar** (every k-th daily close). Each has its own mean, median and P5 / P25 / P75 / P95. Since 2026-10-06 **the forecast fan is the bar-by-bar average of the seven KNNs' lines** (daily included, with its own analog band), and since 2026-10-07 the **take-profit is the P95** (P5 for a short) and **the stop-loss the P5** (P95), with a minimum risk:reward of 1:1.0 (Test 9: with the median as take-profit no call ever reached 1:1.2). Since 2026-11-09 those levels and the risk:reward are the **average of the 6 slower KNNs' (weekly, 2- to 6-bar) P95 / P5 at bar 21**, exactly the bracket `core/gate_tuner.py` replays for the card's *Tuned Gates ... backtest* line; before, the card judged the 7-KNN fan with the stop at the lowest point of its P5 path, a rule that was never replayed (its R:R differed by up to ±0.16 and its stop sat wider). The drawn fan is unchanged. Switch *Forecast fan = average of the 7 KNNs* off on the Settings page to go back to the previous fan: the daily KNN's median and mean with the **mixture-of-experts range** as the band (Python writes that range to `matlab_engine/data/<ASSET>_range_override.json` before MATLAB runs). On the chart image (`<ASSET>_forecast.png`, also sent to Discord) every forecast line starts at the last closed bar (blue square; the red dot is the live price), and the thin background lines are the analogs of the seven KNNs: each KNN's 5 heaviest (grey = daily, light orange = weekly, light pink = the 2- to 6-bar KNNs, 25 lines); the fan itself still uses all of them (since 2026-10-23; before that only the daily KNN's analogs were drawn, all of them). The y axis fits the price and the fan, so the most extreme analogs can run off the edge.
 4. Builds the trade card: entry, take-profit, stop-loss, risk:reward, funding drag, Kelly sizes, a leverage table. Adds the other voices (market context, TimesFM, the pretrained network) and the mixture-of-experts range as *information*.
 5. Applies the gates: risk gates, the **agreement gate** (a LONG / SHORT needs all seven KNNs to point the same way; Settings: *Trade only when all 7 KNNs agree*), the per-asset policy, the short-side policy, the position limits. Whatever blocks a call is **printed on the card**.
-6. Logs the card in the journal (an actionable card becomes a tracked trade), logs every voice's reading in the forward ledger, and posts to the enabled Discord channels.
+6. **On a strategy asset** (one traded by its evolved strategy): recomputes the strategy's inputs from the fresh prices (about 20 seconds),
+   reads its position after the last closed bar, closes a strategy trade that went flat or changed side, and replaces steps 2 and 5's
+   call with the strategy's: side, order in % of capital, leverage to set, margin, today's change. The KNN's fan and ranges stay.
+7. Logs the card in the journal (an actionable card becomes a tracked trade), logs every voice's reading in the forward ledger, and posts to the enabled Discord channels.
 
 Assets run one at a time (MATLAB is started once per asset and only one MATLAB job runs at once), so all nine take 15-20 minutes. The banner at the top of the page shows progress, a live log
 and a Cancel button, and it survives a page refresh. **Cancel stops every run in flight**: the job, an asset of an earlier cancelled job
@@ -115,7 +125,19 @@ Everything else happens only when you ask for it. Forecasts, MATLAB and TimesFM 
 The **Risk-Managed Portfolio** is passive: it is computed when you open its tab, from the price files already on disk (no network), and nothing else in the hub depends on it. The forward ledger is resolved when you open the Performance page or after a Full Reset, not on a timer.
 The price files get their new daily bars when a run happens, or when you open an asset's history or Studio chart and its file is more than 8 hours old. The monitor reads those files, so a brief spike through a stop or target *between* two checks can be recorded late: it is applied, with the pessimistic fill rules, once that day's bar arrives.
 
-### What to do with a LONG or SHORT card
+### What to do with a strategy card (an asset on the evolved strategy)
+
+1. Read **Today** on the Market Matrix card (or *ON THE EXCHANGE* on the trade card): *OPEN*, *ADD X%*, *REDUCE X%*, *FLIP* (close the
+   whole old side, then open the new one), *KEEP*, *CLOSE* or *STAY OUT*.
+2. Place the order as the card gives it, all in % of your capital: **Order** = the position's value (the size you type in), **SET LEV**
+   = the leverage to set, isolated margin, **MARGIN** = what backs it in total (at 1x or less that is the order itself; above 1x, add
+   margin up to the asset's share when the card says *add*), **STOP** = the stop (*none* when the position is smaller than the share).
+3. There is no take-profit and no exit date. When the strategy goes flat or changes side the card says **CLOSE YOUR WHOLE LONG / SHORT**
+   and the journal books the close at that day's close.
+4. The size changes most days: a small change says *KEEP* (under 5% of the share), a larger one *ADD* / *REDUCE*. The journal keeps the
+   trade at the size it was opened at; the card shows today's.
+
+### What to do with a KNN LONG or SHORT card
 
 1. Open **Forecast & Trade Card** and read the **Advice Reason**, the **Edge status** (*No edge / Unproven / Edge supported*) and the **Market context** line. The edge is unproven for every asset today.
 2. Check the levels: **Entry**, **Take-Profit**, **Stop-Loss**, **Risk:Reward**, the **Exit by** date. A high risk:reward often just means a tight stop (stops are at least 1% from entry), not a better bet.
@@ -131,8 +153,11 @@ If a card is blocked, the status says why: **HOLD (position already open)**, **N
 
 ### The Market Matrix card
 
-Each card follows the **module that trades the asset** (Settings: KNN or evolved strategy; a tag under the name says which). The header,
-the signal chip and the buttons (Forecast, Studio, History, Discord post) are the same; the rest is the module's own:
+Each card follows the **module that trades the asset**. The selector under the asset's name says which one (*KNN* / *🧬 Strategy*) and
+**changes it**: pick the other module, read the comparison in the confirmation (both modules' growth a year on the held-out years, and
+which is better on both), confirm. The card switches at once, trades follow from the next run (the same setting as Settings' table). The
+line under the matrix title counts the assets on each module. The header, the signal chip and the buttons (Forecast, Studio, History,
+Discord post) are the same; the rest is the module's own:
 
 - **KNN** card: *Confidence*, **ENTRY / TP / SL (TAIL) / R:R** (dashes when abstaining), **held-out accuracy with the number of
   independent trades and the blind-guess figure beside it**, the per-asset gates, and a 21-day target date.
@@ -258,8 +283,10 @@ A KNN vote has to survive several gates; the card prints the first one that stop
                                       ▼
            Risk & Governance Gates: R:R · per-asset policy · position limits
                                       │
+          KNN asset: the KNN's call   │   Strategy asset: the evolved strategy's daily position
+          (21 bars, TP / SL)          │   (order, leverage, margin; exit on flat / flip)
                                       ▼
-    Trade journal (net of costs) ─► monitor (TP / SL / 21st bar) ─► Discord alerts
+    Trade journal (net of costs) ─► monitor (KNN: TP / SL / 21st bar; strategy: flat / flip / stop) ─► Discord alerts
     Forward ledger (every voice, every day, resolved 21 bars later) ─► scoreboard
 ```
 
@@ -285,7 +312,7 @@ The call stands only if it clears that regime's confidence threshold *and* its a
 
 | Voice | What it is | Allowed to |
 |---|---|---|
-| **KNN analog vote** (MATLAB) | The 63-model ensemble above | **Make the LONG / SHORT call** |
+| **KNN analog vote** (MATLAB) | The 63-model ensemble above | **Make the LONG / SHORT call on a KNN asset** (on a strategy asset the strategy decides; see [Trade modules](#-trade-modules-who-trades-each-asset)) |
 | **Python Analog Engine & Conformal Gate** (`core/analog_engine.py`, `core/pipeline.py`) | 20D scale-free / 6D PCA manifold with S-Map/DWB hybrid and Conformal Non-Conformity Gate $\alpha_t \le 0.88$ | Information only since 2026-10-23 (its conformal gate was removed): hybrid return, alpha_t and ARD conformal brackets on the card and in the API |
 | **Market-context model** (`core/regime_model.py`) | One small logistic model on cross-asset context (volatility indices, yield curve, credit, dollar, copper/gold, rotation; every input lagged one day; refit yearly) | Tag a day *Favorable* (long-only); shown with its track record; does not gate |
 | **TimesFM 3.0** (`core/timesfm_engine.py`) | Google's 200M-parameter zero-shot forecaster, 512-bar context | Information, plus the per-asset policy below. Its own switch to veto or size trades (`timesfm.govern_signals` and `governance_validated`) is **off** |
@@ -319,6 +346,9 @@ costs at most the per-trade risk limit (35% of it when the edge is unproven). Sh
 * The horizon is **21 bars**, not 21 calendar days: equities, indices, gold and FX run to the 21st trading day, "Day n/21" counts bars, and an expired trade is closed at that bar's close.
 * One open trade per asset, and at most two in the same direction inside a correlated group (crypto: BTC / ETH; US equities: SP500 / NVDA / GOOGL / BRK_B; metals; FX).
 * A monitor (every 30 minutes by default) reconciles open trades against live prices and daily bars and posts a Discord alert when one closes.
+* **Strategy trades** (assets on the evolved strategy) differ: no take-profit and no 21-bar horizon; the whole trade closes at the close
+  where the strategy reads flat or the other side (exit reason *strategy flat* / *strategy flip*), or at its stop; the correlated-group
+  limit does not apply. See [Trade modules](#-trade-modules-who-trades-each-asset).
 
 **The forward ledger** (`core/forward_ledger.py`, `journal/forward_ledger.csv`, `GET /api/forward-ledger`). The only truly clean test is the future. Every run (and the hub's background readings refresh, never a page load) records, per asset and day, what *every* voice said (market context,
 KNN, TimesFM, the network); 21 bars later the row is resolved from the price files. Nothing is tuned on it. Two hypotheses were registered before the first row existed (2026-09-30): H1, days flagged *Favorable* rose more often than all days;
@@ -336,15 +366,31 @@ best orthogonal candidates; macro series (10-year yield, dollar index, TIPS, oil
 
 ---
 
-## 🧬 Trade module: evolved strategy per asset
+## 🧬 Trade modules: who trades each asset
 
-Since 2026-11-10 the hub has two modules, chosen PER ASSET in **Settings & Alerts → "Who trades each asset"** (2026-11-13: one table
-instead of a module switch plus tick boxes):
+Since 2026-11-10 the hub has two trade modules, chosen PER ASSET:
 
-- **KNN**: the KNN decides that asset's trades, as described above.
+- **KNN**: the KNN decides that asset's trades, as described in *How it works*.
 - **Evolved strategy**: that asset's own evolved strategy decides LONG / SHORT / flat and the size, and replaces the KNN completely
   for trading it: it opens whenever it holds a position (the KNN's cluster limit does not apply), and a KNN trade still open on the
   asset is handed to it. The KNN keeps predicting the ranges for every asset (fan, chart, forecast lines).
+
+**Which module trades what, and changing it.** The line under the Market Matrix title counts the assets on each module (2026-11-16:
+the strategy on 12, the KNN on ETH and NIKKEI). Change one asset with the **selector under its name on its Market Matrix card**: the
+confirmation shows both modules' growth a year on that asset's validation and test years, holding's, and which is better on both. Or
+use **Settings & Alerts → "Who trades each asset"**, the same setting as a table, with *Pick the better one on every asset* and
+*Recompute the comparison*. Either way it is saved as `evo_assets` (`trade_module` is `evo` when any asset is on it). The card changes
+at once; trades follow from the next run:
+
+| Switch | What happens |
+|---|---|
+| KNN → strategy | The next run hands an open KNN trade on the asset to the strategy. Until the asset is run its card may say *NO TRADE (no reading)*: the strategy must have read the last closed bar |
+| Strategy → KNN | The KNN trades the asset from the next run. An open strategy trade is still closed by the strategy's own rule (flat or flip): the asset keeps getting its strategy reading while that trade is open |
+| An asset without a strategy file (NIKKEI) | Only the KNN: the selector greys the strategy out |
+
+**What each card shows** is described under [The Market Matrix card](#the-market-matrix-card): the KNN's confidence, levels,
+accuracy and gates, or the strategy's order, leverage, margin, stop, held-out years and *Today*. Adding a third module later means a
+card body in `web/js/app/03_data_loaders.js` (`MATRIX_CARD_MODULES`) and a way to save the choice.
 
 **Which one is better on each asset** (`core/evo_compare.py`, `models/evo/compare.json`). The table shows, per asset, growth a year on
 its validation and test years for the strategy (its saved record), the KNN (the app's own calls replayed with your setup: leverage,
@@ -373,12 +419,12 @@ user's astro study; Swiss Ephemeris, pinned), calendar, and other markets (from 
 groups an asset's strategy uses is decided per asset on held-out years by a group test and kept in `models/evo/input_groups.json`;
 a strategy may also be the average of several passing strategies. How to run, repeat and extend it: `EVO_STRATEGY_PLAYBOOK.md`.
 
-**Daily use.** Nothing changes in the routine: run the assets once a day after 00:00 UTC. For a ticked asset the run first recomputes
+**Daily use.** Nothing changes in the routine: run the assets once a day after 00:00 UTC. For a strategy asset the run first recomputes
 its inputs from the fresh prices (about 20 seconds more) and writes `matlab_engine/data/<ASSET>_evo_signal.json`. The card then opens
 with the strategy's own section (side, position, since when, size as % of your capital), and the KNN's card follows below under
 "KNN CARD (ranges; not deciding this trade)".
 
-**Discord.** For a ticked asset the post is the strategy's, not the KNN's: the title says what the newest closed bar changed (open,
+**Discord.** For a strategy asset the post is the strategy's, not the KNN's: the title says what the newest closed bar changed (open,
 hold, size change, side change, went flat, no reading), the first image is the strategy's own chart (price with long / short days
 shaded, position below), and the KNN's forecast chart follows in a second block labelled as ranges only. The KNN's target, stop,
 leverage check and accuracy are left out of the post.
@@ -386,11 +432,13 @@ leverage check and accuracy are left out of the post.
 **Making a strategy again, or for a new asset:** [EVO_STRATEGY_PLAYBOOK.md](EVO_STRATEGY_PLAYBOOK.md) (`python -m scripts.research.evo.train_assets <ASSET>`).
 
 **Sizing.** Your capital is split evenly over the strategy assets. A strategy position of 1.5x on an asset with a 25% share is a
-notional of 37.5% of capital. The margin is the asset's WHOLE share (25%), as the strategy was tested (2026-11-13): its record books a
-day as liquidated only when the move against the position takes 95% of the share, so the whole share backs the position. The card says
-which whole leverage to set on the exchange (2x here) and to add margin up to the share (isolated), so the effective leverage is the
-position (1.5x) and the stop comes before liquidation. With only notional / 2x as margin, an isolated position would be liquidated at
-about a 50% move, before the stop at 0.95 / 1.5 = 63%. The journal's notional (and so its P&L) is the same either way.
+notional of 37.5% of capital. Above 1x the whole share (25%) backs the position, as the strategy was tested (2026-11-13): its record
+books a day as liquidated only when the move against the position takes 95% of the share. The card says which whole leverage to set on
+the exchange (2x here) and to add margin up to the share (isolated), so the effective leverage is the position (1.5x) and the stop comes
+before liquidation. With only notional / 2x as margin, an isolated position would be liquidated at about a 50% move, before the stop at
+0.95 / 1.5 = 63%. At 1x or less (e.g. 0.67x = 5.54% of capital on BTC) the order at 1x is the margin and nothing is added: there is no
+stop (the stop would be a move over 100%), and the most at risk is that margin (the Forecast tab's *Most at Risk*). The journal's
+notional (and so its P&L) is the same either way.
 
 **What the card tells you to do (2026-11-16).** Everything in % of your capital, under *ON THE EXCHANGE* (Discord: *Position Size*,
 web: the size widget): the **order size** (side and the position's value, the size you type in: 37.5% above), the **leverage to set**
@@ -470,7 +518,7 @@ Standard mode on the same day held S&P 500 20.5%, Berkshire 16.1%, Alphabet 6.5%
 * **Live Scoreboard** (Performance tab, `GET /api/live-scoreboard`): closed real trades next to what the same markets did on their own (always long, a direction-blind caller with the same long/short mix, a coin flip), with a 95% interval on the number of *independent* trades, open exposure by correlated group and the forward-test status.
 * **One bet, one position** (`core/risk_limits.py`) and **open risk counts** (`core/allocation.py`): the joint allocation deducts the stop-out risk, margin and correlation of positions that are already open.
 * **Shorts are probe-sized** until proven (Settings: probe / off / normal).
-* **Risk gates** are enforced at signal time: minimum risk:reward (1.2 by default), the stop must be hit before liquidation, levels must sit on the correct side of the entry.
+* **Risk gates** are enforced at signal time on KNN calls: minimum risk:reward (1.2 by default), the stop must be hit before liquidation, levels must sit on the correct side of the entry. A strategy asset's size and stop come from its own rule (see [Trade modules](#-trade-modules-who-trades-each-asset)).
 * **TP/SL gauge** shows progress from entry toward the target (negative = moving toward the stop) and the result in R (multiples of the stop distance); floating P&L uses the same notional as realized P&L.
 * **No secrets in git.** `config/app_settings.json` (API key, Discord webhooks, job state) is git-ignored; webhook URLs are never written to the MATLAB settings mirror.
 
@@ -483,13 +531,13 @@ Standard mode on the same day held S&P 500 20.5%, Berkshire 16.1%, Alphabet 6.5%
 | Setting | Default | What it does |
 |---|---|---|
 | Base Trading Capital (USD) | 1,000 | The account size behind the journal's dollar figures, the allocation widget and the portfolio page |
-| Margin per Trade / per Crypto Trade (% of capital) | 30 / 10 | The card's base position size: margin as % of capital (crypto = BTC / ETH). The journal sizes each trade's dollar P&L with it |
+| Margin per Trade / per Crypto Trade (% of capital) | 30 / 10 | KNN assets: the card's base position size, margin as % of capital (crypto = BTC / ETH). The journal sizes each KNN trade's dollar P&L with it. Strategy assets ignore it: they split the capital evenly among themselves |
 | Size by the 200-day trend (with / against multipliers) | on, 1.5 / 0.5 | Since 2026-10-12 the base margin is multiplied by 1.5 when the call goes with the 200-day trend (LONG above / SHORT below the 200-day average of closed daily closes) and by 0.5 against it (30% becomes 45% or 15%; crypto 10% becomes 15% or 5%). Only the size changes, not the calls, stops or take-profits, and it does not raise accuracy. Chosen as the best of 58 ideas tried on the walk-forward calls (`scratch/papers_2026-10-12`, local only), so the forward ledger is the real test. Every card has a "Trend sizing" line |
 | Block LONGs below the 200-day average | off (was on, hidden, 2026-10-04 to 2026-10-26) | A LONG whose last closed daily close is below its 200-day average is not traded; the card and Discord say *ABSTAIN (Below 200d SMA)* and why |
-| Who trades each asset (KNN / Evolved strategy) | KNN on every asset | Per asset: the KNN's calls, or the asset's evolved strategy with the KNN only drawing the ranges; the table shows which is better on the held-out years (see [Trade module](#-trade-module-evolved-strategy-per-asset)). Saved as `evo_assets`; `trade_module` is `evo` when any asset is on it |
-| Default Max Leverage | 3× | The leverage the cards are computed at (the card also shows a 2-7× table and the maximum safe leverage) |
+| Who trades each asset (KNN / Evolved strategy) | KNN on every asset | Per asset: the KNN's calls, or the asset's evolved strategy with the KNN only drawing the ranges; the table shows which is better on the held-out years. Also on each Market Matrix card (the selector under the asset's name). See [Trade modules](#-trade-modules-who-trades-each-asset). Saved as `evo_assets`; `trade_module` is `evo` when any asset is on it |
+| Default Max Leverage | 3× | KNN assets: the leverage the cards are computed at (the card also shows a 2-7× table and the maximum safe leverage). A strategy card gives its own leverage to set |
 | Max Account Risk per Trade (%) | 2.0 | A stop-out costs at most this share of capital (35% of it when the edge is unproven) |
-| Max Open Trades per Correlated Group | 2 | Same-direction positions allowed inside one group; each asset also holds one open trade at a time |
+| Max Open Trades per Correlated Group | 2 | Same-direction KNN positions allowed inside one group; each asset also holds one open trade at a time. Strategy trades do not count toward it |
 | Short-Side Policy / Probe Size | probe / 50% | Probe-size, switch off or leave normal every short whose edge is unproven |
 | Enable Daily Automated Execution / Time (UTC) | off / 18:00 | Runs Scenario 1 for all assets once a day and posts to Discord; use about 00:30 |
 | Enable Trade Lifecycle Monitor / Frequency | on / 30 min (5-360) | Settles open trades at take-profit, stop-loss or the 21st bar and posts closure alerts |
@@ -509,7 +557,7 @@ Under **Settings & Alerts → Discord Webhook & Member Alerts**, **+ Add channel
 |---|---|
 | **All trade cards** | Every card from a daily run, including ABSTAIN updates |
 | **Active entries only** | Only LONG / SHORT cards that passed every gate |
-| **Closed trades** | Take-profit / stop-loss / 21-bar settlements from the monitor (green for a win, red for a loss) |
+| **Closed trades** | Take-profit / stop-loss / 21-bar settlements of KNN trades, and *strategy went flat / changed side* closes of strategy trades (green for a win, red for a loss) |
 
 Each card's message has the chart, the whole card as a text file (`<ASSET>_<date>_card.txt`, the same text as the trade journal), and the main lines as fields: the call, entry / take-profit / stop, risk:reward, the reason of a no-trade card with the daily vote it blocked, the status line, leverage, liquidation and the maximum safe leverage, the funding-discounted result at the take-profit and the stop, the position size, the fan's expected move and P5 / P95 range, the timescale agreement, the daily analogs' diversity, the held-out-years accuracy and TimesFM (until 2026-10-26 a no-trade message said only *The model abstains.*). Each channel has a test button; **Save Discord Settings** applies it. A run you start by hand (the header's **Run All** button, or the Forecast tab's **Today's Prediction** button) posts too; merely opening an asset's cached forecast does not. The bot's name and avatar are editable.
 
@@ -647,6 +695,7 @@ python -m pytest --ignore=tests/test_scheduler.py --ignore=tests/test_matlab_pip
 | Port 8000 is busy | Start with `python run_hub.py --port 8001`. |
 | Scheduled run did not happen | The hub window was closed or the PC asleep; open it (it runs once straight away if the time has passed), or check **Daily Automated Execution** is ticked. |
 | A card's date (*Made:* on the Market Matrix, *Prediction:* on the Forecast tab) is not today | That signal comes from an earlier run: the daily run has not happened since. Run Scenario 1 again. |
+| An amber notice *The app's code was updated ... after the app started*, or a card missing numbers it should have (2026-11-16: strategy cards with *Today --*) | The hub loads its Python code when it starts; the page is always the new one. Press **Restart the app** in the notice (refused while a run or the readings refresh is working): the black window closes, a new one opens, and the page reloads by itself after about half a minute. If it does not come back within 3 minutes, start `run_hub.bat` again. |
 
 **Honest limits.** Nine assets and 25-65 independent trades per asset cannot prove a small edge; the survivors' history flatters any backtest on these assets; costs are modelled, not your broker's; the hub's journal is a record of its own cards, not of your account.
 Nothing here is investment advice.

@@ -145,7 +145,7 @@ change (BTC is the leverage reference: if BTC itself is removed, retrain all).
 
 ## What the app does with a strategy every day
 
-For a ticked asset the daily run recomputes the inputs from the fresh prices (about 20 seconds), computes the position after the last
+For a strategy asset the daily run recomputes the inputs from the fresh prices (about 20 seconds), computes the position after the last
 closed bar and writes `matlab_engine/data/<ASSET>_evo_signal.json`. Then:
 
 - **Card:** the strategy's section on top (side, position, since when, size as % of capital, stop), the KNN's card below as ranges only.
@@ -154,6 +154,8 @@ closed bar and writes `matlab_engine/data/<ASSET>_evo_signal.json`. Then:
   order exactly as placed, in % of capital: order size, the whole leverage to set (isolated), the margin to add up to the share (none
   at 1x or less) and today's change from the bar before; the KNN card below it has its own sizing / leverage table taken out
   (`evo_strategy.knn_ranges_only`). No take-profit. The only stop is the move that would take the asset's whole share.
+- **Switching an asset's module:** the selector under the asset's name on its Market Matrix card (`switchTradeModule`, with the
+  held-out comparison in the confirmation) or Settings' "Who trades each asset" table; both save `evo_assets`.
 - **Web (2026-11-16):** the Market Matrix card follows the asset's module (`MATRIX_CARD_MODULES` in `web/js/app/03_data_loaders.js`):
   a strategy asset shows *Order: X% of capital*, ENTRY / SET LEV / MARGIN / STOP, its held-out years against hold and **Today**
   (`evo_strategy.order_change`, passed as `evo_strategy.today` in the signal), not the KNN's confidence, accuracy, gates or 21-day

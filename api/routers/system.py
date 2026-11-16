@@ -4,6 +4,12 @@ Provides health checks, system metadata, scheduler telemetry, and settings manag
 """
 
 import logging
+import os
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -22,6 +28,35 @@ logger = logging.getLogger("OmniKNN-SystemRouter")
 router = APIRouter(prefix="/api", tags=["System & Orchestration"])
 
 MATLAB_DIR = Path(__file__).resolve().parent.parent.parent / "matlab_engine"
+
+# --- Code updated while the hub runs ---
+# The server loads its Python code once, at start. After an update the web page (static files, served fresh) is new, but the server keeps
+# building cards with the old code until it restarts (2026-11-16: the strategy cards showed a 0.00% order and margin because the running
+# server predated those fields). The page asks /system/code-status and offers /system/restart.
+_ROOT = Path(__file__).resolve().parent.parent.parent
+_STARTED_AT = datetime.now(timezone.utc)
+_LAUNCH = {"executable": sys.executable, "argv": list(sys.argv), "cwd": os.getcwd()}
+
+
+def _code_files() -> Dict[str, float]:
+    """Modification time of every Python file the server runs (core, api, the strategy research code core imports, the launcher)."""
+    out: Dict[str, float] = {}
+    for folder in (_ROOT / "core", _ROOT / "api", _ROOT / "scripts" / "research" / "evo"):
+        for p in folder.rglob("*.py"):
+            if "__pycache__" in p.parts or "_work" in p.parts:
+                continue
+            try:
+                out[p.relative_to(_ROOT).as_posix()] = p.stat().st_mtime
+            except OSError:
+                pass
+    for name in ("run_hub.py", "scripts/research/fib_backtest.py", "scripts/research/failed_break_test.py"):
+        p = _ROOT / name
+        if p.exists():
+            out[name] = p.stat().st_mtime
+    return out
+
+
+_CODE_AT_START = _code_files()
 
 
 @router.get("/status")
@@ -165,6 +200,71 @@ def evo_compare_rebuild() -> Dict[str, Any]:
         logger.error(f"Evolved strategy vs KNN table failed: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
     return _evo_rows(cmp)
+
+
+@router.get("/system/code-status")
+def code_status() -> Dict[str, Any]:
+    """Whether the Python code on disk changed after the server started (then it still runs the old code until restarted)."""
+    now = _code_files()
+    changed = sorted(k for k in set(now) | set(_CODE_AT_START) if now.get(k) != _CODE_AT_START.get(k))
+    newest = max((now[k] for k in changed if k in now), default=None)
+    return {"started_at": _STARTED_AT.isoformat(), "pid": os.getpid(), "stale": bool(changed), "n_changed": len(changed),
+            "changed": changed[:12],
+            "changed_at": datetime.fromtimestamp(newest, timezone.utc).isoformat() if newest else None}
+
+
+@router.post("/system/restart")
+def restart_hub(request: Request) -> Dict[str, Any]:
+    """Restart the hub so it runs the code on disk. Refused while a run or the readings refresh is working. A small detached helper waits
+    until this server has let go of its port, then starts the same command again in a new window (with --no-browser: the open page reloads
+    itself); this process stops its scheduler and exits."""
+    from core.job_manager import get_job_manager
+
+    job = get_job_manager().get_active_job()
+    if job and job.status == "RUNNING":
+        raise HTTPException(status_code=409, detail="A run is in progress: restart after it finishes (or cancel it).")
+    try:
+        if pipeline.readings_refresh_status().get("running"):
+            raise HTTPException(status_code=409, detail="Today's readings are being refreshed: try again in a minute.")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.debug(f"readings refresh status unknown ({e})")
+    port = int(request.url.port or 8000)
+    argv = list(_LAUNCH["argv"])
+    if argv and Path(argv[0]).name == "run_hub.py" and "--no-browser" not in argv:
+        argv.append("--no-browser")
+    cmd = [_LAUNCH["executable"]] + argv
+    helper = (
+        "import socket, subprocess, time\n"
+        f"port, cmd, cwd = {port!r}, {cmd!r}, {_LAUNCH['cwd']!r}\n"
+        "for _ in range(240):\n"
+        "    s = socket.socket()\n"
+        "    s.settimeout(0.5)\n"
+        "    try:\n"
+        "        s.connect(('127.0.0.1', port))\n"
+        "    except OSError:\n"
+        "        break\n"
+        "    finally:\n"
+        "        s.close()\n"
+        "    time.sleep(0.5)\n"
+        "time.sleep(1.0)\n"
+        "subprocess.Popen(cmd, cwd=cwd, creationflags=getattr(subprocess, 'CREATE_NEW_CONSOLE', 0))\n")
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    subprocess.Popen([_LAUNCH["executable"], "-c", helper], cwd=_LAUNCH["cwd"], creationflags=flags, close_fds=True)
+    logger.info(f"Restart requested from the web page: relaunching {' '.join(cmd)} on port {port}.")
+
+    def _exit_soon() -> None:
+        time.sleep(0.8)                      # let the response reach the page
+        try:
+            if pipeline.scheduler:
+                pipeline.scheduler.stop()
+        except Exception as e:
+            logger.debug(f"scheduler stop skipped ({e})")
+        os._exit(0)
+
+    threading.Thread(target=_exit_soon, daemon=True).start()
+    return {"restarting": True, "pid": os.getpid(), "command": cmd}
 
 
 @router.post("/settings")

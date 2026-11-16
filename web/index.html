@@ -16,7 +16,7 @@
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=42">
+  <link rel="stylesheet" href="/static/css/style.css?v=43">
   <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
   <script>
     (function preApplyTheme() {
@@ -95,6 +95,18 @@
           <span class="status-text">SYSTEM ACTIVE</span>
           <span class="status-sep">•</span>
           <span class="status-utc" id="live-utc-clock">--:--:-- UTC</span>
+        </div>
+        <div class="nyse-status-pill is-closed" id="nyse-status-pill" role="status" aria-live="polite" title="New York Stock Exchange (NYSE) Regular Session: 9:30 AM – 4:00 PM ET">
+          <span class="nyse-dot" id="nyse-status-dot"></span>
+          <span class="nyse-state-label" id="nyse-state-label">NYSE --</span>
+          <span class="nyse-session-tag" id="nyse-session-tag" style="display: none;"></span>
+          <span class="status-sep">•</span>
+          <span class="nyse-countdown-wrap">
+            <span id="nyse-countdown-prefix">--</span>
+            <time class="nyse-countdown-val" id="nyse-countdown-time" datetime="PT0S">--:--:--</time>
+          </span>
+          <span class="status-sep">•</span>
+          <span class="nyse-et-clock" id="nyse-et-clock">--:-- ET</span>
         </div>
       </div>
 
@@ -3014,7 +3026,7 @@ for analog in data.get('analogs', [])[:3]:
   <script src="/static/js/charts.js?v=53"></script>
   <script src="/static/js/drawings.js?v=51"></script>
   <!-- The client app: plain scripts sharing globals, loaded in this order (split from js/app.js on 2026-10-23; see js/app/README.md) -->
-  <script src="/static/js/app/01_core.js?v=62"></script>
+  <script src="/static/js/app/01_core.js?v=63"></script>
   <script src="/static/js/app/02_api_explorer.js?v=61"></script>
   <script src="/static/js/app/03_data_loaders.js?v=62"></script>
   <script src="/static/js/app/04_forecast_card.js?v=63"></script>

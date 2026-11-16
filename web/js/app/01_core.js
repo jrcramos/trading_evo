@@ -224,15 +224,279 @@ function setTheme(themeId, notify = false) {
 }
 
 
-// --- UTC Live Clock ---
+// --- UTC Live Clock & NYSE Market Session Countdown ---
+const NYSE_TIMEZONE = 'America/New_York';
+const NYSE_HOLIDAYS = new Set([
+  // 2025
+  '2025-01-01', '2025-01-20', '2025-02-17', '2025-04-18', '2025-05-26',
+  '2025-06-19', '2025-07-04', '2025-09-01', '2025-11-27', '2025-12-25',
+  // 2026 (matches core/horizon.py)
+  '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25',
+  '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
+  // 2027 (matches core/horizon.py)
+  '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31',
+  '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
+  // 2028
+  '2028-01-17', '2028-02-21', '2028-04-14', '2028-05-29', '2028-06-19',
+  '2028-07-04', '2028-09-04', '2028-11-23', '2028-12-25',
+]);
+const NYSE_EARLY_CLOSES = new Set([
+  '2025-07-03', '2025-11-28', '2025-12-24',
+  '2026-11-27', '2026-12-24',
+  '2027-11-26',
+]);
+
+let _temporalPolyfillPromise = null;
+async function ensureTemporalApi() {
+  if (typeof Temporal !== 'undefined') return true;
+  if (!_temporalPolyfillPromise) {
+    _temporalPolyfillPromise = (async () => {
+      try {
+        const module = await import('https://esm.sh/temporal-polyfill');
+        globalThis.Temporal = module.Temporal;
+        Date.prototype.toTemporalInstant = module.toTemporalInstant;
+        return true;
+      } catch (err) {
+        console.warn('Temporal polyfill unavailable, using Intl fallback:', err);
+        return false;
+      }
+    })();
+  }
+  return _temporalPolyfillPromise;
+}
+
+function resolveNyseZonedTime(dateStr, timeStr) {
+  const inputStr = `${dateStr}T${timeStr}[${NYSE_TIMEZONE}]`;
+  let hasDstConflict = false;
+  try {
+    Temporal.ZonedDateTime.from(inputStr, { disambiguation: 'reject' });
+  } catch (e) {
+    if (e instanceof RangeError) {
+      hasDstConflict = true;
+    }
+  }
+  const resolved = Temporal.PlainDate.from(dateStr)
+    .toPlainDateTime(timeStr)
+    .toZonedDateTime(NYSE_TIMEZONE, { disambiguation: 'compatible' });
+  return { zdt: resolved, hasDstConflict };
+}
+
+function isNyseTradingDay(plainDate) {
+  const dow = plainDate.dayOfWeek; // 1 = Monday .. 7 = Sunday
+  return dow >= 1 && dow <= 5 && !NYSE_HOLIDAYS.has(plainDate.toString());
+}
+
+function getNextNyseTradingDate(fromPlainDate) {
+  let cursor = fromPlainDate.add({ days: 1 });
+  for (let i = 0; i < 10; i++) {
+    if (isNyseTradingDay(cursor)) return cursor;
+    cursor = cursor.add({ days: 1 });
+  }
+  return cursor;
+}
+
+function getNyseMarketStatus() {
+  if (typeof Temporal !== 'undefined') {
+    const nowNy = Temporal.Now.zonedDateTimeISO(NYSE_TIMEZONE);
+    const todayDate = nowNy.toPlainDate();
+    const todayStr = todayDate.toString();
+    const tradingToday = isNyseTradingDay(todayDate);
+
+    let isOpen = false;
+    let pillClass = 'is-closed';
+    let stateLabel = 'NYSE CLOSED';
+    let sessionTag = '';
+    let countdownPrefix = 'Opens in';
+    let targetBell = null;
+    let elapsedText = '';
+
+    if (tradingToday) {
+      const preOpen = resolveNyseZonedTime(todayStr, '04:00:00').zdt;
+      const openBell = resolveNyseZonedTime(todayStr, '09:30:00').zdt;
+      const closeTimeStr = NYSE_EARLY_CLOSES.has(todayStr) ? '13:00:00' : '16:00:00';
+      const closeBell = resolveNyseZonedTime(todayStr, closeTimeStr).zdt;
+      const afterClose = resolveNyseZonedTime(todayStr, '20:00:00').zdt;
+
+      const untilOpen = nowNy.until(openBell);
+      const untilClose = nowNy.until(closeBell);
+
+      if (untilOpen.sign > 0) {
+        isOpen = false;
+        targetBell = openBell;
+        countdownPrefix = 'Opens in';
+        if (nowNy.until(preOpen).sign <= 0) {
+          sessionTag = 'PRE-MKT';
+          pillClass = 'is-extended';
+        }
+      } else if (untilClose.sign > 0) {
+        isOpen = true;
+        pillClass = 'is-open';
+        stateLabel = 'NYSE OPEN';
+        sessionTag = NYSE_EARLY_CLOSES.has(todayStr) ? 'EARLY 1PM' : '';
+        targetBell = closeBell;
+        countdownPrefix = 'Closes in';
+        const timeActive = nowNy.since(openBell, { largestUnit: 'hour', smallestUnit: 'minute' });
+        elapsedText = `Open for ${timeActive.toLocaleString('en-US', { style: 'narrow' })}`;
+      } else {
+        isOpen = false;
+        const nextTradingDate = getNextNyseTradingDate(todayDate);
+        targetBell = resolveNyseZonedTime(nextTradingDate.toString(), '09:30:00').zdt;
+        countdownPrefix = 'Opens in';
+        if (nowNy.until(afterClose).sign > 0) {
+          sessionTag = 'AFTER-HRS';
+          pillClass = 'is-extended';
+        }
+      }
+    } else {
+      const nextTradingDate = getNextNyseTradingDate(todayDate);
+      targetBell = resolveNyseZonedTime(nextTradingDate.toString(), '09:30:00').zdt;
+      countdownPrefix = 'Opens in';
+      sessionTag = NYSE_HOLIDAYS.has(todayStr) ? 'HOLIDAY' : 'WKND';
+    }
+
+    const timeRemaining = nowNy.until(targetBell, { largestUnit: 'day', smallestUnit: 'second' });
+    const countdownDisplay = timeRemaining.toLocaleString('en-US', { style: 'narrow' });
+    const countdownIso = timeRemaining.toString();
+    const nyClockDisplay = `${nowNy.toLocaleString('en-US', { hour: 'numeric', minute: '2-digit' })} ET`;
+
+    const userTz = Temporal.Now.timeZoneId();
+    const targetInUserTz = targetBell.withTimeZone(userTz);
+    const localBellStr = targetInUserTz.toLocaleString('en-US', {
+      weekday: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+    const nyBellStr = targetBell.toLocaleString('en-US', {
+      weekday: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+
+    const tooltipParts = [
+      `New York Stock Exchange (${stateLabel}${sessionTag ? ` • ${sessionTag}` : ''})`,
+      `Regular Hours: Mon–Fri 9:30 AM – 4:00 PM ET`,
+      `${isOpen ? 'Closes' : 'Next Open'}: ${nyBellStr} ET (${localBellStr} your local time — ${userTz})`,
+      `Current NY Time: ${nowNy.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' })} ET`,
+    ];
+    if (elapsedText) tooltipParts.splice(2, 0, elapsedText);
+
+    return {
+      isOpen,
+      pillClass,
+      stateLabel,
+      sessionTag,
+      countdownPrefix,
+      countdownDisplay,
+      countdownIso,
+      nyClockDisplay,
+      tooltip: tooltipParts.join(' | '),
+    };
+  }
+
+  // Lightweight synchronous fallback while temporal-polyfill is loading
+  const now = new Date();
+  const nyParts = new Intl.DateTimeFormat('en-US', {
+    timeZone: NYSE_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(now);
+  const map = {};
+  nyParts.forEach(p => { map[p.type] = p.value; });
+  const dateStr = `${map.year}-${map.month}-${map.day}`;
+  const hr = Number(map.hour) % 24;
+  const min = Number(map.minute);
+  const sec = Number(map.second);
+  const minsOfDay = hr * 60 + min;
+  const isWknd = map.weekday === 'Sat' || map.weekday === 'Sun';
+  const isHol = NYSE_HOLIDAYS.has(dateStr);
+  const closeMins = NYSE_EARLY_CLOSES.has(dateStr) ? 13 * 60 : 16 * 60;
+  const isOpen = !isWknd && !isHol && minsOfDay >= 9 * 60 + 30 && minsOfDay < closeMins;
+  const nyClockDisplay = new Intl.DateTimeFormat('en-US', {
+    timeZone: NYSE_TIMEZONE,
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(now) + ' ET';
+
+  let diffSec = 0;
+  if (isOpen) {
+    diffSec = Math.max(0, closeMins * 60 - (minsOfDay * 60 + sec));
+  } else if (!isWknd && !isHol && minsOfDay < 9 * 60 + 30) {
+    diffSec = Math.max(0, (9 * 60 + 30) * 60 - (minsOfDay * 60 + sec));
+  } else {
+    let daysAhead = 1;
+    if (map.weekday === 'Fri') daysAhead = 3;
+    else if (map.weekday === 'Sat') daysAhead = 2;
+    diffSec = Math.max(0, daysAhead * 86400 + (9 * 60 + 30) * 60 - (minsOfDay * 60 + sec));
+  }
+  const d = Math.floor(diffSec / 86400);
+  const h = Math.floor((diffSec % 86400) / 3600);
+  const m = Math.floor((diffSec % 3600) / 60);
+  const s = diffSec % 60;
+  const countdownDisplay = d > 0 ? `${d}d ${h}h ${m}m ${s}s` : `${h}h ${m}m ${s}s`;
+
+  return {
+    isOpen,
+    pillClass: isOpen ? 'is-open' : 'is-closed',
+    stateLabel: isOpen ? 'NYSE OPEN' : 'NYSE CLOSED',
+    sessionTag: isHol ? 'HOLIDAY' : (isWknd ? 'WKND' : ''),
+    countdownPrefix: isOpen ? 'Closes in' : 'Opens in',
+    countdownDisplay,
+    countdownIso: `PT${diffSec}S`,
+    nyClockDisplay,
+    tooltip: `NYSE Regular Hours: Mon–Fri 9:30 AM – 4:00 PM ET | Current NY Time: ${nyClockDisplay}`,
+  };
+}
+window.getNyseMarketStatus = getNyseMarketStatus;
+
 function initLiveClock() {
   const clockEl = document.getElementById('live-utc-clock');
+  const nysePillEl = document.getElementById('nyse-status-pill');
+  const nyseStateEl = document.getElementById('nyse-state-label');
+  const nyseTagEl = document.getElementById('nyse-session-tag');
+  const nysePrefixEl = document.getElementById('nyse-countdown-prefix');
+  const nyseTimeEl = document.getElementById('nyse-countdown-time');
+  const nyseEtEl = document.getElementById('nyse-et-clock');
+
   function updateTime() {
     const now = new Date();
     const utcStr = now.toISOString().substring(11, 19) + ' UTC';
     if (clockEl) clockEl.textContent = utcStr;
+
+    if (nysePillEl) {
+      try {
+        const st = getNyseMarketStatus();
+        nysePillEl.className = `nyse-status-pill ${st.pillClass}`;
+        nysePillEl.title = st.tooltip;
+        if (nyseStateEl) nyseStateEl.textContent = st.stateLabel;
+        if (nyseTagEl) {
+          if (st.sessionTag) {
+            nyseTagEl.textContent = st.sessionTag;
+            nyseTagEl.style.display = 'inline-block';
+          } else {
+            nyseTagEl.textContent = '';
+            nyseTagEl.style.display = 'none';
+          }
+        }
+        if (nysePrefixEl) nysePrefixEl.textContent = st.countdownPrefix;
+        if (nyseTimeEl) {
+          nyseTimeEl.textContent = st.countdownDisplay;
+          nyseTimeEl.setAttribute('datetime', st.countdownIso);
+        }
+        if (nyseEtEl) nyseEtEl.textContent = st.nyClockDisplay;
+      } catch (err) {
+        console.warn('Error updating NYSE status clock:', err);
+      }
+    }
   }
+
   updateTime();
+  ensureTemporalApi().then(() => updateTime());
   setInterval(updateTime, 1000);
 }
 

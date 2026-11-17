@@ -41,6 +41,7 @@
   ];
 
   // Default levels per tool (TradingView's defaults; the rarer ones start off)
+  const PITCHFORK_LEVELS = lv([0.25, 0.382, 0.5, 0.618, 0.75, 1, 1.5, 2], [0.382, 0.618, 1.5, 2]);
   const DEFAULT_LEVELS = {
     fib_retracement: lv([0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618, 2.618, 3.618, 4.236], [3.618, 4.236]),
     fib_trend_extension: lv([0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.618, 2, 2.618, 3.618, 4.236], [3.618, 4.236]),
@@ -52,6 +53,10 @@
     fib_speed_arcs: lv([0.236, 0.382, 0.5, 0.618, 0.786, 1]),
     fib_wedge: lv([0.236, 0.382, 0.5, 0.618, 0.786, 1]),
     pitchfan: lv([0.25, 0.382, 0.5, 0.618, 0.75, 1]),
+    pitchfork: PITCHFORK_LEVELS.map(l => ({ ...l })),
+    schiff_pitchfork: PITCHFORK_LEVELS.map(l => ({ ...l })),
+    mod_schiff_pitchfork: PITCHFORK_LEVELS.map(l => ({ ...l })),
+    inside_pitchfork: PITCHFORK_LEVELS.map(l => ({ ...l })),
     gann_box: lv([0, 0.25, 0.382, 0.5, 0.618, 0.75, 1]),
     gann_square_fixed: lv([0, 0.25, 0.382, 0.5, 0.618, 0.75, 1]),
     gann_square: lv([0, 0.25, 0.382, 0.5, 0.618, 0.75, 1]),
@@ -69,11 +74,31 @@
     fib_speed_arcs: { full: false },
     fib_wedge: { fill: true },
     pitchfan: { fill: true },
+    pitchfork: { fill: true },
+    schiff_pitchfork: { fill: true },
+    mod_schiff_pitchfork: { fill: true },
+    inside_pitchfork: { fill: true },
     gann_box: { prices: true, fill: true, reverse: false, angles: true },
     gann_square_fixed: { fill: true, reverse: false, arcs: true, fans: true },
     gann_square: { fill: true, reverse: false, arcs: true, fans: true },
     gann_fan: { fill: true },
     trendline: { extend: 'none' },
+    parallel_channel: { extend: 'none', fill: true, midline: true },
+    regression_trend: { extend: 'none', fill: true, prices: true, stdDev: 2 },
+    flat_top_bottom: { extend: 'none', fill: true },
+    long_position: { prices: true, fill: true },
+    short_position: { prices: true, fill: true },
+    anchored_vwap: { bands: true, prices: true },
+    date_price_range: { fill: true },
+    bars_pattern: { fill: true },
+    rectangle: { extend: 'none', fill: true, midline: false },
+    circle: { fill: true },
+    triangle: { fill: true },
+    arc_shape: { fill: false },
+    text_note: { fill: true },
+    price_label: { fill: true },
+    xabcd_pattern: { fill: true },
+    head_shoulders: { fill: true },
   };
 
   // Which switches the floating bar offers for each tool
@@ -89,38 +114,135 @@
     fib_speed_arcs: ['levels', 'full'],
     fib_wedge: ['levels', 'fill'],
     pitchfan: ['levels', 'fill'],
+    pitchfork: ['levels', 'fill'],
+    schiff_pitchfork: ['levels', 'fill'],
+    mod_schiff_pitchfork: ['levels', 'fill'],
+    inside_pitchfork: ['levels', 'fill'],
     gann_box: ['levels', 'prices', 'fill', 'reverse', 'angles'],
     gann_square_fixed: ['levels', 'fill', 'reverse', 'fans', 'arcs'],
     gann_square: ['levels', 'fill', 'reverse', 'fans', 'arcs'],
     gann_fan: ['levels', 'fill'],
-    trendline: ['extend'],
+    trendline: ['extend', 'text'],
+    ray: ['text'],
+    infoline: [],
+    extended_line: ['text'],
+    hline: ['text'],
+    hray: ['text'],
+    vline: ['text'],
+    crossline: ['text'],
+    parallel_channel: ['extend', 'fill', 'midline'],
+    regression_trend: ['extend', 'fill', 'prices', 'stdDev'],
+    flat_top_bottom: ['extend', 'fill'],
+    long_position: ['prices', 'fill', 'snapSignal'],
+    short_position: ['prices', 'fill', 'snapSignal'],
+    anchored_vwap: ['bands', 'prices'],
+    date_price_range: ['fill'],
+    bars_pattern: ['fill'],
+    rectangle: ['extend', 'fill', 'midline', 'text'],
+    circle: ['fill'],
+    triangle: ['fill'],
+    arc_shape: [],
+    parallel_path: [],
+    text_note: ['text', 'fill'],
+    price_label: ['text', 'fill'],
+    arrow_marker: ['text'],
+    xabcd_pattern: ['fill'],
+    abcd_pattern: [],
+    head_shoulders: ['fill'],
+    three_drives: [],
+    elliott_impulse: [],
+    elliott_correction: [],
+    elliott_triangle: [],
   };
 
   // Tool Definitions metadata
   const TOOL_SPECS = {
+    // Lines & Channels
+    'trendline':               { name: 'Trend Line', category: 'Lines', points: 2, shortcut: 'Alt + T', icon: '╱', group: 'lines' },
+    'ray':                     { name: 'Ray', category: 'Lines', points: 2, icon: '↗', group: 'lines' },
+    'infoline':                { name: 'Info Line', category: 'Lines', points: 2, icon: 'ℹ', group: 'lines' },
+    'extended_line':           { name: 'Extended Line', category: 'Lines', points: 2, icon: '⤢', group: 'lines' },
+    'hline':                   { name: 'Horizontal Line', category: 'Lines', points: 1, shortcut: 'Alt + H', icon: '─', group: 'lines' },
+    'hray':                    { name: 'Horizontal Ray', category: 'Lines', points: 1, shortcut: 'Alt + J', icon: '↦', group: 'lines' },
+    'vline':                   { name: 'Vertical Line', category: 'Lines', points: 1, shortcut: 'Alt + V', icon: '│', group: 'lines' },
+    'crossline':               { name: 'Cross Line', category: 'Lines', points: 1, icon: '┼', group: 'lines' },
+    'parallel_channel':        { name: 'Parallel Channel', category: 'Channels', points: 3, icon: '⫽', group: 'lines' },
+    'regression_trend':        { name: 'Regression Trend', category: 'Channels', points: 2, icon: '📉', group: 'lines' },
+    'flat_top_bottom':         { name: 'Flat Top/Bottom', category: 'Channels', points: 3, icon: '⏢', group: 'lines' },
+
     // Fibonacci
-    'fib_retracement':         { name: 'Fib retracement', category: 'Fibonacci', points: 2, shortcut: 'Alt + F' },
-    'fib_trend_extension':     { name: 'Trend-based fib extension', category: 'Fibonacci', points: 3 },
-    'fib_channel':             { name: 'Fib channel', category: 'Fibonacci', points: 3 },
-    'fib_time_zone':           { name: 'Fib time zone', category: 'Fibonacci', points: 2 },
-    'fib_speed_fan':           { name: 'Fib speed resistance fan', category: 'Fibonacci', points: 2 },
-    'fib_trend_time':          { name: 'Trend-based fib time', category: 'Fibonacci', points: 3 },
-    'fib_circles':             { name: 'Fib circles', category: 'Fibonacci', points: 2 },
-    'fib_spiral':              { name: 'Fib spiral', category: 'Fibonacci', points: 2 },
-    'fib_speed_arcs':          { name: 'Fib speed resistance arcs', category: 'Fibonacci', points: 2 },
-    'fib_wedge':               { name: 'Fib wedge', category: 'Fibonacci', points: 3 },
-    'pitchfan':                { name: 'Pitchfan', category: 'Fibonacci', points: 3 },
+    'fib_retracement':         { name: 'Fib retracement', category: 'Fibonacci', points: 2, shortcut: 'Alt + F', icon: '☰', group: 'fib' },
+    'fib_trend_extension':     { name: 'Trend-based fib extension', category: 'Fibonacci', points: 3, icon: '☱', group: 'fib' },
+    'fib_channel':             { name: 'Fib channel', category: 'Fibonacci', points: 3, icon: '☲', group: 'fib' },
+    'fib_time_zone':           { name: 'Fib time zone', category: 'Fibonacci', points: 2, icon: '|||', group: 'fib' },
+    'fib_speed_fan':           { name: 'Fib speed resistance fan', category: 'Fibonacci', points: 2, icon: '📐', group: 'fib' },
+    'fib_trend_time':          { name: 'Trend-based fib time', category: 'Fibonacci', points: 3, icon: '⏱', group: 'fib' },
+    'fib_circles':             { name: 'Fib circles', category: 'Fibonacci', points: 2, icon: '◎', group: 'fib' },
+    'fib_spiral':              { name: 'Fib spiral', category: 'Fibonacci', points: 2, icon: '🌀', group: 'fib' },
+    'fib_speed_arcs':          { name: 'Fib speed resistance arcs', category: 'Fibonacci', points: 2, icon: '⌒', group: 'fib' },
+    'fib_wedge':               { name: 'Fib wedge', category: 'Fibonacci', points: 3, icon: '⊿', group: 'fib' },
+    'pitchfan':                { name: 'Pitchfan', category: 'Fibonacci', points: 3, icon: '🔱', group: 'fib' },
+
+    // Pitchforks
+    'pitchfork':               { name: "Andrews' Pitchfork", category: 'Pitchforks', points: 3, icon: 'Ψ', group: 'fib' },
+    'schiff_pitchfork':        { name: 'Schiff Pitchfork', category: 'Pitchforks', points: 3, icon: '⑂', group: 'fib' },
+    'mod_schiff_pitchfork':    { name: 'Modified Schiff Pitchfork', category: 'Pitchforks', points: 3, icon: '⑃', group: 'fib' },
+    'inside_pitchfork':        { name: 'Inside Pitchfork', category: 'Pitchforks', points: 3, icon: '⋔', group: 'fib' },
 
     // Gann
-    'gann_box':                { name: 'Gann box', category: 'Gann', points: 2 },
-    'gann_square_fixed':       { name: 'Gann square fixed', category: 'Gann', points: 2 },
-    'gann_square':             { name: 'Gann square', category: 'Gann', points: 2 },
-    'gann_fan':                { name: 'Gann fan', category: 'Gann', points: 2 },
+    'gann_box':                { name: 'Gann box', category: 'Gann', points: 2, icon: '⊞', group: 'fib' },
+    'gann_square_fixed':       { name: 'Gann square fixed', category: 'Gann', points: 2, icon: '⊡', group: 'fib' },
+    'gann_square':             { name: 'Gann square', category: 'Gann', points: 2, icon: '☒', group: 'fib' },
+    'gann_fan':                { name: 'Gann fan', category: 'Gann', points: 2, icon: '🪭', group: 'fib' },
 
-    // Extras
-    'trendline':               { name: 'Trend Line', category: 'Lines', points: 2 },
-    'hline':                   { name: 'Horizontal line', category: 'Lines', points: 1, shortcut: 'Alt + H' },
-    'measure':                 { name: 'Measure', category: 'Utility', points: 2 },
+    // Position, Volume & Projection
+    'long_position':           { name: 'Long Position', category: 'Position', points: 2, shortcut: 'Alt + L', icon: '📈', group: 'position' },
+    'short_position':          { name: 'Short Position', category: 'Position', points: 2, shortcut: 'Alt + S', icon: '📉', group: 'position' },
+    'anchored_vwap':           { name: 'Anchored VWAP', category: 'Volume', points: 1, shortcut: 'Alt + W', icon: '⚓', group: 'position' },
+    'bars_pattern':            { name: 'Bars Pattern', category: 'Forecasting', points: 2, icon: '👻', group: 'position' },
+    'date_price_range':        { name: 'Date & Price Range', category: 'Utility', points: 2, icon: '◫', group: 'position' },
+
+    // Geometric Shapes & Annotations
+    'rectangle':               { name: 'Rectangle / Zone', category: 'Shapes', points: 2, shortcut: 'Alt + R', icon: '▭', group: 'shapes' },
+    'circle':                  { name: 'Circle / Ellipse', category: 'Shapes', points: 2, icon: '◯', group: 'shapes' },
+    'triangle':                { name: 'Triangle', category: 'Shapes', points: 3, icon: '△', group: 'shapes' },
+    'arc_shape':               { name: 'Curve / Arc', category: 'Shapes', points: 3, icon: '◠', group: 'shapes' },
+    'parallel_path':           { name: 'Polyline Path', category: 'Shapes', points: 4, icon: '〰', group: 'shapes' },
+    'text_note':               { name: 'Text Note', category: 'Annotation', points: 1, icon: 'T', group: 'shapes' },
+    'price_label':             { name: 'Price Label', category: 'Annotation', points: 1, icon: '🏷', group: 'shapes' },
+    'arrow_marker':            { name: 'Trend Arrow', category: 'Annotation', points: 2, icon: '➜', group: 'shapes' },
+
+    // Patterns & Elliott Wave
+    'xabcd_pattern':           { name: 'XABCD Harmonic', category: 'Patterns', points: 5, icon: '⋈', group: 'patterns' },
+    'abcd_pattern':            { name: 'ABCD Pattern', category: 'Patterns', points: 4, icon: '⚡', group: 'patterns' },
+    'head_shoulders':          { name: 'Head & Shoulders', category: 'Patterns', points: 7, icon: '⛰', group: 'patterns' },
+    'three_drives':            { name: 'Three Drives', category: 'Patterns', points: 7, icon: '⛰', group: 'patterns' },
+    'elliott_impulse':         { name: 'Elliott Impulse (12345)', category: 'Elliott', points: 6, icon: '⑤', group: 'patterns' },
+    'elliott_correction':      { name: 'Elliott Correction (ABC)', category: 'Elliott', points: 4, icon: 'ⓒ', group: 'patterns' },
+    'elliott_triangle':        { name: 'Elliott Triangle (ABCDE)', category: 'Elliott', points: 6, icon: 'ⓔ', group: 'patterns' },
+
+    // Utility
+    'measure':                 { name: 'Measure', category: 'Utility', points: 2, icon: '📏', group: 'measure' },
+  };
+
+  const FLYOUT_GROUPS = [
+    { wrapId: 'wrap-tool-lines-menu', btnId: 'btn-tool-trendline', group: 'lines', defaultTool: 'trendline' },
+    { wrapId: 'wrap-tool-fib-menu', btnId: 'btn-tool-fib-menu', group: 'fib', defaultTool: 'fib_retracement' },
+    { wrapId: 'wrap-tool-position-menu', btnId: 'btn-tool-position-menu', group: 'position', defaultTool: 'long_position' },
+    { wrapId: 'wrap-tool-shapes-menu', btnId: 'btn-tool-shapes-menu', group: 'shapes', defaultTool: 'rectangle' },
+    { wrapId: 'wrap-tool-patterns-menu', btnId: 'btn-tool-patterns-menu', group: 'patterns', defaultTool: 'xabcd_pattern' },
+  ];
+
+  const KEYBOARD_SHORTCUTS = {
+    t: 'trendline',
+    h: 'hline',
+    j: 'hray',
+    v: 'vline',
+    f: 'fib_retracement',
+    l: 'long_position',
+    s: 'short_position',
+    w: 'anchored_vwap',
+    r: 'rectangle',
   };
 
   class DrawingEngineClass {
@@ -130,6 +252,13 @@
       this.currentAsset = 'BTC';
       this.activeTool = 'cursor'; // 'cursor' or any tool key
       this.activeToolKey = 'fib_retracement'; // default active tool for the fib/gann flyout
+      this.activeGroupTools = {
+        lines: 'trendline',
+        fib: 'fib_retracement',
+        position: 'long_position',
+        shapes: 'rectangle',
+        patterns: 'xabcd_pattern',
+      };
       this.magnetMode = false;
       this.lockDrawings = false;
       this.hideDrawings = false;
@@ -148,8 +277,9 @@
       this.bodyDragStart = null;
       this.bodyDragOrig = null;
 
-      // Undo (Ctrl/Cmd + Z): snapshots of this asset's drawings before each change
+      // Undo / Redo (Ctrl/Cmd + Z, Ctrl/Cmd + Y / Ctrl+Shift+Z)
       this.undoStack = [];
+      this.redoStack = [];
       this.pendingUndo = null;
 
       // In-progress creation points (in data space: { date, timeIndex, price })
@@ -177,6 +307,7 @@
 
       this.attachEvents();
       this.initToolbarUI();
+      this.refreshDrawingsState(false);
       this.resize();
 
       // Listen for window resize
@@ -193,28 +324,35 @@
         const studioVisible = !!document.getElementById('tab-studio')?.classList.contains('active');
         if (!studioVisible) return;
 
-        // Escape closes the levels panel first
+        // Escape closes open floating panels first
         if (e.key === 'Escape' && document.getElementById('studio-levels-panel')) {
           this.hideLevelsPanel();
           return;
         }
-
-        // Alt + F -> Fib Retracement
-        if (e.altKey && (e.key === 'f' || e.key === 'F')) {
-          e.preventDefault();
-          this.setTool('fib_retracement');
+        if (e.key === 'Escape' && document.getElementById('studio-object-tree-panel')) {
+          this.hideObjectTree();
           return;
         }
 
-        // Alt + H -> Horizontal line
-        if (studioVisible && e.altKey && (e.key === 'h' || e.key === 'H')) {
+        // Alt + <key> drawing tool shortcuts
+        if (e.altKey && !e.ctrlKey && !e.metaKey) {
+          const toolKey = KEYBOARD_SHORTCUTS[String(e.key || '').toLowerCase()];
+          if (toolKey) {
+            e.preventDefault();
+            this.setTool(toolKey);
+            return;
+          }
+        }
+
+        // Ctrl / Cmd + Shift + Z or Ctrl / Cmd + Y -> Redo
+        if ((e.ctrlKey || e.metaKey) && ((e.shiftKey && String(e.key).toLowerCase() === 'z') || (!e.shiftKey && String(e.key).toLowerCase() === 'y'))) {
           e.preventDefault();
-          this.setTool('hline');
+          this.redo();
           return;
         }
 
         // Ctrl / Cmd + Z -> undo the last drawing change on this chart
-        if (studioVisible && (e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) {
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) {
           e.preventDefault();
           this.undo();
           return;
@@ -234,8 +372,13 @@
           return;
         }
 
-        // Delete or Backspace -> remove selected drawing
+        // Delete or Backspace -> remove selected drawing (unless locked globally or per-drawing)
         if ((e.key === 'Delete' || e.key === 'Backspace') && this.selectedDrawingId && !this.lockDrawings) {
+          const sel = this.drawings.find(d => d.id === this.selectedDrawingId);
+          if (sel && sel.locked) {
+            if (window.showToast) window.showToast('Drawing is locked — unlock it first to delete', 'info');
+            return;
+          }
           e.preventDefault();
           this.deleteSelectedDrawing();
         }
@@ -252,16 +395,7 @@
         });
       }
 
-      // 2. Trendline button
-      const btnTrendline = document.getElementById('btn-tool-trendline');
-      if (btnTrendline) {
-        btnTrendline.addEventListener('click', () => {
-          this.setTool('trendline');
-          this.closeFlyout();
-        });
-      }
-
-      // 2b. Horizontal line button
+      // 2. Quick Horizontal Line button
       const btnHline = document.getElementById('btn-tool-hline');
       if (btnHline) {
         btnHline.addEventListener('click', () => {
@@ -270,57 +404,80 @@
         });
       }
 
-      // 3. Fib/Gann Flyout button and menu
-      const wrapFibMenu = document.getElementById('wrap-tool-fib-menu');
-      const btnFibMenu = document.getElementById('btn-tool-fib-menu');
-      if (wrapFibMenu && btnFibMenu) {
-        btnFibMenu.addEventListener('click', (e) => {
+      // 3. Multi-flyout toolbar groups (Lines & Channels, Fib/Gann/Pitchforks, Position/VWAP, Shapes, Patterns)
+      FLYOUT_GROUPS.forEach(g => {
+        const wrap = document.getElementById(g.wrapId);
+        const btn = document.getElementById(g.btnId);
+        if (!wrap || !btn) return;
+        btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          wrapFibMenu.classList.toggle('open');
-          if (wrapFibMenu.classList.contains('open')) {
-            if (this.activeTool === 'cursor') {
-              this.setTool(this.activeToolKey || 'fib_retracement');
+          const willOpen = !wrap.classList.contains('open');
+          this.closeFlyout();
+          if (willOpen) {
+            wrap.classList.add('open');
+            this.positionFlyoutMenu(wrap);
+            const curSpec = TOOL_SPECS[this.activeTool];
+            if (!curSpec || curSpec.group !== g.group) {
+              this.setTool(this.activeGroupTools[g.group] || g.defaultTool);
+            }
+          } else {
+            const curSpec = TOOL_SPECS[this.activeTool];
+            if (!curSpec || curSpec.group !== g.group) {
+              this.setTool(this.activeGroupTools[g.group] || g.defaultTool);
             }
           }
         });
-      }
+      });
 
-      // Flyout items
+      // Flyout items + Favorites stars
+      let savedFavs = null;
+      try { savedFavs = JSON.parse(localStorage.getItem('studio_fav_tools') || 'null'); } catch (err) { savedFavs = null; }
       const flyoutItems = document.querySelectorAll('.flyout-item[data-tool]');
       flyoutItems.forEach(item => {
         item.addEventListener('click', (e) => {
           e.stopPropagation();
           const toolKey = item.getAttribute('data-tool');
           if (toolKey) {
-            this.activeToolKey = toolKey;
+            const spec = TOOL_SPECS[toolKey];
+            if (spec && spec.group) {
+              this.activeGroupTools[spec.group] = toolKey;
+              if (spec.group === 'fib') this.activeToolKey = toolKey;
+            }
             this.setTool(toolKey);
-            flyoutItems.forEach(fi => fi.classList.remove('active'));
+            const parentMenu = item.closest('.drawing-flyout-menu');
+            if (parentMenu) {
+              parentMenu.querySelectorAll('.flyout-item[data-tool]').forEach(fi => fi.classList.remove('active'));
+            }
             item.classList.add('active');
             this.closeFlyout();
           }
         });
 
-        // Favorite star click (remembered in this browser; they used to reset on every reload)
         const star = item.querySelector('.flyout-star');
         if (star) {
           const key = item.getAttribute('data-tool');
-          let favs = null;
-          try { favs = JSON.parse(localStorage.getItem('studio_fav_tools') || 'null'); } catch (err) { favs = null; }
-          if (Array.isArray(favs)) star.classList.toggle('active', favs.includes(key));
+          if (Array.isArray(savedFavs)) star.classList.toggle('active', savedFavs.includes(key));
           star.addEventListener('click', (e) => {
             e.stopPropagation();
             star.classList.toggle('active');
-            const now = Array.from(document.querySelectorAll('.flyout-item[data-tool]'))
-              .filter(fi => fi.querySelector('.flyout-star.active'))
-              .map(fi => fi.getAttribute('data-tool'));
+            const now = [];
+            const seen = new Set();
+            document.querySelectorAll('.flyout-item[data-tool]').forEach(fi => {
+              const k = fi.getAttribute('data-tool');
+              if (k && !seen.has(k) && fi.querySelector('.flyout-star.active')) {
+                seen.add(k);
+                now.push(k);
+              }
+            });
             try { localStorage.setItem('studio_fav_tools', JSON.stringify(now)); } catch (err) {}
+            this.renderFavoritesBar();
           });
         }
       });
 
-      // Close flyout when clicking outside
+      // Close flyout when clicking outside any flyout wrapper
       document.addEventListener('click', (e) => {
-        if (!e.target.closest('#wrap-tool-fib-menu')) {
+        if (!e.target.closest('.studio-tool-flyout-wrap')) {
           this.closeFlyout();
         }
       });
@@ -332,6 +489,20 @@
           this.setTool('measure');
           this.closeFlyout();
         });
+      }
+
+      // 4b. Undo / Redo / Object Tree
+      const btnUndo = document.getElementById('btn-tool-undo');
+      if (btnUndo) {
+        btnUndo.addEventListener('click', () => this.undo());
+      }
+      const btnRedo = document.getElementById('btn-tool-redo');
+      if (btnRedo) {
+        btnRedo.addEventListener('click', () => this.redo());
+      }
+      const btnObjTree = document.getElementById('btn-tool-object-tree');
+      if (btnObjTree) {
+        btnObjTree.addEventListener('click', () => this.toggleObjectTree());
       }
 
       // 5. Magnet mode
@@ -408,11 +579,77 @@
           if (window.showToast) window.showToast('Reset chart view (100%)', 'info');
         });
       }
+
+      this.renderFavoritesBar();
+      this.updateUndoRedoButtons();
     }
 
-    closeFlyout() {
-      const wrapFibMenu = document.getElementById('wrap-tool-fib-menu');
-      if (wrapFibMenu) wrapFibMenu.classList.remove('open');
+    positionFlyoutMenu(wrap) {
+      const menu = wrap?.querySelector('.drawing-flyout-menu');
+      if (!menu) return;
+      menu.style.top = '';
+      menu.style.bottom = '';
+      const rect = menu.getBoundingClientRect();
+      const vh = window.innerHeight || 900;
+      if (rect.bottom > vh - 12) {
+        menu.style.top = 'auto';
+        menu.style.bottom = '0px';
+        const rect2 = menu.getBoundingClientRect();
+        if (rect2.top < 12) {
+          menu.style.bottom = 'auto';
+          menu.style.top = `${Math.max(-rect.top + 12, -260)}px`;
+        }
+      }
+    }
+
+    closeFlyout(exceptId = null) {
+      document.querySelectorAll('.studio-tool-flyout-wrap.open').forEach(wrap => {
+        if (!exceptId || wrap.id !== exceptId) wrap.classList.remove('open');
+      });
+    }
+
+    renderFavoritesBar() {
+      const bar = document.getElementById('studio-fav-tools-bar');
+      if (!bar) return;
+      const favTools = [];
+      const seen = new Set();
+      document.querySelectorAll('.flyout-item[data-tool]').forEach(fi => {
+        const key = fi.getAttribute('data-tool');
+        if (key && !seen.has(key) && fi.querySelector('.flyout-star.active')) {
+          seen.add(key);
+          favTools.push(key);
+        }
+      });
+      if (!favTools.length) {
+        bar.style.display = 'none';
+        bar.innerHTML = '';
+        return;
+      }
+      bar.style.display = 'flex';
+      bar.innerHTML = '';
+      favTools.forEach(key => {
+        const spec = TOOL_SPECS[key];
+        if (!spec) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `fav-tool-pill${this.activeTool === key ? ' active' : ''}`;
+        btn.dataset.favTool = key;
+        btn.title = spec.shortcut ? `${spec.name} (${spec.shortcut})` : spec.name;
+        const iconSpan = document.createElement('span');
+        iconSpan.className = 'fav-pill-icon';
+        iconSpan.textContent = spec.icon || '•';
+        const lblSpan = document.createElement('span');
+        lblSpan.className = 'fav-pill-label';
+        lblSpan.textContent = spec.name.replace(/^Trend-based\s+/i, '').replace(/\s*\(.*?\)/g, '');
+        btn.appendChild(iconSpan);
+        btn.appendChild(lblSpan);
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.setTool(key);
+          this.closeFlyout();
+        });
+        bar.appendChild(btn);
+      });
     }
 
     resize() {
@@ -531,7 +768,11 @@
       this.activeTool = toolKey;
       if (TOOL_SPECS[toolKey]) {
         this.activeToolKey = toolKey;
-        // Update the active icon in the main toolbar button
+        const spec = TOOL_SPECS[toolKey];
+        if (spec.group && this.activeGroupTools) {
+          this.activeGroupTools[spec.group] = toolKey;
+        }
+        // Update the active icon/title in the matching flyout button
         this.updateActiveToolbarIcon(toolKey);
       }
       this.creationPoints = [];
@@ -544,7 +785,7 @@
         this.canvas.classList.toggle('drawing-crosshair', toolKey !== 'cursor');
       }
 
-      // Update UI active buttons
+      // Update UI active buttons & favorites pills
       this.updateToolbarActiveButtons();
 
       this.redraw();
@@ -559,23 +800,37 @@
 
     updateActiveToolbarIcon(toolKey) {
       const spec = TOOL_SPECS[toolKey];
-      if (!spec || (spec.category !== 'Fibonacci' && spec.category !== 'Gann')) return;
-      const btn = document.getElementById('btn-tool-fib-menu');
-      if (btn) btn.title = `${spec.name} (${spec.category}) — click for all Fibonacci and Gann tools`;
-      // Keep the flyout's highlighted item in step (Alt + F used to leave the old tool highlighted)
-      document.querySelectorAll('.flyout-item[data-tool]').forEach(fi => {
-        fi.classList.toggle('active', fi.getAttribute('data-tool') === toolKey);
-      });
+      if (!spec) return;
+      const groupCfg = FLYOUT_GROUPS.find(g => g.group === spec.group);
+      if (groupCfg) {
+        const btn = document.getElementById(groupCfg.btnId);
+        if (btn) btn.title = `${spec.name} (${spec.category}) — click to open tool menu`;
+        const wrap = document.getElementById(groupCfg.wrapId);
+        if (wrap) {
+          wrap.querySelectorAll('.flyout-item[data-tool]').forEach(fi => {
+            fi.classList.toggle('active', fi.getAttribute('data-tool') === toolKey);
+          });
+        }
+      }
     }
 
     updateToolbarActiveButtons() {
+      const spec = TOOL_SPECS[this.activeTool];
+      const activeGroup = spec ? spec.group : null;
       document.querySelectorAll('.studio-draw-btn').forEach(btn => {
         const t = btn.getAttribute('data-tool');
-        if (t === 'fib_menu') {
-          btn.classList.toggle('active', this.activeTool !== 'cursor' && this.activeTool !== 'measure');
+        const btnGroup = btn.getAttribute('data-tool-group');
+        if (btnGroup) {
+          btn.classList.toggle('active', this.activeTool !== 'cursor' && activeGroup === btnGroup && !(this.activeTool === 'hline' && btn.id !== 'btn-tool-hline' && activeGroup === 'lines' ? false : false));
         } else if (t) {
           btn.classList.toggle('active', this.activeTool === t);
         }
+      });
+      if (this.activeTool === 'hline') {
+        document.getElementById('btn-tool-hline')?.classList.add('active');
+      }
+      document.querySelectorAll('#studio-fav-tools-bar .fav-tool-pill').forEach(pill => {
+        pill.classList.toggle('active', pill.dataset.favTool === this.activeTool);
       });
     }
 
@@ -585,12 +840,14 @@
       this.saveDrawings(this.currentAsset);
       if (newAssetId !== this.currentAsset) {
         this.undoStack = [];
+        this.redoStack = [];
       }
       this.currentAsset = newAssetId;
       this.creationPoints = [];
       this.selectedDrawingId = null;
       this.hideContextBar();
       this.loadDrawings(newAssetId);
+      this.refreshDrawingsState(false);
       this.redraw();
     }
 
@@ -601,6 +858,27 @@
     pushUndo(snapshot) {
       this.undoStack.push(snapshot !== undefined ? snapshot : this.snapshotDrawings());
       if (this.undoStack.length > 50) this.undoStack.shift();
+      this.redoStack = [];
+      this.updateUndoRedoButtons();
+    }
+
+    updateUndoRedoButtons() {
+      const u = document.getElementById('btn-tool-undo');
+      const r = document.getElementById('btn-tool-redo');
+      if (u) u.disabled = this.undoStack.length === 0;
+      if (r) r.disabled = this.redoStack.length === 0;
+    }
+
+    refreshDrawingsState(save = true) {
+      if (save) this.saveDrawings(this.currentAsset);
+      const badge = document.getElementById('object-tree-count');
+      if (badge) {
+        const count = this.drawings.length;
+        badge.textContent = String(count);
+        badge.style.display = count > 0 ? 'flex' : 'none';
+      }
+      this.updateUndoRedoButtons();
+      this.refreshObjectTreeIfOpen();
     }
 
     undo() {
@@ -608,17 +886,43 @@
         if (window.showToast) window.showToast('Nothing to undo', 'info');
         return;
       }
+      const currentSnap = this.snapshotDrawings();
       try {
-        this.drawings = JSON.parse(this.undoStack.pop()) || [];
+        const prev = JSON.parse(this.undoStack.pop()) || [];
+        this.redoStack.push(currentSnap);
+        if (this.redoStack.length > 50) this.redoStack.shift();
+        this.drawings = prev;
       } catch (err) {
         return;
       }
       this.selectedDrawingId = null;
       this.creationPoints = [];
       this.hideContextBar();
-      this.saveDrawings(this.currentAsset);
+      this.refreshDrawingsState(true);
       this.redraw();
       if (window.showToast) window.showToast('Undone', 'info');
+    }
+
+    redo() {
+      if (!this.redoStack.length) {
+        if (window.showToast) window.showToast('Nothing to redo', 'info');
+        return;
+      }
+      const currentSnap = this.snapshotDrawings();
+      try {
+        const next = JSON.parse(this.redoStack.pop()) || [];
+        this.undoStack.push(currentSnap);
+        if (this.undoStack.length > 50) this.undoStack.shift();
+        this.drawings = next;
+      } catch (err) {
+        return;
+      }
+      this.selectedDrawingId = null;
+      this.creationPoints = [];
+      this.hideContextBar();
+      this.refreshDrawingsState(true);
+      this.redraw();
+      if (window.showToast) window.showToast('Redone', 'info');
     }
 
     saveDrawings(assetId) {
@@ -656,7 +960,7 @@
       this.selectedDrawingId = null;
       this.creationPoints = [];
       this.hideContextBar();
-      this.saveDrawings(this.currentAsset);
+      this.refreshDrawingsState(true);
       this.redraw();
       if (window.showToast) window.showToast(`Cleared all drawings for ${this.currentAsset} (Ctrl+Z to undo)`, 'info');
     }
@@ -665,11 +969,15 @@
       if (!this.selectedDrawingId) return;
       const idx = this.drawings.findIndex(d => d.id === this.selectedDrawingId);
       if (idx !== -1) {
+        if (this.drawings[idx].locked) {
+          if (window.showToast) window.showToast('Drawing is locked — unlock it first', 'info');
+          return;
+        }
         this.pushUndo();
         this.drawings.splice(idx, 1);
         this.selectedDrawingId = null;
         this.hideContextBar();
-        this.saveDrawings(this.currentAsset);
+        this.refreshDrawingsState(true);
         this.redraw();
         if (window.showToast) window.showToast('Drawing removed', 'info');
       }
@@ -738,6 +1046,7 @@
 
     onPointerDown(e) {
       if (e.button !== 0) return; // Only handle primary left-click
+      this.closeFlyout();
       const pt = this.getRelativePointer(e);
       this.mousePixel = pt;
 
@@ -747,7 +1056,7 @@
       // 1. If currently dragging a handle or clicking an existing handle
       if (this.selectedDrawingId && !this.lockDrawings) {
         const selDrawing = this.drawings.find(d => d.id === this.selectedDrawingId);
-        if (selDrawing) {
+        if (selDrawing && !selDrawing.locked) {
           const handleIdx = this.hitTestHandles(selDrawing, pt, chart);
           if (handleIdx !== -1) {
             this.activeHandleIndex = handleIdx;
@@ -765,7 +1074,8 @@
         if (hit) {
           this.selectedDrawingId = hit.id;
           this.showContextBar(hit, pt);
-          if (!this.lockDrawings) {
+          this.refreshObjectTreeIfOpen();
+          if (!this.lockDrawings && !hit.locked) {
             this.isDraggingBody = true;
             this.bodyDragMoved = false;
             this.bodyDragStartPx = pt;
@@ -779,6 +1089,7 @@
         } else {
           this.selectedDrawingId = null;
           this.hideContextBar();
+          this.refreshObjectTreeIfOpen();
         }
 
         // Start Panning
@@ -812,7 +1123,7 @@
 
         this.pushUndo();
         this.drawings.push(newDrawing);
-        this.saveDrawings(this.currentAsset);
+        this.refreshDrawingsState(true);
 
         this.creationPoints = [];
         this.tempHoverPoint = null;
@@ -824,7 +1135,12 @@
         this.selectedDrawingId = newDrawing.id;
 
         this.showContextBar(newDrawing, pt);
+        this.refreshObjectTreeIfOpen();
         this.redraw();
+        if (newDrawing.type === 'text_note') {
+          const ti = document.querySelector('#studio-drawing-context-bar .ctx-text-input');
+          if (ti) { ti.focus(); ti.select(); }
+        }
         if (window.showToast) window.showToast(`Completed: ${spec.name}`, 'success');
       } else {
         // Intermediate point placed
@@ -844,10 +1160,10 @@
       // Handle Dragging an existing drawing's anchor point
       if (this.isDraggingHandle && this.selectedDrawingId && this.activeHandleIndex !== -1 && !this.lockDrawings) {
         const selDrawing = this.drawings.find(d => d.id === this.selectedDrawingId);
-        if (selDrawing && selDrawing.points[this.activeHandleIndex]) {
+        if (selDrawing && !selDrawing.locked && selDrawing.points[this.activeHandleIndex]) {
           const dataPt = this.pixelToData(pt.x, pt.y, chart);
           selDrawing.points[this.activeHandleIndex] = dataPt;
-          this.constrainFixedSquare(selDrawing, chart);
+          this.constrainDrawing(selDrawing, this.activeHandleIndex, chart);
           this.redraw();
           return;
         }
@@ -856,7 +1172,7 @@
       // Moving a whole drawing: shift every anchor by the same bars and price as the pointer
       if (this.isDraggingBody && this.selectedDrawingId && !this.lockDrawings) {
         const selDrawing = this.drawings.find(d => d.id === this.selectedDrawingId);
-        if (selDrawing && this.bodyDragStart && this.bodyDragOrig) {
+        if (selDrawing && !selDrawing.locked && this.bodyDragStart && this.bodyDragOrig) {
           if (!this.bodyDragMoved && Math.hypot(pt.x - this.bodyDragStartPx.x, pt.y - this.bodyDragStartPx.y) < 4) {
             return; // a click, not a drag yet
           }
@@ -917,7 +1233,7 @@
       if (this.activeTool === 'cursor') {
         if (this.selectedDrawingId) {
           const selDrawing = this.drawings.find(d => d.id === this.selectedDrawingId);
-          if (selDrawing && this.hitTestHandles(selDrawing, pt, chart) !== -1) {
+          if (selDrawing && !selDrawing.locked && this.hitTestHandles(selDrawing, pt, chart) !== -1) {
             this.canvas.style.cursor = 'grab';
             this.redraw();
             return;
@@ -942,7 +1258,7 @@
         try { this.canvas.releasePointerCapture(e.pointerId); } catch (err) {}
         if (this.pendingUndo !== null && this.pendingUndo !== this.snapshotDrawings()) this.pushUndo(this.pendingUndo);
         this.pendingUndo = null;
-        this.saveDrawings(this.currentAsset);
+        this.refreshDrawingsState(true);
         this.redraw();
       }
       if (this.isDraggingBody) {
@@ -950,7 +1266,7 @@
         try { this.canvas.releasePointerCapture(e.pointerId); } catch (err) {}
         if (this.bodyDragMoved) {
           if (this.pendingUndo !== null) this.pushUndo(this.pendingUndo);
-          this.saveDrawings(this.currentAsset);
+          this.refreshDrawingsState(true);
           const moved = this.drawings.find(d => d.id === this.selectedDrawingId);
           if (moved) this.showContextBar(moved, this.mousePixel);
         }
@@ -965,6 +1281,33 @@
         try { this.canvas.releasePointerCapture(e.pointerId); } catch (err) {}
         this.canvas.style.cursor = (this.activeTool === 'cursor') ? 'grab' : 'crosshair';
         this.redraw();
+      }
+    }
+
+    constrainDrawing(drawing, handleIdx, chart) {
+      if (!drawing) return;
+      if (drawing.type === 'gann_square_fixed') {
+        this.constrainFixedSquare(drawing, chart);
+        return;
+      }
+      if ((drawing.type === 'long_position' || drawing.type === 'short_position') && drawing.points?.length >= 3) {
+        const [entry, tp, sl] = drawing.points;
+        if (handleIdx === 1) {
+          sl.date = tp.date;
+          sl.timeIndex = tp.timeIndex;
+        } else if (handleIdx === 2) {
+          tp.date = sl.date;
+          tp.timeIndex = sl.timeIndex;
+        }
+        if (drawing.type === 'long_position') {
+          if (handleIdx === 1) tp.price = Math.max(entry.price, tp.price);
+          else if (handleIdx === 2) sl.price = Math.min(entry.price, sl.price);
+          else if (handleIdx === 0) entry.price = Math.min(tp.price, Math.max(sl.price, entry.price));
+        } else {
+          if (handleIdx === 1) tp.price = Math.min(entry.price, tp.price);
+          else if (handleIdx === 2) sl.price = Math.max(entry.price, sl.price);
+          else if (handleIdx === 0) entry.price = Math.max(tp.price, Math.min(sl.price, entry.price));
+        }
       }
     }
 
@@ -1232,6 +1575,7 @@
       if (this.hideDrawings) return null;
       for (let i = this.drawings.length - 1; i >= 0; i--) {
         const d = this.drawings[i];
+        if (d.hidden) continue;
         if (this.isPointNearDrawing(d, pt, chart)) {
           return d;
         }
@@ -1240,20 +1584,23 @@
     }
 
     isPointNearDrawing(drawing, pt, chart) {
+      if (drawing.hidden) return false;
       if (drawing.type === 'hline') {
         const p = drawing.points[0] ? this.dataToPixel(drawing.points[0], chart) : null;
         const area = chart.chartArea;
         return !!(p && p.valid && area && pt.x >= area.left && pt.x <= area.right && Math.abs(pt.y - p.y) < 6);
       }
       const points = drawing.points.map(p => this.dataToPixel(p, chart)).filter(p => p.valid);
-      if (points.length < 2) return false;
+      for (const p of points) {
+        if (Math.hypot(p.x - pt.x, p.y - pt.y) < 8) return true;
+      }
 
-      // Near an anchor or the anchor-to-anchor guide
+      // Near an anchor-to-anchor guide
       for (let i = 0; i < points.length - 1; i++) {
         if (this.distToSegment(pt, points[i], points[i + 1]) < 7) return true;
       }
 
-      // Anything the tool drew on the last frame: its level lines, rays, arcs and shaded zones
+      // Anything the tool drew on the last frame: its level lines, rays, arcs, curves, and shaded zones
       const shapes = this._hitShapes && this._hitShapes.get(drawing.id);
       if (shapes) {
         for (const s of shapes) {
@@ -1280,8 +1627,8 @@
     }
 
     // Context Bar UI for active selected drawing
-    // Floating bar for the selected drawing: colour, line width, the tool's switches (levels, extend, prices, fill,
-    // reverse, grid, fans, arcs...), clone and delete. Rebuilt on every change so the switches show their state.
+    // Floating bar for the selected drawing: colour, line width, line style, inline text, lock,
+    // tool-specific switches (levels, extend, prices, fill, reverse, midline, bands, stdDev, snapSignal), clone and delete.
     showContextBar(drawing, pt) {
       const bar = document.getElementById('studio-drawing-context-bar');
       if (!bar || !drawing) return;
@@ -1297,10 +1644,10 @@
       };
       const opts = this.toolOpts(drawing);
       const act = (fn) => {
-        if (this.lockDrawings) return;
+        if (this.lockDrawings || drawing.locked) return;
         this.pushUndo();
         fn();
-        this.saveDrawings(this.currentAsset);
+        this.refreshDrawingsState(true);
         this.redraw();
         this.showContextBar(drawing);
       };
@@ -1318,10 +1665,10 @@
       colorInput.value = /^#[0-9a-f]{6}$/i.test(drawing.color || '') ? drawing.color : '#38BDF8';
       let colourUndo = false;
       colorInput.oninput = (e) => {
-        if (this.lockDrawings) return;
+        if (this.lockDrawings || drawing.locked) return;
         if (!colourUndo) { this.pushUndo(); colourUndo = true; }
         drawing.color = e.target.value;
-        this.saveDrawings(this.currentAsset);
+        this.refreshDrawingsState(true);
         this.redraw();
       };
       picker.appendChild(colorInput);
@@ -1336,6 +1683,16 @@
       });
       bar.appendChild(widthBtn);
 
+      const STYLE_LABEL = { solid: '───', dashed: '---', dotted: '···' };
+      const curStyle = drawing.lineStyle || 'solid';
+      const styleBtn = make('button', `ctx-btn ctx-opt${curStyle !== 'solid' ? ' on' : ''}`, STYLE_LABEL[curStyle] || '───', 'Line style: solid / dashed / dotted');
+      styleBtn.type = 'button';
+      styleBtn.onclick = () => act(() => {
+        const order = ['solid', 'dashed', 'dotted'];
+        drawing.lineStyle = order[(order.indexOf(curStyle) + 1) % order.length];
+      });
+      bar.appendChild(styleBtn);
+
       const EXT_LABEL = { none: 'No ext', right: 'Ext →', left: '← Ext', both: '↔ Ext' };
       const TOGGLES = {
         prices: ['$ Prices', 'Show the price of each level'],
@@ -1346,28 +1703,73 @@
         angles: ['╳ Angles', 'Corner-to-corner angles'],
         fans: ['⟋ Fans', 'Gann angles (1x8 ... 8x1)'],
         arcs: ['◠ Arcs', 'Gann arcs'],
+        midline: ['┄ Mid', 'Show 50% equilibrium midline'],
+        bands: ['±σ Bands', 'Show ±1σ and ±2σ standard deviation bands'],
       };
       (TOOL_FEATURES[drawing.type] || []).forEach(f => {
-        let btn;
+        let el;
         if (f === 'levels') {
-          btn = make('button', 'ctx-btn ctx-opt', '⚙ Levels', 'Edit, add or switch off levels; save as the default');
-          btn.onclick = () => this.toggleLevelsPanel(drawing);
+          el = make('button', 'ctx-btn ctx-opt', '⚙ Levels', 'Edit, add or switch off levels; save as the default');
+          el.type = 'button';
+          el.onclick = () => this.toggleLevelsPanel(drawing);
         } else if (f === 'extend') {
           const cur = opts.extend || 'none';
-          btn = make('button', `ctx-btn ctx-opt${cur !== 'none' ? ' on' : ''}`, EXT_LABEL[cur] || 'No ext', 'Extend lines: none / right / left / both');
+          el = make('button', `ctx-btn ctx-opt${cur !== 'none' ? ' on' : ''}`, EXT_LABEL[cur] || 'No ext', 'Extend lines: none / right / left / both');
+          el.type = 'button';
           const order = ['none', 'right', 'left', 'both'];
-          btn.onclick = () => setOpt('extend', order[(order.indexOf(cur) + 1) % order.length]);
+          el.onclick = () => setOpt('extend', order[(order.indexOf(cur) + 1) % order.length]);
+        } else if (f === 'stdDev') {
+          const curSd = Number(opts.stdDev) || 2;
+          el = make('button', 'ctx-btn ctx-opt on', `±${curSd}σ`, 'Cycle regression channel band width (1.5σ / 2σ / 2.5σ / 3σ)');
+          el.type = 'button';
+          const steps = [1.5, 2, 2.5, 3];
+          el.onclick = () => setOpt('stdDev', steps[(steps.indexOf(curSd) + 1) % steps.length] || 2);
+        } else if (f === 'snapSignal') {
+          el = make('button', 'ctx-btn ctx-opt', '🎯 Snap Signal', 'Align Entry, TP, and SL to the active 21-day forecast signal');
+          el.type = 'button';
+          el.onclick = () => this.snapPositionToSignal(drawing);
+        } else if (f === 'text') {
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.className = 'ctx-text-input';
+          inp.placeholder = 'Label / note...';
+          inp.value = drawing.text || '';
+          inp.disabled = !!(this.lockDrawings || drawing.locked);
+          let textUndo = false;
+          inp.addEventListener('input', (e) => {
+            if (this.lockDrawings || drawing.locked) return;
+            if (!textUndo) { this.pushUndo(); textUndo = true; }
+            drawing.text = e.target.value;
+            this.refreshDrawingsState(true);
+            this.redraw();
+          });
+          inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === 'Escape') {
+              inp.blur();
+            }
+          });
+          el = inp;
         } else if (TOGGLES[f]) {
-          btn = make('button', `ctx-btn ctx-opt${opts[f] ? ' on' : ''}`, TOGGLES[f][0], TOGGLES[f][1]);
-          btn.onclick = () => setOpt(f, !opts[f]);
+          el = make('button', `ctx-btn ctx-opt${opts[f] ? ' on' : ''}`, TOGGLES[f][0], TOGGLES[f][1]);
+          el.type = 'button';
+          el.onclick = () => setOpt(f, !opts[f]);
         }
-        if (btn) {
-          btn.type = 'button';
-          bar.appendChild(btn);
-        }
+        if (el) bar.appendChild(el);
       });
 
       bar.appendChild(make('div', 'ctx-divider'));
+      const lockBtn = make('button', `ctx-btn ctx-opt${drawing.locked ? ' on' : ''}`, drawing.locked ? '🔒' : '🔓', drawing.locked ? 'Unlock this drawing' : 'Lock this drawing');
+      lockBtn.type = 'button';
+      lockBtn.onclick = () => {
+        if (this.lockDrawings) return;
+        this.pushUndo();
+        drawing.locked = !drawing.locked;
+        this.refreshDrawingsState(true);
+        this.redraw();
+        this.showContextBar(drawing);
+      };
+      bar.appendChild(lockBtn);
+
       const cloneBtn = make('button', 'ctx-btn ctx-opt', '⧉', 'Clone (a copy 5 bars to the right)');
       cloneBtn.type = 'button';
       cloneBtn.onclick = () => this.cloneDrawing(drawing);
@@ -1392,16 +1794,290 @@
       const copy = JSON.parse(JSON.stringify(drawing));
       copy.id = 'draw_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
       copy.createdAt = new Date().toISOString();
+      copy.locked = false;
+      delete copy.isSignalPosition;
       copy.points = copy.points.map(p => {
         const idx = Math.max(0, Math.min(labels.length - 1, this.pointIdx(p, chart) + 5));
         return { date: labels[idx] || '', timeIndex: idx, price: p.price };
       });
       this.drawings.push(copy);
       this.selectedDrawingId = copy.id;
-      this.saveDrawings(this.currentAsset);
+      this.refreshDrawingsState(true);
       this.redraw();
       this.showContextBar(copy);
       if (window.showToast) window.showToast(`Cloned ${copy.name || 'drawing'}`, 'info');
+    }
+
+    // -------------------------------------------------------------
+    // OBJECT TREE PANEL (Per-Drawing Layers Manager)
+    // -------------------------------------------------------------
+    toggleObjectTree() {
+      const open = document.getElementById('studio-object-tree-panel');
+      if (open) {
+        this.hideObjectTree();
+      } else {
+        this.showObjectTree();
+      }
+    }
+
+    hideObjectTree() {
+      const open = document.getElementById('studio-object-tree-panel');
+      if (open) open.remove();
+      document.getElementById('btn-tool-object-tree')?.classList.remove('active');
+    }
+
+    refreshObjectTreeIfOpen() {
+      if (document.getElementById('studio-object-tree-panel')) {
+        this.showObjectTree();
+      }
+    }
+
+    showObjectTree() {
+      const host = this.canvas?.parentElement;
+      if (!host) return;
+      const existing = document.getElementById('studio-object-tree-panel');
+      if (existing) existing.remove();
+      document.getElementById('btn-tool-object-tree')?.classList.add('active');
+
+      const make = (tag, cls, text, title) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined) n.textContent = text;
+        if (title) n.title = title;
+        return n;
+      };
+
+      const panel = make('div', 'studio-object-tree-panel');
+      panel.id = 'studio-object-tree-panel';
+
+      const head = make('div', 'ot-head');
+      head.appendChild(make('span', '', `Object Tree (${this.drawings.length}) · ${this.currentAsset}`));
+      const closeBtn = make('button', 'lvl-btn', '✕', 'Close Object Tree (Esc)');
+      closeBtn.type = 'button';
+      closeBtn.onclick = () => this.hideObjectTree();
+      head.appendChild(closeBtn);
+      panel.appendChild(head);
+
+      const list = make('div', 'ot-list');
+      if (this.drawings.length === 0) {
+        list.appendChild(make('div', 'ot-empty', 'No drawings on this chart yet. Pick any tool on the left or click Plot R:R.'));
+      } else {
+        for (let i = this.drawings.length - 1; i >= 0; i--) {
+          const d = this.drawings[i];
+          const spec = TOOL_SPECS[d.type] || {};
+          const row = make('div', `ot-row${d.id === this.selectedDrawingId ? ' active' : ''}${d.hidden ? ' is-hidden' : ''}`);
+
+          const main = make('div', 'ot-main');
+          const ico = make('span', 'ot-icon', spec.icon || '✎');
+          ico.style.color = d.color || '#38BDF8';
+          const info = make('div', 'ot-info');
+          const title = d.text ? `${d.name || spec.name}: ${d.text}` : (d.name || spec.name || d.type);
+          info.appendChild(make('span', 'ot-name', title));
+          const p0 = d.points?.[0];
+          const sub = p0 ? `${p0.date || ''} @ ${this.axisPriceText(p0.price)}` : '';
+          info.appendChild(make('span', 'ot-sub', sub));
+          main.appendChild(ico);
+          main.appendChild(info);
+          main.onclick = () => {
+            if (d.hidden) {
+              this.pushUndo();
+              d.hidden = false;
+            }
+            if (this.activeTool !== 'cursor') this.setTool('cursor');
+            this.selectedDrawingId = d.id;
+            this.refreshDrawingsState(true);
+            this.redraw();
+            this.showContextBar(d);
+            this.showObjectTree();
+          };
+
+          const actions = make('div', 'ot-actions');
+          const eyeBtn = make('button', `ot-act-btn${d.hidden ? ' off' : ''}`, d.hidden ? '🚫' : '👁', d.hidden ? 'Show drawing' : 'Hide drawing');
+          eyeBtn.type = 'button';
+          eyeBtn.onclick = (e) => {
+            e.stopPropagation();
+            this.pushUndo();
+            d.hidden = !d.hidden;
+            if (d.hidden && this.selectedDrawingId === d.id) {
+              this.selectedDrawingId = null;
+              this.hideContextBar();
+            }
+            this.refreshDrawingsState(true);
+            this.redraw();
+          };
+
+          const lockBtn = make('button', `ot-act-btn${d.locked ? ' on' : ''}`, d.locked ? '🔒' : '🔓', d.locked ? 'Unlock drawing' : 'Lock drawing');
+          lockBtn.type = 'button';
+          lockBtn.onclick = (e) => {
+            e.stopPropagation();
+            this.pushUndo();
+            d.locked = !d.locked;
+            this.refreshDrawingsState(true);
+            this.redraw();
+            if (this.selectedDrawingId === d.id) this.showContextBar(d);
+          };
+
+          const delBtn = make('button', 'ot-act-btn del', '🗑', 'Delete drawing');
+          delBtn.type = 'button';
+          delBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (d.locked || this.lockDrawings) {
+              if (window.showToast) window.showToast('Drawing is locked — unlock it first', 'info');
+              return;
+            }
+            this.pushUndo();
+            const pos = this.drawings.findIndex(x => x.id === d.id);
+            if (pos !== -1) this.drawings.splice(pos, 1);
+            if (this.selectedDrawingId === d.id) {
+              this.selectedDrawingId = null;
+              this.hideContextBar();
+            }
+            this.refreshDrawingsState(true);
+            this.redraw();
+          };
+
+          actions.appendChild(eyeBtn);
+          actions.appendChild(lockBtn);
+          actions.appendChild(delBtn);
+          row.appendChild(main);
+          row.appendChild(actions);
+          list.appendChild(row);
+        }
+      }
+      panel.appendChild(list);
+
+      const foot = make('div', 'ot-foot');
+      const plotBtn = make('button', 'lvl-btn', '🎯 Plot Signal R:R', 'Plot active signal Entry / TP / SL box on chart');
+      plotBtn.type = 'button';
+      plotBtn.onclick = () => this.plotSignalPositionOnChart();
+      const clearBtn = make('button', 'lvl-btn', '🗑 Clear All', 'Remove all drawings on this chart');
+      clearBtn.type = 'button';
+      clearBtn.onclick = () => this.clearDrawings();
+      foot.appendChild(plotBtn);
+      foot.appendChild(clearBtn);
+      panel.appendChild(foot);
+
+      host.appendChild(panel);
+    }
+
+    // -------------------------------------------------------------
+    // SIGNAL R:R POSITION HELPER (Entry / TP / SL on Chart)
+    // -------------------------------------------------------------
+    getSignalPositionSpec(chart) {
+      const data = window.StudioState?.data;
+      const fwd = data?.forecast;
+      if (!fwd) return { error: 'No forecast data loaded for this asset yet.' };
+      const dir = String(fwd.direction || 'NEUTRAL').toUpperCase();
+      if (dir !== 'LONG' && dir !== 'SHORT') {
+        return { error: `Signal is ${dir} — no active TP/SL box to plot. Use the Position tool to draw manually.` };
+      }
+      const num = (v) => (v !== null && v !== undefined && Number.isFinite(Number(v)) && Number(v) > 0) ? Number(v) : null;
+      const entry = num(fwd.signal_entry_price) || num(fwd.entry_price);
+      const tp = num(fwd.take_profit);
+      const sl = num(fwd.stop_loss);
+      if (!entry || !tp || !sl) {
+        return { error: 'Signal is missing Entry, Take-Profit, or Stop-Loss levels.' };
+      }
+
+      // Ensure 21-day forecast bars exist on X-axis if currently hidden
+      const histLen = data.dates?.length || 0;
+      if (chart?.data?.labels && chart.data.labels.length <= histLen && fwd.forward_dates?.length && window.StudioState) {
+        const p50Ind = window.StudioState.activeIndicators.find(i => i.id === 'pred_p50');
+        if (p50Ind) {
+          p50Ind.visible = true;
+        } else {
+          window.StudioState.activeIndicators.push({
+            id: 'pred_p50',
+            name: 'Median Target Trajectory (P50)',
+            category: 'OmniKNN Projections',
+            color: '#00F0FF',
+            type: 'forecast',
+            visible: true,
+            panel: 'overlay',
+          });
+        }
+        if (typeof window.saveActiveIndicatorsToStorage === 'function') window.saveActiveIndicatorsToStorage();
+        if (typeof window.renderActiveIndicatorsBar === 'function') window.renderActiveIndicatorsBar();
+        if (typeof window.triggerStudioReRender === 'function') window.triggerStudioReRender();
+        chart = this.getChart() || chart;
+      }
+
+      const labels = chart?.data?.labels || data.dates || [];
+      let startIdx = fwd.signal_date ? labels.indexOf(fwd.signal_date) : -1;
+      if (startIdx === -1) startIdx = Math.max(0, histLen - 1);
+      let endIdx = fwd.exit_date ? labels.indexOf(fwd.exit_date) : -1;
+      if (endIdx === -1 || endIdx <= startIdx) {
+        endIdx = Math.min(Math.max(labels.length - 1, startIdx + 21), startIdx + 21);
+      }
+      const startDate = labels[startIdx] || fwd.signal_date || '';
+      const endDate = labels[endIdx] || fwd.exit_date || '';
+      const toolType = dir === 'LONG' ? 'long_position' : 'short_position';
+      return {
+        type: toolType,
+        dir,
+        points: [
+          { date: startDate, timeIndex: startIdx, price: entry },
+          { date: endDate, timeIndex: endIdx, price: tp },
+          { date: endDate, timeIndex: endIdx, price: sl },
+        ],
+      };
+    }
+
+    snapPositionToSignal(drawing) {
+      if (!drawing || this.lockDrawings || drawing.locked) return;
+      const chart = this.getChart();
+      const spec = this.getSignalPositionSpec(chart);
+      if (spec.error) {
+        if (window.showToast) window.showToast(spec.error, 'info');
+        return;
+      }
+      this.pushUndo();
+      drawing.type = spec.type;
+      drawing.name = TOOL_SPECS[spec.type]?.name || drawing.name;
+      drawing.points = spec.points;
+      drawing.isSignalPosition = true;
+      this.refreshDrawingsState(true);
+      this.redraw();
+      this.showContextBar(drawing);
+      if (window.showToast) window.showToast(`Snapped to ${this.currentAsset} ${spec.dir} signal TP/SL`, 'success');
+    }
+
+    plotSignalPositionOnChart() {
+      const chart = this.getChart();
+      const spec = this.getSignalPositionSpec(chart);
+      if (spec.error) {
+        if (window.showToast) window.showToast(spec.error, 'info');
+        return;
+      }
+      let existing = this.drawings.find(d => d.isSignalPosition);
+      if (existing) {
+        const unchanged = (
+          existing.type === spec.type &&
+          !existing.hidden &&
+          JSON.stringify(existing.points) === JSON.stringify(spec.points)
+        );
+        if (!unchanged) {
+          this.pushUndo();
+          existing.type = spec.type;
+          existing.name = TOOL_SPECS[spec.type]?.name || existing.name;
+          existing.points = spec.points;
+          existing.hidden = false;
+        }
+      } else {
+        this.pushUndo();
+        existing = this.buildDrawing(spec.type, spec.points, this.getChart() || chart);
+        existing.id = 'draw_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+        existing.createdAt = new Date().toISOString();
+        existing.isSignalPosition = true;
+        this.drawings.push(existing);
+      }
+      this.refreshDrawingsState(true);
+      if (this.activeTool !== 'cursor') this.setTool('cursor');
+      this.selectedDrawingId = existing.id;
+      this.showContextBar(existing);
+      this.refreshObjectTreeIfOpen();
+      this.redraw();
+      if (window.showToast) window.showToast(`Plotted ${this.currentAsset} ${spec.dir} R:R box on chart`, 'success');
     }
 
     toggleLevelsPanel(drawing) {
@@ -1589,6 +2265,7 @@
       // 1. Draw confirmed drawings (each records the shapes it drew, for click-selection)
       this._hitShapes = new Map();
       for (const d of this.drawings) {
+        if (d.hidden) continue;
         const isSelected = (d.id === this.selectedDrawingId);
         this.renderSingleDrawing(d, chart, chartArea, isSelected);
       }
@@ -1613,13 +2290,55 @@
     // the defaults), so later template changes do not move drawings already on the chart.
     buildDrawing(type, points, chart) {
       const spec = TOOL_SPECS[type] || {};
+      let pts = points;
+      if ((type === 'long_position' || type === 'short_position') && points.length === 2) {
+        const [p0, p1] = points;
+        const labels = chart?.data?.labels || [];
+        const i0 = this.pointIdx(p0, chart);
+        let i1 = this.pointIdx(p1, chart);
+        if (i1 === i0) i1 = Math.min(Math.max(labels.length - 1, i0 + 14), i0 + 14);
+        const endDate = labels[i1] || p1.date || '';
+        const entryP = Number(p0.price) || 1;
+        const rawDelta = Number(p1.price) - entryP;
+        const minSpan = Math.max(Math.abs(entryP) * 0.015, 1e-6);
+        let tpPrice, slPrice;
+        if (type === 'long_position') {
+          if (rawDelta >= minSpan * 0.1) {
+            tpPrice = Number(p1.price);
+            slPrice = Math.max(1e-9, entryP - (tpPrice - entryP) * 0.5);
+          } else if (rawDelta <= -minSpan * 0.1) {
+            slPrice = Number(p1.price);
+            tpPrice = entryP + (entryP - slPrice) * 2.0;
+          } else {
+            tpPrice = entryP * 1.04;
+            slPrice = Math.max(1e-9, entryP * 0.98);
+          }
+        } else {
+          if (rawDelta <= -minSpan * 0.1) {
+            tpPrice = Number(p1.price);
+            slPrice = entryP + (entryP - tpPrice) * 0.5;
+          } else if (rawDelta >= minSpan * 0.1) {
+            slPrice = Number(p1.price);
+            tpPrice = Math.max(1e-9, entryP - (slPrice - entryP) * 2.0);
+          } else {
+            tpPrice = Math.max(1e-9, entryP * 0.96);
+            slPrice = entryP * 1.02;
+          }
+        }
+        pts = [
+          { date: p0.date, timeIndex: i0, price: entryP },
+          { date: endDate, timeIndex: i1, price: tpPrice },
+          { date: endDate, timeIndex: i1, price: slPrice },
+        ];
+      }
       const d = {
         type,
         name: spec.name || type,
-        points,
-        color: '#38BDF8',
+        points: pts,
+        color: type === 'text_note' ? '#FBBF24' : (type === 'anchored_vwap' ? '#FFB300' : (type === 'bars_pattern' ? '#C084FC' : '#38BDF8')),
         lineWidth: 1.5,
       };
+      if (type === 'text_note') d.text = 'Price Note';
       if (DEFAULT_LEVELS[type]) d.levels = this.toolLevels({ type }).map(l => ({ ...l }));
       d.opts = this.toolOpts({ type });
       if (type === 'gann_square_fixed') {
@@ -1627,6 +2346,12 @@
         this.constrainFixedSquare(d, chart);
       }
       return d;
+    }
+
+    applyLineStyle(ctx, drawing) {
+      if (drawing?.lineStyle === 'dashed') ctx.setLineDash([7, 4]);
+      else if (drawing?.lineStyle === 'dotted') ctx.setLineDash([2, 3]);
+      else ctx.setLineDash([]);
     }
 
     renderSingleDrawing(drawing, chart, chartArea, isSelected) {
@@ -1644,9 +2369,12 @@
       const baseColor = drawing.color || '#38BDF8';
       ctx.lineWidth = drawing.lineWidth || 1.5;
       ctx.strokeStyle = baseColor;
+      this.applyLineStyle(ctx, drawing);
       this._hit = drawing.isPreview ? null : [];
+      drawing._axisTags = null;
 
       switch (drawing.type) {
+        // Fibonacci & Gann
         case 'fib_retracement':
           this.drawFibRetracement(ctx, pts, drawing, chartArea);
           break;
@@ -1680,6 +2408,12 @@
         case 'pitchfan':
           this.drawPitchfan(ctx, pts, drawing, chartArea);
           break;
+        case 'pitchfork':
+        case 'schiff_pitchfork':
+        case 'mod_schiff_pitchfork':
+        case 'inside_pitchfork':
+          this.drawPitchforkCore(ctx, pts, drawing, chartArea);
+          break;
         case 'gann_box':
           this.drawGannBox(ctx, pts, drawing, chartArea);
           break;
@@ -1692,12 +2426,102 @@
         case 'gann_fan':
           this.drawGannFan(ctx, pts, drawing, chartArea);
           break;
+
+        // Lines & Channels
         case 'trendline':
           this.drawTrendline(ctx, pts, drawing);
+          break;
+        case 'ray':
+          this.drawRay(ctx, pts, drawing, chartArea);
+          break;
+        case 'infoline':
+          this.drawInfoLine(ctx, pts, drawing, chart);
+          break;
+        case 'extended_line':
+          this.drawExtendedLine(ctx, pts, drawing, chartArea);
           break;
         case 'hline':
           this.drawHorizontalLine(ctx, pts, drawing, chartArea);
           break;
+        case 'hray':
+          this.drawHorizontalRay(ctx, pts, drawing, chartArea);
+          break;
+        case 'vline':
+          this.drawVerticalLine(ctx, pts, drawing, chartArea, chart);
+          break;
+        case 'crossline':
+          this.drawCrossLine(ctx, pts, drawing, chartArea, chart);
+          break;
+        case 'parallel_channel':
+          this.drawParallelChannel(ctx, pts, drawing, chartArea);
+          break;
+        case 'regression_trend':
+          this.drawRegressionTrend(ctx, pts, drawing, chartArea, chart);
+          break;
+        case 'flat_top_bottom':
+          this.drawFlatTopBottom(ctx, pts, drawing, chartArea);
+          break;
+
+        // Position, Volume & Projection
+        case 'long_position':
+        case 'short_position':
+          this.drawPositionBox(ctx, pts, drawing, chartArea, chart, isSelected);
+          break;
+        case 'anchored_vwap':
+          this.drawAnchoredVwap(ctx, pts, drawing, chartArea, chart);
+          break;
+        case 'bars_pattern':
+          this.drawBarsPattern(ctx, pts, drawing, chartArea, chart);
+          break;
+        case 'date_price_range':
+          this.drawDatePriceRange(ctx, pts, drawing, chart);
+          break;
+
+        // Geometric Shapes & Annotations
+        case 'rectangle':
+          this.drawRectangle(ctx, pts, drawing, chartArea);
+          break;
+        case 'circle':
+          this.drawCircle(ctx, pts, drawing);
+          break;
+        case 'triangle':
+          this.drawTriangle(ctx, pts, drawing);
+          break;
+        case 'arc_shape':
+          this.drawArcShape(ctx, pts, drawing);
+          break;
+        case 'parallel_path':
+          this.drawParallelPath(ctx, pts, drawing);
+          break;
+        case 'text_note':
+          this.drawTextNote(ctx, pts, drawing);
+          break;
+        case 'price_label':
+          this.drawPriceLabel(ctx, pts, drawing, chartArea);
+          break;
+        case 'arrow_marker':
+          this.drawArrowMarker(ctx, pts, drawing);
+          break;
+
+        // Chart Patterns & Elliott Wave
+        case 'xabcd_pattern':
+          this.drawXabcdPattern(ctx, pts, drawing);
+          break;
+        case 'abcd_pattern':
+          this.drawAbcdPattern(ctx, pts, drawing);
+          break;
+        case 'head_shoulders':
+          this.drawHeadShoulders(ctx, pts, drawing, chartArea);
+          break;
+        case 'three_drives':
+          this.drawThreeDrives(ctx, pts, drawing);
+          break;
+        case 'elliott_impulse':
+        case 'elliott_correction':
+        case 'elliott_triangle':
+          this.drawElliottWave(ctx, pts, drawing);
+          break;
+
         case 'measure':
           this.drawMeasure(ctx, pts, drawing, chart);
           break;
@@ -1710,25 +2534,33 @@
       if (this._hit && drawing.id && this._hitShapes) this._hitShapes.set(drawing.id, this._hit);
       this._hit = null;
 
-      // A horizontal line carries its price on the axis, like TradingView's
-      if (drawing.type === 'hline' && pts[0] && pts[0].y >= chartArea.top && pts[0].y <= chartArea.bottom) {
+      // Right-axis price tags rendered outside chartArea clip
+      if ((drawing.type === 'hline' || drawing.type === 'hray' || drawing.type === 'crossline') &&
+          pts[0] && pts[0].y >= chartArea.top && pts[0].y <= chartArea.bottom) {
         this.drawAxisTag(pts[0].y, drawing.points[0].price, baseColor, '#0E131F', chartArea);
+      }
+      if (Array.isArray(drawing._axisTags)) {
+        drawing._axisTags.forEach(tag => {
+          if (Number.isFinite(tag.y) && tag.y >= chartArea.top && tag.y <= chartArea.bottom) {
+            this.drawAxisTag(tag.y, tag.price, tag.bg, tag.fg || '#0E131F', chartArea);
+          }
+        });
       }
 
       // Render Handles on top of drawing
       if (isSelected || drawing.isPreview) {
-        this.renderHandles(pts, isSelected);
+        this.renderHandles(pts, isSelected, drawing.locked);
       }
     }
 
-    renderHandles(pts, isSelected) {
+    renderHandles(pts, isSelected, isLocked = false) {
       const ctx = this.ctx;
-      pts.forEach((pt, i) => {
+      pts.forEach((pt) => {
         ctx.save();
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
-        ctx.fillStyle = isSelected ? '#00E676' : '#38BDF8';
-        ctx.shadowColor = isSelected ? 'rgba(0, 230, 118, 0.6)' : 'rgba(56, 189, 248, 0.6)';
+        ctx.fillStyle = isLocked ? '#94A3B8' : (isSelected ? '#00E676' : '#38BDF8');
+        ctx.shadowColor = isLocked ? 'rgba(148, 163, 184, 0.5)' : (isSelected ? 'rgba(0, 230, 118, 0.6)' : 'rgba(56, 189, 248, 0.6)');
         ctx.shadowBlur = 8;
         ctx.fill();
         ctx.lineWidth = 2;
@@ -1753,6 +2585,18 @@
     }
 
     xOfIdx(idx, chart) {
+      const labels = chart.data?.labels || [];
+      const n = labels.length;
+      if (n >= 2 && idx > n - 1) {
+        const xLast = chart.scales.x.getPixelForValue(n - 1);
+        const step = xLast - chart.scales.x.getPixelForValue(n - 2);
+        return xLast + (idx - (n - 1)) * step;
+      }
+      if (n >= 2 && idx < 0) {
+        const x0 = chart.scales.x.getPixelForValue(0);
+        const step = chart.scales.x.getPixelForValue(1) - x0;
+        return x0 + idx * step;
+      }
       return chart.scales.x.getPixelForValue(idx);
     }
 
@@ -2588,19 +3432,1190 @@
     }
 
     // -------------------------------------------------------------
-    // Standard Trendline & Measure
+    // SHARED DRAWING HELPERS
+    // -------------------------------------------------------------
+    drawPillBadge(ctx, text, cx, cy, bgColor = 'rgba(14, 19, 31, 0.90)', borderColor = '#38BDF8', textColor = '#F8FAFC', font = '600 10.5px "JetBrains Mono", monospace') {
+      if (!text) return;
+      ctx.save();
+      ctx.setLineDash([]);
+      ctx.font = font;
+      const lines = String(text).split('\n');
+      const lineH = 15;
+      const padX = 8;
+      const padY = 5;
+      const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + padX * 2;
+      const h = lines.length * lineH + padY * 2 - 2;
+      const x0 = cx - w / 2;
+      const y0 = cy - h / 2;
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(x0, y0, w, h);
+      if (borderColor) {
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0, y0, w, h);
+      }
+      ctx.fillStyle = textColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      lines.forEach((ln, idx) => {
+        ctx.fillText(ln, cx, y0 + padY + lineH * idx + (lineH - 2) / 2);
+      });
+      ctx.restore();
+      this.hitArea(x0, y0, x0 + w, y0 + h);
+    }
+
+    drawSegmentWithText(ctx, e1, e2, drawing, color) {
+      ctx.save();
+      ctx.strokeStyle = color || drawing.color || '#38BDF8';
+      ctx.lineWidth = drawing.lineWidth || 1.75;
+      this.applyLineStyle(ctx, drawing);
+      this.strokeSeg(ctx, e1.x, e1.y, e2.x, e2.y);
+      ctx.restore();
+      if (drawing.text) {
+        const mx = (e1.x + e2.x) / 2;
+        const my = (e1.y + e2.y) / 2 - 12;
+        this.levelText(ctx, drawing.text, mx, my, color || drawing.color || '#38BDF8', 'center', 'bottom');
+      }
+    }
+
+    drawVertexBadges(ctx, pts, labels, color = '#38BDF8', bgColor = 'rgba(14, 19, 31, 0.92)') {
+      pts.forEach((p, i) => {
+        const lbl = labels[i];
+        if (!lbl) return;
+        const prev = pts[i - 1];
+        const next = pts[i + 1];
+        let isPeak = true;
+        if (prev && next) isPeak = p.y <= prev.y && p.y <= next.y ? true : (p.y >= prev.y && p.y >= next.y ? false : p.y < prev.y);
+        else if (prev) isPeak = p.y <= prev.y;
+        else if (next) isPeak = p.y <= next.y;
+        const offY = isPeak ? -14 : 14;
+        this.drawPillBadge(ctx, lbl, p.x, p.y + offY, bgColor, color, '#F8FAFC', '700 10px "JetBrains Mono", monospace');
+      });
+    }
+
+    // -------------------------------------------------------------
+    // LINES & CHANNELS
     // -------------------------------------------------------------
     drawHorizontalLine(ctx, pts, drawing, chartArea) {
       if (pts.length < 1) return;
       const y = pts[0].y;
+      const color = drawing.color || '#38BDF8';
       ctx.save();
-      ctx.beginPath();
-      ctx.strokeStyle = drawing.color || '#38BDF8';
+      ctx.strokeStyle = color;
       ctx.lineWidth = drawing.lineWidth || 1.5;
-      ctx.moveTo(chartArea.left, y);
-      ctx.lineTo(chartArea.right, y);
+      this.applyLineStyle(ctx, drawing);
+      this.strokeSeg(ctx, chartArea.left, y, chartArea.right, y);
+      ctx.restore();
+      if (drawing.text) {
+        this.levelText(ctx, drawing.text, chartArea.left + 10, y - 4, color, 'left', 'bottom');
+      }
+    }
+
+    drawHorizontalRay(ctx, pts, drawing, chartArea) {
+      if (pts.length < 1) return;
+      const p = pts[0];
+      const color = drawing.color || '#38BDF8';
+      const right = Math.max(p.x, chartArea.right);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.5;
+      this.applyLineStyle(ctx, drawing);
+      this.strokeSeg(ctx, p.x, p.y, right, p.y);
+      ctx.restore();
+      if (drawing.text) {
+        this.levelText(ctx, drawing.text, Math.max(p.x, chartArea.left) + 8, p.y - 4, color, 'left', 'bottom');
+      }
+    }
+
+    drawVerticalLine(ctx, pts, drawing, chartArea, chart) {
+      if (pts.length < 1) return;
+      const p = pts[0];
+      const color = drawing.color || '#38BDF8';
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.5;
+      this.applyLineStyle(ctx, drawing);
+      this.strokeSeg(ctx, p.x, chartArea.top, p.x, chartArea.bottom);
+      ctx.restore();
+      const idx = this.pointIdx(drawing.points[0], chart);
+      const dt = this.dateLabel(idx, chart);
+      if (dt) this.drawPillBadge(ctx, dt, p.x, chartArea.bottom - 14, 'rgba(14, 19, 31, 0.9)', color, '#E2E8F0', '600 10px "JetBrains Mono", monospace');
+      if (drawing.text) {
+        this.levelText(ctx, drawing.text, p.x + 5, chartArea.top + 14, color, 'left', 'top');
+      }
+    }
+
+    drawCrossLine(ctx, pts, drawing, chartArea, chart) {
+      if (pts.length < 1) return;
+      const p = pts[0];
+      const color = drawing.color || '#38BDF8';
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.25;
+      this.applyLineStyle(ctx, drawing);
+      this.strokeSeg(ctx, chartArea.left, p.y, chartArea.right, p.y);
+      this.strokeSeg(ctx, p.x, chartArea.top, p.x, chartArea.bottom);
+      ctx.restore();
+      const idx = this.pointIdx(drawing.points[0], chart);
+      const dt = this.dateLabel(idx, chart);
+      if (dt) this.drawPillBadge(ctx, dt, p.x, chartArea.bottom - 14, 'rgba(14, 19, 31, 0.9)', color, '#E2E8F0', '600 10px "JetBrains Mono", monospace');
+      if (drawing.text) {
+        this.levelText(ctx, drawing.text, p.x + 6, p.y - 6, color, 'left', 'bottom');
+      }
+    }
+
+    drawTrendline(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      const chart = this.getChart();
+      const o = this.toolOpts(drawing);
+      const [e1, e2] = (o.extend && o.extend !== 'none' && chart?.chartArea)
+        ? this.extendSeg(pts[0], pts[1], o.extend, chart.chartArea)
+        : [pts[0], pts[1]];
+      this.drawSegmentWithText(ctx, e1, e2, drawing);
+    }
+
+    drawRay(ctx, pts, drawing, chartArea) {
+      if (pts.length < 2) return;
+      const end = this.rayEnd(pts[0].x, pts[0].y, pts[1].x, pts[1].y, chartArea);
+      this.drawSegmentWithText(ctx, pts[0], end, drawing);
+    }
+
+    drawExtendedLine(ctx, pts, drawing, chartArea) {
+      if (pts.length < 2) return;
+      const [e1, e2] = this.extendSeg(pts[0], pts[1], 'both', chartArea);
+      this.drawSegmentWithText(ctx, e1, e2, drawing);
+    }
+
+    drawInfoLine(ctx, pts, drawing, chart) {
+      if (pts.length < 2) return;
+      const [p1, p2] = pts;
+      const color = drawing.color || '#38BDF8';
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.75;
+      this.applyLineStyle(ctx, drawing);
+      this.strokeSeg(ctx, p1.x, p1.y, p2.x, p2.y);
+      ctx.restore();
+
+      const d1 = drawing.points[0];
+      const d2 = drawing.points[1];
+      const barDiff = Math.abs(this.pointIdx(d2, chart) - this.pointIdx(d1, chart));
+      const priceDiff = (d2.price || 0) - (d1.price || 0);
+      const pctDiff = d1.price ? (priceDiff / d1.price) * 100 : 0;
+      const deg = (-Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI).toFixed(1);
+      const pxLen = Math.round(Math.hypot(p2.x - p1.x, p2.y - p1.y));
+      const diffTxt = window.studioFmtPrice ? window.studioFmtPrice(priceDiff) : priceDiff.toFixed(2);
+      const sign = priceDiff >= 0 ? '+' : '';
+      const info = `${sign}${diffTxt} (${sign}${pctDiff.toFixed(2)}%)\n${barDiff} bars · ${deg}° · ${pxLen}px`;
+      this.drawPillBadge(ctx, info, (p1.x + p2.x) / 2, (p1.y + p2.y) / 2 - 22, 'rgba(14, 19, 31, 0.92)', color, priceDiff >= 0 ? '#00E676' : '#FF5252');
+    }
+
+    drawParallelChannel(ctx, pts, drawing, chartArea) {
+      const chart = this.getChart();
+      const A = this.anchors(drawing, chart);
+      if (A.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      const [a, b] = A;
+      const c = A[2];
+      if (!c) {
+        this.trendGuide(ctx, a, b, drawing);
+        return;
+      }
+      const slope = (b.idx !== a.idx) ? (b.price - a.price) / (b.idx - a.idx) : 0;
+      const width = c.price - (a.price + slope * (c.idx - a.idx));
+
+      const line1A = { x: a.x, y: a.y };
+      const line1B = { x: b.x, y: b.y };
+      const line2A = { x: a.x, y: this.yOfPrice(a.price + width, chart) };
+      const line2B = { x: b.x, y: this.yOfPrice(b.price + width, chart) };
+      const [e1a, e1b] = this.extendSeg(line1A, line1B, o.extend, chartArea);
+      const [e2a, e2b] = this.extendSeg(line2A, line2B, o.extend, chartArea);
+
+      if (o.fill) {
+        ctx.save();
+        ctx.fillStyle = withAlpha(color, 0.09);
+        ctx.beginPath();
+        ctx.moveTo(e1a.x, e1a.y);
+        ctx.lineTo(e1b.x, e1b.y);
+        ctx.lineTo(e2b.x, e2b.y);
+        ctx.lineTo(e2a.x, e2a.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.5;
+      this.applyLineStyle(ctx, drawing);
+      this.strokeSeg(ctx, e1a.x, e1a.y, e1b.x, e1b.y);
+      this.strokeSeg(ctx, e2a.x, e2a.y, e2b.x, e2b.y);
+      if (o.midline) {
+        const midA = { x: a.x, y: this.yOfPrice(a.price + 0.5 * width, chart) };
+        const midB = { x: b.x, y: this.yOfPrice(b.price + 0.5 * width, chart) };
+        const [ema, emb] = this.extendSeg(midA, midB, o.extend, chartArea);
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = withAlpha(color, 0.7);
+        ctx.lineWidth = 1;
+        this.strokeSeg(ctx, ema.x, ema.y, emb.x, emb.y);
+      }
+      ctx.restore();
+    }
+
+    drawRegressionTrend(ctx, pts, drawing, chartArea, chart) {
+      const A = this.anchors(drawing, chart);
+      if (A.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      const [a, b] = A;
+      const startIdx = Math.min(a.idx, b.idx);
+      const endIdx = Math.max(a.idx, b.idx);
+      const close = window.StudioState?.data?.ohlcv?.close || [];
+      const i0 = Math.max(0, Math.round(startIdx));
+      const i1 = Math.min(close.length - 1, Math.round(endIdx));
+
+      let slope = 0;
+      let intercept = a.price;
+      let sigma = Math.abs(b.price - a.price) * 0.15 || Math.abs(a.price) * 0.01;
+      let pearsonR = null;
+
+      const xs = [];
+      const ys = [];
+      for (let i = i0; i <= i1; i++) {
+        if (typeof close[i] === 'number' && Number.isFinite(close[i])) {
+          xs.push(i);
+          ys.push(close[i]);
+        }
+      }
+      if (xs.length >= 2) {
+        const n = xs.length;
+        const meanX = xs.reduce((s, v) => s + v, 0) / n;
+        const meanY = ys.reduce((s, v) => s + v, 0) / n;
+        let num = 0, denX = 0, denY = 0;
+        for (let k = 0; k < n; k++) {
+          const dx = xs[k] - meanX;
+          const dy = ys[k] - meanY;
+          num += dx * dy;
+          denX += dx * dx;
+          denY += dy * dy;
+        }
+        slope = denX > 1e-12 ? num / denX : 0;
+        intercept = meanY - slope * meanX;
+        let sqErr = 0;
+        for (let k = 0; k < n; k++) {
+          const err = ys[k] - (slope * xs[k] + intercept);
+          sqErr += err * err;
+        }
+        sigma = Math.sqrt(sqErr / n);
+        pearsonR = (denX > 1e-12 && denY > 1e-12) ? (num / Math.sqrt(denX * denY)) : 0;
+      } else if (endIdx !== startIdx) {
+        const pLeft = a.idx <= b.idx ? a.price : b.price;
+        const pRight = a.idx <= b.idx ? b.price : a.price;
+        slope = (pRight - pLeft) / (endIdx - startIdx);
+        intercept = pLeft - slope * startIdx;
+      }
+
+      const kStd = Number(o.stdDev) || 2;
+      const xLeft = this.xOfIdx(startIdx, chart);
+      const xRight = this.xOfIdx(endIdx, chart);
+      const midP0 = slope * startIdx + intercept;
+      const midP1 = slope * endIdx + intercept;
+
+      const upA = { x: xLeft, y: this.yOfPrice(midP0 + kStd * sigma, chart) };
+      const upB = { x: xRight, y: this.yOfPrice(midP1 + kStd * sigma, chart) };
+      const midA = { x: xLeft, y: this.yOfPrice(midP0, chart) };
+      const midB = { x: xRight, y: this.yOfPrice(midP1, chart) };
+      const loA = { x: xLeft, y: this.yOfPrice(midP0 - kStd * sigma, chart) };
+      const loB = { x: xRight, y: this.yOfPrice(midP1 - kStd * sigma, chart) };
+
+      const [euA, euB] = this.extendSeg(upA, upB, o.extend, chartArea);
+      const [emA, emB] = this.extendSeg(midA, midB, o.extend, chartArea);
+      const [elA, elB] = this.extendSeg(loA, loB, o.extend, chartArea);
+
+      if (o.fill) {
+        ctx.save();
+        ctx.fillStyle = withAlpha(color, 0.08);
+        ctx.beginPath();
+        ctx.moveTo(euA.x, euA.y);
+        ctx.lineTo(euB.x, euB.y);
+        ctx.lineTo(elB.x, elB.y);
+        ctx.lineTo(elA.x, elA.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.5;
+      this.strokeSeg(ctx, euA.x, euA.y, euB.x, euB.y);
+      this.strokeSeg(ctx, elA.x, elA.y, elB.x, elB.y);
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = '#FBBF24';
+      this.strokeSeg(ctx, emA.x, emA.y, emB.x, emB.y);
+      ctx.restore();
+
+      const badge = pearsonR !== null ? `OLS r=${pearsonR.toFixed(2)} (±${kStd}σ)` : `OLS (±${kStd}σ)`;
+      this.drawPillBadge(ctx, badge, (midA.x + midB.x) / 2, upA.y - 14, 'rgba(14, 19, 31, 0.9)', color, '#FBBF24');
+      if (o.prices) {
+        this.levelText(ctx, `+${kStd}σ ${this.axisPriceText(midP1 + kStd * sigma)}`, xRight + 4, upB.y, color, 'left', 'middle');
+        this.levelText(ctx, `OLS ${this.axisPriceText(midP1)}`, xRight + 4, midB.y, '#FBBF24', 'left', 'middle');
+        this.levelText(ctx, `-${kStd}σ ${this.axisPriceText(midP1 - kStd * sigma)}`, xRight + 4, loB.y, color, 'left', 'middle');
+      }
+    }
+
+    drawFlatTopBottom(ctx, pts, drawing, chartArea) {
+      const chart = this.getChart();
+      const A = this.anchors(drawing, chart);
+      if (A.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      const [a, b] = A;
+      const c = A[2];
+      if (!c) {
+        this.trendGuide(ctx, a, b, drawing);
+        return;
+      }
+      const flatA = { x: a.x, y: c.y };
+      const flatB = { x: b.x, y: c.y };
+      const [e1a, e1b] = this.extendSeg(a, b, o.extend, chartArea);
+      const [e2a, e2b] = this.extendSeg(flatA, flatB, o.extend, chartArea);
+
+      if (o.fill) {
+        ctx.save();
+        ctx.fillStyle = withAlpha(color, 0.09);
+        ctx.beginPath();
+        ctx.moveTo(e1a.x, e1a.y);
+        ctx.lineTo(e1b.x, e1b.y);
+        ctx.lineTo(e2b.x, e2b.y);
+        ctx.lineTo(e2a.x, e2a.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.5;
+      this.applyLineStyle(ctx, drawing);
+      this.strokeSeg(ctx, e1a.x, e1a.y, e1b.x, e1b.y);
+      this.strokeSeg(ctx, e2a.x, e2a.y, e2b.x, e2b.y);
+      ctx.restore();
+    }
+
+    // -------------------------------------------------------------
+    // PITCHFORKS (Andrews', Schiff, Modified Schiff, Inside)
+    // -------------------------------------------------------------
+    drawPitchforkCore(ctx, pts, drawing, chartArea) {
+      const chart = this.getChart();
+      const A = this.anchors(drawing, chart);
+      if (A.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const [a, b] = A;
+      const c = A[2];
+      if (!c) {
+        this.trendGuide(ctx, a, b, drawing);
+        return;
+      }
+
+      let origX = a.x, origY = a.y;
+      let targetX = (b.x + c.x) / 2, targetY = (b.y + c.y) / 2;
+      let wingOffsetX = b.x - targetX, wingOffsetY = b.y - targetY;
+
+      if (drawing.type === 'schiff_pitchfork') {
+        origX = a.x;
+        origY = (a.y + b.y) / 2;
+      } else if (drawing.type === 'mod_schiff_pitchfork') {
+        origX = (a.x + b.x) / 2;
+        origY = (a.y + b.y) / 2;
+      } else if (drawing.type === 'inside_pitchfork') {
+        origX = (a.x + b.x) / 2;
+        origY = (a.y + b.y) / 2;
+        targetX = c.x;
+        targetY = c.y;
+        wingOffsetX = b.x - origX;
+        wingOffsetY = b.y - origY;
+      }
+
+      const vx = targetX - origX;
+      const vy = targetY - origY;
+      if (Math.hypot(vx, vy) < 0.5) return;
+
+      // Handle stem & BC crossbar
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = withAlpha(drawing.color || '#38BDF8', 0.65);
+      this.strokeSeg(ctx, a.x, a.y, b.x, b.y);
+      if (drawing.type === 'inside_pitchfork') {
+        this.strokeSeg(ctx, origX, origY, c.x, c.y);
+      } else {
+        this.strokeSeg(ctx, b.x, b.y, c.x, c.y);
+      }
+      ctx.restore();
+
+      const medianEnd = this.rayEnd(origX, origY, targetX, targetY, chartArea);
+      const baseOrigin = drawing.type === 'inside_pitchfork' ? { x: origX, y: origY } : { x: targetX, y: targetY };
+      const levels = this.activeLevels(drawing).sort((u, v) => u.value - v.value);
+
+      const upperTines = [];
+      const lowerTines = [];
+      levels.forEach(l => {
+        const uStart = { x: baseOrigin.x + wingOffsetX * l.value, y: baseOrigin.y + wingOffsetY * l.value };
+        const lStart = { x: baseOrigin.x - wingOffsetX * l.value, y: baseOrigin.y - wingOffsetY * l.value };
+        upperTines.push({ l, s: uStart, e: this.rayEnd(uStart.x, uStart.y, uStart.x + vx, uStart.y + vy, chartArea) });
+        lowerTines.push({ l, s: lStart, e: this.rayEnd(lStart.x, lStart.y, lStart.x + vx, lStart.y + vy, chartArea) });
+      });
+
+      if (o.fill) {
+        const fillBand = (seq) => {
+          let prev = { s: { x: origX, y: origY }, e: medianEnd };
+          seq.filter(r => r.l.value <= 1.001).forEach(r => {
+            ctx.fillStyle = withAlpha(r.l.color, 0.06);
+            ctx.beginPath();
+            ctx.moveTo(prev.s.x, prev.s.y);
+            ctx.lineTo(prev.e.x, prev.e.y);
+            ctx.lineTo(r.e.x, r.e.y);
+            ctx.lineTo(r.s.x, r.s.y);
+            ctx.closePath();
+            ctx.fill();
+            prev = r;
+          });
+        };
+        fillBand(upperTines);
+        fillBand(lowerTines);
+      }
+
+      // Median Line
+      ctx.save();
+      ctx.strokeStyle = drawing.color || '#F23645';
+      ctx.lineWidth = drawing.lineWidth || 1.75;
+      this.strokeSeg(ctx, origX, origY, medianEnd.x, medianEnd.y);
+      ctx.restore();
+
+      // Parallel Tines
+      [...upperTines, ...lowerTines].forEach(r => {
+        ctx.save();
+        ctx.strokeStyle = r.l.color;
+        ctx.lineWidth = r.l.value === 1 ? (drawing.lineWidth || 1.5) : 1;
+        if (r.l.value > 1) ctx.setLineDash([4, 3]);
+        this.strokeSeg(ctx, r.s.x, r.s.y, r.e.x, r.e.y);
+        ctx.restore();
+      });
+    }
+
+    // -------------------------------------------------------------
+    // POSITION (LONG/SHORT R:R), ANCHORED VWAP, BARS PATTERN & RANGE
+    // -------------------------------------------------------------
+    drawPositionBox(ctx, pts, drawing, chartArea, chart, isSelected) {
+      const A = this.anchors(drawing, chart);
+      if (A.length < 3) return;
+      const o = this.toolOpts(drawing);
+      const isLong = drawing.type === 'long_position';
+      const [entry, tp, sl] = A;
+
+      const x0 = Math.min(entry.x, tp.x);
+      const x1 = Math.max(entry.x, tp.x);
+      const w = Math.max(44, x1 - x0);
+      const rightX = x0 + w;
+
+      const yEntry = entry.y;
+      const yTp = tp.y;
+      const ySl = sl.y;
+
+      // Profit zone
+      const tpTop = Math.min(yEntry, yTp);
+      const tpH = Math.abs(yTp - yEntry);
+      if (o.fill !== false && tpH > 0.5) {
+        ctx.fillStyle = 'rgba(0, 230, 118, 0.16)';
+        ctx.fillRect(x0, tpTop, w, tpH);
+      }
+      ctx.save();
+      ctx.strokeStyle = '#00E676';
+      ctx.lineWidth = 1.25;
+      this.strokeSeg(ctx, x0, yTp, rightX, yTp);
+      this.strokeSeg(ctx, x0, tpTop, x0, tpTop + tpH);
+      this.strokeSeg(ctx, rightX, tpTop, rightX, tpTop + tpH);
+      ctx.restore();
+
+      // Loss zone
+      const slTop = Math.min(yEntry, ySl);
+      const slH = Math.abs(ySl - yEntry);
+      if (o.fill !== false && slH > 0.5) {
+        ctx.fillStyle = 'rgba(255, 23, 68, 0.16)';
+        ctx.fillRect(x0, slTop, w, slH);
+      }
+      ctx.save();
+      ctx.strokeStyle = '#FF1744';
+      ctx.lineWidth = 1.25;
+      this.strokeSeg(ctx, x0, ySl, rightX, ySl);
+      this.strokeSeg(ctx, x0, slTop, x0, slTop + slH);
+      this.strokeSeg(ctx, rightX, slTop, rightX, slTop + slH);
+      ctx.restore();
+
+      // Entry divider
+      ctx.save();
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 1.75;
+      this.strokeSeg(ctx, x0, yEntry, rightX, yEntry);
+      ctx.restore();
+
+      this.hitArea(x0, Math.min(yTp, ySl), rightX, Math.max(yTp, ySl));
+
+      const reward = isLong ? (tp.price - entry.price) : (entry.price - tp.price);
+      const risk = isLong ? (entry.price - sl.price) : (sl.price - entry.price);
+      const rr = risk > 1e-12 ? Math.max(0, reward / risk) : 0;
+      const tpPct = entry.price > 0 ? (reward / entry.price) * 100 : 0;
+      const slPct = entry.price > 0 ? (risk / entry.price) * 100 : 0;
+      const tpDollar = 1000 * (tpPct / 100);
+      const slDollar = 1000 * (slPct / 100);
+      const barCount = Math.max(1, Math.round(Math.abs(tp.idx - entry.idx)));
+
+      const cx = x0 + w / 2;
+      if (o.prices !== false) {
+        const tpLbl = `TP ${this.axisPriceText(tp.price)} (+${tpPct.toFixed(2)}% | +$${tpDollar.toFixed(0)} on $1k)`;
+        const slLbl = `SL ${this.axisPriceText(sl.price)} (-${slPct.toFixed(2)}% | -$${slDollar.toFixed(0)} on $1k)`;
+        this.drawPillBadge(ctx, tpLbl, cx, isLong ? yTp - 13 : yTp + 13, 'rgba(6, 78, 59, 0.92)', '#00E676', '#A7F3D0', '600 10px "JetBrains Mono", monospace');
+        this.drawPillBadge(ctx, slLbl, cx, isLong ? ySl + 13 : ySl - 13, 'rgba(127, 29, 29, 0.92)', '#FF1744', '#FECDD3', '600 10px "JetBrains Mono", monospace');
+      }
+
+      // Realized historical bar check if box overlaps historical candles
+      let statusText = '';
+      const ohlcv = window.StudioState?.data?.ohlcv;
+      const nHist = ohlcv?.close?.length || 0;
+      const startB = Math.max(0, Math.round(entry.idx) + 1);
+      const endB = Math.min(nHist - 1, Math.round(tp.idx));
+      if (ohlcv && startB <= endB) {
+        let outcome = null;
+        for (let i = startB; i <= endB; i++) {
+          const h = ohlcv.high?.[i];
+          const l = ohlcv.low?.[i];
+          if (typeof h !== 'number' || typeof l !== 'number') continue;
+          const hitSl = isLong ? (l <= sl.price) : (h >= sl.price);
+          const hitTp = isLong ? (h >= tp.price) : (l <= tp.price);
+          if (hitSl) { outcome = '✕ SL HIT'; break; }
+          if (hitTp) { outcome = '✓ TP HIT'; break; }
+        }
+        if (!outcome && typeof ohlcv.close[endB] === 'number' && entry.price > 0) {
+          const mtm = isLong
+            ? ((ohlcv.close[endB] - entry.price) / entry.price) * 100
+            : ((entry.price - ohlcv.close[endB]) / entry.price) * 100;
+          outcome = `MtM ${mtm >= 0 ? '+' : ''}${mtm.toFixed(1)}%`;
+        }
+        if (outcome) statusText = ` · ${outcome}`;
+      }
+
+      const sideTag = isLong ? 'LONG' : 'SHORT';
+      const entryBadge = `${drawing.isSignalPosition ? '★ SIGNAL ' : ''}${sideTag} · R:R ${rr.toFixed(2)} : 1 · ${barCount}b${statusText}`;
+      this.drawPillBadge(ctx, entryBadge, cx, yEntry, 'rgba(14, 19, 31, 0.94)', '#38BDF8', '#F8FAFC', '700 10px "JetBrains Mono", monospace');
+
+      if (isSelected || drawing.isSignalPosition) {
+        drawing._axisTags = [
+          { y: yTp, price: tp.price, bg: '#00E676', fg: '#0E131F' },
+          { y: yEntry, price: entry.price, bg: '#38BDF8', fg: '#0E131F' },
+          { y: ySl, price: sl.price, bg: '#FF1744', fg: '#FFFFFF' },
+        ];
+      }
+    }
+
+    drawAnchoredVwap(ctx, pts, drawing, chartArea, chart) {
+      const A = this.anchors(drawing, chart);
+      if (A.length < 1) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#FFB300';
+      const ohlcv = window.StudioState?.data?.ohlcv;
+      const close = ohlcv?.close || [];
+      const high = ohlcv?.high || close;
+      const low = ohlcv?.low || close;
+      const vol = ohlcv?.volume || [];
+      const nHist = close.length;
+      if (nHist === 0) return;
+
+      const startIdx = Math.max(0, Math.min(nHist - 1, Math.round(A[0].idx)));
+      let hasVol = false;
+      for (let i = startIdx; i < nHist; i++) {
+        if (typeof vol[i] === 'number' && vol[i] > 0) { hasVol = true; break; }
+      }
+
+      let cumPV = 0, cumPV2 = 0, cumV = 0;
+      const vwapPts = [], up1Pts = [], dn1Pts = [], up2Pts = [], dn2Pts = [];
+      let lastVwap = null;
+
+      for (let i = startIdx; i < nHist; i++) {
+        const c = close[i];
+        if (typeof c !== 'number' || !Number.isFinite(c)) continue;
+        const h = (typeof high[i] === 'number' && Number.isFinite(high[i])) ? high[i] : c;
+        const l = (typeof low[i] === 'number' && Number.isFinite(low[i])) ? low[i] : c;
+        const tp = (h + l + c) / 3;
+        const w = hasVol ? Math.max(0, Number(vol[i]) || 0) : 1;
+        cumPV += tp * w;
+        cumPV2 += tp * tp * w;
+        cumV += w;
+        if (cumV <= 0) continue;
+        const vwap = cumPV / cumV;
+        const variance = Math.max(0, cumPV2 / cumV - vwap * vwap);
+        const sd = Math.sqrt(variance);
+        const x = this.xOfIdx(i, chart);
+        vwapPts.push({ x, y: this.yOfPrice(vwap, chart) });
+        up1Pts.push({ x, y: this.yOfPrice(vwap + sd, chart) });
+        dn1Pts.push({ x, y: this.yOfPrice(vwap - sd, chart) });
+        up2Pts.push({ x, y: this.yOfPrice(vwap + 2 * sd, chart) });
+        dn2Pts.push({ x, y: this.yOfPrice(vwap - 2 * sd, chart) });
+        lastVwap = vwap;
+      }
+
+      if (!vwapPts.length) return;
+      const drawPoly = (arr) => {
+        ctx.beginPath();
+        arr.forEach((p, idx) => (idx ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.stroke();
+      };
+
+      if (o.bands && up1Pts.length > 1) {
+        const fillBand = (topArr, botArr, alpha) => {
+          ctx.fillStyle = withAlpha(color, alpha);
+          ctx.beginPath();
+          topArr.forEach((p, idx) => (idx ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+          for (let j = botArr.length - 1; j >= 0; j--) ctx.lineTo(botArr[j].x, botArr[j].y);
+          ctx.closePath();
+          ctx.fill();
+        };
+        fillBand(up2Pts, dn2Pts, 0.05);
+        fillBand(up1Pts, dn1Pts, 0.08);
+        ctx.save();
+        ctx.strokeStyle = withAlpha(color, 0.55);
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 3]);
+        drawPoly(up1Pts);
+        drawPoly(dn1Pts);
+        ctx.setLineDash([2, 3]);
+        drawPoly(up2Pts);
+        drawPoly(dn2Pts);
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 2;
+      this.applyLineStyle(ctx, drawing);
+      drawPoly(vwapPts);
+      ctx.restore();
+      this.hitPoly(vwapPts);
+
+      // Anchor dot & label
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(vwapPts[0].x, vwapPts[0].y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      this.levelText(ctx, hasVol ? 'AVWAP' : 'AVWAP (eq-w)', vwapPts[0].x + 6, vwapPts[0].y - 6, color);
+
+      if (o.prices !== false && lastVwap !== null) {
+        drawing._axisTags = [{ y: vwapPts[vwapPts.length - 1].y, price: lastVwap, bg: color, fg: '#0E131F' }];
+      }
+    }
+
+    drawBarsPattern(ctx, pts, drawing, chartArea, chart) {
+      const A = this.anchors(drawing, chart);
+      if (A.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#C084FC';
+      const close = window.StudioState?.data?.ohlcv?.close || [];
+      const nHist = close.length;
+      const [a, b] = A;
+      const i0 = Math.max(0, Math.min(a.idx, b.idx));
+      const i1 = Math.min(nHist - 1, Math.max(a.idx, b.idx));
+
+      if (i1 <= i0 || !(close[i0] > 0)) {
+        this.trendGuide(ctx, a, b, drawing);
+        return;
+      }
+
+      let lo = Infinity, hi = -Infinity;
+      for (let i = i0; i <= i1; i++) {
+        if (typeof close[i] === 'number') {
+          if (close[i] < lo) lo = close[i];
+          if (close[i] > hi) hi = close[i];
+        }
+      }
+      const xSrc0 = this.xOfIdx(i0, chart);
+      const xSrc1 = this.xOfIdx(i1, chart);
+      const ySrc0 = this.yOfPrice(hi, chart);
+      const ySrc1 = this.yOfPrice(lo, chart);
+
+      ctx.save();
+      ctx.strokeStyle = withAlpha('#38BDF8', 0.65);
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
+      if (o.fill !== false) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.07)';
+        ctx.fillRect(xSrc0, ySrc0, xSrc1 - xSrc0, ySrc1 - ySrc0);
+      }
+      ctx.strokeRect(xSrc0, ySrc0, xSrc1 - xSrc0, ySrc1 - ySrc0);
+      ctx.restore();
+      this.hitArea(xSrc0, ySrc0, xSrc1, ySrc1);
+
+      const baseC = close[i0];
+      const ghostPts = [];
+      let endPrice = b.price;
+      const len = i1 - i0;
+      for (let k = 0; k <= len; k++) {
+        const c = close[i0 + k];
+        if (typeof c !== 'number') continue;
+        const projP = b.price * (c / baseC);
+        endPrice = projP;
+        ghostPts.push({ x: this.xOfIdx(b.idx + k, chart), y: this.yOfPrice(projP, chart) });
+      }
+      if (ghostPts.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = drawing.lineWidth || 2;
+        this.applyLineStyle(ctx, drawing);
+        ctx.beginPath();
+        ghostPts.forEach((p, idx) => (idx ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.stroke();
+        ctx.restore();
+        this.hitPoly(ghostPts);
+
+        const last = ghostPts[ghostPts.length - 1];
+        const movePct = b.price > 0 ? ((endPrice - b.price) / b.price) * 100 : 0;
+        const sign = movePct >= 0 ? '+' : '';
+        this.drawPillBadge(ctx, `Pattern ${len}b (${sign}${movePct.toFixed(1)}%)`, last.x, last.y - 16, 'rgba(14, 19, 31, 0.9)', color, '#E9D5FF');
+      }
+    }
+
+    drawDatePriceRange(ctx, pts, drawing, chart) {
+      if (pts.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      const [p1, p2] = pts;
+      const x0 = Math.min(p1.x, p2.x), x1 = Math.max(p1.x, p2.x);
+      const y0 = Math.min(p1.y, p2.y), y1 = Math.max(p1.y, p2.y);
+
+      const d1 = drawing.points[0];
+      const d2 = drawing.points[1];
+      const i1 = this.pointIdx(d1, chart);
+      const i2 = this.pointIdx(d2, chart);
+      const barDiff = Math.abs(i2 - i1);
+      const priceDiff = (d2.price || 0) - (d1.price || 0);
+      const pctDiff = d1.price ? (priceDiff / d1.price) * 100 : 0;
+      const isUp = priceDiff >= 0;
+      const boxCol = isUp ? '#00E676' : '#FF1744';
+
+      ctx.save();
+      if (o.fill !== false) {
+        ctx.fillStyle = withAlpha(boxCol, 0.11);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      }
+      ctx.strokeStyle = boxCol;
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      this.strokeSeg(ctx, p1.x, p1.y, p2.x, p2.y);
+      ctx.restore();
+      this.hitArea(x0, y0, x1, y1);
+
+      let calDays = '';
+      if (d1.date && d2.date) {
+        const ms = Math.abs(Date.parse(d2.date) - Date.parse(d1.date));
+        if (Number.isFinite(ms)) calDays = ` · ${Math.round(ms / 86400000)}d`;
+      }
+      const volArr = window.StudioState?.data?.ohlcv?.volume || [];
+      let sumVol = 0;
+      const v0 = Math.max(0, Math.min(i1, i2));
+      const v1 = Math.min(volArr.length - 1, Math.max(i1, i2));
+      for (let i = v0; i <= v1; i++) sumVol += (Number(volArr[i]) || 0);
+      const volLine = sumVol > 0 ? `\nVol: ${window.studioFmtVolume ? window.studioFmtVolume(sumVol) : sumVol.toLocaleString()}` : '';
+      const diffText = window.studioFmtPrice ? window.studioFmtPrice(priceDiff) : priceDiff.toFixed(2);
+      const sign = isUp ? '+' : '';
+      const txt = `${sign}${diffText} (${sign}${pctDiff.toFixed(2)}%)\n${barDiff} bars${calDays}${volLine}`;
+      this.drawPillBadge(ctx, txt, (x0 + x1) / 2, y0 > 55 ? y0 - 22 : y1 + 22, 'rgba(14, 19, 31, 0.92)', boxCol, isUp ? '#00E676' : '#FF5252');
+    }
+
+    // -------------------------------------------------------------
+    // GEOMETRIC SHAPES & ANNOTATIONS
+    // -------------------------------------------------------------
+    drawRectangle(ctx, pts, drawing, chartArea) {
+      if (pts.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      let x0 = Math.min(pts[0].x, pts[1].x);
+      let x1 = Math.max(pts[0].x, pts[1].x);
+      const y0 = Math.min(pts[0].y, pts[1].y);
+      const y1 = Math.max(pts[0].y, pts[1].y);
+      if (o.extend === 'right' || o.extend === 'both') x1 = chartArea.right;
+      if (o.extend === 'left' || o.extend === 'both') x0 = chartArea.left;
+
+      ctx.save();
+      if (o.fill !== false) {
+        ctx.fillStyle = withAlpha(color, 0.13);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.5;
+      this.applyLineStyle(ctx, drawing);
+      ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      if (o.midline) {
+        const my = (y0 + y1) / 2;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = withAlpha(color, 0.75);
+        this.strokeSeg(ctx, x0, my, x1, my);
+      }
+      ctx.restore();
+      this.hitArea(x0, y0, x1, y1);
+      if (drawing.text) {
+        this.levelText(ctx, drawing.text, (x0 + x1) / 2, (y0 + y1) / 2, '#F8FAFC', 'center', 'middle');
+      }
+    }
+
+    drawCircle(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      const [c, edge] = pts;
+      const r = Math.hypot(edge.x - c.x, edge.y - c.y);
+      if (r < 1) return;
+      ctx.save();
+      if (o.fill !== false) {
+        ctx.fillStyle = withAlpha(color, 0.11);
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.5;
+      this.applyLineStyle(ctx, drawing);
+      this.strokeArc(ctx, c.x, c.y, r, r, 0, Math.PI * 2);
+      ctx.restore();
+      if (o.fill !== false) this.hitArea(c.x - r * 0.7, c.y - r * 0.7, c.x + r * 0.7, c.y + r * 0.7);
+    }
+
+    drawTriangle(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      if (pts.length < 3) {
+        this.trendGuide(ctx, pts[0], pts[1], drawing);
+        return;
+      }
+      const [a, b, c] = pts;
+      ctx.save();
+      if (o.fill !== false) {
+        ctx.fillStyle = withAlpha(color, 0.12);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.lineTo(c.x, c.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.5;
+      this.applyLineStyle(ctx, drawing);
+      this.strokeSeg(ctx, a.x, a.y, b.x, b.y);
+      this.strokeSeg(ctx, b.x, b.y, c.x, c.y);
+      this.strokeSeg(ctx, c.x, c.y, a.x, a.y);
+      ctx.restore();
+    }
+
+    drawArcShape(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      if (pts.length < 3) {
+        this.trendGuide(ctx, pts[0], pts[1], drawing);
+        return;
+      }
+      const [a, b, c] = pts;
+      // Control point so quadratic curve passes directly through apex C at t = 0.5
+      const ctrlX = 2 * c.x - 0.5 * (a.x + b.x);
+      const ctrlY = 2 * c.y - 0.5 * (a.y + b.y);
+      const poly = [];
+      for (let i = 0; i <= 32; i++) {
+        const t = i / 32;
+        const mt = 1 - t;
+        poly.push({
+          x: mt * mt * a.x + 2 * mt * t * ctrlX + t * t * b.x,
+          y: mt * mt * a.y + 2 * mt * t * ctrlY + t * t * b.y,
+        });
+      }
+      ctx.save();
+      ctx.strokeStyle = drawing.color || '#38BDF8';
+      ctx.lineWidth = drawing.lineWidth || 1.75;
+      this.applyLineStyle(ctx, drawing);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(ctrlX, ctrlY, b.x, b.y);
       ctx.stroke();
       ctx.restore();
+      this.hitPoly(poly);
+    }
+
+    drawParallelPath(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      const color = drawing.color || '#38BDF8';
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.75;
+      this.applyLineStyle(ctx, drawing);
+      for (let i = 1; i < pts.length; i++) {
+        this.strokeSeg(ctx, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
+      }
+      const n = pts.length;
+      if (n >= 2) this.drawArrowhead(ctx, pts[n - 2], pts[n - 1], color);
+      ctx.restore();
+    }
+
+    drawArrowhead(ctx, from, to, color) {
+      const ang = Math.atan2(to.y - from.y, to.x - from.x);
+      const len = 10;
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(to.x, to.y);
+      ctx.lineTo(to.x - len * Math.cos(ang - Math.PI / 7), to.y - len * Math.sin(ang - Math.PI / 7));
+      ctx.lineTo(to.x - len * Math.cos(ang + Math.PI / 7), to.y - len * Math.sin(ang + Math.PI / 7));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawArrowMarker(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      const color = drawing.color || '#38BDF8';
+      this.drawSegmentWithText(ctx, pts[0], pts[1], drawing, color);
+      this.drawArrowhead(ctx, pts[0], pts[1], color);
+    }
+
+    drawTextNote(ctx, pts, drawing) {
+      if (pts.length < 1) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#FBBF24';
+      const txt = drawing.text || 'Price Note';
+      this.drawPillBadge(
+        ctx,
+        txt,
+        pts[0].x,
+        pts[0].y - 16,
+        o.fill !== false ? 'rgba(14, 19, 31, 0.92)' : 'transparent',
+        o.fill !== false ? color : null,
+        color,
+        '600 11.5px "Outfit", sans-serif'
+      );
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(pts[0].x, pts[0].y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawPriceLabel(ctx, pts, drawing) {
+      if (pts.length < 1) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      const pTxt = this.axisPriceText(drawing.points[0].price);
+      const txt = drawing.text ? `${pTxt} · ${drawing.text}` : pTxt;
+      this.drawPillBadge(
+        ctx,
+        txt,
+        pts[0].x + 48,
+        pts[0].y - 14,
+        o.fill !== false ? color : 'rgba(14, 19, 31, 0.92)',
+        color,
+        o.fill !== false ? '#0E131F' : color,
+        '700 10.5px "JetBrains Mono", monospace'
+      );
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      this.strokeSeg(ctx, pts[0].x, pts[0].y, pts[0].x + 14, pts[0].y - 10);
+      ctx.restore();
+    }
+
+    // -------------------------------------------------------------
+    // CHART PATTERNS & ELLIOTT WAVE
+    // -------------------------------------------------------------
+    classifyHarmonic(rAB, rBC, rCD, rAD, rCD_XC) {
+      if (rAB >= 0.55 && rAB <= 0.68 && rAD >= 0.73 && rAD <= 0.84) return 'Gartley';
+      if (rAB >= 0.35 && rAB <= 0.55 && rAD >= 0.84 && rAD <= 0.94) return 'Bat';
+      if (rAB >= 0.73 && rAB <= 0.84 && rAD >= 1.20 && rAD <= 1.68) return 'Butterfly';
+      if (rAB >= 0.35 && rAB <= 0.65 && rAD >= 1.55 && rAD <= 1.72) return 'Crab';
+      if (rAB >= 0.82 && rAB <= 0.92 && rAD >= 1.55 && rAD <= 1.72) return 'Deep Crab';
+      if (rAB >= 0.35 && rAB <= 0.65 && rCD_XC >= 0.73 && rCD_XC <= 0.84) return 'Cypher';
+      return 'XABCD';
+    }
+
+    drawXabcdPattern(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      if (o.fill !== false) {
+        if (pts.length >= 3) {
+          ctx.fillStyle = withAlpha(color, 0.14);
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          ctx.lineTo(pts[1].x, pts[1].y);
+          ctx.lineTo(pts[2].x, pts[2].y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        if (pts.length >= 5) {
+          ctx.fillStyle = withAlpha('#C084FC', 0.14);
+          ctx.beginPath();
+          ctx.moveTo(pts[2].x, pts[2].y);
+          ctx.lineTo(pts[3].x, pts[3].y);
+          ctx.lineTo(pts[4].x, pts[4].y);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.75;
+      for (let i = 1; i < pts.length; i++) {
+        this.strokeSeg(ctx, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
+      }
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = withAlpha('#FBBF24', 0.8);
+      if (pts.length >= 3) this.strokeSeg(ctx, pts[0].x, pts[0].y, pts[2].x, pts[2].y);
+      if (pts.length >= 4) this.strokeSeg(ctx, pts[1].x, pts[1].y, pts[3].x, pts[3].y);
+      if (pts.length >= 5) {
+        this.strokeSeg(ctx, pts[2].x, pts[2].y, pts[4].x, pts[4].y);
+        this.strokeSeg(ctx, pts[0].x, pts[0].y, pts[4].x, pts[4].y);
+      }
+      ctx.restore();
+
+      const P = drawing.points;
+      const xa = P[1] ? Math.abs(P[1].price - P[0].price) : 0;
+      const ab = P[2] ? Math.abs(P[2].price - P[1].price) : 0;
+      const bc = P[3] ? Math.abs(P[3].price - P[2].price) : 0;
+      const cd = P[4] ? Math.abs(P[4].price - P[3].price) : 0;
+      const ad = P[4] ? Math.abs(P[4].price - P[1].price) : 0;
+      const xc = P[3] ? Math.abs(P[3].price - P[0].price) : 0;
+
+      if (pts.length >= 3 && xa > 0) this.levelText(ctx, (ab / xa).toFixed(3), (pts[0].x + pts[2].x) / 2, (pts[0].y + pts[2].y) / 2, '#FBBF24', 'center', 'middle');
+      if (pts.length >= 4 && ab > 0) this.levelText(ctx, (bc / ab).toFixed(3), (pts[1].x + pts[3].x) / 2, (pts[1].y + pts[3].y) / 2, '#FBBF24', 'center', 'middle');
+      if (pts.length >= 5 && bc > 0) this.levelText(ctx, (cd / bc).toFixed(3), (pts[2].x + pts[4].x) / 2, (pts[2].y + pts[4].y) / 2, '#FBBF24', 'center', 'middle');
+      if (pts.length >= 5 && xa > 0) {
+        const rAB = ab / xa, rBC = ab > 0 ? bc / ab : 0, rCD = bc > 0 ? cd / bc : 0, rAD = ad / xa, rCD_XC = xc > 0 ? cd / xc : 0;
+        const name = this.classifyHarmonic(rAB, rBC, rCD, rAD, rCD_XC);
+        this.drawPillBadge(ctx, `${name} (${rAD.toFixed(3)})`, pts[4].x, pts[4].y + (pts[4].y < pts[3].y ? -28 : 28), 'rgba(14, 19, 31, 0.92)', '#C084FC', '#E9D5FF');
+      }
+      this.drawVertexBadges(ctx, pts, ['X', 'A', 'B', 'C', 'D'], color);
+    }
+
+    drawAbcdPattern(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      const color = drawing.color || '#38BDF8';
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.75;
+      for (let i = 1; i < pts.length; i++) {
+        this.strokeSeg(ctx, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
+      }
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = withAlpha('#FBBF24', 0.8);
+      if (pts.length >= 3) this.strokeSeg(ctx, pts[0].x, pts[0].y, pts[2].x, pts[2].y);
+      if (pts.length >= 4) this.strokeSeg(ctx, pts[1].x, pts[1].y, pts[3].x, pts[3].y);
+      ctx.restore();
+
+      const P = drawing.points;
+      const ab = P[1] ? Math.abs(P[1].price - P[0].price) : 0;
+      const bc = P[2] ? Math.abs(P[2].price - P[1].price) : 0;
+      const cd = P[3] ? Math.abs(P[3].price - P[2].price) : 0;
+      if (pts.length >= 3 && ab > 0) this.levelText(ctx, (bc / ab).toFixed(3), (pts[0].x + pts[2].x) / 2, (pts[0].y + pts[2].y) / 2, '#FBBF24', 'center', 'middle');
+      if (pts.length >= 4 && bc > 0) this.levelText(ctx, (cd / bc).toFixed(3), (pts[1].x + pts[3].x) / 2, (pts[1].y + pts[3].y) / 2, '#FBBF24', 'center', 'middle');
+      this.drawVertexBadges(ctx, pts, ['A', 'B', 'C', 'D'], color);
+    }
+
+    drawHeadShoulders(ctx, pts, drawing, chartArea) {
+      if (pts.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.75;
+      for (let i = 1; i < pts.length; i++) {
+        this.strokeSeg(ctx, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
+      }
+      // Neckline connecting P2 and P4
+      if (pts.length >= 5) {
+        const [n1, n2] = this.extendSeg(pts[2], pts[4], 'right', chartArea);
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = '#FBBF24';
+        ctx.lineWidth = 1.5;
+        this.strokeSeg(ctx, pts[2].x, pts[2].y, n2.x, n2.y);
+        if (o.fill !== false && pts.length >= 7) {
+          const fillTri = (a, b, c, alpha) => {
+            ctx.fillStyle = withAlpha(color, alpha);
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.lineTo(c.x, c.y);
+            ctx.closePath();
+            ctx.fill();
+          };
+          fillTri(pts[0], pts[1], pts[2], 0.11);
+          fillTri(pts[2], pts[3], pts[4], 0.16);
+          fillTri(pts[4], pts[5], pts[6], 0.11);
+        }
+      }
+      ctx.restore();
+      this.drawVertexBadges(ctx, pts, ['', 'LS', '', 'HEAD', '', 'RS', ''], color);
+    }
+
+    drawThreeDrives(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      const color = drawing.color || '#38BDF8';
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.75;
+      for (let i = 1; i < pts.length; i++) {
+        this.strokeSeg(ctx, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
+      }
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = withAlpha('#FBBF24', 0.8);
+      if (pts.length >= 4) this.strokeSeg(ctx, pts[1].x, pts[1].y, pts[3].x, pts[3].y);
+      if (pts.length >= 6) this.strokeSeg(ctx, pts[3].x, pts[3].y, pts[5].x, pts[5].y);
+      ctx.restore();
+      this.drawVertexBadges(ctx, pts, ['0', 'D1', '', 'D2', '', 'D3', ''], color);
+    }
+
+    drawElliottWave(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      const color = drawing.color || '#00F0FF';
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.75;
+      for (let i = 1; i < pts.length; i++) {
+        this.strokeSeg(ctx, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
+      }
+      if (drawing.type === 'elliott_triangle' && pts.length >= 4) {
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = withAlpha('#FBBF24', 0.8);
+        this.strokeSeg(ctx, pts[1].x, pts[1].y, pts[3].x, pts[3].y);
+        if (pts.length >= 6) this.strokeSeg(ctx, pts[3].x, pts[3].y, pts[5].x, pts[5].y);
+        if (pts.length >= 5) this.strokeSeg(ctx, pts[2].x, pts[2].y, pts[4].x, pts[4].y);
+      }
+      ctx.restore();
+
+      const P = drawing.points;
+      if (drawing.type === 'elliott_impulse' && P.length >= 3) {
+        const w1 = Math.abs(P[1].price - P[0].price);
+        if (w1 > 0) {
+          if (pts[2]) this.levelText(ctx, `${(Math.abs(P[2].price - P[1].price) / w1).toFixed(2)}`, (pts[1].x + pts[2].x) / 2, (pts[1].y + pts[2].y) / 2, '#FBBF24', 'center', 'middle');
+          if (pts[3]) this.levelText(ctx, `${(Math.abs(P[3].price - P[2].price) / w1).toFixed(2)}`, (pts[2].x + pts[3].x) / 2, (pts[2].y + pts[3].y) / 2, '#00E676', 'center', 'middle');
+        }
+      }
+
+      const LABELS = {
+        elliott_impulse: ['(0)', '(1)', '(2)', '(3)', '(4)', '(5)'],
+        elliott_correction: ['(0)', '(A)', '(B)', '(C)'],
+        elliott_triangle: ['(0)', '(A)', '(B)', '(C)', '(D)', '(E)'],
+      };
+      this.drawVertexBadges(ctx, pts, LABELS[drawing.type] || [], color);
     }
 
     // Price text for the axis: the real price in Price ($) view, P / max(P) in the Normalized view.
@@ -2654,21 +4669,6 @@
       this.drawAxisTag(y, last, color, '#0E131F', chartArea);
     }
 
-    drawTrendline(ctx, pts, drawing) {
-      if (pts.length < 2) return;
-      const chart = this.getChart();
-      const o = this.toolOpts(drawing);
-      const [e1, e2] = (o.extend && o.extend !== 'none' && chart?.chartArea)
-        ? this.extendSeg(pts[0], pts[1], o.extend, chart.chartArea)
-        : [pts[0], pts[1]];
-
-      ctx.save();
-      ctx.strokeStyle = drawing.color || '#38BDF8';
-      ctx.lineWidth = drawing.lineWidth || 1.75;
-      this.strokeSeg(ctx, e1.x, e1.y, e2.x, e2.y);
-      ctx.restore();
-    }
-
     drawMeasure(ctx, pts, drawing, chart) {
       if (pts.length < 2) return;
       const p1 = pts[0];
@@ -2700,18 +4700,7 @@
       // Info badge in center of box (sized to its text; the price change keeps FX decimals)
       const diffText = window.studioFmtPrice ? window.studioFmtPrice(priceDiff) : `$${priceDiff.toFixed(2)}`;
       const badgeText = `${barDiff} bars | ${priceDiff >= 0 ? '+' : ''}${diffText} (${sign}${pctDiff.toFixed(2)}%)`;
-      ctx.setLineDash([]);
-      ctx.font = '11px JetBrains Mono, monospace';
-      const badgeW = ctx.measureText(badgeText).width + 16;
-      ctx.fillStyle = 'rgba(14, 19, 31, 0.85)';
-      ctx.fillRect((x0 + x1) / 2 - badgeW / 2, (y0 + y1) / 2 - 12, badgeW, 24);
-      ctx.strokeStyle = '#38BDF8';
-      ctx.strokeRect((x0 + x1) / 2 - badgeW / 2, (y0 + y1) / 2 - 12, badgeW, 24);
-
-      ctx.fillStyle = priceDiff >= 0 ? '#00E676' : '#FF1744';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(badgeText, (x0 + x1) / 2, (y0 + y1) / 2);
+      this.drawPillBadge(ctx, badgeText, (x0 + x1) / 2, (y0 + y1) / 2, 'rgba(14, 19, 31, 0.88)', '#38BDF8', priceDiff >= 0 ? '#00E676' : '#FF1744', '11px "JetBrains Mono", monospace');
       ctx.restore();
     }
   }

@@ -202,6 +202,16 @@ function initStudio() {
     });
   }
 
+  // Plot current signal Entry / TP / SL as an interactive R:R Position box
+  const btnPlotSignalRR = document.getElementById('btn-studio-plot-signal-rr');
+  if (btnPlotSignalRR) {
+    btnPlotSignalRR.addEventListener('click', () => {
+      if (window.DrawingEngine && typeof window.DrawingEngine.plotSignalPositionOnChart === 'function') {
+        window.DrawingEngine.plotSignalPositionOnChart();
+      }
+    });
+  }
+
   // Scale Switch: Price ($) vs Normalized (P / max(P))
   const btnScalePrice = document.getElementById('btn-scale-price');
   const btnScaleNorm = document.getElementById('btn-scale-norm');
@@ -1018,6 +1028,15 @@ function updateStudioRiskPanel(fwd, fmtP) {
   const conf = Number(fwd.confidence_pct);
   set('studio-confidence-val', Number.isFinite(conf) && fwd.confidence_pct !== null ? `${conf.toFixed(1)}%` : '--%');
   set('studio-regime-val', fwd.regime_name || '--');
+
+  const btnPlotRR = document.getElementById('btn-studio-plot-signal-rr');
+  if (btnPlotRR) {
+    const canPlot = isTrade && entry && tp && sl;
+    btnPlotRR.classList.toggle('is-neutral', !canPlot);
+    btnPlotRR.title = canPlot
+      ? `Plot ${dir} Entry / TP / SL R:R Position box on chart`
+      : 'Signal is not an active LONG/SHORT with TP & SL levels';
+  }
 }
 
 function renderStudioSidebarAnalogs(analogs = []) {

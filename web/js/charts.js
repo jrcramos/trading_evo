@@ -641,39 +641,105 @@ function studioFmtVolume(v) {
 }
 
 // The price-axis range of bars a..b (inclusive) from the per-bar low/high arrays the main chart keeps, with 5% headroom.
-function studioPriceRange(lo, hi, a, b, isNorm) {
+function studioPriceRange(lo, hi, a, b, isNorm, scaleMode) {
   let mn = Infinity;
   let mx = -Infinity;
+  const isLog = (scaleMode === 'log');
+  const isPct = (scaleMode === 'pct');
   for (let i = Math.max(0, a); i <= Math.min(lo.length - 1, b); i++) {
-    if (lo[i] < mn) mn = lo[i];
-    if (hi[i] > mx) mx = hi[i];
+    const vLo = lo[i];
+    const vHi = hi[i];
+    if (isLog) {
+      if (Number.isFinite(vLo) && vLo > 0 && vLo < mn) mn = vLo;
+      if (Number.isFinite(vHi) && vHi > 0 && vHi > mx) mx = vHi;
+    } else {
+      if (Number.isFinite(vLo) && vLo < mn) mn = vLo;
+      if (Number.isFinite(vHi) && vHi > mx) mx = vHi;
+    }
   }
   if (!isFinite(mn) || !isFinite(mx)) return null;
+  if (isLog) {
+    if (mx <= mn) {
+      return { min: Math.max(1e-9, mn * 0.99), max: mx * 1.01 };
+    }
+    const pad = (mx - mn) * 0.05;
+    let minLog = mn - pad;
+    if (minLog <= 0) {
+      minLog = mn * Math.pow(mn / mx, 0.05);
+    }
+    if (!Number.isFinite(minLog) || minLog <= 0) {
+      minLog = Math.max(1e-9, mn * 0.92);
+    }
+    return { min: minLog, max: mx + pad };
+  }
   if (mx <= mn) {
-    const pad0 = Math.abs(mx) * 0.01 || 0.01;
+    const pad0 = Math.abs(mx) * 0.01 || (isPct ? 0.5 : 0.01);
     mn -= pad0;
     mx += pad0;
   }
   const pad = (mx - mn) * 0.05;
+  if (isPct) {
+    return { min: mn - pad, max: mx + pad };
+  }
   return { min: isNorm ? Math.max(-0.02, mn - pad) : Math.max(0, mn - pad), max: mx + pad };
 }
 
 // TradingView-style auto-scale: fit the price axis to the bars in view (min..max bar index; null = all bars).
 // Called by the drawing engine on every zoom / pan, so a zoomed window is not squashed into the whole period's range.
 function studioFitPriceAxis(chart, min, max) {
-  const r = chart && chart.$studioRange;
+  if (!chart) return;
+  if (min === null && max === null) {
+    chart.$manualYScale = null;
+  } else if (chart.$manualYScale) {
+    return;
+  }
+  const r = chart.$studioRange;
   if (!r || !chart.options || !chart.options.scales || !chart.options.scales.y) return;
   const a = (min === null || min === undefined) ? 0 : Math.floor(min);
   const b = (max === null || max === undefined) ? r.lo.length - 1 : Math.ceil(max);
-  const fit = studioPriceRange(r.lo, r.hi, a, b, r.isNorm);
+  const fit = studioPriceRange(r.lo, r.hi, a, b, r.isNorm, r.scaleMode);
   if (!fit) return;
-  chart.options.scales.y.min = fit.min;
+  chart.options.scales.y.min = (r.scaleMode === 'log' && fit.min <= 0) ? 1e-6 : fit.min;
   chart.options.scales.y.max = fit.max;
+}
+
+/**
+ * Compute Heikin Ashi OHLC arrays from input OHLC arrays.
+ * HA_Close = (O+H+L+C)/4, HA_Open = (prev_HA_O+prev_HA_C)/2,
+ * HA_High = max(H, HA_O, HA_C), HA_Low = min(L, HA_O, HA_C).
+ */
+function computeHeikinAshi(opens, highs, lows, closes) {
+  const n = closes ? closes.length : 0;
+  const haOpen = new Array(n).fill(null);
+  const haHigh = new Array(n).fill(null);
+  const haLow = new Array(n).fill(null);
+  const haClose = new Array(n).fill(null);
+  let prevHaO = null;
+  let prevHaC = null;
+  for (let i = 0; i < n; i++) {
+    const c = closes[i];
+    if (c === null || c === undefined || !Number.isFinite(c)) continue;
+    const o = (opens && opens[i] !== null && opens[i] !== undefined && Number.isFinite(opens[i])) ? opens[i] : c;
+    const h = (highs && highs[i] !== null && highs[i] !== undefined && Number.isFinite(highs[i])) ? highs[i] : Math.max(o, c);
+    const l = (lows && lows[i] !== null && lows[i] !== undefined && Number.isFinite(lows[i])) ? lows[i] : Math.min(o, c);
+    const hc = (o + h + l + c) / 4;
+    const ho = (prevHaO !== null && prevHaC !== null) ? (prevHaO + prevHaC) / 2 : (o + c) / 2;
+    const hh = Math.max(h, ho, hc);
+    const hl = Math.min(l, ho, hc);
+    haOpen[i] = ho;
+    haHigh[i] = hh;
+    haLow[i] = hl;
+    haClose[i] = hc;
+    prevHaO = ho;
+    prevHaC = hc;
+  }
+  return { open: haOpen, high: haHigh, low: haLow, close: haClose };
 }
 
 window.studioFmtPrice = studioFmtPrice;
 window.studioFmtVolume = studioFmtVolume;
 window.studioFitPriceAxis = studioFitPriceAxis;
+window.computeHeikinAshi = computeHeikinAshi;
 
 function calculateEMA(prices, period) {
   if (!prices || prices.length === 0) return [];
@@ -732,25 +798,51 @@ function renderStudioMainChart(data, layerConfig = {}) {
     studioMainChartInstance = null;
   }
 
-  const isNorm = (layerConfig.scaleMode === 'norm');
+  const scaleMode = layerConfig.scaleMode || 'price';
+  const isNorm = (scaleMode === 'norm');
+  const isLog = (scaleMode === 'log');
+  const isPct = (scaleMode === 'pct');
   const maxPrice = data.max_price || 1.0;
   const histDates = data.dates || [];
-  
+
   // Extract full OHLC historical series
   const rawOpen = data.ohlcv.open || data.ohlcv.close || [];
   const rawHigh = data.ohlcv.high || data.ohlcv.close || [];
   const rawLow = data.ohlcv.low || data.ohlcv.close || [];
   const rawClose = data.ohlcv.close || [];
 
-  const histOpen = isNorm ? rawOpen.map(p => (p !== null ? p / maxPrice : null)) : rawOpen;
-  const histHigh = isNorm ? rawHigh.map(p => (p !== null ? p / maxPrice : null)) : rawHigh;
-  const histLow = isNorm ? rawLow.map(p => (p !== null ? p / maxPrice : null)) : rawLow;
-  const histClose = isNorm ? (data.ohlcv_norm?.close || rawClose.map(p => (p !== null ? p / maxPrice : null))) : rawClose;
+  let basePrice = 1.0;
+  if (isPct) {
+    const firstValid = rawClose.find(p => p !== null && p !== undefined && typeof p === 'number' && Number.isFinite(p) && p !== 0);
+    basePrice = (firstValid !== undefined) ? firstValid : 1.0;
+  }
+  const toPct = (p) => (p !== null && p !== undefined && typeof p === 'number' && Number.isFinite(p)
+    ? ((p / basePrice) - 1) * 100
+    : null);
+  const fmtPct = (v) => {
+    const x = Number(v);
+    if (!Number.isFinite(x)) return '--';
+    const clean = Math.abs(x) < 1e-9 ? 0 : x;
+    return `${clean >= 0 ? '+' : ''}${clean.toFixed(2)}%`;
+  };
+
+  const histOpen = isNorm ? rawOpen.map(p => (p !== null ? p / maxPrice : null)) : (isPct ? rawOpen.map(toPct) : rawOpen);
+  const histHigh = isNorm ? rawHigh.map(p => (p !== null ? p / maxPrice : null)) : (isPct ? rawHigh.map(toPct) : rawHigh);
+  const histLow = isNorm ? rawLow.map(p => (p !== null ? p / maxPrice : null)) : (isPct ? rawLow.map(toPct) : rawLow);
+  const histClose = isNorm
+    ? (data.ohlcv_norm?.close || rawClose.map(p => (p !== null ? p / maxPrice : null)))
+    : (isPct ? rawClose.map(toPct) : rawClose);
 
   const nHist = histDates.length;
   if (nHist === 0) return;
 
-  const isCandle = (layerConfig.chartType !== 'line');
+  const chartType = layerConfig.chartType || 'candlestick';
+  const isHeikinAshi = (chartType === 'heikin_ashi');
+  const isHollowCandles = (chartType === 'hollow_candles');
+  const isOhlcBars = (chartType === 'ohlc_bars');
+  const isBaseline = (chartType === 'baseline');
+  const isLine = (chartType === 'line');
+  const isCandle = (!isLine && !isBaseline && !isOhlcBars);
   const fwd = data.forecast;
   const hasCone = !!(layerConfig.cone || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_cone' && i.visible !== false)));
   const hasP50 = !!(layerConfig.p50 || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_p50' && i.visible !== false)));
@@ -827,42 +919,166 @@ function renderStudioMainChart(data, layerConfig = {}) {
   const datasets = [];
   const ind = data.indicators || {};
 
-  // 1. Base Price: Full Japanese Candlesticks (OHLC) OR Continuous Line
+  const candleSeries = isHeikinAshi
+    ? computeHeikinAshi(histOpen, histHigh, histLow, histClose)
+    : { open: histOpen, high: histHigh, low: histLow, close: histClose };
+
+  const firstValidClose = histClose.find(v => v !== null && v !== undefined && Number.isFinite(v));
+  const hasExplicitBaseline = (
+    layerConfig.baselinePrice !== undefined &&
+    layerConfig.baselinePrice !== null &&
+    layerConfig.baselinePrice !== '' &&
+    Number.isFinite(Number(layerConfig.baselinePrice))
+  );
+  const staticBaselineVal = hasExplicitBaseline
+    ? Number(layerConfig.baselinePrice)
+    : (firstValidClose !== undefined ? firstValidClose : 0);
+  const getBaselineValue = (chart) => {
+    if (hasExplicitBaseline) return staticBaselineVal;
+    if (chart && chart.scales && chart.scales.x) {
+      const minIdx = Math.max(0, Math.floor(chart.scales.x.min ?? 0));
+      for (let i = minIdx; i < nHist; i++) {
+        if (histClose[i] !== null && histClose[i] !== undefined && Number.isFinite(histClose[i])) {
+          return histClose[i];
+        }
+      }
+    }
+    return staticBaselineVal;
+  };
+
+  // 1. Base Price: Candlesticks, Heikin Ashi, Hollow Candles, OHLC Bars, Baseline, or Continuous Line
   if (isCandle) {
     const candleData = new Array(totalLen).fill(null);
     const candleBgColors = new Array(totalLen).fill('rgba(0, 230, 118, 0.85)');
     const candleBorderColors = new Array(totalLen).fill('#00E676');
 
     for (let i = 0; i < nHist; i++) {
-      const o = histOpen[i];
-      const c = histClose[i];
-      const h = histHigh[i];
-      const l = histLow[i];
+      const o = candleSeries.open[i];
+      const c = candleSeries.close[i];
+      const h = candleSeries.high[i];
+      const l = candleSeries.low[i];
       if (o !== null && o !== undefined && c !== null && c !== undefined) {
         const isBull = (c >= o);
         let bMin = Math.min(o, c);
         let bMax = Math.max(o, c);
         if (bMin === bMax) {
-          const span = (h !== null && l !== null && h > l) ? (h - l) * 0.04 : (isNorm ? 0.001 : Math.max(0.1, (c * 0.0005)));
+          const span = (h !== null && l !== null && h > l)
+            ? (h - l) * 0.04
+            : (isNorm ? 0.001 : (isPct ? 0.05 : Math.max(0.1, Math.abs(c) * 0.0005)));
           bMax = bMin + span;
         }
         candleData[i] = [bMin, bMax];
-        candleBgColors[i] = isBull ? 'rgba(0, 230, 118, 0.85)' : 'rgba(255, 23, 68, 0.85)';
+        if (isHollowCandles) {
+          candleBgColors[i] = isBull ? 'transparent' : 'rgba(255, 23, 68, 0.85)';
+        } else {
+          candleBgColors[i] = isBull ? 'rgba(0, 230, 118, 0.85)' : 'rgba(255, 23, 68, 0.85)';
+        }
         candleBorderColors[i] = isBull ? '#00E676' : '#FF1744';
       }
     }
 
+    const candleLabel = isHeikinAshi
+      ? `${data.asset_id} Heikin Ashi`
+      : (isHollowCandles ? `${data.asset_id} Hollow Candles` : `${data.asset_id} ${isNorm ? 'Normalized Candlesticks' : (isPct ? 'Candlesticks (%)' : 'Candlesticks (OHLC)')}`);
+
     datasets.push({
       type: 'bar',
-      label: `${data.asset_id} ${isNorm ? 'Normalized Candlesticks' : 'Candlesticks (OHLC)'}`,
+      label: candleLabel,
       data: candleData,
       backgroundColor: candleBgColors,
       borderColor: candleBorderColors,
-      borderWidth: 1,
+      borderWidth: isHollowCandles ? 1.5 : 1,
+      borderSkipped: false,
       barPercentage: 0.75,
       categoryPercentage: 0.9,
       isCandlestick: true,
+      isHeikinAshi: isHeikinAshi,
+      isHollowCandle: isHollowCandles,
+      ohlcData: candleSeries,
       order: 4,
+    });
+  } else if (isOhlcBars) {
+    const ohlcRangeData = new Array(totalLen).fill(null);
+    for (let i = 0; i < nHist; i++) {
+      const h = histHigh[i];
+      const l = histLow[i];
+      const o = histOpen[i];
+      const c = histClose[i];
+      if (c !== null && c !== undefined) {
+        let bMin = (l !== null && l !== undefined) ? l : Math.min(o ?? c, c);
+        let bMax = (h !== null && h !== undefined) ? h : Math.max(o ?? c, c);
+        if (bMin === bMax) {
+          bMax = bMin + (isNorm ? 0.001 : (isPct ? 0.05 : Math.max(0.1, Math.abs(c) * 0.0005)));
+        }
+        ohlcRangeData[i] = [bMin, bMax];
+      }
+    }
+    datasets.push({
+      type: 'bar',
+      label: `${data.asset_id} OHLC Bars`,
+      data: ohlcRangeData,
+      backgroundColor: 'transparent',
+      borderColor: 'transparent',
+      borderWidth: 0,
+      barPercentage: 0.75,
+      categoryPercentage: 0.9,
+      isOhlcBar: true,
+      ohlcData: { open: histOpen, high: histHigh, low: histLow, close: histClose },
+      order: 4,
+    });
+  } else if (isBaseline) {
+    const priceData = padHist(histClose);
+    datasets.push({
+      type: 'line',
+      label: `${data.asset_id} ${isNorm ? 'Normalized Baseline' : (isPct ? 'Baseline (%)' : 'Baseline ($)')}`,
+      data: priceData,
+      isBaseline: true,
+      baselineValue: staticBaselineVal,
+      borderColor: (context) => {
+        const chart = context.chart;
+        const { ctx: c, chartArea, scales } = chart || {};
+        if (!chartArea || !scales || !scales.y || !c || typeof c.createLinearGradient !== 'function') return '#00E676';
+        const bl = getBaselineValue(chart);
+        const yBl = scales.y.getPixelForValue(bl);
+        const h = chartArea.bottom - chartArea.top;
+        if (!(h > 0) || !Number.isFinite(yBl)) return '#00E676';
+        const ratio = Math.max(0, Math.min(1, (yBl - chartArea.top) / h));
+        const grad = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+        grad.addColorStop(0, '#00E676');
+        grad.addColorStop(ratio, '#00E676');
+        grad.addColorStop(ratio, '#FF1744');
+        grad.addColorStop(1, '#FF1744');
+        return grad;
+      },
+      borderWidth: 2.2,
+      backgroundColor: (context) => {
+        const chart = context.chart;
+        const { ctx: c, chartArea, scales } = chart || {};
+        if (!chartArea || !scales || !scales.y || !c || typeof c.createLinearGradient !== 'function') return 'transparent';
+        const bl = getBaselineValue(chart);
+        const yBl = scales.y.getPixelForValue(bl);
+        const h = chartArea.bottom - chartArea.top;
+        if (!(h > 0) || !Number.isFinite(yBl)) return 'transparent';
+        const ratio = Math.max(0, Math.min(1, (yBl - chartArea.top) / h));
+        const grad = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+        grad.addColorStop(0, 'rgba(0, 230, 118, 0.24)');
+        grad.addColorStop(ratio, 'rgba(0, 230, 118, 0.03)');
+        grad.addColorStop(ratio, 'rgba(255, 23, 68, 0.03)');
+        grad.addColorStop(1, 'rgba(255, 23, 68, 0.24)');
+        return grad;
+      },
+      fill: { value: staticBaselineVal },
+      pointRadius: (ctx) => (ctx.dataIndex === nHist - 1 ? 5 : 0),
+      pointBackgroundColor: '#FFFFFF',
+      pointBorderColor: (ctx) => {
+        const v = ctx.raw;
+        const bl = getBaselineValue(ctx.chart);
+        return (v !== null && v !== undefined && v >= bl) ? '#00E676' : '#FF1744';
+      },
+      pointBorderWidth: 2,
+      pointHoverRadius: 6,
+      tension: 0.15,
+      order: 5,
     });
   } else {
     const priceData = padHist(histClose);
@@ -871,7 +1087,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
 
     datasets.push({
       type: 'line',
-      label: `${data.asset_id} ${isNorm ? 'Normalized Price (P/max)' : 'Close Price ($)'}`,
+      label: `${data.asset_id} ${isNorm ? 'Normalized Price (P/max)' : (isPct ? 'Price Return (%)' : 'Close Price ($)')}`,
       data: priceData,
       borderColor: baseColor,
       borderWidth: 2.2,
@@ -1054,7 +1270,8 @@ function renderStudioMainChart(data, layerConfig = {}) {
       datasets.push({ label: 'Macro_Yearly (365d pos)', data: padHist(ind.macro_yearly), yAxisID: normAxisId, borderColor: '#fbbf24', borderWidth: 1.8, pointRadius: 0, fill: false, tension: 0.15, order: 9, isIndicator: true });
     }
     if (layerConfig.ema21 && (ind.ema21 || ind.ema21_norm)) {
-      datasets.push({ label: 'EMA 21', data: padHist(isNorm ? ind.ema21_norm : ind.ema21), borderColor: '#00e5ff', borderWidth: 1.6, pointRadius: 0, fill: false, tension: 0.15, order: 11 });
+      const emaSrc = isNorm ? ind.ema21_norm : (isPct && ind.ema21 ? ind.ema21.map(toPct) : ind.ema21);
+      datasets.push({ label: 'EMA 21', data: padHist(emaSrc), borderColor: '#00e5ff', borderWidth: 1.6, pointRadius: 0, fill: false, tension: 0.15, order: 11 });
     }
   }
 
@@ -1072,11 +1289,17 @@ function renderStudioMainChart(data, layerConfig = {}) {
       return res;
     };
 
-    const p5Series = isNorm ? (fwd.p5_norm || fwd.p5.map(v => v / maxPrice)) : fwd.p5;
-    const p25Series = isNorm ? (fwd.p25_norm || fwd.p25.map(v => v / maxPrice)) : fwd.p25;
-    const p50Series = isNorm ? (fwd.p50_norm || fwd.p50.map(v => v / maxPrice)) : fwd.p50;
-    const p75Series = isNorm ? (fwd.p75_norm || fwd.p75.map(v => v / maxPrice)) : fwd.p75;
-    const p95Series = isNorm ? (fwd.p95_norm || fwd.p95.map(v => v / maxPrice)) : fwd.p95;
+    const mapFwd = (rawArr, normArr) => {
+      if (isNorm) return normArr || (rawArr || []).map(v => (v !== null ? v / maxPrice : null));
+      if (isPct) return (rawArr || []).map(toPct);
+      return rawArr;
+    };
+
+    const p5Series = mapFwd(fwd.p5, fwd.p5_norm);
+    const p25Series = mapFwd(fwd.p25, fwd.p25_norm);
+    const p50Series = mapFwd(fwd.p50, fwd.p50_norm);
+    const p75Series = mapFwd(fwd.p75, fwd.p75_norm);
+    const p95Series = mapFwd(fwd.p95, fwd.p95_norm);
 
     if (hasCone) {
       datasets.push({
@@ -1173,9 +1396,15 @@ function renderStudioMainChart(data, layerConfig = {}) {
         if (isNorm && Array.isArray(an.trajectory_norm) && an.trajectory_norm.length > 0) {
           analogFwdPrices = an.trajectory_norm;
         } else if (Array.isArray(an.trajectory) && an.trajectory.length > 0) {
-          analogFwdPrices = isNorm ? an.trajectory.map(v => (v !== null ? v / maxPrice : null)) : an.trajectory;
+          analogFwdPrices = isNorm
+            ? an.trajectory.map(v => (v !== null ? v / maxPrice : null))
+            : (isPct ? an.trajectory.map(toPct) : an.trajectory);
         } else if (Array.isArray(an.trajectory_returns) && an.trajectory_returns.length > 1) {
-          analogFwdPrices = an.trajectory_returns.slice(1, 22).map(r => lastPoint * (1.0 + r / 100.0));
+          const rawAnchor = rawClose[nHist - 1];
+          const rawTraj = an.trajectory_returns.slice(1, 22).map(r => rawAnchor * (1.0 + r / 100.0));
+          analogFwdPrices = isNorm
+            ? rawTraj.map(v => v / maxPrice)
+            : (isPct ? rawTraj.map(toPct) : rawTraj);
         }
 
         datasets.push({
@@ -1198,7 +1427,40 @@ function renderStudioMainChart(data, layerConfig = {}) {
     }
   }
 
-  // Candlestick High/Low Wicks Custom Plugin
+  // 4. External Dataset Hooks (window.StudioDatasetHooks)
+  if (typeof window !== 'undefined' && Array.isArray(window.StudioDatasetHooks)) {
+    const hookHelpers = {
+      totalLen,
+      nHist,
+      nFwd,
+      histDates,
+      allLabels,
+      histOpen,
+      histHigh,
+      histLow,
+      histClose,
+      isNorm,
+      maxPrice,
+      padHist,
+      calculateEMA,
+      calculateSMA,
+      scaleMode,
+      isLog,
+      isPct,
+      basePrice,
+    };
+    window.StudioDatasetHooks.forEach(hook => {
+      if (typeof hook === 'function') {
+        try {
+          hook(data, layerConfig, datasets, hookHelpers);
+        } catch (err) {
+          console.warn('StudioDatasetHooks error:', err);
+        }
+      }
+    });
+  }
+
+  // Candlestick High/Low Wicks Custom Plugin (supports standard, Heikin Ashi, and Hollow Candles)
   const candlestickWicksPlugin = {
     id: 'candlestickWicks',
     afterDatasetDraw(chart, args) {
@@ -1210,6 +1472,12 @@ function renderStudioMainChart(data, layerConfig = {}) {
       const { ctx, chartArea, scales: { y } } = chart;
       if (!chartArea || !y) return;
 
+      const ohlc = dataset.ohlcData || { open: histOpen, high: histHigh, low: histLow, close: histClose };
+      const oArr = ohlc.open || histOpen;
+      const hArr = ohlc.high || histHigh;
+      const lArr = ohlc.low || histLow;
+      const cArr = ohlc.close || histClose;
+
       ctx.save();
       ctx.beginPath();
       ctx.rect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
@@ -1218,10 +1486,10 @@ function renderStudioMainChart(data, layerConfig = {}) {
 
       const count = Math.min(nHist, meta.data.length);
       for (let i = 0; i < count; i++) {
-        const h = histHigh[i];
-        const l = histLow[i];
-        const o = histOpen[i];
-        const c = histClose[i];
+        const h = hArr[i];
+        const l = lArr[i];
+        const o = oArr[i];
+        const c = cArr[i];
         if (h === null || l === null || h === undefined || l === undefined) continue;
 
         const bar = meta.data[i];
@@ -1236,10 +1504,120 @@ function renderStudioMainChart(data, layerConfig = {}) {
         const isBull = (c >= o);
         ctx.strokeStyle = isBull ? '#00E676' : '#FF1744';
         ctx.beginPath();
-        ctx.moveTo(xPos, yHigh);
-        ctx.lineTo(xPos, yLow);
+        if (dataset.isHollowCandle && isBull) {
+          const yOpen = y.getPixelForValue(o);
+          const yClose = y.getPixelForValue(c);
+          const yBodyTop = Math.min(yOpen, yClose);
+          const yBodyBot = Math.max(yOpen, yClose);
+          if (yHigh < yBodyTop) {
+            ctx.moveTo(xPos, yHigh);
+            ctx.lineTo(xPos, yBodyTop);
+          }
+          if (yLow > yBodyBot) {
+            ctx.moveTo(xPos, yBodyBot);
+            ctx.lineTo(xPos, yLow);
+          }
+        } else {
+          ctx.moveTo(xPos, yHigh);
+          ctx.lineTo(xPos, yLow);
+        }
         ctx.stroke();
       }
+      ctx.restore();
+    }
+  };
+
+  // OHLC Bars Custom Plugin (vertical H-L stem with left Open tick and right Close tick)
+  const ohlcBarsPlugin = {
+    id: 'studioOhlcBars',
+    afterDatasetDraw(chart, args) {
+      const dataset = chart.data.datasets[args.index];
+      if (!dataset || !dataset.isOhlcBar || !dataset.ohlcData) return;
+      const meta = chart.getDatasetMeta(args.index);
+      if (!meta || !meta.data) return;
+
+      const { ctx, chartArea, scales: { y } } = chart;
+      if (!chartArea || !y) return;
+
+      const oArr = dataset.ohlcData.open || histOpen;
+      const hArr = dataset.ohlcData.high || histHigh;
+      const lArr = dataset.ohlcData.low || histLow;
+      const cArr = dataset.ohlcData.close || histClose;
+      const count = Math.min(nHist, meta.data.length);
+      const fallbackWidth = (chartArea.width / Math.max(1, count)) * 0.7;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
+      ctx.clip();
+      ctx.lineWidth = 1.5;
+
+      for (let i = 0; i < count; i++) {
+        const h = hArr[i];
+        const l = lArr[i];
+        const o = oArr[i];
+        const c = cArr[i];
+        if (h === null || l === null || h === undefined || l === undefined) continue;
+
+        const bar = meta.data[i];
+        if (!bar) continue;
+
+        const xPos = bar.x;
+        if (xPos < chartArea.left - 20 || xPos > chartArea.right + 20) continue;
+
+        const halfW = Math.max(2, Math.min(10, (bar.width || fallbackWidth) * 0.45));
+        const yHigh = y.getPixelForValue(h);
+        const yLow = y.getPixelForValue(l);
+        const yOpen = y.getPixelForValue((o !== null && o !== undefined) ? o : c);
+        const yClose = y.getPixelForValue((c !== null && c !== undefined) ? c : o);
+
+        const isBull = ((c !== null && c !== undefined ? c : 0) >= (o !== null && o !== undefined ? o : 0));
+        ctx.strokeStyle = isBull ? '#00E676' : '#FF1744';
+        ctx.beginPath();
+        ctx.moveTo(xPos, yHigh);
+        ctx.lineTo(xPos, yLow);
+        ctx.moveTo(xPos - halfW, yOpen);
+        ctx.lineTo(xPos, yOpen);
+        ctx.moveTo(xPos, yClose);
+        ctx.lineTo(xPos + halfW, yClose);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  };
+
+  // Baseline Dashed Rule Plugin
+  const baselinePlugin = {
+    id: 'studioBaselineRule',
+    beforeDatasetDraw(chart, args) {
+      const ds = chart.data.datasets[args.index];
+      if (!ds || !ds.isBaseline) return;
+      const bl = getBaselineValue(chart);
+      ds.baselineValue = bl;
+      if (ds.fill && typeof ds.fill === 'object') {
+        ds.fill.value = bl;
+      }
+    },
+    afterDatasetsDraw(chart) {
+      const ds = chart.data.datasets.find(d => d && d.isBaseline);
+      if (!ds) return;
+      const { ctx, chartArea, scales: { y } } = chart;
+      if (!chartArea || !y) return;
+      const bl = getBaselineValue(chart);
+      const yPos = y.getPixelForValue(bl);
+      if (!Number.isFinite(yPos) || yPos < chartArea.top || yPos > chartArea.bottom) return;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
+      ctx.clip();
+      ctx.setLineDash([5, 5]);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.75)';
+      ctx.beginPath();
+      ctx.moveTo(chartArea.left, yPos);
+      ctx.lineTo(chartArea.right, yPos);
+      ctx.stroke();
       ctx.restore();
     }
   };
@@ -1253,12 +1631,16 @@ function renderStudioMainChart(data, layerConfig = {}) {
   const rangeLo = new Array(totalLen).fill(Infinity);
   const rangeHi = new Array(totalLen).fill(-Infinity);
   const widen = (i, v) => {
-    if (v === null || v === undefined || typeof v !== 'number' || !Number.isFinite(v) || v <= 0) return;
+    if (v === null || v === undefined || typeof v !== 'number' || !Number.isFinite(v)) return;
+    if (!isPct && v <= 0) return;
     if (v < rangeLo[i]) rangeLo[i] = v;
     if (v > rangeHi[i]) rangeHi[i] = v;
   };
   for (let i = 0; i < nHist; i++) {
     if (isCandle) {
+      widen(i, candleSeries.low[i]);
+      widen(i, candleSeries.high[i]);
+    } else if (isOhlcBars) {
       widen(i, histLow[i]);
       widen(i, histHigh[i]);
     } else {
@@ -1279,9 +1661,20 @@ function renderStudioMainChart(data, layerConfig = {}) {
     });
   });
 
-  const fullRange = studioPriceRange(rangeLo, rangeHi, 0, totalLen - 1, isNorm);
-  const yPriceMin = fullRange ? fullRange.min : undefined;
+  const fullRange = studioPriceRange(rangeLo, rangeHi, 0, totalLen - 1, isNorm, scaleMode);
+  let yPriceMin = fullRange ? fullRange.min : undefined;
   const yPriceMax = fullRange ? fullRange.max : undefined;
+  if (isLog && yPriceMin !== undefined && yPriceMin <= 0) {
+    yPriceMin = 1e-6;
+  }
+
+  const basePlugins = isCandle
+    ? [candlestickWicksPlugin]
+    : (isOhlcBars ? [ohlcBarsPlugin] : (isBaseline ? [baselinePlugin] : []));
+  const externalPlugins = (typeof window !== 'undefined' && Array.isArray(window.StudioChartPlugins))
+    ? window.StudioChartPlugins.filter(p => p && typeof p === 'object')
+    : [];
+  const chartPlugins = [...basePlugins, ...externalPlugins];
 
   const ctx = canvas.getContext('2d');
   studioMainChartInstance = new Chart(ctx, {
@@ -1290,7 +1683,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
       labels: allLabels,
       datasets: datasets,
     },
-    plugins: isCandle ? [candlestickWicksPlugin] : [],
+    plugins: chartPlugins,
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -1346,17 +1739,36 @@ function renderStudioMainChart(data, layerConfig = {}) {
               return dt;
             },
             label: function(context) {
-              if (context.dataset.isCandlestick) {
+              if (context.dataset.isCandlestick || context.dataset.isOhlcBar) {
                 const idx = context.dataIndex;
-                const o = rawOpen[idx];
-                const h = rawHigh[idx];
-                const l = rawLow[idx];
-                const c = rawClose[idx];
-                if (o !== undefined && c !== undefined) {
-                  const fmt = (v) => studioFmtPrice(v);
-                  const chgPct = (((c - o) / o) * 100).toFixed(2);
+                const src = context.dataset.isHeikinAshi && context.dataset.ohlcData
+                  ? context.dataset.ohlcData
+                  : { open: rawOpen, high: rawHigh, low: rawLow, close: rawClose };
+                if (isPct) {
+                  const pctSrc = context.dataset.ohlcData || { open: histOpen, high: histHigh, low: histLow, close: histClose };
+                  const po = pctSrc.open[idx];
+                  const ph = pctSrc.high[idx];
+                  const pl = pctSrc.low[idx];
+                  const pc = pctSrc.close[idx];
+                  if (po !== undefined && po !== null && pc !== undefined && pc !== null) {
+                    const hdr = context.dataset.isHeikinAshi ? `${data.asset_id} HA (%):` : `${data.asset_id} OHLC (%):`;
+                    return [
+                      hdr,
+                      `  O: ${fmtPct(po)}  H: ${fmtPct(ph)}`,
+                      `  L: ${fmtPct(pl)}  C: ${fmtPct(pc)}`
+                    ];
+                  }
+                }
+                const o = src.open[idx];
+                const h = src.high[idx];
+                const l = src.low[idx];
+                const c = src.close[idx];
+                if (o !== undefined && o !== null && c !== undefined && c !== null) {
+                  const fmt = (v) => studioFmtPrice(isNorm && context.dataset.isHeikinAshi ? v * maxPrice : v);
+                  const chgPct = o !== 0 ? (((c - o) / o) * 100).toFixed(2) : '0.00';
+                  const hdr = context.dataset.isHeikinAshi ? `${data.asset_id} HA OHLC:` : `${data.asset_id} OHLC:`;
                   return [
-                    `${data.asset_id} OHLC:`,
+                    hdr,
                     `  O: ${fmt(o)}  H: ${fmt(h)}`,
                     `  L: ${fmt(l)}  C: ${fmt(c)} (${c >= o ? '+' : ''}${chgPct}%)`
                   ];
@@ -1372,6 +1784,9 @@ function renderStudioMainChart(data, layerConfig = {}) {
                   return `${context.dataset.label}: ${(val * 100).toFixed(1)}% [0, 1] (raw: ${rawStr})`;
                 }
                 return `${context.dataset.label}: ${rawStr}`;
+              }
+              if (isPct) {
+                return `${context.dataset.label}: ${fmtPct(val)} (${studioFmtPrice(basePrice * (1 + val / 100))})`;
               }
               if (isNorm) {
                 return `${context.dataset.label}: ${val.toFixed(4)} (≈ ${studioFmtPrice(val * maxPrice)})`;
@@ -1471,6 +1886,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
           }
         },
         y: {
+          type: isLog ? 'logarithmic' : 'linear',
           position: 'right',
           beginAtZero: false,
           min: yPriceMin,
@@ -1484,8 +1900,16 @@ function renderStudioMainChart(data, layerConfig = {}) {
                 if (v < 0 || v > 1.05) return '';
                 return v.toFixed(2);
               }
+              if (isPct) {
+                return fmtPct(v);
+              }
+              if (isLog && (!Number.isFinite(v) || v <= 0)) return '';
               // Enough decimals to tell neighbouring ticks apart (EUR_USD steps of 0.005 used to all read $1.15).
-              const step = (ticks && ticks.length > 1) ? Math.abs(ticks[1].value - ticks[0].value) : 0;
+              let step = 0;
+              if (ticks && ticks.length > 1) {
+                if (i + 1 < ticks.length) step = Math.abs(ticks[i + 1].value - ticks[i].value);
+                else step = Math.abs(ticks[i].value - ticks[i - 1].value);
+              }
               let dec = (step > 0 && step < 1) ? Math.ceil(-Math.log10(step) - 1e-9) : 0;
               if (v < 100) dec = Math.max(dec, 2);
               dec = Math.min(8, dec);
@@ -1493,9 +1917,11 @@ function renderStudioMainChart(data, layerConfig = {}) {
             },
           },
           title: {
-            display: isNorm,
-            text: 'Normalized Scale: P / max(P) [0, 1]',
-            color: '#00E676',
+            display: isNorm || isLog || isPct,
+            text: isNorm
+              ? 'Normalized Scale: P / max(P) [0, 1]'
+              : (isLog ? 'Logarithmic Price Scale ($)' : (isPct ? '% Change from Start' : '')),
+            color: isNorm ? '#00E676' : (isLog ? '#38bdf8' : '#fbbf24'),
             font: { size: 10, weight: '600' }
           }
         },
@@ -1544,7 +1970,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
       }
     }
   });
-  studioMainChartInstance.$studioRange = { lo: rangeLo, hi: rangeHi, isNorm };
+  studioMainChartInstance.$studioRange = { lo: rangeLo, hi: rangeHi, isNorm, scaleMode };
   window.studioMainChartInstance = studioMainChartInstance;
   if (window.DrawingEngine) {
     if (typeof window.DrawingEngine.updateResetZoomButton === 'function') {

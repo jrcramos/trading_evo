@@ -4,6 +4,354 @@ let _journalFilterType = 'closed';
 let _journalAssetFilter = 'ALL';
 let _journalDirectionFilter = 'ALL';
 let _journalInitialized = false;
+let _journalFills = {};
+let _journalFillActiveRecord = null;
+
+function _journalEsc(str) {
+  if (typeof escapeHtml === 'function') return escapeHtml(str);
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function _journalToast(msg, type = 'success') {
+  if (typeof showToast === 'function') showToast(msg, type);
+}
+
+function ensureJournalFillStyles() {
+  if (document.getElementById('journal-fill-styles')) return;
+  const style = document.createElement('style');
+  style.id = 'journal-fill-styles';
+  style.textContent = `
+    .journal-fill-meta {
+      margin-top: 3px;
+      font-size: 11px;
+      color: var(--text-muted, #94a3b8);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+    .journal-slippage-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-family: var(--font-mono, monospace);
+    }
+    .journal-fill-actions-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+    }
+    .journal-fill-summary-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      padding: 10px 12px;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid var(--slate-border, rgba(255,255,255,0.08));
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 12px;
+    }
+    .journal-fill-summary-strip .lbl {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted, #94a3b8);
+    }
+    .journal-fill-slip-preview {
+      margin-top: 6px;
+      font-size: 12px;
+      font-family: var(--font-mono, monospace);
+      color: var(--text-muted, #94a3b8);
+    }
+    #modal-journal-fill {
+      z-index: 9995;
+    }
+    html[data-theme="studio-white"] .journal-fill-summary-strip {
+      background: #F8FAFC;
+      border-color: #CBD5E1;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function buildJournalExportQuery(format) {
+  const params = new URLSearchParams({
+    format: format,
+    filter_type: _journalFilterType || 'all',
+    asset_id: _journalAssetFilter || 'ALL',
+    direction: _journalDirectionFilter || 'ALL',
+  });
+  return `/api/journal/export?${params.toString()}`;
+}
+
+async function downloadJournalExport(format) {
+  const fmt = format === 'json' ? 'json' : 'csv';
+  const btnId = fmt === 'json' ? 'btn-export-journal-json' : 'btn-export-journal-csv';
+  const btn = document.getElementById(btnId);
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch(buildJournalExportQuery(fmt));
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      try {
+        const errBody = await res.json();
+        detail = errBody.detail || detail;
+      } catch (e) {}
+      throw new Error(detail);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `omniknn_journal_${_journalFilterType || 'all'}.${fmt}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    _journalToast(`Exported journal as ${fmt.toUpperCase()}`);
+  } catch (err) {
+    console.error(`Journal ${fmt} export failed:`, err);
+    _journalToast(`Export failed: ${err.message}`, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function ensureJournalExportButtons() {
+  const actions = document.querySelector('#tab-journal .toolbar-actions');
+  if (!actions) return;
+
+  if (!document.getElementById('btn-export-journal-csv')) {
+    const csvBtn = document.createElement('button');
+    csvBtn.type = 'button';
+    csvBtn.id = 'btn-export-journal-csv';
+    csvBtn.className = 'btn btn-outline';
+    csvBtn.title = 'Export current journal view as CSV';
+    csvBtn.textContent = '📥 CSV';
+    csvBtn.addEventListener('click', () => downloadJournalExport('csv'));
+    actions.appendChild(csvBtn);
+  }
+
+  if (!document.getElementById('btn-export-journal-json')) {
+    const jsonBtn = document.createElement('button');
+    jsonBtn.type = 'button';
+    jsonBtn.id = 'btn-export-journal-json';
+    jsonBtn.className = 'btn btn-outline';
+    jsonBtn.title = 'Export current journal view as JSON';
+    jsonBtn.textContent = '📥 JSON';
+    jsonBtn.addEventListener('click', () => downloadJournalExport('json'));
+    actions.appendChild(jsonBtn);
+  }
+}
+
+function _formatJournalPrice(p) {
+  if (!p && p !== 0) return '--';
+  const v = Number(p);
+  if (!Number.isFinite(v)) return '--';
+  if (v >= 10) return `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (v >= 0.1) return `$${v.toFixed(4)}`;
+  return `$${v.toFixed(6)}`;
+}
+
+function updateJournalFillSlippagePreview() {
+  const preview = document.getElementById('journal-fill-slippage-preview');
+  const entryInput = document.getElementById('journal-fill-entry-input');
+  if (!preview || !entryInput || !_journalFillActiveRecord) return;
+  const r = _journalFillActiveRecord;
+  const recEntry = Number(r.entry_price);
+  const actual = parseFloat(entryInput.value);
+  if (!Number.isFinite(actual) || actual <= 0 || !Number.isFinite(recEntry) || recEntry <= 0) {
+    preview.textContent = 'Slippage vs recorded entry: --';
+    preview.className = 'journal-fill-slip-preview';
+    return;
+  }
+  const dir = String(r.direction || '').toUpperCase();
+  const rawPct = ((actual - recEntry) / recEntry) * 100;
+  const slip = dir === 'SHORT' ? -rawPct : rawPct;
+  const sign = slip >= 0 ? '+' : '';
+  preview.textContent = `Entry Slippage: ${sign}${slip.toFixed(3)}% (${slip > 0 ? 'adverse' : slip < 0 ? 'favorable' : 'exact'})`;
+  preview.className = `journal-fill-slip-preview ${slip > 0 ? 'text-rose' : slip < 0 ? 'text-emerald' : ''}`;
+}
+
+function closeJournalFillModal() {
+  const modal = document.getElementById('modal-journal-fill');
+  if (modal) modal.classList.remove('active');
+  _journalFillActiveRecord = null;
+}
+
+function ensureJournalFillModal() {
+  ensureJournalFillStyles();
+  let modal = document.getElementById('modal-journal-fill');
+  if (modal) return modal;
+
+  modal = document.createElement('div');
+  modal.id = 'modal-journal-fill';
+  modal.className = 'modal-overlay';
+  modal.innerHTML = `
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="journal-fill-modal-title">Record Custom Execution Fill</h3>
+        <button type="button" class="modal-close" id="btn-close-journal-fill" aria-label="Close">&times;</button>
+      </div>
+      <form id="form-journal-fill" class="modal-body">
+        <div class="journal-fill-summary-strip">
+          <div><span class="lbl">Asset / Side</span><strong id="jf-meta-asset">--</strong></div>
+          <div><span class="lbl">Signal Entry</span><strong id="jf-meta-entry">--</strong></div>
+          <div><span class="lbl">Recorded Exit</span><strong id="jf-meta-exit">--</strong></div>
+        </div>
+        <div class="form-group">
+          <label for="journal-fill-entry-input">Actual Entry Fill Price ($)</label>
+          <input type="number" id="journal-fill-entry-input" class="text-input" step="any" min="0" placeholder="Leave blank if unchanged">
+          <div id="journal-fill-slippage-preview" class="journal-fill-slip-preview">Slippage vs recorded entry: --</div>
+        </div>
+        <div class="form-group">
+          <label for="journal-fill-exit-input">Actual Exit Fill Price ($)</label>
+          <input type="number" id="journal-fill-exit-input" class="text-input" step="any" min="0" placeholder="Optional exit fill price">
+        </div>
+        <div class="form-group">
+          <label for="journal-fill-notes-input">Execution Notes</label>
+          <textarea id="journal-fill-notes-input" class="text-input" rows="3" placeholder="Exchange, order type, slippage notes..."></textarea>
+        </div>
+        <div id="journal-fill-error" class="text-rose" style="font-size: 12px; display: none; margin-bottom: 8px;"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-cancel-journal-fill">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-journal-fill">Save Fill</button>
+        </div>
+      </form>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  document.getElementById('btn-close-journal-fill').addEventListener('click', closeJournalFillModal);
+  document.getElementById('btn-cancel-journal-fill').addEventListener('click', closeJournalFillModal);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeJournalFillModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal.classList.contains('active')) {
+      closeJournalFillModal();
+    }
+  });
+  document.getElementById('journal-fill-entry-input').addEventListener('input', updateJournalFillSlippagePreview);
+
+  document.getElementById('form-journal-fill').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!_journalFillActiveRecord || !_journalFillActiveRecord.id) return;
+
+    const errEl = document.getElementById('journal-fill-error');
+    const saveBtn = document.getElementById('btn-save-journal-fill');
+    const entryRaw = document.getElementById('journal-fill-entry-input').value.trim();
+    const exitRaw = document.getElementById('journal-fill-exit-input').value.trim();
+    const notesRaw = document.getElementById('journal-fill-notes-input').value;
+
+    const payload = { user_notes: notesRaw };
+    if (entryRaw !== '') {
+      const val = parseFloat(entryRaw);
+      if (!Number.isFinite(val) || val <= 0) {
+        if (errEl) { errEl.textContent = 'Actual entry fill price must be greater than 0.'; errEl.style.display = 'block'; }
+        return;
+      }
+      payload.user_fill_price = val;
+    } else {
+      payload.user_fill_price = null;
+    }
+
+    if (exitRaw !== '') {
+      const val = parseFloat(exitRaw);
+      if (!Number.isFinite(val) || val <= 0) {
+        if (errEl) { errEl.textContent = 'Actual exit fill price must be greater than 0.'; errEl.style.display = 'block'; }
+        return;
+      }
+      payload.user_exit_fill_price = val;
+    } else {
+      payload.user_exit_fill_price = null;
+    }
+
+    if (errEl) errEl.style.display = 'none';
+    if (saveBtn) saveBtn.disabled = true;
+
+    try {
+      const url = `/api/journal/${encodeURIComponent(_journalFillActiveRecord.id)}/fill`;
+      let res = await fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.status === 401 && typeof initAuth === 'function') {
+        await initAuth();
+        res = await fetch(url, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+      }
+      if (data.fill) {
+        _journalFills[_journalFillActiveRecord.id] = data.fill;
+      }
+      closeJournalFillModal();
+      _journalToast('Execution fill recorded!');
+      loadJournal();
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = `Could not save fill: ${err.message}`;
+        errEl.style.display = 'block';
+      }
+      _journalToast(`Failed to save fill: ${err.message}`, 'error');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  });
+
+  return modal;
+}
+
+function openJournalFillModal(record) {
+  if (!record || !record.id) {
+    _journalToast('Trade record ID unavailable', 'error');
+    return;
+  }
+  const modal = ensureJournalFillModal();
+  _journalFillActiveRecord = record;
+  const existing = _journalFills[record.id] || {};
+
+  const titleEl = document.getElementById('journal-fill-modal-title');
+  if (titleEl) {
+    titleEl.textContent = `Execution Fill — ${record.asset_id || '--'} (${record.date || '--'})`;
+  }
+  const metaAsset = document.getElementById('jf-meta-asset');
+  if (metaAsset) metaAsset.textContent = `${record.asset_id || '--'} ${record.direction || ''}`.trim();
+  const metaEntry = document.getElementById('jf-meta-entry');
+  if (metaEntry) metaEntry.textContent = _formatJournalPrice(record.entry_price);
+  const metaExit = document.getElementById('jf-meta-exit');
+  if (metaExit) metaExit.textContent = _formatJournalPrice(record.exit_price);
+
+  const entryInput = document.getElementById('journal-fill-entry-input');
+  const exitInput = document.getElementById('journal-fill-exit-input');
+  const notesInput = document.getElementById('journal-fill-notes-input');
+  const errEl = document.getElementById('journal-fill-error');
+
+  if (entryInput) entryInput.value = existing.user_fill_price != null ? existing.user_fill_price : '';
+  if (exitInput) exitInput.value = existing.user_exit_fill_price != null ? existing.user_exit_fill_price : '';
+  if (notesInput) notesInput.value = existing.user_notes || '';
+  if (errEl) errEl.style.display = 'none';
+
+  updateJournalFillSlippagePreview();
+  modal.classList.add('active');
+}
 
 // Fills the asset dropdown from HubState.assets. Safe to call repeatedly: it only rebuilds when the asset list changed
 // and keeps the current selection. (The journal is first loaded before /api/assets has answered.)
@@ -22,6 +370,8 @@ function populateJournalAssetFilter() {
 }
 
 function initJournalFilters() {
+  ensureJournalFillStyles();
+  ensureJournalExportButtons();
   if (_journalInitialized) return;
   _journalInitialized = true;
 
@@ -73,8 +423,24 @@ async function loadJournal() {
   }
 
   try {
-    const res = await fetch(`/api/journal?${params.toString()}`);
+    const [res, fillsRes] = await Promise.all([
+      fetch(`/api/journal?${params.toString()}`),
+      fetch('/api/journal/fills').catch(() => null),
+    ]);
     const data = await res.json();
+    _journalFills = {};
+    if (fillsRes && fillsRes.ok) {
+      try {
+        const fillsPayload = await fillsRes.json();
+        if (fillsPayload && fillsPayload.fills && typeof fillsPayload.fills === 'object') {
+          _journalFills = fillsPayload.fills;
+        } else if (fillsPayload && typeof fillsPayload === 'object' && !Array.isArray(fillsPayload)) {
+          _journalFills = fillsPayload;
+        }
+      } catch (e) {
+        console.warn('Could not parse /api/journal/fills response:', e);
+      }
+    }
     const records = data.records || [];
     const summary = data.summary || {};
 
@@ -211,22 +577,58 @@ async function loadJournal() {
 
       // Era
       const era = r.era || (r.is_historical ? 'HISTORICAL' : 'LIVE FORWARD');
+      const fill = (r.id && _journalFills && _journalFills[r.id]) ? _journalFills[r.id] : null;
+
+      let entryFillHtml = '';
+      if (fill && fill.user_fill_price != null) {
+        let slipBadge = '';
+        if (fill.slippage_pct != null && Number.isFinite(Number(fill.slippage_pct))) {
+          const sp = Number(fill.slippage_pct);
+          const slipCls = sp > 0 ? 'badge-rose' : (sp < 0 ? 'badge-emerald' : 'badge-neutral');
+          const slipSign = sp >= 0 ? '+' : '';
+          slipBadge = `<span class="badge journal-slippage-badge ${slipCls}" title="Entry slippage vs recorded signal price">${slipSign}${sp.toFixed(2)}% slip</span>`;
+        }
+        entryFillHtml = `<div class="journal-fill-meta">Fill: <strong>${fmtPrice(fill.user_fill_price)}</strong>${slipBadge}</div>`;
+      }
+
+      let exitFillHtml = '';
+      if (fill && fill.user_exit_fill_price != null) {
+        let exitSlipBadge = '';
+        if (fill.exit_slippage_pct != null && Number.isFinite(Number(fill.exit_slippage_pct))) {
+          const esp = Number(fill.exit_slippage_pct);
+          const eCls = esp > 0 ? 'badge-rose' : (esp < 0 ? 'badge-emerald' : 'badge-neutral');
+          const eSign = esp >= 0 ? '+' : '';
+          exitSlipBadge = `<span class="badge journal-slippage-badge ${eCls}" title="Exit slippage vs recorded exit price">${eSign}${esp.toFixed(2)}% slip</span>`;
+        }
+        exitFillHtml = `<div class="journal-fill-meta">Fill: <strong>${fmtPrice(fill.user_exit_fill_price)}</strong>${exitSlipBadge}</div>`;
+      }
+
+      const hasNotesBadge = (fill && fill.user_notes)
+        ? `<span class="badge badge-neutral" title="${_journalEsc(fill.user_notes)}">📝</span>`
+        : '';
 
       tr.innerHTML = `
-        <td>${escapeHtml(entryDate)}</td>
-        <td>${escapeHtml(exitDate)}</td>
-        <td><strong>${escapeHtml(r.asset_id || '--')}</strong></td>
-        <td><span class="direction-badge ${dirCls}">${escapeHtml(r.direction || 'ABSTAIN')}</span></td>
+        <td>${_journalEsc(entryDate)}</td>
+        <td>${_journalEsc(exitDate)}</td>
+        <td><strong>${_journalEsc(r.asset_id || '--')}</strong></td>
+        <td><span class="direction-badge ${dirCls}">${_journalEsc(r.direction || 'ABSTAIN')}</span></td>
         <td>${confStr}</td>
-        <td>${fmtPrice(r.entry_price)}</td>
-        <td>${fmtPrice(r.exit_price)}</td>
+        <td>${fmtPrice(r.entry_price)}${entryFillHtml}</td>
+        <td>${fmtPrice(r.exit_price)}${exitFillHtml}</td>
         <td class="${pnlCls}"><strong>${pnlStr}</strong></td>
         <td class="${dollarCls}"><strong>${dollarStr}</strong></td>
-        <td><span class="badge ${outcomeCls}">${outcomeIcon} ${escapeHtml(outcome)}</span></td>
-        <td><span class="badge badge-neutral">${escapeHtml(era)}</span></td>
-        <td><button class="btn btn-outline btn-sm btn-view-journal-card" data-idx="${escapeHtml(r.id || '')}">View Card</button>
-          ${outcomeIsActive(r) && (r.direction === 'LONG' || r.direction === 'SHORT') ? '<button class="btn btn-outline btn-sm btn-close-journal-trade">Close Trade</button>' : ''}</td>
+        <td><span class="badge ${outcomeCls}">${outcomeIcon} ${_journalEsc(outcome)}</span></td>
+        <td><span class="badge badge-neutral">${_journalEsc(era)}</span></td>
+        <td><div class="journal-fill-actions-wrap"><button class="btn btn-outline btn-sm btn-view-journal-card" data-idx="${_journalEsc(r.id || '')}">View Card</button>
+          ${r.id ? `<button type="button" class="btn btn-outline btn-sm btn-edit-journal-fill" data-trade-id="${_journalEsc(r.id)}" title="Record custom fill price & notes">✎ Fill</button>` : ''}
+          ${hasNotesBadge}
+          ${outcomeIsActive(r) && (r.direction === 'LONG' || r.direction === 'SHORT') ? '<button class="btn btn-outline btn-sm btn-close-journal-trade">Close Trade</button>' : ''}</div></td>
       `;
+
+      const fillBtn = tr.querySelector('.btn-edit-journal-fill');
+      if (fillBtn) {
+        fillBtn.addEventListener('click', () => openJournalFillModal(r));
+      }
 
       const closeBtn = tr.querySelector('.btn-close-journal-trade');
       if (closeBtn) closeBtn.addEventListener('click', async () => {

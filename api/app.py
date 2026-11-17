@@ -24,6 +24,7 @@ from api.context import analog_engine, pipeline, timesfm_engine
 from api.routers.analogs_export import router as analogs_export_router
 from api.routers.auth import router as auth_router
 from api.routers.backups import router as backups_router
+from api.routers.hub_extras import router as hub_extras_router
 from api.routers.journal import router as journal_router
 from api.routers.market import router as market_router
 from api.routers.moe import router as moe_router
@@ -199,6 +200,7 @@ app.include_router(portfolio_router)
 app.include_router(moe_router)
 app.include_router(analogs_export_router)
 app.include_router(predict_router)
+app.include_router(hub_extras_router)
 app.include_router(websockets_router)
 
 # --- Static Frontend Serving ---

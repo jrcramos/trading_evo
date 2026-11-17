@@ -75,6 +75,9 @@ const StudioState = {
   scaleMode: localStorage.getItem('studio_scale_mode') || 'price', // 'price' ($) or 'norm' (P / max(P))
   chartType: localStorage.getItem('studio_chart_type') || 'candlestick', // 'candlestick' or 'line'
   data: null,
+  _fullData: null,
+  replayActive: false,
+  showJournalMarkers: false,
   highlightedAnalogRank: null,
 
   // Dynamic Active Indicators (persisted across sessions, assets, and reloads)
@@ -872,6 +875,13 @@ async function loadStudioData(assetId = 'BTC', horizon = '1y', force = false) {
   if (assetSelect && assetSelect.value !== assetId) {
     assetSelect.value = assetId;
   }
+  if (StudioState.replayActive && StudioState.selectedAsset && StudioState.selectedAsset !== assetId) {
+    if (typeof window.exitStudioReplay === 'function') {
+      window.exitStudioReplay(false);
+    } else {
+      StudioState.replayActive = false;
+    }
+  }
   StudioState.selectedAsset = assetId;
   StudioState.horizon = horizon;
   if (window.DrawingEngine && typeof window.DrawingEngine.switchAsset === 'function') {
@@ -890,10 +900,14 @@ async function loadStudioData(assetId = 'BTC', horizon = '1y', force = false) {
       return;
     }
 
-    StudioState.data = data;
-    updateStudioReadouts(data);
+    StudioState._fullData = data;
+    const renderData = (typeof window.applyStudioTransformBeforeRender === 'function')
+      ? (window.applyStudioTransformBeforeRender(data) || data)
+      : data;
+    StudioState.data = renderData;
+    updateStudioReadouts(renderData);
     triggerStudioReRender();
-    renderStudioSidebarAnalogs(data.forecast ? data.forecast.analogs : []);
+    renderStudioSidebarAnalogs(renderData.forecast ? renderData.forecast.analogs : []);
 
   } catch (err) {
     console.error(`Error loading studio dataset for ${assetId}:`, err);
@@ -904,13 +918,21 @@ function triggerStudioReRender() {
   if (!StudioState.data) return;
   // Keep the zoom / pan when only the layers change (an indicator, an analog, candles vs line, the scale): the chart
   // is rebuilt from scratch and used to jump back to the full period every time.
-  const d = StudioState.data;
-  const viewKey = `${d.asset_id}|${d.horizon}|${(d.dates || [])[0]}|${(d.dates || []).slice(-1)[0]}`;
+  let d = StudioState.data;
+  if (StudioState.replayActive && typeof window.applyStudioTransformBeforeRender === 'function' && !d._isReplaySlice) {
+    d = window.applyStudioTransformBeforeRender(d) || d;
+    StudioState.data = d;
+  }
+  const viewKey = StudioState.replayActive
+    ? `${d.asset_id}|${d.horizon}|${(d.dates || [])[0]}|REPLAY`
+    : `${d.asset_id}|${d.horizon}|${(d.dates || [])[0]}|${(d.dates || []).slice(-1)[0]}`;
   const prev = window.studioMainChartInstance;
   let keepView = null;
+  let prevLen = 0;
   if (prev && prev.$studioViewKey === viewKey && prev.options?.scales?.x &&
       prev.options.scales.x.min !== undefined && prev.options.scales.x.min !== null) {
     keepView = { min: prev.options.scales.x.min, max: prev.options.scales.x.max };
+    prevLen = prev.data?.labels?.length || 0;
   }
   const layerConfig = {
     ...StudioState.layers,
@@ -919,6 +941,8 @@ function triggerStudioReRender() {
     scaleMode: StudioState.scaleMode,
     indicatorScaleMode: StudioState.indicatorScaleMode || 'norm',
     highlightedAnalogRank: StudioState.highlightedAnalogRank,
+    replayActive: !!StudioState.replayActive,
+    showJournalMarkers: !!StudioState.showJournalMarkers,
   };
 
   if (typeof renderStudioMainChart === 'function') {
@@ -930,8 +954,21 @@ function triggerStudioReRender() {
   }
   if (keepView && window.studioMainChartInstance && window.DrawingEngine?.applyZoomPan) {
     const n = window.studioMainChartInstance.data.labels.length;
-    const max = Math.min(keepView.max, n - 1);
-    const min = Math.max(0, Math.min(keepView.min, max - 5));
+    let kMin = keepView.min;
+    let kMax = keepView.max;
+    if (StudioState.replayActive && prevLen > 0 && n !== prevLen) {
+      const delta = n - prevLen;
+      if (delta > 0 && kMax >= prevLen - 2) {
+        kMin += delta;
+        kMax += delta;
+      } else if (delta < 0 && kMax > n - 1) {
+        const span = kMax - kMin;
+        kMax = n - 1;
+        kMin = Math.max(0, kMax - span);
+      }
+    }
+    const max = Math.min(kMax, n - 1);
+    const min = Math.max(0, Math.min(kMin, max - 5));
     if (max - min >= 5 && !(min === 0 && max === n - 1)) window.DrawingEngine.applyZoomPan(min, max);
   }
   if (window.DrawingEngine && typeof window.DrawingEngine.redraw === 'function') {
@@ -1160,4 +1197,9 @@ function renderStudioSidebarAnalogs(analogs = []) {
     });
   });
 }
+
+window.loadStudioData = loadStudioData;
+window.triggerStudioReRender = triggerStudioReRender;
+window.updateStudioReadouts = updateStudioReadouts;
+window.renderStudioSidebarAnalogs = renderStudioSidebarAnalogs;
 

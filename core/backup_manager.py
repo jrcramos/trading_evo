@@ -85,22 +85,37 @@ class BackupManager:
                 if p.exists() and p.is_file() and not target_asset:
                     files.append(p)
 
+            # Evolved strategies (models/evo/*.json): active trading strategies and comparison evidence
+            evo_dir = self.project_root / "models" / "evo"
+            if evo_dir.exists():
+                for p in evo_dir.glob("*.json"):
+                    if target_asset:
+                        if p.stem.upper() in (target_asset, f"{target_asset}USDT", "COMPARE", "INPUT_GROUPS"):
+                            files.append(p)
+                    else:
+                        files.append(p)
+
             # Config directory
             config_paths = [
                 self.project_root / "config" / "app_settings.json",
                 self.project_root / "config" / "assets.json",
                 self.project_root / "config" / "default_params.json",
+                self.project_root / "config" / "price_corrections.csv",
+                self.project_root / "config" / "price_alerts.json",
+                self.project_root / "config" / "scheduler_state.json",
             ]
             for p in config_paths:
                 if p.exists() and p.is_file():
                     files.append(p)
 
-            # Signal states & trade cards in matlab_engine/data
+            # Signal states, tuned gates, honest validation & trade cards in matlab_engine/data
             matlab_data = self.project_root / "matlab_engine" / "data"
             if matlab_data.exists():
                 patterns = [
                     "*_last_signal.json",
                     "*_last_card_text.txt",
+                    "*_gates.json",
+                    "*_honest_validation.json",
                     "app_settings.txt",
                     "last_signal.json",
                     "last_card_text.txt",
@@ -113,10 +128,23 @@ class BackupManager:
                         else:
                             files.append(p)
 
-        # 2. MATLAB Model binary weights (*.mat)
+        # 2. MATLAB Model binary weights (*.mat) & Global Neural Network checkpoints
         if backup_type in ("models", "full"):
             matlab_dir = self.project_root / "matlab_engine"
             matlab_data = matlab_dir / "data"
+
+            # Global neural network & evolved strategy weights when backing up models
+            if not target_asset:
+                gnn_dir = self.project_root / "models" / "global_nn"
+                if gnn_dir.exists():
+                    for p in gnn_dir.glob("*"):
+                        if p.is_file():
+                            files.append(p)
+            evo_dir = self.project_root / "models" / "evo"
+            if evo_dir.exists():
+                for p in evo_dir.glob("*.json"):
+                    if not target_asset or p.stem.upper() in (target_asset, f"{target_asset}USDT", "COMPARE", "INPUT_GROUPS"):
+                        files.append(p)
 
             # Root models
             if not target_asset:
@@ -385,6 +413,53 @@ class BackupManager:
             raise FileNotFoundError(f"Backup archive '{clean_name}' does not exist.")
 
         return target
+
+    @staticmethod
+    def is_auto_backup(meta: Dict[str, Any]) -> bool:
+        """True when a backup snapshot was created automatically by the scheduler or post-job hook."""
+        note = str(meta.get("note") or "").strip()
+        return note.startswith("[Auto]")
+
+    def prune_auto_backups(self, keep_count: int = 14) -> List[str]:
+        """
+        Retains the newest `keep_count` automated snapshots (note starting with '[Auto]')
+        and removes older automated snapshots. Manual snapshots and pre-restore safety
+        snapshots are never pruned.
+        """
+        keep = max(1, int(keep_count))
+        all_backups = self.list_backups()  # already sorted newest-first
+        auto_backups = [b for b in all_backups if self.is_auto_backup(b)]
+        pruned: List[str] = []
+        for stale in auto_backups[keep:]:
+            fname = stale.get("filename")
+            if not fname:
+                continue
+            try:
+                self.delete_backup(fname)
+                pruned.append(fname)
+            except Exception as e:
+                logger.warning(f"Could not prune old auto-backup '{fname}': {e}")
+        if pruned:
+            logger.info(f"Pruned {len(pruned)} old automated backup(s), keeping latest {keep}.")
+        return pruned
+
+    def run_auto_backup(
+        self,
+        backup_type: str = "essential",
+        reason: str = "Daily scheduled snapshot",
+        keep_count: int = 14,
+        asset_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Creates an automated snapshot tagged with '[Auto]' and enforces retention pruning.
+        """
+        clean_type = backup_type if backup_type in ("essential", "models", "full") else "essential"
+        note = reason if reason.startswith("[Auto]") else f"[Auto] {reason}"
+        res = self.create_backup(backup_type=clean_type, asset_id=asset_id, note=note)
+        pruned = self.prune_auto_backups(keep_count=keep_count)
+        res["pruned"] = pruned
+        res["pruned_count"] = len(pruned)
+        return res
 
 
 # Singleton instance

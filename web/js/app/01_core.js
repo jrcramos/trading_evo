@@ -82,20 +82,19 @@ async function initAuth() {
   const savedKey = localStorage.getItem('omniknn_api_key');
   if (savedKey) {
     HubState.apiKey = savedKey;
-  } else {
-    // Attempt auto-discovery via loopback
-    try {
-      const res = await _origFetch('/api/auth/token', { signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.api_key) {
-          HubState.apiKey = data.api_key;
-          localStorage.setItem('omniknn_api_key', data.api_key);
-        }
+  }
+  // Always sync with loopback token endpoint on localhost so a regenerated key never leaves localStorage stale
+  try {
+    const res = await _origFetch('/api/auth/token', { signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.api_key) {
+        HubState.apiKey = data.api_key;
+        localStorage.setItem('omniknn_api_key', data.api_key);
       }
-    } catch (err) {
-      console.warn('Could not auto-fetch local API key:', err);
     }
+  } catch (err) {
+    if (!savedKey) console.warn('Could not auto-fetch local API key:', err);
   }
 
   const keyInput = document.getElementById('cfg-api-key');

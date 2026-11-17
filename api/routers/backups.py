@@ -10,12 +10,56 @@ from typing import Any, Dict, List
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 
+from api.context import pipeline
 from api.schemas import BackupCreateRequest, BackupRestoreRequest
 # SecurityError was caught below but never imported: any restore / delete / download error other than "not found"
 # (a corrupted archive, a path-traversal entry) raised NameError and answered a bare 500 instead of its message.
-from core.backup_manager import SecurityError, backup_manager
+from core.backup_manager import BACKUPS_DIR, SecurityError, backup_manager
 
 router = APIRouter(prefix="/api/backups", tags=["Backups & System Snapshots"])
+
+
+@router.get("/policy")
+def get_backup_policy_endpoint() -> Dict[str, Any]:
+    """Returns automated backup schedule, retention settings, and last auto-backup telemetry."""
+    s = pipeline.settings if pipeline else {}
+    sched = pipeline.scheduler.get_status() if (pipeline and getattr(pipeline, "scheduler", None)) else {}
+    all_bk = backup_manager.list_backups()
+    auto_bk = [b for b in all_bk if backup_manager.is_auto_backup(b)]
+    return {
+        "auto_backup_enabled": bool(s.get("auto_backup_enabled", True)),
+        "auto_backup_type": str(s.get("auto_backup_type", "essential")),
+        "auto_backup_keep_count": int(s.get("auto_backup_keep_count", 14)),
+        "auto_backup_on_job_complete": bool(s.get("auto_backup_on_job_complete", True)),
+        "last_backup_date": sched.get("last_backup_date") or (auto_bk[0].get("created_at", "")[:10] if auto_bk else None),
+        "last_backup_filename": sched.get("last_backup_filename") or (auto_bk[0].get("filename") if auto_bk else None),
+        "last_backup_status": sched.get("last_backup_status", "IDLE"),
+        "total_backups": len(all_bk),
+        "auto_backups_count": len(auto_bk),
+    }
+
+
+@router.post("/auto-run")
+def run_auto_backup_endpoint() -> Dict[str, Any]:
+    """Triggers an immediate automated backup with retention pruning and updates scheduler state."""
+    s = pipeline.settings if pipeline else {}
+    bk_type = str(s.get("auto_backup_type", "essential")).strip().lower()
+    if bk_type not in ("essential", "models", "full"):
+        bk_type = "essential"
+    keep_count = max(1, int(s.get("auto_backup_keep_count", 14)))
+    try:
+        res = backup_manager.run_auto_backup(
+            backup_type=bk_type,
+            reason="Automated snapshot",
+            keep_count=keep_count,
+        )
+        if pipeline and getattr(pipeline, "scheduler", None) and backup_manager.backups_dir == BACKUPS_DIR:
+            date_str = str(res.get("created_at") or "")[:10]
+            pipeline.scheduler._mark_backup(date_str, res["filename"], res["created_at"])
+            pipeline.scheduler._last_backup_status = f"OK ({res['filename']}, {res['size_mb']} MB)"
+        return res
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Automated backup failed: {e}")
 
 
 @router.get("", response_model=List[Dict[str, Any]])

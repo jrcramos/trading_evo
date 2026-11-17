@@ -2122,19 +2122,54 @@
 
           <!-- Automated Backups & System Snapshots Panel -->
           <div class="panel-box" id="settings-backups-panel" style="grid-column: 1 / -1;">
-            <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
               <div>
                 <h3>💾 Automated Backups &amp; System Snapshots</h3>
                 <p class="section-desc" style="margin-top: 4px; font-size: 0.85rem; color: var(--text-muted);">
-                  Transactional snapshots of SQLite trade journal, configuration registries, signal states, and trained MATLAB model weights.
+                  Transactional snapshots of SQLite trade journal, forward ledger, evolved strategies, configuration registries, signal states, and trained MATLAB model weights.
                 </p>
               </div>
-              <div style="display: flex; gap: 8px;">
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <span id="auto-backup-status-badge" role="status" aria-live="polite" class="badge" style="font-size: 0.75rem; padding: 4px 10px; border-radius: 4px; background: rgba(16, 185, 129, 0.16); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35);">
+                  Auto-Backup: Active
+                </span>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-backups">🔄 Refresh</button>
               </div>
             </div>
 
             <div class="settings-form" style="margin-top: 14px;">
+              <!-- Automated Backup Policy & Retention Row -->
+              <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 12px 14px; margin-bottom: 12px; background: rgba(6, 182, 212, 0.04); border: 1px solid rgba(6, 182, 212, 0.2); border-radius: 8px;">
+                <div style="display: inline-flex; align-items: center; gap: 8px;">
+                  <input type="checkbox" id="cfg-auto-backup-enabled" checked style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
+                  <label for="cfg-auto-backup-enabled" style="font-weight: 600; font-size: 0.85rem; cursor: pointer; margin: 0;">Daily Automated Backup</label>
+                </div>
+
+                <div style="display: inline-flex; align-items: center; gap: 8px;">
+                  <input type="checkbox" id="cfg-auto-backup-on-job" checked style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
+                  <label for="cfg-auto-backup-on-job" style="font-weight: 600; font-size: 0.85rem; cursor: pointer; margin: 0;">Snapshot After Scenario 1/2 Runs</label>
+                </div>
+
+                <div style="display: inline-flex; align-items: center; gap: 6px;">
+                  <label for="cfg-auto-backup-type" style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">Auto Profile:</label>
+                  <select id="cfg-auto-backup-type" class="select-input select-sm" style="min-width: 140px;">
+                    <option value="essential">Essential (~1MB)</option>
+                    <option value="full">Full (+ Models)</option>
+                  </select>
+                </div>
+
+                <div style="display: inline-flex; align-items: center; gap: 6px;">
+                  <label for="cfg-auto-backup-keep" style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">Keep Last:</label>
+                  <input type="number" id="cfg-auto-backup-keep" class="text-input" min="1" max="365" step="1" value="14" style="width: 72px; padding: 4px 8px; font-size: 0.85rem;">
+                  <span style="font-size: 0.8rem; color: var(--text-muted);">auto snapshots</span>
+                </div>
+
+                <div style="margin-left: auto; display: flex; gap: 8px; align-items: center;">
+                  <button type="button" id="btn-save-auto-backup-policy" class="btn btn-secondary btn-sm" style="padding: 5px 12px;">Save Auto Policy</button>
+                  <button type="button" id="btn-run-auto-backup-now" class="btn btn-outline btn-sm" style="padding: 5px 12px;" title="Run an automated snapshot &amp; retention check right now">▶ Run Auto-Backup Now</button>
+                </div>
+              </div>
+
               <!-- Quick Snapshot Action Row -->
               <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; padding: 14px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle); border-radius: 8px;">
                 <div class="form-group" style="margin-bottom: 0; min-width: 220px;">
@@ -2175,6 +2210,11 @@
                 <button type="button" id="btn-create-backup" class="btn btn-primary btn-glow" style="padding: 7px 18px;">
                   <span>⚡ Create Snapshot</span>
                 </button>
+
+                <input type="file" id="input-upload-backup" accept=".zip" style="position: absolute; clip-path: inset(50%); overflow: hidden; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; white-space: nowrap;">
+                <label for="input-upload-backup" class="btn btn-outline" style="padding: 7px 14px; cursor: pointer; margin: 0;" title="Import an external .zip snapshot into backups/">
+                  <span>📤 Import .zip</span>
+                </label>
               </div>
 
               <!-- Backups Table -->
@@ -2200,7 +2240,7 @@
                   </tbody>
                 </table>
               </div>
-              <div id="backup-status-feedback" class="test-feedback" style="margin-top: 10px;"></div>
+              <div id="backup-status-feedback" class="test-feedback" role="status" aria-live="polite" style="margin-top: 10px;"></div>
             </div>
           </div>
         </div>

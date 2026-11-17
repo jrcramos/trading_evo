@@ -174,3 +174,42 @@ def test_closed_signals_webhook_configuration():
     url = "https://discord.com/api/webhooks/1/test"
     notifier = SignalNotifier(closed_signals_webhook_url=url)
     assert notifier.closed_signals_webhook_url == url
+
+
+def test_daily_auto_backup_runs_once_per_day_and_coexists_with_run_state(tmp_path):
+    """The scheduler takes one automated backup per UTC day and persists last_auto_backup_date alongside last_auto_run_date."""
+    from core.backup_manager import BackupManager
+
+    root = tmp_path / "proj"
+    (root / "config").mkdir(parents=True)
+    (root / "config" / "app_settings.json").write_text('{"capital": 1000}', encoding="utf-8")
+    backups_dir = tmp_path / "backups"
+    mgr = BackupManager(project_root=root, backups_dir=backups_dir)
+
+    state_file = tmp_path / "scheduler_state.json"
+    settings = {"auto_backup_enabled": True, "auto_backup_type": "essential", "auto_backup_keep_count": 5}
+    sched = DailyAutoRunScheduler(
+        pipeline=SimpleNamespace(settings=settings),
+        state_path=state_file,
+        backup_mgr=mgr,
+    )
+    sched._start_time = time.time() - 30.0  # past the 10s startup grace window
+
+    res1 = sched._check_auto_backup()
+    assert res1 is not None and res1["success"] is True
+    assert len(mgr.list_backups()) == 1
+
+    # Second check on the same day is a no-op
+    res2 = sched._check_auto_backup()
+    assert res2 is None
+    assert len(mgr.list_backups()) == 1
+
+    # Restarting the scheduler reads last_auto_backup_date from state_file and does not duplicate today's backup
+    restarted = DailyAutoRunScheduler(
+        pipeline=SimpleNamespace(settings=settings),
+        state_path=state_file,
+        backup_mgr=mgr,
+    )
+    restarted._start_time = time.time() - 30.0
+    assert restarted._check_auto_backup() is None
+    assert restarted.get_status()["last_backup_filename"] == res1["filename"]

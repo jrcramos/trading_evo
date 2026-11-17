@@ -31,6 +31,10 @@ DEFAULTS: Dict[str, Any] = {
     "auto_run_time": "18:00",
     "trade_monitor_enabled": True,
     "trade_monitor_interval_minutes": 30,
+    "auto_backup_enabled": True,
+    "auto_backup_type": "essential",
+    "auto_backup_keep_count": 14,
+    "auto_backup_on_job_complete": True,
     "min_risk_reward": 1.2,
     "risk_per_trade_pct": 2.0,
     # Position size printed on every card: margin as % of capital (crypto separately). 2026-10-12, user's choice.

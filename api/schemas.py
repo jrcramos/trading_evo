@@ -62,6 +62,10 @@ class SettingsUpdateRequest(BaseModel):
     auto_run_time: Optional[str] = Field(None, pattern=r"^([01]?\d|2[0-3]):[0-5]\d$")   # HH:MM, UTC
     trade_monitor_enabled: Optional[bool] = None
     trade_monitor_interval_minutes: Optional[int] = Field(None, ge=1, le=1440)
+    auto_backup_enabled: Optional[bool] = None
+    auto_backup_type: Optional[Literal["essential", "full", "models"]] = None
+    auto_backup_keep_count: Optional[int] = Field(None, ge=1, le=365)
+    auto_backup_on_job_complete: Optional[bool] = None
     api_key: Optional[str] = None
 
 

@@ -54,6 +54,14 @@ async function loadSettings() {
     if (cfgTuned) cfgTuned.checked = HubState.settings.tuned_gates_enabled !== false;
     const cfgTpCap = document.getElementById('cfg-tp-cap');
     if (cfgTpCap && HubState.settings.take_profit_cap_pct != null) cfgTpCap.value = HubState.settings.take_profit_cap_pct;
+    const cfgAutoBkOn = document.getElementById('cfg-auto-backup-enabled');
+    const cfgAutoBkJob = document.getElementById('cfg-auto-backup-on-job');
+    const cfgAutoBkType = document.getElementById('cfg-auto-backup-type');
+    const cfgAutoBkKeep = document.getElementById('cfg-auto-backup-keep');
+    if (cfgAutoBkOn) cfgAutoBkOn.checked = HubState.settings.auto_backup_enabled !== false;
+    if (cfgAutoBkJob) cfgAutoBkJob.checked = HubState.settings.auto_backup_on_job_complete !== false;
+    if (cfgAutoBkType && HubState.settings.auto_backup_type) cfgAutoBkType.value = HubState.settings.auto_backup_type;
+    if (cfgAutoBkKeep && HubState.settings.auto_backup_keep_count != null) cfgAutoBkKeep.value = HubState.settings.auto_backup_keep_count;
 
     const cfgKey = document.getElementById('cfg-api-key');
     if (cfgKey) {
@@ -225,6 +233,11 @@ async function savePortfolioSettings(e) {
   const trendDown = Number.isFinite(trendDownRaw) ? Math.min(Math.max(trendDownRaw, 0.1), 3) : 0.5;
   const tpCapRaw = parseFloat(document.getElementById('cfg-tp-cap')?.value ?? '0');
   const tpCap = Number.isFinite(tpCapRaw) ? Math.min(Math.max(tpCapRaw, 0), 100) : 0;
+  const autoBkEnabled = document.getElementById('cfg-auto-backup-enabled')?.checked ?? true;
+  const autoBkOnJob = document.getElementById('cfg-auto-backup-on-job')?.checked ?? true;
+  const autoBkType = document.getElementById('cfg-auto-backup-type')?.value || 'essential';
+  const autoBkKeepRaw = parseInt(document.getElementById('cfg-auto-backup-keep')?.value || '14', 10);
+  const autoBkKeep = Number.isFinite(autoBkKeepRaw) ? Math.min(Math.max(autoBkKeepRaw, 1), 365) : 14;
 
   try {
     const res = await fetch('/api/settings', {
@@ -240,6 +253,10 @@ async function savePortfolioSettings(e) {
         auto_run_time: autoTime,
         trade_monitor_enabled: tradeMonEnabled,
         trade_monitor_interval_minutes: tradeMonInterval,
+        auto_backup_enabled: autoBkEnabled,
+        auto_backup_on_job_complete: autoBkOnJob,
+        auto_backup_type: autoBkType,
+        auto_backup_keep_count: autoBkKeep,
         max_open_per_cluster: maxOpenCluster,
         shorts_mode: shortsMode,
         short_probe_scale: shortProbeScale,
@@ -559,6 +576,10 @@ function initBackupsHandlers() {
   const refreshBtn = document.getElementById('btn-refresh-backups');
   const listBody = document.getElementById('backups-list-body');
   const feedback = document.getElementById('backup-status-feedback');
+  const statusBadge = document.getElementById('auto-backup-status-badge');
+  const savePolicyBtn = document.getElementById('btn-save-auto-backup-policy');
+  const runAutoNowBtn = document.getElementById('btn-run-auto-backup-now');
+  const uploadInput = document.getElementById('input-upload-backup');
 
   if (typeSelect && assetGroup) {
     typeSelect.addEventListener('change', () => {
@@ -566,8 +587,28 @@ function initBackupsHandlers() {
     });
   }
 
+  async function loadBackupPolicy() {
+    if (!statusBadge) return;
+    try {
+      const res = await fetch('/api/backups/policy');
+      if (!res.ok) return;
+      const p = await res.json();
+      const enabled = p.auto_backup_enabled !== false;
+      const lastDate = p.last_backup_date || 'Pending today';
+      statusBadge.textContent = enabled
+        ? `Auto-Backup: Active (${p.auto_backups_count || 0}/${p.auto_backup_keep_count || 14} kept • Last: ${lastDate})`
+        : 'Auto-Backup: Disabled';
+      statusBadge.style.background = enabled ? 'rgba(16, 185, 129, 0.16)' : 'rgba(148, 163, 184, 0.16)';
+      statusBadge.style.color = enabled ? '#10b981' : '#94a3b8';
+      statusBadge.style.borderColor = enabled ? 'rgba(16, 185, 129, 0.35)' : 'rgba(148, 163, 184, 0.35)';
+    } catch (e) {
+      // Ignore transient status fetch error
+    }
+  }
+
   async function loadBackups() {
     if (!listBody) return;
+    loadBackupPolicy();
     try {
       const res = await fetch('/api/backups');
       const data = await res.json();
@@ -587,6 +628,10 @@ function initBackupsHandlers() {
           : b.backup_type === 'models'
           ? '<span class="badge" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); padding: 2px 6px; border-radius: 4px; font-size: 0.75rem;">MODELS</span>'
           : '<span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4); padding: 2px 6px; border-radius: 4px; font-size: 0.75rem;">FULL</span>';
+        const isAuto = String(b.note || '').startsWith('[Auto]');
+        const autoTag = isAuto
+          ? ' <span class="badge" style="background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); padding: 1px 5px; border-radius: 4px; font-size: 0.7rem;">AUTO</span>'
+          : '';
         
         const dateStr = (b.created_at || b.modified_at || '').substring(0, 19).replace('T', ' ');
 
@@ -595,7 +640,7 @@ function initBackupsHandlers() {
             <td style="padding: 10px 12px; font-family: monospace; font-weight: 600; color: var(--text-normal);">
               ${escapeHtml(b.filename)}
             </td>
-            <td style="padding: 10px 12px;">${typeBadge}</td>
+            <td style="padding: 10px 12px;">${typeBadge}${autoTag}</td>
             <td style="padding: 10px 12px; font-family: monospace;">${b.size_mb} MB</td>
             <td style="padding: 10px 12px;">${b.files_count} files</td>
             <td style="padding: 10px 12px; font-size: 0.8rem; color: var(--text-muted);">${dateStr}</td>
@@ -736,6 +781,105 @@ function initBackupsHandlers() {
       } finally {
         createBtn.disabled = false;
         createBtn.innerHTML = '<span>⚡ Create Snapshot</span>';
+      }
+    });
+  }
+
+  if (savePolicyBtn) {
+    savePolicyBtn.addEventListener('click', async () => {
+      const autoBkEnabled = document.getElementById('cfg-auto-backup-enabled')?.checked ?? true;
+      const autoBkOnJob = document.getElementById('cfg-auto-backup-on-job')?.checked ?? true;
+      const autoBkType = document.getElementById('cfg-auto-backup-type')?.value || 'essential';
+      const autoBkKeepRaw = parseInt(document.getElementById('cfg-auto-backup-keep')?.value || '14', 10);
+      const autoBkKeep = Number.isFinite(autoBkKeepRaw) ? Math.min(Math.max(autoBkKeepRaw, 1), 365) : 14;
+      savePolicyBtn.disabled = true;
+      try {
+        const resp = await fetch('/api/settings', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(HubState.apiKey ? { 'X-API-Key': HubState.apiKey } : {})
+          },
+          body: JSON.stringify({
+            auto_backup_enabled: autoBkEnabled,
+            auto_backup_on_job_complete: autoBkOnJob,
+            auto_backup_type: autoBkType,
+            auto_backup_keep_count: autoBkKeep,
+          })
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+          HubState.settings = data.settings;
+          showToast('Automated backup policy saved!');
+          loadBackupPolicy();
+        } else {
+          showToast(data.detail || 'Failed to save backup policy', 'error');
+        }
+      } catch (err) {
+        showToast('Error saving backup policy: ' + err.message, 'error');
+      } finally {
+        savePolicyBtn.disabled = false;
+      }
+    });
+  }
+
+  if (runAutoNowBtn) {
+    runAutoNowBtn.addEventListener('click', async () => {
+      runAutoNowBtn.disabled = true;
+      runAutoNowBtn.textContent = '⏳ Running...';
+      try {
+        const resp = await fetch('/api/backups/auto-run', {
+          method: 'POST',
+          headers: {
+            ...(HubState.apiKey ? { 'X-API-Key': HubState.apiKey } : {})
+          }
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+          showToast(`Auto-backup created: ${data.filename} (${data.size_mb} MB)`);
+          if (feedback) {
+            const prunedMsg = data.pruned_count ? `, pruned ${data.pruned_count} older auto snapshot(s)` : '';
+            feedback.textContent = `✅ Automated snapshot '${data.filename}' created (${data.files_count} files, ${data.size_mb} MB${prunedMsg}).`;
+            feedback.className = 'test-feedback text-emerald';
+          }
+          loadBackups();
+        } else {
+          showToast(data.detail || 'Auto-backup failed', 'error');
+        }
+      } catch (err) {
+        showToast('Error running auto-backup: ' + err.message, 'error');
+      } finally {
+        runAutoNowBtn.disabled = false;
+        runAutoNowBtn.textContent = '▶ Run Auto-Backup Now';
+      }
+    });
+  }
+
+  if (uploadInput) {
+    uploadInput.addEventListener('change', async () => {
+      const file = uploadInput.files && uploadInput.files[0];
+      if (!file) return;
+      const formData = new FormData();
+      formData.append('file', file);
+      try {
+        const resp = await fetch('/api/backups/upload', {
+          method: 'POST',
+          headers: {
+            ...(HubState.apiKey ? { 'X-API-Key': HubState.apiKey } : {})
+          },
+          body: formData
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+          showToast(`Imported backup: ${data.filename} (${data.size_mb} MB)`);
+          loadBackups();
+        } else {
+          showToast(data.detail || 'Failed to upload backup', 'error');
+        }
+      } catch (err) {
+        showToast('Error uploading backup: ' + err.message, 'error');
+      } finally {
+        uploadInput.value = '';
       }
     });
   }

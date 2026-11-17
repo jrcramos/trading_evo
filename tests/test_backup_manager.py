@@ -248,3 +248,53 @@ def test_restore_refuses_a_sibling_folder_that_shares_the_project_prefix(temp_en
     with pytest.raises(SecurityError):
         mgr.restore_backup("sneaky.zip", safety_snapshot=False)
     assert not (root.parent / f"{root.name}_x" / "planted.txt").exists()
+
+
+def test_auto_backup_includes_evo_strategies_and_prunes_only_auto_snapshots(temp_env):
+    """Automated backups include models/evo/*.json and prune older [Auto] snapshots while preserving manual ones."""
+    mgr, root, backups = temp_env
+    evo_dir = root / "models" / "evo"
+    evo_dir.mkdir(parents=True)
+    (evo_dir / "BTC.json").write_text('{"asset": "BTC", "max_leverage": 4}', encoding="utf-8")
+    (evo_dir / "compare.json").write_text('{"built_at": "2026-11-17"}', encoding="utf-8")
+
+    # Create 1 manual snapshot that must NEVER be pruned
+    manual = mgr.create_backup(backup_type="essential", note="Manual baseline before test")
+    # Create 4 automated snapshots with keep_count=2
+    auto_1 = mgr.run_auto_backup(backup_type="essential", reason="Day 1", keep_count=2)
+    auto_2 = mgr.run_auto_backup(backup_type="essential", reason="Day 2", keep_count=2)
+    auto_3 = mgr.run_auto_backup(backup_type="essential", reason="Day 3", keep_count=2)
+    auto_4 = mgr.run_auto_backup(backup_type="essential", reason="Day 4", keep_count=2)
+
+    remaining = mgr.list_backups()
+    remaining_names = {b["filename"] for b in remaining}
+    assert manual["filename"] in remaining_names
+    assert auto_4["filename"] in remaining_names
+    assert auto_3["filename"] in remaining_names
+    assert auto_1["filename"] not in remaining_names
+    assert auto_2["filename"] not in remaining_names
+
+    with zipfile.ZipFile(backups / auto_4["filename"], "r") as zf:
+        names = [n.replace("\\", "/") for n in zf.namelist()]
+        assert "models/evo/BTC.json" in names
+        assert "models/evo/compare.json" in names
+
+
+def test_api_backup_policy_and_auto_run(temp_env, monkeypatch):
+    import api.routers.backups as backups_router
+
+    mgr, _root, _backups = temp_env
+    monkeypatch.setattr(backups_router, "backup_manager", mgr)
+    client = TestClient(app)
+    headers = {"X-API-Key": pipeline.get_api_key()}
+
+    pol = client.get("/api/backups/policy")
+    assert pol.status_code == 200
+    assert "auto_backup_enabled" in pol.json()
+    assert "auto_backup_keep_count" in pol.json()
+
+    run_resp = client.post("/api/backups/auto-run", headers=headers)
+    assert run_resp.status_code == 200
+    data = run_resp.json()
+    assert data["success"] is True
+    assert data["note"].startswith("[Auto]")

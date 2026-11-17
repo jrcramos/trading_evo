@@ -2315,6 +2315,13 @@ class OmniKNNPipeline:
             after = self._readings_fingerprint(ids)
             assets = [a for a in ids if before.get(a) != after.get(a)]
             panel = before.get("panel") != after.get("panel")
+            if self.scheduler is not None and bool(self.settings.get("auto_backup_enabled", True)):
+                try:
+                    self.scheduler.ensure_daily_backup(
+                        reason=f"Daily readings refresh ({', '.join(assets[:4]) or 'scheduled'})"
+                    )
+                except Exception as bk_e:
+                    logger.warning(f"Daily auto-backup after readings refresh failed: {bk_e}")
         except Exception as e:
             logger.warning(f"Readings refresh failed: {e}")
         finally:

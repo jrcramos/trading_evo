@@ -48,18 +48,26 @@ class DailyAutoRunScheduler:
     _instance: Optional["DailyAutoRunScheduler"] = None
     _lock = threading.Lock()
 
-    def __init__(self, pipeline=None, state_path: Optional[Path] = None):
+    def __init__(self, pipeline=None, state_path: Optional[Path] = None, backup_mgr=None):
         self.pipeline = pipeline
+        self.backup_mgr = backup_mgr
         self._thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
         self._start_time = time.time()
         self._state_path = Path(state_path) if state_path else STATE_PATH
-        self._last_run_date: Optional[str] = self._load_last_run_date()
+        state_data = self._load_state_dict()
+        self._last_run_date: Optional[str] = (str(state_data.get("last_auto_run_date") or "")[:10]) or None
         self._last_run_timestamp: Optional[str] = None
         self._last_run_status: Optional[str] = None
         self._last_trade_monitor_time: float = 0.0
         self._last_trade_monitor_timestamp: Optional[str] = None
         self._last_trade_monitor_status: Optional[str] = None
+        self._last_backup_date: Optional[str] = (str(state_data.get("last_auto_backup_date") or "")[:10]) or None
+        self._last_backup_timestamp: Optional[str] = state_data.get("last_auto_backup_timestamp")
+        self._last_backup_filename: Optional[str] = state_data.get("last_auto_backup_filename")
+        self._last_backup_status: Optional[str] = (
+            f"OK ({self._last_backup_filename})" if self._last_backup_filename else None
+        )
 
     @classmethod
     def get_instance(cls, pipeline=None) -> "DailyAutoRunScheduler":
@@ -87,25 +95,53 @@ class DailyAutoRunScheduler:
             self._thread.start()
             logger.info("DailyAutoRunScheduler daemon successfully started.")
 
-    def _load_last_run_date(self) -> Optional[str]:
+    def _load_state_dict(self) -> Dict[str, Any]:
         try:
             with open(self._state_path, "r", encoding="utf-8") as f:
-                d = str(json.load(f).get("last_auto_run_date") or "")[:10]
-            return d or None
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
         except (OSError, ValueError, AttributeError):
-            return None
+            return {}
+
+    def _load_last_run_date(self) -> Optional[str]:
+        d = str(self._load_state_dict().get("last_auto_run_date") or "")[:10]
+        return d or None
+
+    def _save_state_dict(self, updates: Dict[str, Any]) -> None:
+        try:
+            current = self._load_state_dict()
+            for k, v in updates.items():
+                if v is None:
+                    current.pop(k, None)
+                else:
+                    current[k] = v
+            if not current:
+                if self._state_path.exists():
+                    self._state_path.unlink()
+                return
+            self._state_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self._state_path.with_suffix(".tmp")
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(current, f, indent=2)
+            os.replace(tmp, self._state_path)
+        except OSError as e:
+            logger.warning(f"Could not save the scheduler state ({e}); a restart today may run the daily job again.")
 
     def _mark_run(self, date_str: str) -> None:
         """Remember (in memory and on disk) that the daily run fired on date_str (UTC)."""
         self._last_run_date = date_str
-        try:
-            self._state_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self._state_path.with_suffix(".tmp")
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump({"last_auto_run_date": date_str}, f)
-            os.replace(tmp, self._state_path)
-        except OSError as e:
-            logger.warning(f"Could not save the scheduler state ({e}); a restart today may run the daily job again.")
+        self._save_state_dict({"last_auto_run_date": date_str})
+
+    def _mark_backup(self, date_str: str, filename: str, timestamp: str) -> None:
+        """Remember (in memory and on disk) that the daily automated backup ran on date_str (UTC)."""
+        self._last_backup_date = date_str
+        self._last_backup_filename = filename
+        self._last_backup_timestamp = timestamp
+        self._save_state_dict({
+            "last_auto_backup_date": date_str,
+            "last_auto_backup_filename": filename,
+            "last_auto_backup_timestamp": timestamp,
+        })
 
     def stop(self) -> None:
         """Signals the scheduler daemon to stop."""
@@ -129,6 +165,12 @@ class DailyAutoRunScheduler:
                 self._check_trade_monitor()
             except Exception as e:
                 logger.error(f"Error in trade monitor check loop: {e}", exc_info=True)
+
+            try:
+                # 3. Daily Automated Backup Snapshot (once per UTC day + retention pruning)
+                self._check_auto_backup()
+            except Exception as e:
+                logger.error(f"Error in automated backup check loop: {e}", exc_info=True)
 
             # Sleep in short increments to allow graceful shutdown
             for _ in range(15):
@@ -216,11 +258,7 @@ class DailyAutoRunScheduler:
                     # Another job (a manual run or a Full Reset) holds the engine: try again when it is done instead of
                     # losing today's run (the day used to be marked done before the job was refused).
                     self._last_run_date = None
-                    try:
-                        if self._state_path.exists():
-                            self._state_path.unlink()
-                    except OSError:
-                        pass
+                    self._save_state_dict({"last_auto_run_date": None})
                     self._last_run_status = f"WAITING: {e}"
                     logger.info(f"Scheduled run postponed until the running job finishes: {e}")
                 else:
@@ -282,6 +320,111 @@ class DailyAutoRunScheduler:
             self._last_trade_monitor_status = f"ERROR: {str(e)}"
             logger.error(f"Error during automated trade monitor cycle: {e}", exc_info=True)
 
+    def _get_backup_manager(self):
+        if self.backup_mgr is not None:
+            return self.backup_mgr
+        from core.backup_manager import backup_manager
+        return backup_manager
+
+    def _check_auto_backup(self) -> Optional[Dict[str, Any]]:
+        """
+        Ensures at least one automated backup snapshot is taken each UTC day when
+        auto_backup_enabled is True, and prunes older [Auto] snapshots beyond auto_backup_keep_count.
+        """
+        if not self.pipeline:
+            from core.pipeline import get_pipeline
+            self.pipeline = get_pipeline()
+
+        settings = self.pipeline.settings if self.pipeline else {}
+        enabled = bool(settings.get("auto_backup_enabled", True))
+        if not enabled:
+            return None
+
+        # Give 10s grace period on initial daemon startup so server launch stays fast
+        if time.time() - self._start_time < 10.0:
+            return None
+
+        now_utc = datetime.now(timezone.utc)
+        current_date_str = now_utc.strftime("%Y-%m-%d")
+        mgr = self._get_backup_manager()
+        if (
+            self._last_backup_date == current_date_str
+            and self._last_backup_filename
+            and (mgr.backups_dir / self._last_backup_filename).exists()
+        ):
+            return None
+
+        return self.ensure_daily_backup(reason=f"Daily scheduled snapshot ({current_date_str})")
+
+    def ensure_daily_backup(self, reason: str = "Daily scheduled snapshot") -> Optional[Dict[str, Any]]:
+        """
+        Creates today's automated backup if none has been recorded for the current UTC date.
+        """
+        if not self.pipeline:
+            from core.pipeline import get_pipeline
+            self.pipeline = get_pipeline()
+
+        settings = self.pipeline.settings if self.pipeline else {}
+        if not bool(settings.get("auto_backup_enabled", True)):
+            return None
+
+        now_utc = datetime.now(timezone.utc)
+        current_date_str = now_utc.strftime("%Y-%m-%d")
+        mgr = self._get_backup_manager()
+        if (
+            self._last_backup_date == current_date_str
+            and self._last_backup_filename
+            and (mgr.backups_dir / self._last_backup_filename).exists()
+        ):
+            return None
+
+        backup_type = str(settings.get("auto_backup_type", "essential")).strip().lower()
+        if backup_type not in ("essential", "models", "full"):
+            backup_type = "essential"
+        keep_count = max(1, int(settings.get("auto_backup_keep_count", 14)))
+
+        try:
+            mgr = self._get_backup_manager()
+            res = mgr.run_auto_backup(
+                backup_type=backup_type,
+                reason=reason,
+                keep_count=keep_count,
+            )
+            self._mark_backup(current_date_str, res["filename"], res["created_at"])
+            self._last_backup_status = f"OK ({res['filename']}, {res['size_mb']} MB)"
+            logger.info(
+                f"💾 Automated daily backup created: {res['filename']} "
+                f"({res['size_mb']} MB, {res['files_count']} files, pruned {res.get('pruned_count', 0)} old)."
+            )
+            return res
+        except Exception as e:
+            self._last_backup_status = f"ERROR: {str(e)}"
+            logger.error(f"Failed to create automated daily backup: {e}", exc_info=True)
+            return None
+
+    def trigger_backup_now(self, reason: str = "Manual auto-backup trigger") -> Dict[str, Any]:
+        """Forces an immediate automated backup snapshot and updates scheduler state."""
+        if not self.pipeline:
+            from core.pipeline import get_pipeline
+            self.pipeline = get_pipeline()
+
+        settings = self.pipeline.settings if self.pipeline else {}
+        backup_type = str(settings.get("auto_backup_type", "essential")).strip().lower()
+        if backup_type not in ("essential", "models", "full"):
+            backup_type = "essential"
+        keep_count = max(1, int(settings.get("auto_backup_keep_count", 14)))
+
+        mgr = self._get_backup_manager()
+        res = mgr.run_auto_backup(
+            backup_type=backup_type,
+            reason=reason,
+            keep_count=keep_count,
+        )
+        now_utc = datetime.now(timezone.utc)
+        self._mark_backup(now_utc.strftime("%Y-%m-%d"), res["filename"], res["created_at"])
+        self._last_backup_status = f"OK ({res['filename']}, {res['size_mb']} MB)"
+        return res
+
     def trigger_trade_monitor_now(self) -> Dict[str, Any]:
         """Manually trigger immediate execution of trade monitoring & reconciliation."""
         if not self.pipeline:
@@ -333,6 +476,10 @@ class DailyAutoRunScheduler:
 
         enabled_tm = bool(settings.get("trade_monitor_enabled", True))
         interval_tm = max(1, int(settings.get("trade_monitor_interval_minutes", 30)))
+        enabled_bk = bool(settings.get("auto_backup_enabled", True))
+        bk_type = str(settings.get("auto_backup_type", "essential")).strip().lower()
+        bk_keep = max(1, int(settings.get("auto_backup_keep_count", 14)))
+        bk_on_job = bool(settings.get("auto_backup_on_job_complete", True))
 
         now_utc = datetime.now(timezone.utc)
         is_alive = self._thread is not None and self._thread.is_alive()
@@ -372,6 +519,14 @@ class DailyAutoRunScheduler:
             "last_trade_monitor_timestamp": self._last_trade_monitor_timestamp,
             "last_trade_monitor_status": self._last_trade_monitor_status or "IDLE",
             "next_estimated_trade_monitor": next_tm_str,
+            "auto_backup_enabled": enabled_bk,
+            "auto_backup_type": bk_type,
+            "auto_backup_keep_count": bk_keep,
+            "auto_backup_on_job_complete": bk_on_job,
+            "last_backup_date": self._last_backup_date,
+            "last_backup_timestamp": self._last_backup_timestamp,
+            "last_backup_filename": self._last_backup_filename,
+            "last_backup_status": self._last_backup_status or ("PENDING_TODAY" if enabled_bk else "DISABLED"),
         }
 
 

@@ -475,6 +475,28 @@ class JobManager:
                 )
 
             if job.status != "CANCELLED":
+                # Create an automatic post-job snapshot if enabled in settings
+                try:
+                    s = pipeline.settings if pipeline else {}
+                    if bool(s.get("auto_backup_enabled", True)) and bool(s.get("auto_backup_on_job_complete", True)):
+                        from core.backup_manager import backup_manager
+                        bk_type = str(s.get("auto_backup_type", "essential")).strip().lower()
+                        if bk_type not in ("essential", "models", "full"):
+                            bk_type = "essential"
+                        keep_count = max(1, int(s.get("auto_backup_keep_count", 14)))
+                        bk_res = backup_manager.run_auto_backup(
+                            backup_type=bk_type,
+                            reason=f"Post-Scenario {job.scenario} ({job.target_asset})",
+                            keep_count=keep_count,
+                        )
+                        if getattr(pipeline, "scheduler", None) is not None:
+                            now_d = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                            pipeline.scheduler._mark_backup(now_d, bk_res["filename"], bk_res["created_at"])
+                            pipeline.scheduler._last_backup_status = f"OK ({bk_res['filename']}, {bk_res['size_mb']} MB)"
+                        job.add_log(f"Automatic snapshot saved: {bk_res['filename']} ({bk_res['size_mb']} MB).")
+                except Exception as bk_err:
+                    logger.warning(f"Post-job automatic backup skipped: {bk_err}")
+
                 job.status = "COMPLETED"
                 job.progress_pct = 100.0
                 job.current_step = f"Completed Scenario {job.scenario} across {total_assets} assets."

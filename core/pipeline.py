@@ -1047,6 +1047,9 @@ class OmniKNNPipeline:
                 "order_pct": round(sz["order_pct"], 2), "order_margin_pct": round(sz["order_margin_pct"], 2),
                 "add_margin_pct": round(sz["add_margin_pct"], 2), "total_margin_pct": round(sz["total_margin_pct"], 2),
                 "prev_order_pct": round(sz["prev_order_pct"], 2), "share_pct": round(sz["share_pct"], 2),
+                # the open order of the bar before (same side) and how far it changes in % of itself (+80 = add 80% to it)
+                "prev_exchange_leverage": sz["prev_exchange_leverage"], "prev_total_margin_pct": round(sz["prev_total_margin_pct"], 2),
+                "scale_pct": None if sz["scale_pct"] is None else round(sz["scale_pct"], 1),
                 "rule": f"evolved strategy: {sz['n_assets_on']} asset(s) on the module, {sz['share_pct']:.1f}% of capital each"}
         else:
             signal["position_size"] = None
@@ -1896,10 +1899,15 @@ class OmniKNNPipeline:
                    f"an INCREASE in that position. Sizing is your decision; no new trade is journaled.")
             if sig.get("trade_module") == "evo":
                 ps = sig.get("position_size") or {}
+                cap = ps.get("capital") or self.settings.get("capital", 1000.0)
+                order = float(ps.get("order_pct", ps.get("notional_pct", 0)) or 0)
+                total = float(ps.get("total_margin_pct", ps.get("margin_pct", 0)) or 0)
+                today = ((sig.get("evo_strategy") or {}).get("today") or {}).get("text")
                 msg = (f"The evolved strategy still reads {d} on {sig.get('asset_id')}, in line with your open {d} "
-                       f"(opened {existing.get('date')}, entry {existing.get('entry_price')}). Adjust the open position to today's "
-                       f"order: {d} {ps.get('order_pct', ps.get('notional_pct', 0)):g}% of capital at "
-                       f"{ps.get('exchange_leverage', 1):g}x isolated, {ps.get('total_margin_pct', ps.get('margin_pct', 0)):g}% margin in "
+                       f"(opened {existing.get('date')}, entry {existing.get('entry_price')}). "
+                       + (f"Today: {today}. " if today else "")
+                       + f"The position after it: {d} {order:.2f}% ({evo_strategy.usd(order, cap)}) of capital at "
+                       f"{float(ps.get('exchange_leverage', 1) or 1):g}x isolated, {total:.2f}% ({evo_strategy.usd(total, cap)}) margin in "
                        f"total. No new trade is journaled.")
             sig["increase_recommendation"] = msg
             sig["governance_note"] = msg

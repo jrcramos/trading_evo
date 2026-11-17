@@ -128,10 +128,15 @@ The price files get their new daily bars when a run happens, or when you open an
 ### What to do with a strategy card (an asset on the evolved strategy)
 
 1. Read **Today** on the Market Matrix card (or *ON THE EXCHANGE* on the trade card): *OPEN*, *ADD X%*, *REDUCE X%*, *FLIP* (close the
-   whole old side, then open the new one), *KEEP*, *CLOSE* or *STAY OUT*.
-2. Place the order as the card gives it, all in % of your capital: **Order** = the position's value (the size you type in), **SET LEV**
+   whole old side, then open the new one), *KEEP*, *CLOSE* or *STAY OUT*. *ADD* / *REDUCE X%* is a % of your **open position**, not of
+   the capital: *ADD 80%* = make it 1.8 times as large, *REDUCE 33%* = close 33% of it. The line gives the size before and after in %
+   of capital and in dollars on $1,000 (Settings *capital*): e.g. *ADD 80% to your open SHORT (x1.80): from 9.85% ($98.50) to 17.73%
+   ($177.33) of capital = $78.83 (7.88%) more*.
+2. Place the order as the card gives it, in % of your capital and in dollars on $1,000: **Order** = the position's value (the size you type in), **SET LEV**
    = the leverage to set, isolated margin, **MARGIN** = what backs it in total (at 1x or less that is the order itself; above 1x, add
    margin up to the asset's share when the card says *add*), **STOP** = the stop (*none* when the position is smaller than the share).
+   When an open position only changes size, the card gives the margin it should hold in total (e.g. *8.33% ($83.33)*): the exchange
+   adds margin with the added size, so add or remove margin until the position holds that.
 3. There is no take-profit and no exit date. When the strategy goes flat or changes side the card says **CLOSE YOUR WHOLE LONG / SHORT**
    and the journal books the close at that day's close.
 4. The size changes most days: a small change says *KEEP* (under 5% of the share), a larger one *ADD* / *REDUCE*. The journal keeps the
@@ -199,10 +204,10 @@ assets** and how many of them beat their baseline with confidence.
   Net Take-Profit PnL:  +13.1% leveraged (Funding Discounted)
   Net Stop-Loss PnL:    -6.5% leveraged (Funding Discounted)
 
-  POSITION SIZE (% of your capital; Settings: 30% per trade, 10% for crypto):
-  - Margin:            45.0% of capital  (notional 180.0% at 4x)
+  POSITION SIZE (% of your capital, $1000.00; Settings: 30% per trade, 10% for crypto):
+  - Margin:            45.0% of capital = $450.00  (notional 180.0% = $1800.00 at 4x)
   - Trend sizing:      LONG above its 200-day average (+8.2%): WITH the trend, margin x1.5  (base 30.0% -> 45.0% of capital)
-  - At the Stop-Loss:  -2.0% of capital  |  At the Take-Profit: +3.9% of capital
+  - At the Stop-Loss:  -2.0% of capital (-$20.00)  |  At the Take-Profit: +3.9% of capital ($39.00)
   KELLY REFERENCE (margin as % of capital | p_win = 55.9% [walk forward long], edge unproven: probe size):
   - Quarter Kelly 11.2% | Half Kelly 17.5% | Full Kelly 17.5%
   Liquidation:     $118.64  (-24.6% from entry, at 4x leverage with 0.5% MMR)
@@ -444,8 +449,11 @@ notional (and so its P&L) is the same either way.
 web: the size widget): the **order size** (side and the position's value, the size you type in: 37.5% above), the **leverage to set**
 (the next whole number, isolated: 2x), the **margin** (the 2x order takes 18.75%; add 6.25% so the whole 25% share backs it; at 1x or
 less the order is the margin and nothing is added) and **today's change** from the bar before (open, add X%, reduce by X%, nothing,
-or close the old side and open the new one). The Discord title says the same in % of capital (*Hold SHORT, size 13.45% -> 9.85% of
-capital at 2x*); the strategy's own "x of the share" is kept only as the *Reading*. The KNN card below it keeps its ranges, votes and
+or close the old side and open the new one). Since 2026-11-17 every % of capital also has its dollars on the capital ($1,000 in
+Settings), *Today* comes first, and add / reduce X% is a % of the **open position** (*ADD 80%* = 1.8 times as large; *REDUCE 33%* =
+close 33% of it) with the size before and after; an open position that only changes size gets the margin it should hold in total
+instead of the margin a new order takes. The Discord title says the same (*Hold SHORT, size -27%: 13.42% ($134.17) -> 9.83% ($98.33)
+of capital at 2x*); the strategy's own "x of the share" is kept only as the *Reading*. The KNN card below it keeps its ranges, votes and
 its own take-profit / stop (labelled *KNN take-profit*), but its trade sizing (Settings margin, 4x, funding at 4x, liquidation, the
 2x-7x leverage table) is left out: it sized a trade the KNN would make, not the strategy's.
 

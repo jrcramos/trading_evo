@@ -400,16 +400,18 @@ function renderForecastSignal(signal) {
   if (elKPosLbl) elKPosLbl.textContent = evoOrder ? 'Order size' : 'Margin';
   const elKPosUsd = document.getElementById('k-pos-usd');
   if (elKPosUsd) elKPosUsd.textContent = ps ? `${evoOrder ? ps.order_pct : ps.margin_pct}%` : 'No trade';
+  // dollars on the capital next to every % (Settings capital, $1,000: 17.73% = $177.30; user 2026-11-17)
+  const usd = (v) => capUsd(v, ps && ps.capital);
   const elKPosPct = document.getElementById('k-pos-pct');
   if (elKPosPct) elKPosPct.textContent = ps
     ? (evoOrder
-      ? `of capital (${dir}) | margin ${ps.total_margin_pct}% in total${addMargin > 0.005 ? `: the order takes ${ps.order_margin_pct}%, add ${ps.add_margin_pct}%` : ' (the order itself)'}`
+      ? `of capital = ${usd(ps.order_pct)} of ${usd(100)} (${dir}) | margin ${ps.total_margin_pct}% (${usd(ps.total_margin_pct)}) in total${addMargin > 0.005 ? `: a new order takes ${ps.order_margin_pct}% (${usd(ps.order_margin_pct)}), add ${ps.add_margin_pct}% (${usd(ps.add_margin_pct)})` : ' (the order itself)'}`
       : ps.whole_share_margin
-      ? `of capital = the asset's whole share | notional ${ps.notional_pct}%`
-      : `of capital | notional ${ps.notional_pct}%${ps.short_probe_scale ? ' (short probe)' : ''}${ps.trend_label ? ` | base ${ps.base_margin_pct}% x${ps.trend_mult} ${ps.trend_mult >= 1 ? 'with' : 'against'} the 200-day trend` : ''}`)
+      ? `of capital = ${usd(ps.margin_pct)}, the asset's whole share | notional ${ps.notional_pct}% (${usd(ps.notional_pct)})`
+      : `of capital = ${usd(ps.margin_pct)} of ${usd(100)} | notional ${ps.notional_pct}% (${usd(ps.notional_pct)})${ps.short_probe_scale ? ' (short probe)' : ''}${ps.trend_label ? ` | base ${ps.base_margin_pct}% x${ps.trend_mult} ${ps.trend_mult >= 1 ? 'with' : 'against'} the 200-day trend` : ''}`)
     : 'Capital stays in cash';
   const elKRiskUsd = document.getElementById('k-risk-usd');
-  if (elKRiskUsd) elKRiskUsd.textContent = ps ? pctTxt(ps.loss_at_stop_pct) : '--';
+  if (elKRiskUsd) elKRiskUsd.textContent = ps ? `${pctTxt(ps.loss_at_stop_pct)} (${usd(ps.loss_at_stop_pct)})` : '--';
   // The strategy has no take-profit; below its share it has no stop either, and the most it can lose is the isolated margin
   const evoStop = evoOrder && Number(signal.stop_loss) > 0;
   const elKRiskLbl = document.getElementById('k-risk-lbl');
@@ -418,7 +420,7 @@ function renderForecastSignal(signal) {
   if (elKRiskPct) elKRiskPct.textContent = !ps ? 'of capital'
     : (evoOrder
       ? (evoStop ? 'of capital (no take-profit: it ends flat or flip)' : 'of capital: the margin (no stop at this size, no take-profit)')
-      : `of capital (take-profit ${pctTxt(ps.gain_at_tp_pct)})`);
+      : `of capital (take-profit ${pctTxt(ps.gain_at_tp_pct)} = ${usd(ps.gain_at_tp_pct)})`);
   const elKLev = document.getElementById('k-leverage');
   if (elKLev) elKLev.textContent = ps
     ? (evoOrder ? `${ps.exchange_leverage}x`
@@ -426,7 +428,7 @@ function renderForecastSignal(signal) {
     : '--';
   const elKLevSub = document.getElementById('k-lev-sub');
   if (elKLevSub) elKLevSub.textContent = evoOrder
-    ? `set it, isolated margin${addMargin > 0.005 ? `; then add ${ps.add_margin_pct}% margin` : '; nothing to add'}`
+    ? `set it, isolated margin${addMargin > 0.005 ? `; then add ${ps.add_margin_pct}% (${usd(ps.add_margin_pct)}) margin` : '; nothing to add'}`
     : (signal.trade_module === 'evo' ? 'no position: the strategy is flat' : 'reduced when the stop lies beyond liquidation');
 
   renderAllocationWidget();

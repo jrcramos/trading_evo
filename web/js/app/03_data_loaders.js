@@ -555,6 +555,20 @@ function evoOrderNumbers(sig) {
   return ps;
 }
 
+// A % of capital in dollars on the capital (Settings, $1,000): 17.73 -> '$177.30'. Cards give both (user 2026-11-17).
+function capUsd(pct, capital) {
+  const v = Number(capital || 1000) * Math.round(Number(pct || 0) * 100) / 10000;   // the % as shown (2 decimals) x the capital
+  return `${v < -0.005 ? '-' : ''}$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+// How far today's order changes the open one, in % of itself (+80 = add 80% to it); from the server's scale_pct, else derived
+function evoScalePct(ps, today) {
+  if (today && today.scale_pct != null) return Number(today.scale_pct);
+  const now = Number(ps.order_pct || 0);
+  const prev = Number(ps.prev_order_pct) || (now - Number((today && today.delta_pct) || 0));
+  return prev > 0 ? 100 * (now / prev - 1) : 0;
+}
+
 function evoCardBody(asset, sig, c) {
   const { dir, isBlocked, blockCode, mkt } = c;
   const e = (sig && sig.evo_strategy) || {};
@@ -566,6 +580,7 @@ function evoCardBody(asset, sig, c) {
   const closing = /^CLOSED? (LONG|SHORT)/.exec(status);
   const reason = (sig && (sig.close_recommendation || sig.governance_note || sig.actionable_reason)) || '';
   const pct = (v) => `${Number(v || 0).toFixed(2)}%`;
+  const usd = (v) => capUsd(v, ps.capital);
   const yr = (v) => (v == null ? '--' : `${Number(v) >= 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
   const color = matrixSideColor(dir, isBlocked);
 
@@ -591,8 +606,8 @@ function evoCardBody(asset, sig, c) {
     { lbl: 'SET LEV', val: trade ? `${lev}x` : '--', cls: 'text-indigo', title: 'Leverage to set on the exchange, isolated margin' },
     { lbl: 'MARGIN', val: trade ? pct(ps.total_margin_pct) : '--', cls: 'text-amber',
       title: !trade ? '' : (Number(ps.add_margin_pct) > 0.005
-        ? `Margin in total, % of capital: the ${lev}x order takes ${pct(ps.order_margin_pct)}; add ${pct(ps.add_margin_pct)} to the position's margin so the stop comes before liquidation`
-        : 'Margin, % of capital: the order itself at 1x; nothing to add') },
+        ? `Margin in total: ${pct(ps.total_margin_pct)} = ${usd(ps.total_margin_pct)} of capital. A new ${lev}x order takes ${pct(ps.order_margin_pct)} (${usd(ps.order_margin_pct)}); add ${pct(ps.add_margin_pct)} (${usd(ps.add_margin_pct)}) to the position's margin so the stop comes before liquidation. An open position that changes size: add or remove margin until it holds ${usd(ps.total_margin_pct)}.`
+        : `Margin: ${pct(ps.total_margin_pct)} = ${usd(ps.total_margin_pct)} of capital, the order itself at 1x; nothing to add`) },
     { lbl: 'STOP', val: stopSet ? matrixLevel(sig.stop_loss) : (trade ? 'none' : '--'), cls: 'text-rose',
       title: stopSet ? `Stop: a ${Number(sig.sl_pct).toFixed(1)}% move against the position takes the asset's whole share. No take-profit: the position ends when the strategy goes flat or changes side.`
         : (trade ? "No stop: the position is smaller than the asset's share. No take-profit: the position ends when the strategy goes flat or changes side." : '') },
@@ -623,8 +638,11 @@ function evoCardBody(asset, sig, c) {
       </div>`;
   }
   // What to trade today, and how long the strategy has held this side
+  // a resize names how far to scale the OPEN order (ADD 80% = make it 1.8 times as large), not a % of capital (user 2026-11-17)
+  const scale = evoScalePct(ps, today);
+  const scaleTxt = `${Math.abs(scale) >= 9.95 ? Math.abs(scale).toFixed(0) : Math.abs(scale).toFixed(1)}%`;
   const todayCode = { open: 'OPEN', flip: 'FLIP', close: 'CLOSE', flat: 'STAY OUT', hold: 'KEEP', none: '--' }[today.code]
-    || (today.code === 'resize' ? `${Number(today.delta_pct) > 0 ? 'ADD' : 'REDUCE'} ${Math.abs(Number(today.delta_pct || 0)).toFixed(2)}%` : '--');
+    || (today.code === 'resize' ? `${scale > 0 ? 'ADD' : 'REDUCE'} ${scaleTxt}` : '--');
   const held = (trade && e.since) ? `${dir} since ${e.since} (${e.bars_in_side} bar${Number(e.bars_in_side) === 1 ? '' : 's'})` : '';
   const nFlips = Math.round(Number(t.flips_per_year));
   const flips = t.flips_per_year != null ? `${nFlips} side change${nFlips === 1 ? '' : 's'} a year` : '';
@@ -655,9 +673,9 @@ function evoCardBody(asset, sig, c) {
   return {
     badge,
     metric: trade
-      ? `<span class="text-dim">Order:</span> <span class="conf-val ${color}">${pct(ps.order_pct)}</span> <span class="text-dim">of capital</span>`
+      ? `<span class="text-dim">Order:</span> <span class="conf-val ${color}">${pct(ps.order_pct)}</span> <span class="text-dim">= ${usd(ps.order_pct)}</span>`
       : '<span class="text-dim">Order:</span> <span class="conf-val text-slate">none</span>',
-    metricTitle: trade ? `${dir} ${pct(ps.order_pct)} of capital: the position's value, the size you type in on the exchange (${Math.abs(Number(e.position || 0)).toFixed(2)}x of the asset's ${pct(ps.share_pct)} share)` : 'No position',
+    metricTitle: trade ? `${dir} ${pct(ps.order_pct)} of capital = ${usd(ps.order_pct)} of ${usd(100)}: the position's value, the size you type in on the exchange (${Math.abs(Number(e.position || 0)).toFixed(2)}x of the asset's ${pct(ps.share_pct)} share)` : 'No position',
     levels,
     strips,
     timeline,

@@ -303,8 +303,10 @@ def action(r: Optional[Dict[str, Any]]) -> Dict[str, str]:
     # Sizes in % of capital when the reading carries its sizing (the card's signal does): "1.18x" read like a leverage to set.
     sz = r.get("sizing") if isinstance(r.get("sizing"), dict) else {}
     share = float(sz.get("share_pct") or 0.0)
+    cap = float(sz.get("capital") or CAPITAL)
     lev = f" at {float(sz.get('exchange_leverage') or 1):g}x" if share else ""
-    size = (lambda x: f"{share * abs(x):.2f}% of capital") if share else (lambda x: f"{abs(x):.2f}x of the share")
+    # % of capital with the dollars on the capital ($1,000: 17.73% = $177.30; user 2026-11-17)
+    size = (lambda x: f"{share * abs(x):.2f}% ({usd(share * abs(x), cap)}) of capital") if share else (lambda x: f"{abs(x):.2f}x of the share")
     if p == 0 and q == 0:
         return {"code": "flat", "text": "Flat: no position"}
     if p == 0:
@@ -314,9 +316,25 @@ def action(r: Optional[Dict[str, Any]]) -> Dict[str, str]:
     if (p > 0) != (q > 0):
         return {"code": "flip", "text": f"Changed side: close the {_direction(q)}, open {side} {size(p)}{lev}"}
     if abs(abs(p) - abs(q)) >= SIZE_STEP:
-        old = f"{share * abs(q):.2f}%" if share else f"{abs(q):.2f}x"
-        return {"code": "resize", "text": f"Hold {side}, size {old} -> {size(p)}{lev}"}
+        old = f"{share * abs(q):.2f}% ({usd(share * abs(q), cap)})" if share else f"{abs(q):.2f}x"
+        return {"code": "resize", "text": f"Hold {side}, size {scale_txt(abs(p) / abs(q))}: {old} -> {size(p)}{lev}"}
     return {"code": "hold", "text": f"Hold {side} {size(p)}{lev}"}
+
+
+CAPITAL = 1000.0          # the capital the dollar figures are on when a sizing carries none (Settings 'capital', $1,000)
+
+
+def usd(pct: Any, capital: Any = CAPITAL) -> str:
+    """A % of capital in dollars on the capital: 17.73 -> '$177.30' on $1,000 (cards give both, user 2026-11-17). The % is rounded
+    to the 2 decimals the card shows first, so the dollars are exactly that % of the capital (17.7317% -> $177.30, not $177.32)."""
+    v = float(capital or CAPITAL) * round(float(pct or 0.0), 2) / 100.0
+    return f"{'-' if v < -0.005 else ''}${abs(v):,.2f}"
+
+
+def scale_txt(ratio: float) -> str:
+    """How much the open position changes, in % of itself: 1.80 -> '+80%', 0.675 -> '-33%' (one decimal under 10%)."""
+    x = 100.0 * (float(ratio) - 1.0)
+    return f"{x:+.0f}%" if abs(x) >= 9.95 else f"{x:+.1f}%"
 
 
 def chart_png(asset: str, r: Optional[Dict[str, Any]] = None) -> Optional[bytes]:
@@ -398,7 +416,9 @@ def sizing(position: float, entry: float, n_assets_on: int, capital: float,
     set exchange_leverage (isolated); the order then takes order_margin_pct; add add_margin_pct so total_margin_pct backs it. Above 1x
     the total is the whole share (the stop then comes before liquidation); at 1x or less the order itself is the margin (a long cannot
     lose more than it, and a short is liquidated only near a doubling of the price), so nothing is added. prev_order_pct = the order of
-    the bar before on the same side (0 when it was flat or the other side)."""
+    the bar before on the same side (0 when it was flat or the other side), with its leverage and total margin (prev_exchange_leverage,
+    prev_total_margin_pct) and scale_pct = how much the open order changes in % of itself (+80 = make it 1.8 times as large; user
+    2026-11-17: "ADD 7.88% of capital" did not say how far to scale the open order)."""
     p = abs(float(position))
     n = max(1, int(n_assets_on))
     share_pct = 100.0 / n
@@ -413,33 +433,53 @@ def sizing(position: float, entry: float, n_assets_on: int, capital: float,
     order_margin = notional_pct / lev_set if p > 0 else 0.0
     add_margin = max(0.0, share_pct - order_margin) if p > 1 + 1e-9 else 0.0
     q = float(previous_position or 0.0)
-    prev_order = share_pct * abs(q) if (q != 0 and p > 0 and np.sign(q) == np.sign(position)) else 0.0
+    same = q != 0 and p > 0 and np.sign(q) == np.sign(position)
+    prev_order = share_pct * abs(q) if same else 0.0
+    prev_lev = float(max(1, int(np.ceil(abs(q) - 1e-9)))) if same else None
+    prev_total = (share_pct if abs(q) > 1 + 1e-9 else prev_order) if same else 0.0
     return {"position": float(position), "share_pct": share_pct, "n_assets_on": n, "notional_pct": notional_pct, "leverage": lev,
             "exchange_leverage": lev_set, "margin_pct": margin_pct, "margin_usd": capital * margin_pct / 100.0, "capital": capital,
             "liq_move_pct": None if liq_move is None else 100.0 * liq_move, "stop_price": stop,
             "order_pct": notional_pct, "order_margin_pct": order_margin, "add_margin_pct": add_margin,
-            "total_margin_pct": order_margin + add_margin, "prev_order_pct": prev_order}
+            "total_margin_pct": order_margin + add_margin, "prev_order_pct": prev_order,
+            "prev_exchange_leverage": prev_lev, "prev_total_margin_pct": prev_total,
+            "scale_pct": 100.0 * (p / abs(q) - 1.0) if same else None}
 
 
 def order_change(r: Optional[Dict[str, Any]], sz: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """What to do on the exchange after this closed bar, in % of capital: code (open | flip | resize | hold | close | flat | none),
-    a short `text` for the card / Discord, and the signed change of the order (`delta_pct`, + = add to the position)."""
+    """What to do on the exchange after this closed bar: code (open | flip | resize | hold | close | flat | none), a short `text` for
+    the card / Discord, the signed change of the order in % of capital (`delta_pct`, + = add to the position) and, for an open
+    position that changes size, `scale_pct` = that change in % of the open order itself (+80 = ADD 80% to it, -33 = close 33% of it).
+    Every % of capital carries its dollars on the capital (Settings, $1,000)."""
     act = action(r)
     if not sz or act["code"] in ("none", "flat", "close"):
-        return {"code": act["code"], "text": act["text"], "delta_pct": 0.0}
+        return {"code": act["code"], "text": act["text"], "delta_pct": 0.0, "scale_pct": None}
     side = _direction(float(r.get("position") or 0.0))
     old = _direction(float(r.get("previous_position") or 0.0))
-    now, prev = float(sz.get("order_pct") or 0.0), float(sz.get("prev_order_pct") or 0.0)
+    cap = float(sz.get("capital") or CAPITAL)
+    # the sizes as the card shows them (2 decimals), so before / after / difference add up on the card
+    now, prev = round(float(sz.get("order_pct") or 0.0), 2), round(float(sz.get("prev_order_pct") or 0.0), 2)
+    lev = float(sz.get("exchange_leverage") or 1.0)
+    order = f"{now:.2f}% ({usd(now, cap)}) of capital at {lev:g}x"
     if act["code"] == "open":
-        return {"code": "open", "text": f"new position: OPEN the {side}", "delta_pct": now}
+        return {"code": "open", "text": f"new position: OPEN a {side} of {order}", "delta_pct": now, "scale_pct": None}
     if act["code"] == "flip":
-        return {"code": "flip", "text": f"the strategy changed side: CLOSE your whole {old}, then OPEN this {side}", "delta_pct": now}
+        return {"code": "flip", "text": f"the strategy changed side: CLOSE your whole {old}, then OPEN a {side} of {order}",
+                "delta_pct": now, "scale_pct": None}
     d = now - prev
+    if prev <= 0:          # a sizing made without the bar before: only the target is known
+        return {"code": act["code"], "text": f"set your {side} to {order}", "delta_pct": d, "scale_pct": None}
+    ratio = now / prev
+    scale = 100.0 * (ratio - 1.0)
+    span = f"from {prev:.2f}% ({usd(prev, cap)}) to {now:.2f}% ({usd(now, cap)}) of capital"
     if act["code"] == "resize":
-        what = f"ADD {abs(d):.2f}% of capital to your {side}" if d > 0 else f"REDUCE your {side} by {abs(d):.2f}% of capital"
-        return {"code": "resize", "text": f"{what} (the bar before: {prev:.2f}%)", "delta_pct": d}
-    return {"code": "hold", "text": f"nothing: keep your {side} (the bar before: {prev:.2f}%, too small a change to trade)",
-            "delta_pct": d}
+        if d > 0:
+            what = f"ADD {scale_txt(ratio)[1:]} to your open {side} (x{ratio:.2f}): {span} = {usd(d, cap)} ({d:.2f}%) more"
+        else:
+            what = f"REDUCE your open {side} by {scale_txt(ratio)[1:]} (close {scale_txt(ratio)[1:]} of it): {span} = {usd(-d, cap)} ({-d:.2f}%) less"
+        return {"code": "resize", "text": what, "delta_pct": d, "scale_pct": scale}
+    return {"code": "hold", "text": f"nothing: keep your {side} at {now:.2f}% ({usd(now, cap)}) of capital (the bar before: {prev:.2f}%, "
+            f"{scale_txt(ratio)}, too small a change to trade)", "delta_pct": d, "scale_pct": scale}
 
 
 def fmt_price(x: Any) -> str:
@@ -491,7 +531,8 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
         else:
             change = "new side"
         share = float(sz["share_pct"])
-        size_now = f"{d} {share * abs(p):.2f}% of capital" if d in ("LONG", "SHORT") else "flat"
+        size_now = (f"{d} {share * abs(p):.2f}% ({usd(share * abs(p), sz.get('capital'))}) of capital" if d in ("LONG", "SHORT")
+                    else "flat")
         L += [f"  ACTIONABLE ADVICE:   {arrow}",
               f"  Advice Reason:       Evolved strategy for {asset} after the close of {r['bar_date']}: {size_now} (position {p:+.2f}x of "
               f"the asset's {share:.2f}% share; score {r['score']:+.3f}; {d} since {r['since']}, {r['bars_in_side']} bars; the bar "
@@ -504,20 +545,39 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
             else:
                 stop_line = "  Stop-Loss:       none (the position is smaller than the asset's share)"
             lev = float(sz.get("exchange_leverage") or 1.0)
+            cap = float(sz.get("capital") or CAPITAL)
+            u = lambda x: usd(x, cap)                                               # noqa: E731
             order, add = float(sz.get("order_pct", sz["notional_pct"])), float(sz.get("add_margin_pct") or 0.0)
-            if add > 0.005:
-                margin = [f"  - Margin:            the {lev:g}x order takes {float(sz['order_margin_pct']):.2f}%; ADD {add:.2f}% to the position's "
-                          f"margin -> {float(sz['total_margin_pct']):.2f}%",
-                          "                       in total (the asset's whole share, as tested), so the stop comes before liquidation"]
+            total = float(sz.get("total_margin_pct", order))
+            today = order_change(r, sz)
+            # An open position that only changes size (or stays) already holds its margin: say the total it should hold, not the
+            # margin a fresh order takes (the exchange adds margin with every size added: top it up or take it out to the total)
+            held = today["code"] in ("resize", "hold") and float(sz.get("prev_order_pct") or 0.0) > 0
+            prev_total = float(sz.get("prev_total_margin_pct") or 0.0)
+            was = "unchanged" if abs(prev_total - total) < 0.005 else f"was {prev_total:.2f}% ({u(prev_total)})"
+            if held and add > 0.005:
+                margin = [f"  - Margin:            {total:.2f}% ({u(total)}) in the position in total, {was} (the asset's whole share, as tested,",
+                          "                       so the stop comes before liquidation)"
+                          + (": nothing to change" if today["code"] == "hold" and was == "unchanged" else
+                             f": after the change of size, add or remove margin until it holds {u(total)}")]
+            elif held:
+                margin = [f"  - Margin:            {total:.2f}% ({u(total)}) = the order itself at 1x, {was}; nothing to add"]
+            elif add > 0.005:
+                margin = [f"  - Margin:            the {lev:g}x order takes {float(sz['order_margin_pct']):.2f}% ({u(sz['order_margin_pct'])}); "
+                          f"ADD {add:.2f}% ({u(add)}) to the position's margin",
+                          f"                       -> {total:.2f}% ({u(total)}) in total (the asset's whole share, as tested), so the stop "
+                          f"comes before liquidation"]
             else:
-                margin = [f"  - Margin:            {float(sz.get('total_margin_pct', order)):.2f}% = the order itself at 1x; nothing to add"]
+                margin = [f"  - Margin:            {total:.2f}% ({u(total)}) = the order itself at 1x; nothing to add"]
+            prev_lev = sz.get("prev_exchange_leverage")
+            lev_was = f" (the bar before: {float(prev_lev):g}x)" if held and prev_lev and float(prev_lev) != lev else ""
             L += ["  Take-Profit:     none (the strategy has no target)",
                   "  Exit:            when the strategy goes flat or changes side, read after every daily close",
                   stop_line, "",
-                  f"  ON THE EXCHANGE (% of your capital; {sz['n_assets_on']} asset(s) on the strategy, {share:.2f}% of capital each):",
-                  f"  - Order size:        {d} {order:.2f}% of capital (the position's value: the size you type in)",
-                  f"  - Leverage to set:   {lev:g}x, isolated margin"] + margin + [
-                  f"  - Today:             {order_change(r, sz)['text']}",
+                  f"  ON THE EXCHANGE (capital {u(100)}; {sz['n_assets_on']} asset(s) on the strategy, {share:.2f}% = {u(share)} of capital each):",
+                  f"  - Today:             {today['text']}",
+                  f"  - Order size:        {d} {order:.2f}% of capital = {u(order)} (the position's value: the size you type in)",
+                  f"  - Leverage to set:   {lev:g}x, isolated margin{lev_was}"] + margin + [
                   "  - Only these numbers size this trade; the KNN card below gives ranges only (its own sizing is left out)."]
         st = _fmt_stats(r.get("stats"))
         if st:

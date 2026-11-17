@@ -64,5 +64,6 @@ def test_discord_card_shows_the_percentage(monkeypatch):
     n.send_discord_signal(sig)
     fields = [f for p in sent for e in p.get("embeds", []) for f in e.get("fields", [])]
     size = [f for f in fields if f["name"].startswith("💼 Position Size")]
-    assert size and "`10%` of capital" in size[0]["value"] and "-1.6%" in size[0]["value"]
-    assert not any("$" in f["value"] for f in size)
+    assert size and "`10%` ($100.00) of capital" in size[0]["value"] and "-1.6%" in size[0]["value"]
+    # % of capital with its dollars on the $1,000 capital next to it (user 2026-11-17; was % only since 2026-10-12)
+    assert "$1,000.00" in size[0]["name"]

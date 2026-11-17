@@ -936,13 +936,17 @@ if direction ~= 0
     card_buf{end+1} = sprintf('  Net Stop-Loss PnL:    %+.1f%% leveraged (Funding Discounted)', net_leveraged_sl);
     
     card_buf{end+1} = '';
-    card_buf{end+1} = sprintf('  POSITION SIZE (%% of your capital; Settings: %g%% per trade, %g%% for crypto):', margin_pct, crypto_margin_pct);
-    card_buf{end+1} = sprintf('  - Margin:            %.1f%% of capital  (notional %.1f%% at %dx)', pos_margin_pct, pos_notional_pct, leverage);
+    % every %% of capital with its dollars on the capital (app settings, $1,000: 30%% = $300.00; user 2026-11-17)
+    cap_usd = @(p) sprintf('%s$%.2f', repmat('-', 1, p < 0), abs(capital * p / 100));
+    card_buf{end+1} = sprintf('  POSITION SIZE (%% of your capital, %s; Settings: %g%% per trade, %g%% for crypto):', ...
+        cap_usd(100), margin_pct, crypto_margin_pct);
+    card_buf{end+1} = sprintf('  - Margin:            %.1f%% of capital = %s  (notional %.1f%% = %s at %dx)', ...
+        pos_margin_pct, cap_usd(pos_margin_pct), pos_notional_pct, cap_usd(pos_notional_pct), leverage);
     if ~isempty(pos_trend_label)
         card_buf{end+1} = sprintf('  - Trend sizing:      %s  (base %.1f%% -> %.1f%% of capital)', pos_trend_label, pos_margin_base_pct, pos_margin_pct);
     end
-    card_buf{end+1} = sprintf('  - At the Stop-Loss:  %+.1f%% of capital  |  At the Take-Profit: %+.1f%% of capital', ...
-        pos_loss_at_sl_pct, pos_gain_at_tp_pct);
+    card_buf{end+1} = sprintf('  - At the Stop-Loss:  %+.1f%% of capital (%s)  |  At the Take-Profit: %+.1f%% of capital (%s)', ...
+        pos_loss_at_sl_pct, cap_usd(pos_loss_at_sl_pct), pos_gain_at_tp_pct, cap_usd(pos_gain_at_tp_pct));
     % p_win comes from core/validation.py: MATLAB's votes on the held-out years (its source key is still called walk_forward).
     card_buf{end+1} = sprintf('  KELLY REFERENCE (margin as %% of capital | p_win = %.1f%% [%s]%s):', ...
         p_win * 100, strrep(strrep(p_win_source, 'walk_forward', 'held-out years'), '_', ' '), ternary(edge_proven, '', ', edge unproven: probe size'));

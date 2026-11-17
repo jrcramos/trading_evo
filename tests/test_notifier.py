@@ -89,7 +89,7 @@ def test_notifier_long_signal_embed_formatting():
         assert "LONG" in embed["fields"][0]["value"]
         assert len(embed["fields"]) >= 4  # includes the position size
         size = [f for f in embed["fields"] if f["name"].startswith("💼 Position Size")]
-        assert size and "`10%` of capital" in size[0]["value"]
+        assert size and "`10%` ($100.00) of capital" in size[0]["value"]           # % of capital with its dollars on $1,000
 
 
 def test_notifier_short_signal_color():

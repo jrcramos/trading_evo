@@ -305,12 +305,21 @@ class SignalNotifier:
                     # The order exactly as placed (2026-11-16): size, leverage to set, margin to add, what changed since the bar before
                     side = "SHORT" if "SHORT" in raw_dir else "LONG"
                     lev_set, add = float(ps_e.get("exchange_leverage") or 1), float(ps_e.get("add_margin_pct") or 0)
-                    margin = (f"**Margin:** order takes `{ps_e.get('order_margin_pct', 0):.2f}%`, **add** `{add:.2f}%` → "
-                              f"`{ps_e.get('total_margin_pct', 0):.2f}%` in total" if add > 0.005 else
-                              f"**Margin:** `{ps_e.get('total_margin_pct', 0):.2f}%` (the order itself, nothing to add)")
-                    today = evo_strategy.order_change(evo, {**(evo.get("sizing") or {}), **ps_e})["text"]
-                    size = (f"**Order:** {side} `{float(ps_e['order_pct']):.2f}%` of capital\n**Leverage:** set `{lev_set:g}x` isolated\n"
-                            f"{margin}\n**Today:** {today}")
+                    # every % of capital with its dollars on the capital ($1,000: 8.33% = $83.33; user 2026-11-17)
+                    cap = float(ps_e.get("capital") or evo_strategy.CAPITAL)
+                    pu = lambda x: f"`{float(x or 0):.2f}%` ({evo_strategy.usd(x, cap)})"          # noqa: E731
+                    ch = evo_strategy.order_change(evo, {**(evo.get("sizing") or {}), **ps_e})
+                    held = ch["code"] in ("resize", "hold") and float(ps_e.get("prev_order_pct") or 0) > 0
+                    if held:   # an open position that changes size already holds its margin: the total it should hold
+                        margin = (f"**Margin:** {pu(ps_e.get('total_margin_pct'))} in the position in total"
+                                  + ("" if ch["code"] == "hold" else "; after the change of size add or remove margin to that"))
+                    elif add > 0.005:
+                        margin = (f"**Margin:** order takes {pu(ps_e.get('order_margin_pct'))}, **add** {pu(add)} → "
+                                  f"{pu(ps_e.get('total_margin_pct'))} in total")
+                    else:
+                        margin = f"**Margin:** {pu(ps_e.get('total_margin_pct'))} (the order itself, nothing to add)"
+                    size = (f"**Today:** {ch['text']}\n**Order:** {side} {pu(ps_e['order_pct'])} of capital\n"
+                            f"**Leverage:** set `{lev_set:g}x` isolated\n{margin}")
                 elif ps_e.get("whole_share_margin"):
                     size = (f"**Notional:** `{ps_e.get('notional_pct', 0):g}%` of capital\n**Margin:** `{ps_e.get('margin_pct', 0):g}%` = the "
                             f"asset's whole share\n**Exchange:** set `{ps_e.get('exchange_leverage', 1):g}x`, add margin up to the share "
@@ -351,13 +360,15 @@ class SignalNotifier:
         ps = signal_data.get("position_size") or {}
         if ps.get("margin_pct", 0) > 0 and "ABSTAIN" not in raw_dir and evo is None:
             probe = f" (short probe: {ps['short_probe_scale']:.0%} of normal)" if ps.get("short_probe_scale") else ""
+            from core.evo_strategy import usd
+            cap = float(ps.get("capital") or 1000.0)      # dollars on the capital next to every % (user 2026-11-17)
             fields.append({
-                "name": "💼 Position Size (% of your capital)",
+                "name": f"💼 Position Size (% of your capital, {usd(100, cap)})",
                 "value": (
-                    f"• **Margin:** `{ps['margin_pct']:g}%` of capital{probe} | notional `{ps.get('notional_pct', 0):g}%` at "
-                    f"`{ps.get('leverage', 1):g}x`\n"
-                    f"• **At the stop-loss:** `{ps.get('loss_at_stop_pct', 0):+.1f}%` of capital | **At the take-profit:** "
-                    f"`{ps.get('gain_at_tp_pct', 0):+.1f}%` of capital\n"
+                    f"• **Margin:** `{ps['margin_pct']:g}%` ({usd(ps['margin_pct'], cap)}) of capital{probe} | notional "
+                    f"`{ps.get('notional_pct', 0):g}%` ({usd(ps.get('notional_pct', 0), cap)}) at `{ps.get('leverage', 1):g}x`\n"
+                    f"• **At the stop-loss:** `{ps.get('loss_at_stop_pct', 0):+.1f}%` ({usd(ps.get('loss_at_stop_pct', 0), cap)}) of capital | "
+                    f"**At the take-profit:** `{ps.get('gain_at_tp_pct', 0):+.1f}%` ({usd(ps.get('gain_at_tp_pct', 0), cap)}) of capital\n"
                     + (f"• **Trend sizing:** {ps['trend_label']} (base `{ps.get('base_margin_pct', 0):g}%` → `{ps['margin_pct']:g}%`)\n"
                        if ps.get("trend_label") else "")
                     + f"• *Settings: {ps.get('rule', '')}*"

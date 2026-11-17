@@ -89,6 +89,7 @@
     long_position: { prices: true, fill: true },
     short_position: { prices: true, fill: true },
     anchored_vwap: { bands: true, prices: true },
+    fixed_range_vp: { fill: true, prices: true, bins: 20 },
     date_price_range: { fill: true },
     bars_pattern: { fill: true },
     rectangle: { extend: 'none', fill: true, midline: false },
@@ -122,12 +123,12 @@
     gann_square_fixed: ['levels', 'fill', 'reverse', 'fans', 'arcs'],
     gann_square: ['levels', 'fill', 'reverse', 'fans', 'arcs'],
     gann_fan: ['levels', 'fill'],
-    trendline: ['extend', 'text'],
+    trendline: ['extend', 'text', 'alert'],
     ray: ['text'],
     infoline: [],
     extended_line: ['text'],
-    hline: ['text'],
-    hray: ['text'],
+    hline: ['text', 'alert'],
+    hray: ['text', 'alert'],
     vline: ['text'],
     crossline: ['text'],
     parallel_channel: ['extend', 'fill', 'midline'],
@@ -136,6 +137,7 @@
     long_position: ['prices', 'fill', 'snapSignal'],
     short_position: ['prices', 'fill', 'snapSignal'],
     anchored_vwap: ['bands', 'prices'],
+    fixed_range_vp: ['fill', 'prices', 'bins'],
     date_price_range: ['fill'],
     bars_pattern: ['fill'],
     rectangle: ['extend', 'fill', 'midline', 'text'],
@@ -199,6 +201,7 @@
     'long_position':           { name: 'Long Position', category: 'Position', points: 2, shortcut: 'Alt + L', icon: '📈', group: 'position' },
     'short_position':          { name: 'Short Position', category: 'Position', points: 2, shortcut: 'Alt + S', icon: '📉', group: 'position' },
     'anchored_vwap':           { name: 'Anchored VWAP', category: 'Volume', points: 1, shortcut: 'Alt + W', icon: '⚓', group: 'position' },
+    'fixed_range_vp':          { name: 'Fixed Range Volume Profile', category: 'Volume', points: 2, icon: '📊', group: 'position' },
     'bars_pattern':            { name: 'Bars Pattern', category: 'Forecasting', points: 2, icon: '👻', group: 'position' },
     'date_price_range':        { name: 'Date & Price Range', category: 'Utility', points: 2, icon: '◫', group: 'position' },
 
@@ -428,6 +431,25 @@
           }
         });
       });
+
+      // Inject Fixed Range Volume Profile into the Position & Volume flyout if not already present
+      const posFlyout = document.getElementById('position-flyout-menu');
+      if (posFlyout && typeof posFlyout.querySelector === 'function' && !posFlyout.querySelector('.flyout-item[data-tool="fixed_range_vp"]')) {
+        const vpItem = document.createElement('div');
+        vpItem.className = 'flyout-item';
+        if (typeof vpItem.setAttribute === 'function') vpItem.setAttribute('data-tool', 'fixed_range_vp');
+        if (vpItem.dataset) vpItem.dataset.tool = 'fixed_range_vp';
+        vpItem.innerHTML =
+          '<span class="flyout-icon">📊</span>' +
+          '<span class="flyout-label">Fixed Range Volume Profile</span>' +
+          '<span class="flyout-star active">★</span>';
+        const vwapItem = posFlyout.querySelector('.flyout-item[data-tool="anchored_vwap"]');
+        if (vwapItem && vwapItem.parentNode === posFlyout) {
+          posFlyout.insertBefore(vpItem, vwapItem.nextSibling);
+        } else {
+          posFlyout.appendChild(vpItem);
+        }
+      }
 
       // Flyout items + Favorites stars
       let savedFavs = null;
@@ -1728,6 +1750,27 @@
           el = make('button', 'ctx-btn ctx-opt', '🎯 Snap Signal', 'Align Entry, TP, and SL to the active 21-day forecast signal');
           el.type = 'button';
           el.onclick = () => this.snapPositionToSignal(drawing);
+        } else if (f === 'bins') {
+          const curBins = Number(opts.bins) || 20;
+          el = make('button', 'ctx-btn ctx-opt on', `${curBins} bins`, 'Cycle Fixed Range Volume Profile bin count (20 / 32 / 48 / 12)');
+          el.type = 'button';
+          const steps = [20, 32, 48, 12];
+          el.onclick = () => {
+            const idx = steps.indexOf(curBins);
+            const nextBins = steps[(idx === -1 ? 0 : idx + 1) % steps.length] || 20;
+            setOpt('bins', nextBins);
+          };
+        } else if (f === 'alert') {
+          el = make('button', 'ctx-btn ctx-opt', '🔔 Alert', 'Create a price alert at this drawing level');
+          el.type = 'button';
+          el.onclick = () => {
+            const p0Price = drawing.points?.[0]?.price;
+            if (typeof window.openStudioPriceAlertModal === 'function') {
+              window.openStudioPriceAlertModal(p0Price, this.currentAsset, drawing.type);
+            } else if (window.showToast) {
+              window.showToast('Price Alerts module is not loaded yet — check 🔔 Alerts in the header.', 'info');
+            }
+          };
         } else if (f === 'text') {
           const inp = document.createElement('input');
           inp.type = 'text';
@@ -2469,6 +2512,9 @@
           break;
         case 'anchored_vwap':
           this.drawAnchoredVwap(ctx, pts, drawing, chartArea, chart);
+          break;
+        case 'fixed_range_vp':
+          this.drawFixedRangeVp(ctx, pts, drawing, chartArea, chart);
           break;
         case 'bars_pattern':
           this.drawBarsPattern(ctx, pts, drawing, chartArea, chart);
@@ -4111,6 +4157,228 @@
 
       if (o.prices !== false && lastVwap !== null) {
         drawing._axisTags = [{ y: vwapPts[vwapPts.length - 1].y, price: lastVwap, bg: color, fg: '#0E131F' }];
+      }
+    }
+
+    /**
+     * Bin OHLCV volume across price levels for [i0 .. i1] and compute POC + 70% Value Area (VAH / VAL).
+     */
+    computeVolumeProfileBins(ohlcv, i0, i1, numBins = 20) {
+      const close = ohlcv?.close || [];
+      const open = ohlcv?.open || close;
+      const high = ohlcv?.high || close;
+      const low = ohlcv?.low || close;
+      const vol = ohlcv?.volume || [];
+      const nHist = close.length;
+      const aIdx = Math.max(0, Math.min(nHist - 1, Math.round(Math.min(i0, i1))));
+      const bIdx = Math.max(0, Math.min(nHist - 1, Math.round(Math.max(i0, i1))));
+      if (nHist === 0 || bIdx < aIdx) return null;
+
+      let rangeLow = Infinity;
+      let rangeHigh = -Infinity;
+      let hasVol = false;
+      for (let i = aIdx; i <= bIdx; i++) {
+        const c = close[i];
+        const lo = (typeof low[i] === 'number' && Number.isFinite(low[i])) ? low[i] : c;
+        const hi = (typeof high[i] === 'number' && Number.isFinite(high[i])) ? high[i] : c;
+        if (typeof lo === 'number' && Number.isFinite(lo) && lo < rangeLow) rangeLow = lo;
+        if (typeof hi === 'number' && Number.isFinite(hi) && hi > rangeHigh) rangeHigh = hi;
+        if (typeof vol[i] === 'number' && Number.isFinite(vol[i]) && vol[i] > 0) hasVol = true;
+      }
+      if (!Number.isFinite(rangeLow) || !Number.isFinite(rangeHigh)) return null;
+      if (rangeHigh <= rangeLow) {
+        const pad = Math.max(Math.abs(rangeHigh) * 0.005, 1e-6);
+        rangeLow -= pad;
+        rangeHigh += pad;
+      }
+
+      const nBins = Math.max(4, Math.min(100, Math.round(Number(numBins) || 20)));
+      const step = (rangeHigh - rangeLow) / nBins;
+      const bins = Array.from({ length: nBins }, (_, b) => ({
+        lo: rangeLow + b * step,
+        hi: b === nBins - 1 ? rangeHigh : (rangeLow + (b + 1) * step),
+        mid: rangeLow + (b + 0.5) * step,
+        bull: 0,
+        bear: 0,
+        total: 0,
+      }));
+
+      for (let i = aIdx; i <= bIdx; i++) {
+        const c = close[i];
+        const o = (typeof open[i] === 'number' && Number.isFinite(open[i])) ? open[i] : c;
+        let lo = (typeof low[i] === 'number' && Number.isFinite(low[i])) ? low[i] : c;
+        let hi = (typeof high[i] === 'number' && Number.isFinite(high[i])) ? high[i] : c;
+        if (typeof lo !== 'number' || !Number.isFinite(lo) || typeof hi !== 'number' || !Number.isFinite(hi)) continue;
+        if (hi < lo) [lo, hi] = [hi, lo];
+
+        const w = hasVol ? Math.max(0, Number(vol[i]) || 0) : 1;
+        if (w <= 0) continue;
+        const isBull = (typeof c === 'number' && typeof o === 'number') ? (c >= o) : true;
+
+        const bStart = Math.max(0, Math.min(nBins - 1, Math.floor((lo - rangeLow) / step)));
+        const bEnd = Math.max(bStart, Math.min(nBins - 1, Math.floor((hi - rangeLow) / step)));
+        const barSpan = hi - lo;
+        if (bStart === bEnd || barSpan <= 1e-12) {
+          bins[bStart].total += w;
+          if (isBull) bins[bStart].bull += w;
+          else bins[bStart].bear += w;
+        } else {
+          for (let b = bStart; b <= bEnd; b++) {
+            const ov = Math.max(0, Math.min(hi, bins[b].hi) - Math.max(lo, bins[b].lo));
+            const share = w * (ov / barSpan);
+            bins[b].total += share;
+            if (isBull) bins[b].bull += share;
+            else bins[b].bear += share;
+          }
+        }
+      }
+
+      let totalVol = 0;
+      let maxBinVol = 0;
+      let pocIdx = 0;
+      for (let b = 0; b < nBins; b++) {
+        totalVol += bins[b].total;
+        if (bins[b].total > maxBinVol) {
+          maxBinVol = bins[b].total;
+          pocIdx = b;
+        }
+      }
+      if (totalVol <= 0) return null;
+
+      // Expand outward from POC until >= 70% of total volume is captured
+      let vaLowIdx = pocIdx;
+      let vaHighIdx = pocIdx;
+      let accVol = bins[pocIdx].total;
+      const targetVol = totalVol * 0.70;
+      while (accVol < targetVol && (vaLowIdx > 0 || vaHighIdx < nBins - 1)) {
+        const upVol = vaHighIdx + 1 < nBins ? bins[vaHighIdx + 1].total : -1;
+        const dnVol = vaLowIdx - 1 >= 0 ? bins[vaLowIdx - 1].total : -1;
+        if (upVol < 0 && dnVol < 0) break;
+        if (upVol >= dnVol) {
+          vaHighIdx++;
+          accVol += bins[vaHighIdx].total;
+        } else {
+          vaLowIdx--;
+          accVol += bins[vaLowIdx].total;
+        }
+      }
+
+      return {
+        bins,
+        nBins,
+        rangeLow,
+        rangeHigh,
+        totalVol,
+        maxBinVol,
+        hasVol,
+        pocIdx,
+        pocPrice: bins[pocIdx].mid,
+        vaLowIdx,
+        vaHighIdx,
+        valPrice: bins[vaLowIdx].lo,
+        vahPrice: bins[vaHighIdx].hi,
+      };
+    }
+
+    drawFixedRangeVp(ctx, pts, drawing, chartArea, chart) {
+      const A = this.anchors(drawing, chart);
+      if (A.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      const [a, b] = A;
+      const ohlcv = window.StudioState?.data?.ohlcv;
+      const nHist = ohlcv?.close?.length || 0;
+
+      const i0 = Math.max(0, Math.round(Math.min(a.idx, b.idx)));
+      const i1 = Math.min(nHist - 1, Math.round(Math.max(a.idx, b.idx)));
+      const profile = (nHist > 0 && i1 >= i0)
+        ? this.computeVolumeProfileBins(ohlcv, i0, i1, Number(o.bins) || 20)
+        : null;
+
+      if (!profile) {
+        this.trendGuide(ctx, a, b, drawing);
+        return;
+      }
+
+      const x0 = Math.min(a.x, b.x);
+      const x1 = Math.max(a.x, b.x);
+      const boxW = Math.max(24, x1 - x0);
+      const boxRight = x0 + boxW;
+      const yTopBox = this.yOfPrice(profile.rangeHigh, chart);
+      const yBotBox = this.yOfPrice(profile.rangeLow, chart);
+      const yPoc = this.yOfPrice(profile.pocPrice, chart);
+      const yVah = this.yOfPrice(profile.vahPrice, chart);
+      const yVal = this.yOfPrice(profile.valPrice, chart);
+
+      ctx.save();
+      if (o.fill !== false) {
+        ctx.fillStyle = withAlpha(color, 0.04);
+        ctx.fillRect(x0, Math.min(yTopBox, yBotBox), boxW, Math.abs(yBotBox - yTopBox));
+        const vaTop = Math.min(yVah, yVal);
+        const vaH = Math.abs(yVal - yVah);
+        ctx.fillStyle = withAlpha(color, 0.07);
+        ctx.fillRect(x0, vaTop, boxW, vaH);
+      }
+      ctx.strokeStyle = withAlpha(color, 0.35);
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.strokeRect(x0, Math.min(yTopBox, yBotBox), boxW, Math.abs(yBotBox - yTopBox));
+      ctx.restore();
+      this.hitArea(x0, Math.min(yTopBox, yBotBox), boxRight, Math.max(yTopBox, yBotBox));
+
+      const maxBarW = boxW * 0.82;
+      profile.bins.forEach((bin, idx) => {
+        const yBTop = this.yOfPrice(bin.hi, chart);
+        const yBBot = this.yOfPrice(bin.lo, chart);
+        const rowY = Math.min(yBTop, yBBot) + 0.5;
+        const rowH = Math.max(1, Math.abs(yBBot - yBTop) - 1);
+        const totalW = profile.maxBinVol > 0 ? (bin.total / profile.maxBinVol) * maxBarW : 0;
+        if (totalW <= 0) return;
+
+        const inVa = idx >= profile.vaLowIdx && idx <= profile.vaHighIdx;
+        const isPoc = idx === profile.pocIdx;
+        const bullW = bin.total > 0 ? totalW * (bin.bull / bin.total) : 0;
+        const bearW = Math.max(0, totalW - bullW);
+
+        if (bullW > 0) {
+          ctx.fillStyle = isPoc ? 'rgba(0, 230, 118, 0.78)' : (inVa ? 'rgba(0, 230, 118, 0.52)' : 'rgba(0, 230, 118, 0.24)');
+          ctx.fillRect(x0, rowY, bullW, rowH);
+        }
+        if (bearW > 0) {
+          ctx.fillStyle = isPoc ? 'rgba(255, 23, 68, 0.78)' : (inVa ? 'rgba(255, 23, 68, 0.52)' : 'rgba(255, 23, 68, 0.24)');
+          ctx.fillRect(x0 + bullW, rowY, bearW, rowH);
+        }
+        if (isPoc) {
+          ctx.save();
+          ctx.strokeStyle = '#FBBF24';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x0, rowY, totalW, rowH);
+          ctx.restore();
+        }
+      });
+
+      // Dashed VAH & VAL horizontal lines
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = withAlpha(color, 0.85);
+      this.strokeSeg(ctx, x0, yVah, boxRight, yVah);
+      this.strokeSeg(ctx, x0, yVal, boxRight, yVal);
+      ctx.restore();
+
+      // Solid POC horizontal line
+      ctx.save();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#FBBF24';
+      ctx.lineWidth = 1.75;
+      this.strokeSeg(ctx, x0, yPoc, boxRight, yPoc);
+      ctx.restore();
+
+      if (o.prices !== false) {
+        this.levelText(ctx, `POC ${this.axisPriceText(profile.pocPrice)}`, x0 + 4, yPoc - 3, '#FBBF24', 'left', 'bottom');
+        this.levelText(ctx, `VAH ${this.axisPriceText(profile.vahPrice)}`, boxRight - 4, yVah - 2, color, 'right', 'bottom');
+        this.levelText(ctx, `VAL ${this.axisPriceText(profile.valPrice)}`, boxRight - 4, yVal + 2, color, 'right', 'top');
+        drawing._axisTags = [{ y: yPoc, price: profile.pocPrice, bg: '#FBBF24', fg: '#0E131F' }];
       }
     }
 

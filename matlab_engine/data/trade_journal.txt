@@ -31940,3 +31940,838 @@
 ========================================================================
 
 
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          30.4% (Combined = 0.304, Threshold = 0.180)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     12/21 active models agree (57.1%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.90 is below the minimum 1:1.00.
+
+  Entry Price:     $64,230.01  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +2.2% asset (-8.6% on a SHORT at 4x) over 21 days
+  Forecast Range:  $55,943.88 (P5) -> $72,708.68 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.90 is below the minimum 1:1.00.
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-17
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          31.9% (Combined = 0.319, Threshold = 0.180)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     9/21 active models agree (42.9%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.85 is below the minimum 1:1.00.
+
+  Entry Price:     $7,340.53  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.9% asset (+3.8% on a LONG at 4x) over 21 days
+  Forecast Range:  $6,795.49 (P5) -> $7,852.82 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.85 is below the minimum 1:1.00.
+
+  HORIZON:         Exit by 2026-12-08
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          94.4% (Agreement = 0.944, Threshold = 0.530)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     20/21 active models agree (95.2%)
+
+  ACTIONABLE ADVICE:   LONG ▲
+
+  Entry Price:     $3,768.40  (current close)
+  Take-Profit:     $4,280.32  (+13.6% asset, +54.3% leveraged)
+  Stop-Loss:       $3,353.11  (-11.0% asset, -44.1% leveraged)
+  Risk:Reward:     1 : 1.23
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +52.7% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -45.8% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $15.88      | Notional: $63.52      | Size: 0.0169 BTC
+  - Half Kelly (50%):    Margin: $15.88      | Notional: $63.52      | Size: 0.0169 BTC
+  - Full Kelly (100%):   Margin: $15.88      | Notional: $63.52      | Size: 0.0169 BTC
+
+  Liquidation:     $2,840.50  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move:   +2.8% asset (+11.3% on a LONG at 4x) over 21 days
+  Forecast Range:  $3,380.15 (P5) -> $4,262.23 (P95) [average of 7 KNNs]
+  STATUS:          MARGINAL — Risk/reward is acceptable but not ideal
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +27.2%        -22.0%             $1,893.67      -49.7%      +38.7%  ✅ SAFE
+     3x                +40.8%        -33.1%             $2,524.89      -33.0%      +22.0%  ✅ SAFE
+     4x                +54.3%        -44.1%             $2,840.50      -24.6%      +13.6%  ✅ SAFE (Active)
+     5x                +67.9%        -55.1%             $3,029.87      -19.6%       +8.6%  ⚠️ HIGH DRAWDOWN (55% loss)
+     6x                +81.5%        -66.1%             $3,156.11      -16.2%       +5.2%  ⚠️ HIGH DRAWDOWN (66% loss)
+     7x                +95.1%        -77.1%             $3,246.29      -13.9%       +2.8%  ⚠️ HIGH DRAWDOWN (77% loss)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $3,353.11  (-11.0% asset move)
+     Maximum Safe Leverage: 8x  (At >8x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          92.3% (Agreement = 0.923, Threshold = 0.500)
+  Regime:              LOW VOLATILITY (Regime 1)
+  Model Agreement:     20/21 active models agree (95.2%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.83 is below the minimum 1:1.00.
+
+  Entry Price:     $159.314  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.5% asset (+2.2% on a LONG at 4x) over 21 days
+  Forecast Range:  $153.730 (P5) -> $164.604 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.83 is below the minimum 1:1.00.
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          68.2% (Agreement = 0.682, Threshold = 0.500)
+  Regime:              MEDIUM VOLATILITY (Regime 2)
+  Model Agreement:     18/21 active models agree (85.7%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  Entry Price:     $1,799.69  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -0.6% asset (+2.5% on a SHORT at 4x) over 21 days
+  Forecast Range:  $1,368.99 (P5) -> $2,135.11 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-17
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     21/21 active models agree (100.0%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.78 is below the minimum 1:1.00.
+
+  Entry Price:     $155.460  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.6% asset (-1.1% on a SHORT at 2x) over 21 days
+  Forecast Range:  $113.091 (P5) -> $206.506 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.78 is below the minimum 1:1.00.
+
+  HORIZON:         Exit by 2026-12-08
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-17
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          57.7% (Agreement = 0.577, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     10/21 active models agree (47.6%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  Entry Price:     $280.200  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.5% asset (-2.2% on a SHORT at 4x) over 21 days
+  Forecast Range:  $229.380 (P5) -> $333.487 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  HORIZON:         Exit by 2026-12-08
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-17
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     21/21 active models agree (100.0%)
+
+  ACTIONABLE ADVICE:   LONG ▲
+
+  Entry Price:     $586.760  (current close)
+  Take-Profit:     $659.781  (+12.4% asset, +49.8% leveraged)
+  Stop-Loss:       $559.564  (-4.6% asset, -18.5% leveraged)
+  Risk:Reward:     1 : 2.69
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +48.1% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -20.2% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $37.76      | Notional: $151.03     | Size: 0.2574 BTC
+  - Half Kelly (50%):    Margin: $37.76      | Notional: $151.03     | Size: 0.2574 BTC
+  - Full Kelly (100%):   Margin: $37.76      | Notional: $151.03     | Size: 0.2574 BTC
+
+  Liquidation:     $442.281  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move:   +3.2% asset (+12.8% on a LONG at 4x) over 21 days
+  Forecast Range:  $562.940 (P5) -> $658.414 (P95) [average of 7 KNNs]
+  STATUS:          STRONG TRADE — Excellent risk/reward
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +24.9%         -9.3%              $294.854      -49.7%      +45.1%  ✅ SAFE
+     3x                +37.3%        -13.9%              $393.139      -33.0%      +28.4%  ✅ SAFE
+     4x                +49.8%        -18.5%              $442.281      -24.6%      +20.0%  ✅ SAFE (Active)
+     5x                +62.2%        -23.2%              $471.767      -19.6%      +15.0%  ✅ SAFE
+     6x                +74.7%        -27.8%              $491.424      -16.2%      +11.6%  ✅ SAFE
+     7x                +87.1%        -32.4%              $505.464      -13.9%       +9.2%  ✅ SAFE
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $559.564  (-4.6% asset move)
+     Maximum Safe Leverage: 19x  (At >19x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+  HORIZON:         Exit by 2026-12-08
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     21/21 active models agree (100.0%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       TIMESCALE GATE: only 4 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  Entry Price:     $83.8800  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -2.1% asset (+8.4% on a SHORT at 4x) over 21 days
+  Forecast Range:  $53.8013 (P5) -> $101.275 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — TIMESCALE GATE: only 4 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          50.2% (Agreement = 0.502, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     12/21 active models agree (57.1%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       TIMESCALE GATE: only 4 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  Entry Price:     $105.625  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.1% asset (-0.4% on a SHORT at 4x) over 21 days
+  Forecast Range:  $101.814 (P5) -> $108.266 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — TIMESCALE GATE: only 4 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          93.6% (Agreement = 0.936, Threshold = 0.500)
+  Regime:              MEDIUM VOLATILITY (Regime 2)
+  Model Agreement:     20/21 active models agree (95.2%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       TIMESCALE GATE: only 4 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  Entry Price:     $1.09650  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -0.2% asset (+0.7% on a SHORT at 4x) over 21 days
+  Forecast Range:  $1.05712 (P5) -> $1.12077 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — TIMESCALE GATE: only 4 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          88.5% (Agreement = 0.885, Threshold = 0.530)
+  Regime:              MEDIUM VOLATILITY (Regime 2)
+  Model Agreement:     18/21 active models agree (85.7%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.63 is below the minimum 1:1.00.
+
+  Entry Price:     $5.75400  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.9% asset (+3.8% on a LONG at 4x) over 21 days
+  Forecast Range:  $4.97099 (P5) -> $6.28337 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.63 is below the minimum 1:1.00.
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          63.4% (Agreement = 0.634, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     15/21 active models agree (71.4%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.96 is below the minimum 1:1.00.
+
+  Entry Price:     $59,024.28  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +1.6% asset (+6.4% on a LONG at 4x) over 21 days
+  Forecast Range:  $49,451.83 (P5) -> $68,929.17 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.96 is below the minimum 1:1.00.
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-17
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          82.9% (Agreement = 0.829, Threshold = 0.590)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     13/21 active models agree (61.9%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  Entry Price:     $27,001.78  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.8% asset (-3.2% on a SHORT at 4x) over 21 days
+  Forecast Range:  $22,645.65 (P5) -> $30,270.10 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  HORIZON:         Exit by 2026-12-08
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-19
+========================================================================
+  Raw Model Consensus: ABSTAIN ⊘  (the daily vote itself is SHORT ▼; see Advice Reason)
+  Confidence:          17.4% (Combined = 0.174, Threshold = 0.180)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     13/21 active models agree (61.9%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       LOW CONFIDENCE: the daily vote is SHORT ▼ with Combined 0.174, below this regime's threshold 0.180.
+
+  Entry Price:     $63,757.47  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +1.7% asset (+7.0% at 4x) over 21 days
+  Forecast Range:  $55,508.56 (P5) -> $72,690.68 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — LOW CONFIDENCE: the daily vote is SHORT ▼ with Combined 0.174, below this regime's threshold 0.180.
+
+  HORIZON:         Exit by 2026-12-10
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          33.1% (Combined = 0.331, Threshold = 0.180)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     13/21 active models agree (61.9%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.56 is below the minimum 1:1.00.
+
+  Entry Price:     $7,323.63  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.8% asset (+3.3% on a LONG at 4x) over 21 days
+  Forecast Range:  $6,528.44 (P5) -> $7,826.57 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.56 is below the minimum 1:1.00.
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-19
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          84.6% (Agreement = 0.846, Threshold = 0.530)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     16/21 active models agree (76.2%)
+
+  ACTIONABLE ADVICE:   LONG ▲
+
+  Entry Price:     $3,736.10  (current close)
+  Take-Profit:     $4,176.11  (+11.8% asset, +47.1% leveraged)
+  Stop-Loss:       $3,452.16  (-7.6% asset, -30.4% leveraged)
+  Risk:Reward:     1 : 1.55
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +45.4% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -32.1% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $23.03      | Notional: $92.11      | Size: 0.0247 BTC
+  - Half Kelly (50%):    Margin: $23.03      | Notional: $92.11      | Size: 0.0247 BTC
+  - Full Kelly (100%):   Margin: $23.03      | Notional: $92.11      | Size: 0.0247 BTC
+
+  Liquidation:     $2,816.16  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move:   +3.5% asset (+14.2% on a LONG at 4x) over 21 days
+  Forecast Range:  $3,454.60 (P5) -> $4,167.85 (P95) [average of 7 KNNs]
+  STATUS:          GOOD TRADE — Favorable risk/reward
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +23.6%        -15.2%             $1,877.44      -49.7%      +42.1%  ✅ SAFE
+     3x                +35.3%        -22.8%             $2,503.25      -33.0%      +25.4%  ✅ SAFE
+     4x                +47.1%        -30.4%             $2,816.16      -24.6%      +17.0%  ✅ SAFE (Active)
+     5x                +58.9%        -38.0%             $3,003.90      -19.6%      +12.0%  ✅ SAFE
+     6x                +70.7%        -45.6%             $3,129.06      -16.2%       +8.6%  ✅ SAFE
+     7x                +82.4%        -53.2%             $3,218.46      -13.9%       +6.3%  ⚠️ HIGH DRAWDOWN (53% loss)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $3,452.16  (-7.6% asset move)
+     Maximum Safe Leverage: 12x  (At >12x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+  HORIZON:         Exit by 2026-12-10
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-19
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          92.3% (Agreement = 0.923, Threshold = 0.500)
+  Regime:              LOW VOLATILITY (Regime 1)
+  Model Agreement:     20/21 active models agree (95.2%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.95 is below the minimum 1:1.00.
+
+  Entry Price:     $159.770  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.6% asset (+2.3% on a LONG at 4x) over 21 days
+  Forecast Range:  $154.246 (P5) -> $165.870 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.95 is below the minimum 1:1.00.
+
+  HORIZON:         Exit by 2026-12-10
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-19
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          76.4% (Agreement = 0.764, Threshold = 0.500)
+  Regime:              MEDIUM VOLATILITY (Regime 2)
+  Model Agreement:     19/21 active models agree (90.5%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  Entry Price:     $1,802.41  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -0.9% asset (+3.5% on a SHORT at 4x) over 21 days
+  Forecast Range:  $1,376.18 (P5) -> $2,165.07 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  HORIZON:         Exit by 2026-12-10
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     21/21 active models agree (100.0%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.80 is below the minimum 1:1.00.
+
+  Entry Price:     $150.960  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -0.6% asset (+1.2% on a SHORT at 2x) over 21 days
+  Forecast Range:  $112.009 (P5) -> $197.845 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.80 is below the minimum 1:1.00.
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          60.5% (Agreement = 0.605, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     9/21 active models agree (42.9%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.99 is below the minimum 1:1.00.
+
+  Entry Price:     $282.440  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.8% asset (-3.1% on a SHORT at 4x) over 21 days
+  Forecast Range:  $229.939 (P5) -> $339.428 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.99 is below the minimum 1:1.00.
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     21/21 active models agree (100.0%)
+
+  ACTIONABLE ADVICE:   LONG ▲
+
+  Entry Price:     $574.620  (current close)
+  Take-Profit:     $646.030  (+12.4% asset, +49.7% leveraged)
+  Stop-Loss:       $529.380  (-7.9% asset, -31.5% leveraged)
+  Risk:Reward:     1 : 1.58
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +48.0% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -33.2% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $22.23      | Notional: $88.91      | Size: 0.1547 BTC
+  - Half Kelly (50%):    Margin: $22.23      | Notional: $88.91      | Size: 0.1547 BTC
+  - Full Kelly (100%):   Margin: $22.23      | Notional: $88.91      | Size: 0.1547 BTC
+
+  Liquidation:     $433.131  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move:   +3.3% asset (+13.2% on a LONG at 4x) over 21 days
+  Forecast Range:  $536.194 (P5) -> $643.041 (P95) [average of 7 KNNs]
+  STATUS:          GOOD TRADE — Favorable risk/reward
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +24.9%        -15.7%              $288.754      -49.7%      +41.9%  ✅ SAFE
+     3x                +37.3%        -23.6%              $385.005      -33.0%      +25.1%  ✅ SAFE
+     4x                +49.7%        -31.5%              $433.131      -24.6%      +16.8%  ✅ SAFE (Active)
+     5x                +62.1%        -39.4%              $462.006      -19.6%      +11.7%  ✅ SAFE
+     6x                +74.6%        -47.2%              $481.256      -16.2%       +8.4%  ✅ SAFE
+     7x                +87.0%        -55.1%              $495.006      -13.9%       +6.0%  ⚠️ HIGH DRAWDOWN (55% loss)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $529.380  (-7.9% asset move)
+     Maximum Safe Leverage: 11x  (At >11x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-19
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          93.3% (Agreement = 0.933, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     19/21 active models agree (90.5%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  Entry Price:     $82.3900  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -1.6% asset (+6.4% on a SHORT at 4x) over 21 days
+  Forecast Range:  $54.6692 (P5) -> $97.9760 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  HORIZON:         Exit by 2026-12-10
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-19
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          60.7% (Agreement = 0.607, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     9/21 active models agree (42.9%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.71 is below the minimum 1:1.00.
+
+  Entry Price:     $105.719  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.0% asset (+0.2% on a LONG at 4x) over 21 days
+  Forecast Range:  $102.310 (P5) -> $108.451 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.71 is below the minimum 1:1.00.
+
+  HORIZON:         Exit by 2026-12-10
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-19
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.500)
+  Regime:              MEDIUM VOLATILITY (Regime 2)
+  Model Agreement:     21/21 active models agree (100.0%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  Entry Price:     $1.09890  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -0.2% asset (+0.8% on a SHORT at 4x) over 21 days
+  Forecast Range:  $1.05042 (P5) -> $1.12516 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  HORIZON:         Exit by 2026-12-10
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-19
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          80.7% (Agreement = 0.807, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     11/21 active models agree (52.4%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.78 is below the minimum 1:1.00.
+
+  Entry Price:     $5.67250  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +1.2% asset (+4.9% on a LONG at 4x) over 21 days
+  Forecast Range:  $4.99254 (P5) -> $6.20652 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.78 is below the minimum 1:1.00.
+
+  HORIZON:         Exit by 2026-12-10
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-19
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          56.9% (Agreement = 0.569, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     14/21 active models agree (66.7%)
+
+  ACTIONABLE ADVICE:   LONG ▲
+
+  Entry Price:     $59,444.21  (current close)
+  Take-Profit:     $69,201.74  (+16.4% asset, +65.7% leveraged)
+  Stop-Loss:       $49,966.36  (-15.9% asset, -63.8% leveraged)
+  Risk:Reward:     1 : 1.03
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +64.0% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -65.5% leveraged (Funding Discounted)
+
+  KELLY CRITERION POSITION SIZING (Capital = $1,000.00):
+  - Quarter Kelly (25%): Margin: $10.98      | Notional: $43.90      | Size: 0.0007 BTC
+  - Half Kelly (50%):    Margin: $10.98      | Notional: $43.90      | Size: 0.0007 BTC
+  - Full Kelly (100%):   Margin: $10.98      | Notional: $43.90      | Size: 0.0007 BTC
+
+  Liquidation:     $44,807.19  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move:   +2.1% asset (+8.5% on a LONG at 4x) over 21 days
+  Forecast Range:  $50,581.65 (P5) -> $69,459.38 (P95) [average of 7 KNNs]
+  STATUS:          MARGINAL — Risk/reward is acceptable but not ideal (Drawdown Advisory: Consider ≤3x leverage for capital protection)
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +32.8%        -31.9%            $29,871.46      -49.7%      +33.8%  ✅ SAFE
+     3x                +49.2%        -47.8%            $39,828.62      -33.0%      +17.1%  ✅ SAFE
+     4x                +65.7%        -63.8%            $44,807.19      -24.6%       +8.7%  ⚠️ HIGH DRAWDOWN (64% loss) (Active)
+     5x                +82.1%        -79.7%            $47,794.34      -19.6%       +3.7%  ⚠️ HIGH DRAWDOWN (80% loss)
+     6x                +98.5%        -95.7%            $49,785.77      -16.2%       +0.3%  ⚠️ TIGHT CUSHION (<2% SL to Liq)
+     7x               +114.9%       -111.6%            $51,208.22      -13.9%       -2.1%  💀 LIQ HAZARD (Liquidates before SL!)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $49,966.36  (-15.9% asset move)
+     Maximum Safe Leverage: 6x  (At >6x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+  HORIZON:         Exit by 2026-12-10
+========================================================================
+
+
+========================================================================
+  TRADE SIGNAL JOURNAL ENTRY — 2026-11-18
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          97.3% (Agreement = 0.973, Threshold = 0.590)
+  Regime:              HIGH VOLATILITY (Regime 3)
+  Model Agreement:     14/21 active models agree (66.7%)
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       TIMESCALE GATE: only 2 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  Entry Price:     $27,116.26  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +0.4% asset (-1.7% on a SHORT at 4x) over 21 days
+  Forecast Range:  $22,278.03 (P5) -> $30,313.76 (P95) [average of 7 KNNs]
+  STATUS:          NO TRADE — TIMESCALE GATE: only 2 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  HORIZON:         Exit by 2026-12-09
+========================================================================
+
+

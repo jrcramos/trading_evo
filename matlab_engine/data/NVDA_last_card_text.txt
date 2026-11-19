@@ -1,42 +1,42 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-11-16
+  TRADE SIGNAL CARD — 2026-11-18
 ========================================================================
   Raw Model Consensus: SHORT ▼
-  Confidence:          98.6% (Agreement = 0.986, Threshold = 0.500)
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.500)
   Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 45.5% (COMPRESSING)
-  Model Agreement:     20/21 active models agree (95.2% of the models, 98.6% of the vote weight)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 44.7% (COMPRESSING)
+  Model Agreement:     21/21 active models agree (100.0% of the models, 100.0% of the vote weight)
   Historical Accuracy: 58.3% on held-out years (95% CI 46.3-69.3%, 67 independent trades; blind guess 52.6%, edge not statistically proven) | Backtest: 55.9% (PF: 1.31, Sharpe: 1.41)
-  Daily Analogs:       166 analogs from only 33 distinct days in 9 months; 8% of their weight ends higher
+  Daily Analogs:       166 analogs from only 33 distinct days in 8 months; 6% of their weight ends higher
   Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $2832 (hold $52953), 211 trades, 54% won
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       RISK GATE: Risk:Reward 1:0.76 is below the minimum 1:1.00.
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.80 is below the minimum 1:1.00.
 
-  Entry Price:     $156.140  (current close)
+  Entry Price:     $150.960  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move:   +1.2% asset (-2.3% on a SHORT at 2x) over 21 days (fan mean [average of 7 KNNs])
-    • TimesFM Forecast:          +11.73% (UP), 70/30 blend with the fan +4.33% (information only)
-  Forecast Range:  $108.316 (P5) -> $217.375 (P95) [average of 7 KNNs]
+  Expected Move:   -0.6% asset (+1.2% on a SHORT at 2x) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +2.00% (UP), 70/30 blend with the fan +0.17% (information only)
+  Forecast Range:  $112.009 (P5) -> $197.845 (P95) [average of 7 KNNs]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        +11.73% (UP)
-  Forward Realized Volatility:    45.5% annualized (Trend: COMPRESSING)
+  TimesFM 21-Day Forecast:        +2.00% (UP)
+  Forward Realized Volatility:    44.7% annualized (Trend: COMPRESSING)
   Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
-  70/30 Blended Return:           +4.33%
+  70/30 Blended Return:           +0.17%
   Conviction Multiplier:          0.50x
   Contrarian Trap Flag:           SET (information only: back-tested, it does not improve short accuracy)
 ========================================================================
 
-  Weekly KNN:              -2.0% mean / -6.0% median, 46% of 20 analogs up (part of the fan average)
-  2-6 bar KNNs (means):    2-bar +4.0%, 3-bar +2.6%, 4-bar +0.8%, 5-bar +3.7%, 6-bar +3.5% (part of the fan average)
-  Timescale agreement:     5 up, 2 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
-  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.76 is below the minimum 1:1.00.
-  HORIZON:         Exit by 2026-12-07 if neither TP nor SL is hit
+  Weekly KNN:              -5.9% mean / -10.4% median, 30% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +1.4%, 3-bar +0.1%, 4-bar -1.1%, 5-bar +1.8%, 6-bar +4.3% (part of the fan average)
+  Timescale agreement:     4 up, 3 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.80 is below the minimum 1:1.00.
+  HORIZON:         Exit by 2026-12-09 if neither TP nor SL is hit
 ========================================================================

@@ -37031,3 +37031,942 @@
   KNN status:          NO TRADE — TIMESCALE GATE: only 4 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
   KNN horizon:         Exit by 2026-12-16 if neither TP nor SL is hit
 ========================================================================
+
+
+[LOGGED 2026-11-18 11:44:55]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-18   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   NO TRADE ⊘ (strategy is flat)
+  Advice Reason:       Evolved strategy for GOLD after the close of 2026-11-17: flat (position +0.00x of the asset's 8.33% share; score +1.343; FLAT since 2026-07-27, 81 bars; the bar before +0.00x, unchanged).
+
+  Entry Price:     $3,768.40  (current close)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +20.3% a year, hold +12.0% | largest fall -22% (hold -43%) | long 3% / short 2% / flat 95% of days
+  - validation years:  strategy +33.0% a year, hold +14.9% | largest fall -32% (hold -30%) | long 8% / short 3% / flat 89% of days
+  - test years:        strategy +14.6% a year, hold +2.9% | largest fall -11% (hold -19%) | long 4% / short 0% / flat 96% of days
+
+  STATUS:          NO TRADE — the strategy is flat
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+========================================================================
+  KNN CARD (ranges; not deciding this trade) — 2026-11-18
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          94.4% (Agreement = 0.944, Threshold = 0.530)
+  Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 30.2% (COMPRESSING)
+  Model Agreement:     20/21 active models agree (95.2% of the models, 94.4% of the vote weight)
+  Historical Accuracy: 56.7% on held-out years (95% CI 44.8-67.0%, 73 independent trades; blind guess 51.7%, edge not statistically proven) | Backtest: 52.6% (PF: 1.33, Sharpe: 1.62)
+  Conformal Manifold:  alpha_t = 0.92 > 0.88 (Out-of-Distribution, information only)
+  Daily Analogs:       166 analogs from only 37 distinct days in 12 months; 60% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $1307 (hold $1128), 250 trades, 55% won
+
+  KNN's own call:      LONG ▲
+  KNN's reason:        Passes every gate: the daily vote's confidence, the timescale agreement, the minimum risk:reward and the liquidation check.
+
+  Entry Price:     $3,768.40  (current close)
+  KNN take-profit: $4,280.32  (+13.6% asset)  [P95 of the 6 slower KNNs at bar 21]
+  KNN stop-loss:   $3,353.11  (-11.0% asset)
+  KNN risk:reward: 1 : 1.23
+
+  Expected Move:   +2.8% asset over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          -1.58% (DOWN), 70/30 blend with the fan +1.49% (information only)
+  Forecast Range:  $3,380.15 (P5) -> $4,262.23 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        -1.58% (DOWN)
+  Forward Realized Volatility:    30.2% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
+  70/30 Blended Return:           +1.49%
+  Conviction Multiplier:          0.70x
+========================================================================
+
+  Weekly KNN:              +1.3% mean / +0.7% median, 62% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +1.2%, 3-bar +3.2%, 4-bar +3.0%, 5-bar +3.3%, 6-bar +4.2% (part of the fan average)
+  Timescale agreement:     7 up, 0 down of 7 KNNs, all agree (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  KNN status:          MARGINAL — Risk/reward is acceptable but not ideal
+  KNN horizon:         Exit by 2026-12-18 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-18 11:47:12]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-18   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   NO TRADE ⊘ (strategy is flat)
+  Advice Reason:       Evolved strategy for JPY_USD after the close of 2026-11-17: flat (position +0.00x of the asset's 8.33% share; score +0.240; FLAT since 2026-08-10, 72 bars; the bar before +0.00x, unchanged).
+
+  Entry Price:     $159.314  (current close)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +12.7% a year, hold +1.9% | largest fall -23% (hold -30%) | long 18% / short 0% / flat 82% of days
+  - validation years:  strategy +13.3% a year, hold -1.0% | largest fall -32% (hold -30%) | long 19% / short 0% / flat 81% of days
+  - test years:        strategy +5.4% a year, hold -3.1% | largest fall -5% (hold -23%) | long 14% / short 0% / flat 86% of days
+
+  STATUS:          NO TRADE — the strategy is flat
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+========================================================================
+  KNN CARD (ranges; not deciding this trade) — 2026-11-18
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          92.3% (Agreement = 0.923, Threshold = 0.500)
+  Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 6.4% (STABLE)
+  Model Agreement:     20/21 active models agree (95.2% of the models, 92.3% of the vote weight)
+  Historical Accuracy: 58.4% on held-out years (95% CI 48.0-67.8%, 91 independent trades; blind guess 50.2%, edge not statistically proven) | Backtest: 54.1% (PF: 1.20, Sharpe: 0.96)
+  Conformal Manifold:  alpha_t = 0.79 <= 0.88 (In-Distribution, information only)
+  Daily Analogs:       154 analogs from only 49 distinct days in 17 months; 75% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $70 (hold $132), 227 trades, 51% won
+
+  KNN's own call:      ABSTAIN / SKIP ⊘
+  KNN's reason:        RISK GATE: Risk:Reward 1:0.83 is below the minimum 1:1.00.
+
+  Entry Price:     $159.314  (current close)
+  KNN take-profit: N/A (no trade)
+  KNN stop-loss:   N/A (no trade)
+  KNN risk:reward: N/A
+
+  Expected Move:   +0.5% asset over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +0.09% (UP), 70/30 blend with the fan +0.41% (information only)
+  Forecast Range:  $153.730 (P5) -> $164.604 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        +0.09% (UP)
+  Forward Realized Volatility:    6.4% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +0.41%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  Weekly KNN:              +1.0% mean / +0.9% median, 61% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +0.3%, 3-bar +0.8%, 4-bar -0.5%, 5-bar +0.3%, 6-bar +0.6% (part of the fan average)
+  Timescale agreement:     6 up, 1 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  KNN status:          NO TRADE — RISK GATE: Risk:Reward 1:0.83 is below the minimum 1:1.00.
+  KNN horizon:         Exit by 2026-12-18 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-18 11:48:50]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-18
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          68.2% (Agreement = 0.682, Threshold = 0.500)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 57.6% (STABLE)
+  Model Agreement:     18/21 active models agree (85.7% of the models, 68.2% of the vote weight)
+  Historical Accuracy: 58.2% on held-out years (95% CI 44.2-70.1%, 52 independent trades; blind guess 51.0%, edge not statistically proven) | Backtest: 53.3% (PF: 1.16, Sharpe: 0.88)
+  Conformal Manifold:  alpha_t = 0.98 > 0.88 (Out-of-Distribution, information only)
+  Daily Analogs:       170 analogs from only 42 distinct days in 15 months; 48% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $97 (hold $783), 136 trades, 52% won
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  Entry Price:     $1,799.69  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -0.6% asset (+2.5% on a SHORT at 4x) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          -0.72% (DOWN), 70/30 blend with the fan -0.65% (information only)
+  Forecast Range:  $1,368.99 (P5) -> $2,135.11 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        -0.72% (DOWN)
+  Forward Realized Volatility:    57.6% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -0.65%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  Weekly KNN:              -6.6% mean / -8.0% median, 26% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar -1.4%, 3-bar +0.4%, 4-bar +3.8%, 5-bar +3.0%, 6-bar +2.7% (part of the fan average)
+  Timescale agreement:     4 up, 3 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  STATUS:          NO TRADE — TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+  HORIZON:         Exit by 2026-12-09 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-18 11:55:23]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-17   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   NO TRADE ⊘ (strategy is flat)
+  CLOSE ADVICE:        The evolved strategy for BRK_B went flat after the close of 2026-11-17: CLOSE YOUR WHOLE SHORT (opened 2026-11-13, entry $592.940). The journal closed all of it at that close, $586.760 (+0.88% after costs, +$0.18).
+  Advice Reason:       Evolved strategy for BRK_B after the close of 2026-11-17: flat (position +0.00x of the asset's 8.33% share; score -0.580; FLAT since 2026-11-17, 1 bars; the bar before -0.08x, new side).
+
+  Entry Price:     $586.760  (current close)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +12.2% a year, hold +8.8% | largest fall -43% (hold -47%) | long 30% / short 1% / flat 69% of days
+  - validation years:  strategy +29.2% a year, hold +24.8% | largest fall -22% (hold -25%) | long 23% / short 2% / flat 75% of days
+  - test years:        strategy +12.1% a year, hold +6.5% | largest fall -37% (hold -34%) | long 33% / short 0% / flat 66% of days
+
+  STATUS:          NO TRADE — the strategy is flat
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+========================================================================
+  KNN CARD (ranges; not deciding this trade) — 2026-11-17
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.500)
+  Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 19.2% (COMPRESSING)
+  Model Agreement:     21/21 active models agree (100.0% of the models, 100.0% of the vote weight)
+  Historical Accuracy: 56.3% on held-out years (95% CI 46.3-65.7%, 96 independent trades; blind guess 51.8%, edge not statistically proven) | Backtest: 51.8% (PF: 1.07, Sharpe: 0.40)
+  Conformal Manifold:  alpha_t = 0.88 > 0.88 (Out-of-Distribution, information only)
+  Daily Analogs:       166 analogs from only 39 distinct days in 17 months; 94% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $6 (hold $1306), 282 trades, 49% won
+
+  KNN's own call:      LONG ▲
+  KNN's reason:        Passes every gate: the daily vote's confidence, the timescale agreement, the minimum risk:reward and the liquidation check.
+
+  Entry Price:     $586.760  (current close)
+  KNN take-profit: $659.781  (+12.4% asset)  [P95 of the 6 slower KNNs at bar 21]
+  KNN stop-loss:   $559.564  (-4.6% asset)
+  KNN risk:reward: 1 : 2.69
+
+  Expected Move:   +3.2% asset over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +0.23% (UP), 70/30 blend with the fan +2.31% (information only)
+  Forecast Range:  $562.940 (P5) -> $658.414 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        +0.23% (UP)
+  Forward Realized Volatility:    19.2% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +2.31%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  Weekly KNN:              +3.7% mean / +1.0% median, 75% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +1.4%, 3-bar +3.4%, 4-bar +4.8%, 5-bar +2.0%, 6-bar +2.3% (part of the fan average)
+  Timescale agreement:     7 up, 0 down of 7 KNNs, all agree (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  KNN status:          STRONG TRADE — Excellent risk/reward
+  KNN horizon:         Exit by 2026-12-17 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-18 11:59:36]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-18   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   NO TRADE ⊘ (strategy is flat)
+  Advice Reason:       Evolved strategy for US10Y after the close of 2026-11-17: flat (position +0.00x of the asset's 8.33% share; score -1.194; FLAT since 2026-11-06, 8 bars; the bar before +0.00x, unchanged).
+
+  Entry Price:     $105.625  (current close)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +5.5% a year, hold -0.5% | largest fall -14% (hold -30%) | long 0% / short 8% / flat 92% of days
+  - validation years:  strategy +7.4% a year, hold +1.9% | largest fall -5% (hold -8%) | long 0% / short 5% / flat 95% of days
+  - test years:        strategy +3.6% a year, hold +0.5% | largest fall -4% (hold -10%) | long 0% / short 3% / flat 97% of days
+
+  STATUS:          NO TRADE — the strategy is flat
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+========================================================================
+  KNN CARD (ranges; not deciding this trade) — 2026-11-18
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          50.2% (Agreement = 0.502, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 6.3% (STABLE)
+  Model Agreement:     12/21 active models agree (57.1% of the models, 50.2% of the vote weight)
+  Historical Accuracy: 58.7% on held-out years (95% CI 48.3-67.7%, 96 independent trades; blind guess 50.1%, edge not statistically proven) | Backtest: 54.9% (PF: 1.40, Sharpe: 1.99)
+  Conformal Manifold:  alpha_t = 0.69 <= 0.88 (In-Distribution, information only)
+  Daily Analogs:       166 analogs from only 39 distinct days in 10 months; 58% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $44 (hold $92), 180 trades, 46% won
+
+  KNN's own call:      ABSTAIN / SKIP ⊘
+  KNN's reason:        TIMESCALE GATE: only 4 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  Entry Price:     $105.625  (current close)
+  KNN take-profit: N/A (no trade)
+  KNN stop-loss:   N/A (no trade)
+  KNN risk:reward: N/A
+
+  Expected Move:   +0.1% asset over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          -0.19% (DOWN), 70/30 blend with the fan +0.01% (information only)
+  Forecast Range:  $101.814 (P5) -> $108.266 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        -0.19% (DOWN)
+  Forward Realized Volatility:    6.3% annualized (Trend: STABLE)
+  Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
+  70/30 Blended Return:           +0.01%
+  Conviction Multiplier:          0.70x
+========================================================================
+
+  Weekly KNN:              -0.1% mean / +0.4% median, 67% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar -0.6%, 3-bar -0.1%, 4-bar +0.0%, 5-bar +0.5%, 6-bar +0.2% (part of the fan average)
+  Timescale agreement:     3 up, 4 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  KNN status:          NO TRADE — TIMESCALE GATE: only 4 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+  KNN horizon:         Exit by 2026-12-18 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-18 12:03:38]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-18   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   NO TRADE ⊘ (strategy is flat)
+  Advice Reason:       Evolved strategy for COPPER after the close of 2026-11-17: flat (position +0.00x of the asset's 8.33% share; score +1.166; FLAT since 2026-11-04, 10 bars; the bar before +0.00x, unchanged).
+
+  Entry Price:     $5.75400  (current close)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +25.2% a year, hold +2.1% | largest fall -34% (hold -75%) | long 13% / short 0% / flat 87% of days
+  - validation years:  strategy +66.6% a year, hold +33.6% | largest fall -27% (hold -26%) | long 23% / short 0% / flat 77% of days
+  - test years:        strategy +22.2% a year, hold +14.0% | largest fall -42% (hold -50%) | long 18% / short 0% / flat 82% of days
+
+  STATUS:          NO TRADE — the strategy is flat
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+========================================================================
+  KNN CARD (ranges; not deciding this trade) — 2026-11-18
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          88.5% (Agreement = 0.885, Threshold = 0.530)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 25.0% (COMPRESSING)
+  Model Agreement:     18/21 active models agree (85.7% of the models, 88.5% of the vote weight)
+  Historical Accuracy: 57.5% on held-out years (95% CI 47.4-67.0%, 94 independent trades; blind guess 52.9%, edge not statistically proven) | Backtest: 54.0% (PF: 1.18, Sharpe: 0.94)
+  Conformal Manifold:  alpha_t = 0.76 <= 0.88 (In-Distribution, information only)
+  Daily Analogs:       170 analogs from only 43 distinct days in 14 months; 82% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $111 (hold $825), 229 trades, 51% won
+
+  KNN's own call:      ABSTAIN / SKIP ⊘
+  KNN's reason:        RISK GATE: Risk:Reward 1:0.63 is below the minimum 1:1.00.
+
+  Entry Price:     $5.75400  (current close)
+  KNN take-profit: N/A (no trade)
+  KNN stop-loss:   N/A (no trade)
+  KNN risk:reward: N/A
+
+  Expected Move:   +0.9% asset over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +6.59% (UP), 70/30 blend with the fan +2.64% (information only)
+  Forecast Range:  $4.97099 (P5) -> $6.28337 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        +6.59% (UP)
+  Forward Realized Volatility:    25.0% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +2.64%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  Weekly KNN:              -0.7% mean / -0.3% median, 59% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +0.8%, 3-bar +1.5%, 4-bar +0.8%, 5-bar +0.2%, 6-bar +0.7% (part of the fan average)
+  Timescale agreement:     6 up, 1 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  KNN status:          NO TRADE — RISK GATE: Risk:Reward 1:0.63 is below the minimum 1:1.00.
+  KNN horizon:         Exit by 2026-12-18 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-18 12:05:54]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-18
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          63.4% (Agreement = 0.634, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 35.7% (COMPRESSING)
+  Model Agreement:     15/21 active models agree (71.4% of the models, 63.4% of the vote weight)
+  Historical Accuracy: 58.4% on held-out years (95% CI 51.2-65.2%, 185 independent trades; blind guess 52.0%, edge not statistically proven) | Backtest: 55.5% (PF: 1.28, Sharpe: 1.37)
+  Conformal Manifold:  alpha_t = 1.01 > 0.88 (Out-of-Distribution, information only)
+  Daily Analogs:       166 analogs from only 45 distinct days in 12 months; 59% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $1161 (hold $4258), 400 trades, 56% won
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.96 is below the minimum 1:1.00.
+
+  Entry Price:     $59,024.28  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   +1.6% asset (+6.4% on a LONG at 4x) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +2.85% (UP), 70/30 blend with the fan +1.97% (information only)
+  Forecast Range:  $49,451.83 (P5) -> $68,929.17 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        +2.85% (UP)
+  Forward Realized Volatility:    35.7% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +1.97%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  Weekly KNN:              +0.8% mean / -1.8% median, 49% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +0.2%, 3-bar +3.3%, 4-bar +4.2%, 5-bar +0.3%, 6-bar -0.4% (part of the fan average)
+  Timescale agreement:     6 up, 1 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.96 is below the minimum 1:1.00.
+  HORIZON:         Exit by 2026-12-18 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-19 08:31:23]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-18   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   NO TRADE ⊘ (strategy is flat)
+  CLOSE ADVICE:        The evolved strategy for SP500 went flat after the close of 2026-11-18: CLOSE YOUR WHOLE SHORT (opened 2026-11-12, entry $7,592.40). The journal closed all of it at that close, $7,323.63 (+3.38% after costs, +$0.63).
+  Advice Reason:       Evolved strategy for SP500 after the close of 2026-11-18: flat (position +0.00x of the asset's 8.33% share; score -0.078; FLAT since 2026-11-18, 1 bars; the bar before -0.11x, new side).
+
+  Entry Price:     $7,323.63  (current close)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +13.1% a year, hold +5.5% | largest fall -59% (hold -80%) | long 57% / short 20% / flat 23% of days
+  - validation years:  strategy +25.2% a year, hold +15.6% | largest fall -36% (hold -34%) | long 65% / short 16% / flat 19% of days
+  - test years:        strategy +2.3% a year, hold -1.4% | largest fall -65% (hold -64%) | long 51% / short 22% / flat 27% of days
+
+  STATUS:          NO TRADE — the strategy is flat
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+========================================================================
+  KNN CARD (ranges; not deciding this trade) — 2026-11-18
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          33.1% (Combined = 0.331, Threshold = 0.180)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 24.0% (COMPRESSING)
+  Model Agreement:     13/21 active models agree (61.9% of the models, 72.7% of the vote weight)
+  Historical Accuracy: 59.9% on held-out years (95% CI 53.4-66.1%, 227 independent trades; blind guess 55.3%, edge not statistically proven) | Backtest: 57.3% (PF: 1.18, Sharpe: 0.73)
+  Conformal Manifold:  alpha_t = 0.71 <= 0.88 (In-Distribution, information only)
+  Daily Analogs:       166 analogs from only 45 distinct days in 23 months; 66% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $0 (hold $31417), 536 trades, 52% won
+
+  KNN's own call:      ABSTAIN / SKIP ⊘
+  KNN's reason:        RISK GATE: Risk:Reward 1:0.56 is below the minimum 1:1.00.
+
+  Entry Price:     $7,323.63  (current close)
+  KNN take-profit: N/A (no trade)
+  KNN stop-loss:   N/A (no trade)
+  KNN risk:reward: N/A
+
+  Expected Move:   +0.8% asset over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +4.14% (UP), 70/30 blend with the fan +1.83% (information only)
+  Forecast Range:  $6,528.44 (P5) -> $7,826.57 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        +4.14% (UP)
+  Forward Realized Volatility:    24.0% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +1.83%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  Weekly KNN:              +1.4% mean / +1.6% median, 69% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar -0.8%, 3-bar -0.5%, 4-bar +0.4%, 5-bar +0.8%, 6-bar +2.4% (part of the fan average)
+  Timescale agreement:     5 up, 2 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  KNN status:          NO TRADE — RISK GATE: Risk:Reward 1:0.56 is below the minimum 1:1.00.
+  KNN horizon:         Exit by 2026-12-18 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-19 08:33:17]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-19   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   NO TRADE ⊘ (strategy is flat)
+  Advice Reason:       Evolved strategy for GOLD after the close of 2026-11-18: flat (position +0.00x of the asset's 8.33% share; score +1.445; FLAT since 2026-07-27, 82 bars; the bar before +0.00x, unchanged).
+
+  Entry Price:     $3,736.10  (current close)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +20.3% a year, hold +12.0% | largest fall -22% (hold -43%) | long 3% / short 2% / flat 95% of days
+  - validation years:  strategy +33.0% a year, hold +14.9% | largest fall -32% (hold -30%) | long 8% / short 3% / flat 89% of days
+  - test years:        strategy +14.6% a year, hold +2.9% | largest fall -11% (hold -19%) | long 4% / short 0% / flat 96% of days
+
+  STATUS:          NO TRADE — the strategy is flat
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+========================================================================
+  KNN CARD (ranges; not deciding this trade) — 2026-11-19
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          84.6% (Agreement = 0.846, Threshold = 0.530)
+  Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 28.5% (COMPRESSING)
+  Model Agreement:     16/21 active models agree (76.2% of the models, 84.6% of the vote weight)
+  Historical Accuracy: 56.7% on held-out years (95% CI 44.8-67.0%, 73 independent trades; blind guess 51.7%, edge not statistically proven) | Backtest: 52.6% (PF: 1.33, Sharpe: 1.62)
+  Conformal Manifold:  alpha_t = 0.84 <= 0.88 (In-Distribution, information only)
+  Daily Analogs:       166 analogs from only 36 distinct days in 11 months; 54% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $1307 (hold $1128), 250 trades, 55% won
+
+  KNN's own call:      LONG ▲
+  KNN's reason:        Passes every gate: the daily vote's confidence, the timescale agreement, the minimum risk:reward and the liquidation check.
+
+  Entry Price:     $3,736.10  (current close)
+  KNN take-profit: $4,176.11  (+11.8% asset)  [P95 of the 6 slower KNNs at bar 21]
+  KNN stop-loss:   $3,452.16  (-7.6% asset)
+  KNN risk:reward: 1 : 1.55
+
+  Expected Move:   +3.5% asset over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          -1.91% (DOWN), 70/30 blend with the fan +1.91% (information only)
+  Forecast Range:  $3,454.60 (P5) -> $4,167.85 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        -1.91% (DOWN)
+  Forward Realized Volatility:    28.5% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
+  70/30 Blended Return:           +1.91%
+  Conviction Multiplier:          0.70x
+========================================================================
+
+  Weekly KNN:              +1.0% mean / +0.8% median, 64% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +3.7%, 3-bar +4.3%, 4-bar +4.4%, 5-bar +3.5%, 6-bar +5.4% (part of the fan average)
+  Timescale agreement:     7 up, 0 down of 7 KNNs, all agree (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  KNN status:          GOOD TRADE — Favorable risk/reward
+  KNN horizon:         Exit by 2026-12-21 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-19 08:35:11]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-19   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   NO TRADE ⊘ (strategy is flat)
+  Advice Reason:       Evolved strategy for JPY_USD after the close of 2026-11-18: flat (position +0.00x of the asset's 8.33% share; score +0.318; FLAT since 2026-08-10, 73 bars; the bar before +0.00x, unchanged).
+
+  Entry Price:     $159.770  (current close)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +12.7% a year, hold +1.9% | largest fall -23% (hold -30%) | long 18% / short 0% / flat 82% of days
+  - validation years:  strategy +13.3% a year, hold -1.0% | largest fall -32% (hold -30%) | long 19% / short 0% / flat 81% of days
+  - test years:        strategy +5.4% a year, hold -3.1% | largest fall -5% (hold -23%) | long 14% / short 0% / flat 86% of days
+
+  STATUS:          NO TRADE — the strategy is flat
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+========================================================================
+  KNN CARD (ranges; not deciding this trade) — 2026-11-19
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          92.3% (Agreement = 0.923, Threshold = 0.500)
+  Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway
+  Regime:              LOW VOLATILITY (Regime 1) | 21d Fwd Vol: 6.4% (STABLE)
+  Model Agreement:     20/21 active models agree (95.2% of the models, 92.3% of the vote weight)
+  Historical Accuracy: 58.4% on held-out years (95% CI 48.0-67.8%, 91 independent trades; blind guess 50.2%, edge not statistically proven) | Backtest: 54.1% (PF: 1.20, Sharpe: 0.96)
+  Conformal Manifold:  alpha_t = 0.70 <= 0.88 (In-Distribution, information only)
+  Daily Analogs:       154 analogs from only 50 distinct days in 16 months; 70% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $70 (hold $132), 227 trades, 51% won
+
+  KNN's own call:      ABSTAIN / SKIP ⊘
+  KNN's reason:        RISK GATE: Risk:Reward 1:0.95 is below the minimum 1:1.00.
+
+  Entry Price:     $159.770  (current close)
+  KNN take-profit: N/A (no trade)
+  KNN stop-loss:   N/A (no trade)
+  KNN risk:reward: N/A
+
+  Expected Move:   +0.6% asset over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +0.21% (UP), 70/30 blend with the fan +0.46% (information only)
+  Forecast Range:  $154.246 (P5) -> $165.870 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        +0.21% (UP)
+  Forward Realized Volatility:    6.4% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +0.46%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  Weekly KNN:              +0.6% mean / +0.5% median, 55% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar -0.2%, 3-bar +0.8%, 4-bar -0.2%, 5-bar +0.4%, 6-bar +1.3% (part of the fan average)
+  Timescale agreement:     5 up, 2 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  KNN status:          NO TRADE — RISK GATE: Risk:Reward 1:0.95 is below the minimum 1:1.00.
+  KNN horizon:         Exit by 2026-12-21 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-19 08:36:40]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-19
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          76.4% (Agreement = 0.764, Threshold = 0.500)
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 53.8% (STABLE)
+  Model Agreement:     19/21 active models agree (90.5% of the models, 76.4% of the vote weight)
+  Historical Accuracy: 58.2% on held-out years (95% CI 44.2-70.1%, 52 independent trades; blind guess 51.0%, edge not statistically proven) | Backtest: 53.3% (PF: 1.16, Sharpe: 0.88)
+  Conformal Manifold:  alpha_t = 0.88 > 0.88 (Out-of-Distribution, information only)
+  Daily Analogs:       170 analogs from only 46 distinct days in 15 months; 34% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $97 (hold $783), 136 trades, 52% won
+
+  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
+  Advice Reason:       TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+
+  Entry Price:     $1,802.41  (current close)
+  Take-Profit:     N/A (no trade)
+  Stop-Loss:       N/A (no trade)
+  Risk:Reward:     N/A
+  Liquidation:     N/A
+
+  Expected Move:   -0.9% asset (+3.5% on a SHORT at 4x) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          -0.84% (DOWN), 70/30 blend with the fan -0.87% (information only)
+  Forecast Range:  $1,376.18 (P5) -> $2,165.07 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        -0.84% (DOWN)
+  Forward Realized Volatility:    53.8% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -0.87%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  Weekly KNN:              +0.1% mean / -2.1% median, 35% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar -3.4%, 3-bar -0.7%, 4-bar +2.2%, 5-bar +2.6%, 6-bar +0.7% (part of the fan average)
+  Timescale agreement:     4 up, 3 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  STATUS:          NO TRADE — TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+  HORIZON:         Exit by 2026-12-10 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-19 08:40:21]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-18   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   NO TRADE ⊘ (strategy is flat)
+  CLOSE ADVICE:        The evolved strategy for GOOGL went flat after the close of 2026-11-18: CLOSE YOUR WHOLE SHORT (opened 2026-11-12, entry $298.700). The journal closed all of it at that close, $282.440 (+5.28% after costs, +$5.25).
+  Advice Reason:       Evolved strategy for GOOGL after the close of 2026-11-18: flat (position +0.00x of the asset's 8.33% share; score -0.280; FLAT since 2026-11-18, 1 bars; the bar before -0.27x, new side).
+
+  Entry Price:     $282.440  (current close)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +49.4% a year, hold +13.9% | largest fall -63% (hold -65%) | long 81% / short 4% / flat 15% of days
+  - validation years:  strategy +75.6% a year, hold +31.7% | largest fall -32% (hold -30%) | long 76% / short 4% / flat 20% of days
+  - test years:        strategy +39.4% a year, hold +13.9% | largest fall -37% (hold -36%) | long 66% / short 6% / flat 28% of days
+
+  STATUS:          NO TRADE — the strategy is flat
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+========================================================================
+  KNN CARD (ranges; not deciding this trade) — 2026-11-18
+========================================================================
+  Raw Model Consensus: SHORT ▼
+  Confidence:          60.5% (Agreement = 0.605, Threshold = 0.500)
+  Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 33.6% (STABLE)
+  Model Agreement:     9/21 active models agree (42.9% of the models, 60.5% of the vote weight)
+  Historical Accuracy: 54.4% on held-out years (95% CI 42.7-65.2%, 72 independent trades; blind guess 53.4%, edge not statistically proven) | Backtest: 49.1% (PF: 0.87, Sharpe: -0.88)
+  Conformal Manifold:  alpha_t = 0.79 <= 0.88 (In-Distribution, information only)
+  Daily Analogs:       166 analogs from only 38 distinct days in 14 months; 39% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $10 (hold $2781), 195 trades, 50% won
+
+  KNN's own call:      ABSTAIN / SKIP ⊘
+  KNN's reason:        RISK GATE: Risk:Reward 1:0.99 is below the minimum 1:1.00.
+
+  Entry Price:     $282.440  (current close)
+  KNN take-profit: N/A (no trade)
+  KNN stop-loss:   N/A (no trade)
+  KNN risk:reward: N/A
+
+  Expected Move:   +0.8% asset over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +3.99% (UP), 70/30 blend with the fan +1.73% (information only)
+  Forecast Range:  $229.939 (P5) -> $339.428 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        +3.99% (UP)
+  Forward Realized Volatility:    33.6% annualized (Trend: STABLE)
+  Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
+  70/30 Blended Return:           +1.73%
+  Conviction Multiplier:          0.50x
+  Contrarian Trap Flag:           SET (information only: back-tested, it does not improve short accuracy)
+========================================================================
+
+  Weekly KNN:              -1.5% mean / -4.8% median, 36% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +3.4%, 3-bar +1.9%, 4-bar +1.9%, 5-bar -0.6%, 6-bar -0.2% (part of the fan average)
+  Timescale agreement:     3 up, 4 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  KNN status:          NO TRADE — RISK GATE: Risk:Reward 1:0.99 is below the minimum 1:1.00.
+  KNN horizon:         Exit by 2026-12-18 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-19 08:42:15]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-18   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   NO TRADE ⊘ (strategy is flat)
+  Advice Reason:       Evolved strategy for BRK_B after the close of 2026-11-18: flat (position +0.00x of the asset's 8.33% share; score -0.363; FLAT since 2026-11-17, 2 bars; the bar before +0.00x, unchanged).
+
+  Entry Price:     $574.620  (current close)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +12.2% a year, hold +8.8% | largest fall -43% (hold -47%) | long 30% / short 1% / flat 69% of days
+  - validation years:  strategy +29.2% a year, hold +24.8% | largest fall -22% (hold -25%) | long 23% / short 2% / flat 75% of days
+  - test years:        strategy +12.1% a year, hold +6.5% | largest fall -37% (hold -34%) | long 33% / short 0% / flat 66% of days
+
+  STATUS:          NO TRADE — the strategy is flat
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+========================================================================
+  KNN CARD (ranges; not deciding this trade) — 2026-11-18
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.500)
+  Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 21.2% (COMPRESSING)
+  Model Agreement:     21/21 active models agree (100.0% of the models, 100.0% of the vote weight)
+  Historical Accuracy: 56.3% on held-out years (95% CI 46.3-65.7%, 96 independent trades; blind guess 51.8%, edge not statistically proven) | Backtest: 51.8% (PF: 1.07, Sharpe: 0.40)
+  Conformal Manifold:  alpha_t = 0.93 > 0.88 (Out-of-Distribution, information only)
+  Daily Analogs:       166 analogs from only 36 distinct days in 17 months; 95% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $6 (hold $1306), 282 trades, 49% won
+
+  KNN's own call:      LONG ▲
+  KNN's reason:        Passes every gate: the daily vote's confidence, the timescale agreement, the minimum risk:reward and the liquidation check.
+
+  Entry Price:     $574.620  (current close)
+  KNN take-profit: $646.030  (+12.4% asset)  [P95 of the 6 slower KNNs at bar 21]
+  KNN stop-loss:   $529.380  (-7.9% asset)
+  KNN risk:reward: 1 : 1.58
+
+  Expected Move:   +3.3% asset over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          -1.22% (DOWN), 70/30 blend with the fan +1.95% (information only)
+  Forecast Range:  $536.194 (P5) -> $643.041 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        -1.22% (DOWN)
+  Forward Realized Volatility:    21.2% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
+  70/30 Blended Return:           +1.95%
+  Conviction Multiplier:          0.70x
+========================================================================
+
+  Weekly KNN:              +3.7% mean / +2.2% median, 69% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +1.7%, 3-bar +3.6%, 4-bar +3.7%, 5-bar +3.2%, 6-bar +2.9% (part of the fan average)
+  Timescale agreement:     7 up, 0 down of 7 KNNs, all agree (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  KNN status:          GOOD TRADE — Favorable risk/reward
+  KNN horizon:         Exit by 2026-12-18 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-19 08:46:01]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-19   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   NO TRADE ⊘ (strategy is flat)
+  Advice Reason:       Evolved strategy for US10Y after the close of 2026-11-18: flat (position +0.00x of the asset's 8.33% share; score -1.209; FLAT since 2026-11-06, 9 bars; the bar before +0.00x, unchanged).
+
+  Entry Price:     $105.719  (current close)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +5.5% a year, hold -0.5% | largest fall -14% (hold -30%) | long 0% / short 8% / flat 92% of days
+  - validation years:  strategy +7.4% a year, hold +1.9% | largest fall -5% (hold -8%) | long 0% / short 5% / flat 95% of days
+  - test years:        strategy +3.6% a year, hold +0.5% | largest fall -4% (hold -10%) | long 0% / short 3% / flat 97% of days
+
+  STATUS:          NO TRADE — the strategy is flat
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+========================================================================
+  KNN CARD (ranges; not deciding this trade) — 2026-11-19
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          60.7% (Agreement = 0.607, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 6.0% (STABLE)
+  Model Agreement:     9/21 active models agree (42.9% of the models, 60.7% of the vote weight)
+  Historical Accuracy: 58.7% on held-out years (95% CI 48.3-67.7%, 96 independent trades; blind guess 50.1%, edge not statistically proven) | Backtest: 54.9% (PF: 1.40, Sharpe: 1.99)
+  Conformal Manifold:  alpha_t = 0.68 <= 0.88 (In-Distribution, information only)
+  Daily Analogs:       166 analogs from only 40 distinct days in 12 months; 65% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $44 (hold $92), 180 trades, 46% won
+
+  KNN's own call:      ABSTAIN / SKIP ⊘
+  KNN's reason:        RISK GATE: Risk:Reward 1:0.71 is below the minimum 1:1.00.
+
+  Entry Price:     $105.719  (current close)
+  KNN take-profit: N/A (no trade)
+  KNN stop-loss:   N/A (no trade)
+  KNN risk:reward: N/A
+
+  Expected Move:   +0.0% asset over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          -0.27% (DOWN), 70/30 blend with the fan -0.05% (information only)
+  Forecast Range:  $102.310 (P5) -> $108.451 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        -0.27% (DOWN)
+  Forward Realized Volatility:    6.0% annualized (Trend: STABLE)
+  Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
+  70/30 Blended Return:           -0.05%
+  Conviction Multiplier:          0.70x
+========================================================================
+
+  Weekly KNN:              +0.3% mean / +0.2% median, 57% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar -0.5%, 3-bar +0.0%, 4-bar -0.1%, 5-bar +0.1%, 6-bar -0.0% (part of the fan average)
+  Timescale agreement:     4 up, 3 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  KNN status:          NO TRADE — RISK GATE: Risk:Reward 1:0.71 is below the minimum 1:1.00.
+  KNN horizon:         Exit by 2026-12-21 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-19 08:49:51]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-19   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   NO TRADE ⊘ (strategy is flat)
+  Advice Reason:       Evolved strategy for COPPER after the close of 2026-11-18: flat (position +0.00x of the asset's 8.33% share; score +1.512; FLAT since 2026-11-04, 11 bars; the bar before +0.00x, unchanged).
+
+  Entry Price:     $5.67250  (current close)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +25.2% a year, hold +2.1% | largest fall -34% (hold -75%) | long 13% / short 0% / flat 87% of days
+  - validation years:  strategy +66.6% a year, hold +33.6% | largest fall -27% (hold -26%) | long 23% / short 0% / flat 77% of days
+  - test years:        strategy +22.2% a year, hold +14.0% | largest fall -42% (hold -50%) | long 18% / short 0% / flat 82% of days
+
+  STATUS:          NO TRADE — the strategy is flat
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+========================================================================
+  KNN CARD (ranges; not deciding this trade) — 2026-11-19
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          80.7% (Agreement = 0.807, Threshold = 0.500)
+  Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 28.3% (COMPRESSING)
+  Model Agreement:     11/21 active models agree (52.4% of the models, 80.7% of the vote weight)
+  Historical Accuracy: 57.5% on held-out years (95% CI 47.4-67.0%, 94 independent trades; blind guess 52.9%, edge not statistically proven) | Backtest: 54.0% (PF: 1.18, Sharpe: 0.94)
+  Conformal Manifold:  alpha_t = 0.67 <= 0.88 (In-Distribution, information only)
+  Daily Analogs:       166 analogs from only 42 distinct days in 12 months; 59% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $111 (hold $825), 229 trades, 51% won
+
+  KNN's own call:      ABSTAIN / SKIP ⊘
+  KNN's reason:        RISK GATE: Risk:Reward 1:0.78 is below the minimum 1:1.00.
+
+  Entry Price:     $5.67250  (current close)
+  KNN take-profit: N/A (no trade)
+  KNN stop-loss:   N/A (no trade)
+  KNN risk:reward: N/A
+
+  Expected Move:   +1.2% asset over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +7.30% (UP), 70/30 blend with the fan +3.05% (information only)
+  Forecast Range:  $4.99254 (P5) -> $6.20652 (P95) [average of 7 KNNs]
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        +7.30% (UP)
+  Forward Realized Volatility:    28.3% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +3.05%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  Weekly KNN:              -0.3% mean / +1.3% median, 61% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +0.6%, 3-bar +1.8%, 4-bar +2.9%, 5-bar +2.3%, 6-bar +0.4% (part of the fan average)
+  Timescale agreement:     6 up, 1 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  KNN status:          NO TRADE — RISK GATE: Risk:Reward 1:0.78 is below the minimum 1:1.00.
+  KNN horizon:         Exit by 2026-12-21 if neither TP nor SL is hit
+========================================================================
+
+
+[LOGGED 2026-11-19 08:52:06]
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-19
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          56.9% (Agreement = 0.569, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 34.4% (COMPRESSING)
+  Model Agreement:     14/21 active models agree (66.7% of the models, 56.9% of the vote weight)
+  Historical Accuracy: 58.4% on held-out years (95% CI 51.2-65.2%, 185 independent trades; blind guess 52.0%, edge not statistically proven) | Backtest: 55.5% (PF: 1.28, Sharpe: 1.37)
+  Conformal Manifold:  alpha_t = 0.91 > 0.88 (Out-of-Distribution, information only)
+  Daily Analogs:       166 analogs from only 46 distinct days in 14 months; 62% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $1161 (hold $4258), 400 trades, 56% won
+
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Passes every gate: the daily vote's confidence, the timescale agreement, the minimum risk:reward and the liquidation check.
+
+  Entry Price:     $59,444.21  (current close)
+  Take-Profit:     $69,201.74  (+16.4% asset, +65.7% leveraged)  [P95 of the 6 slower KNNs at bar 21]
+  Stop-Loss:       $49,966.36  (-15.9% asset, -63.8% leveraged)
+  Risk:Reward:     1 : 1.03
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +64.0% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -65.5% leveraged (Funding Discounted)
+
+  POSITION SIZE (% of your capital, $1000.00; Settings: 30% per trade, 10% for crypto):
+  - Margin:            15.0% of capital = $150.00  (notional 60.0% = $600.00 at 4x)
+  - Trend sizing:      LONG below its 200-day average (-5.1%): AGAINST the trend, margin x0.5  (base 30.0% -> 15.0% of capital)
+  - At the Stop-Loss:  -9.8% of capital (-$98.18)  |  At the Take-Profit: +9.6% of capital ($95.97)
+  KELLY REFERENCE (margin as % of capital | p_win = 60.3% [held-out years long], edge unproven: probe size):
+  - Quarter Kelly 1.1% | Half Kelly 1.1% | Full Kelly 1.1%  (all three capped: at most 2% of capital lost at the stop, x0.35 probe)
+
+  Liquidation:     $44,807.19  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move:   +2.1% asset (+8.5% on a LONG at 4x) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +2.50% (UP), 70/30 blend with the fan +2.23% (information only)
+  Forecast Range:  $50,581.65 (P5) -> $69,459.38 (P95) [average of 7 KNNs]
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +32.8%        -31.9%            $29,871.46      -49.7%      +33.8%  ✅ SAFE
+     3x                +49.2%        -47.8%            $39,828.62      -33.0%      +17.1%  ✅ SAFE
+     4x                +65.7%        -63.8%            $44,807.19      -24.6%       +8.7%  ⚠️ HIGH DRAWDOWN (64% loss) (Active)
+     5x                +82.1%        -79.7%            $47,794.34      -19.6%       +3.7%  ⚠️ HIGH DRAWDOWN (80% loss)
+     6x                +98.5%        -95.7%            $49,785.77      -16.2%       +0.3%  ⚠️ TIGHT CUSHION (<2% SL to Liq)
+     7x               +114.9%       -111.6%            $51,208.22      -13.9%       -2.1%  💀 LIQ HAZARD (Liquidates before SL!)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $49,966.36  (-15.9% asset move)
+     Maximum Safe Leverage: 6x  (At >6x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        +2.50% (UP)
+  Forward Realized Volatility:    34.4% annualized (Trend: COMPRESSING)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +2.23%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  Weekly KNN:              +0.4% mean / -1.7% median, 48% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +4.9%, 3-bar +2.1%, 4-bar +0.3%, 5-bar +1.9%, 6-bar +1.8% (part of the fan average)
+  Timescale agreement:     7 up, 0 down of 7 KNNs, all agree (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  STATUS:          MARGINAL — Risk/reward is acceptable but not ideal (Drawdown Advisory: Consider ≤3x leverage for capital protection)
+  HORIZON:         Exit by 2026-12-21 if neither TP nor SL is hit
+========================================================================

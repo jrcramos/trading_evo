@@ -14,6 +14,8 @@ if nargin < 6 || isempty(fit_val), fit_val = false; end      % true: validation 
 if nargin < 8 || isempty(opt), opt = struct(); end
 if ~isfield(opt, 'data_dir'), opt.data_dir = 'data'; end
 if ~isfield(opt, 'restarts'), opt.restarts = 0; end
+% .x0 / .lb / .ub (2026-11-19, warm start from another asset's strategy, run_evo_warm.m): start genome and a narrowed box. REvo
+% seeds its population uniformly over the box, so a start point only survives generation 1 when the box is narrow around it.
 global EVO_WATCH
 root = fileparts(mfilename('fullpath'));
 addpath(root); addpath(fullfile(root, 'revo'));
@@ -32,6 +34,9 @@ cfg.hard = fit_val == 2; cfg.fair = fit_val == 3; cfg.dd_cost = 0.25; cfg.dd_tol
 save(fullfile(work, 'runs', [tag '_cfg.mat']), 'cfg', 'drop_prefixes', 'x0');
 lb = [-ones(F, 1); -1; 0; 0; 0];
 ub = [ones(F, 1); 1; 2; 4; 0.97];
+if isfield(opt, 'x0') && ~isempty(opt.x0), x0 = opt.x0(:); end
+if isfield(opt, 'lb') && ~isempty(opt.lb), lb = opt.lb(:); end
+if isfield(opt, 'ub') && ~isempty(opt.ub), ub = opt.ub(:); end
 hold = [evo_hold(D, 1), evo_hold(D, 2), evo_hold(D, 3)];
 hold_a = zeros(3, numel(D));
 for a = 1:numel(D), for r = 1:3, hold_a(r, a) = evo_hold(D(a), r); end, end

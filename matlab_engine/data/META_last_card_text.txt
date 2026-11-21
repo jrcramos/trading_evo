@@ -1,0 +1,72 @@
+========================================================================
+  TRADE SIGNAL CARD — 2026-11-20
+========================================================================
+  Raw Model Consensus: LONG ▲
+  Confidence:          100.0% (Agreement = 1.000, Threshold = 0.500)
+  Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 49.2% (STABLE)
+  Model Agreement:     21/21 active models agree (100.0% of the models, 100.0% of the vote weight)
+  Historical Accuracy: 61.7% on held-out years (95% CI 46.3-76.8%, 35 independent trades; blind guess 62.2%, edge not statistically proven) | Backtest: 55.0% (PF: 1.14, Sharpe: 0.72)
+  Daily Analogs:       170 analogs from only 31 distinct days in 10 months; 95% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $9 (hold $818), 113 trades, 49% won
+
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Passes every gate: the daily vote's confidence, the timescale agreement, the minimum risk:reward and the liquidation check.
+
+  Entry Price:     $560.840  (current close)
+  Take-Profit:     $708.462  (+26.3% asset, +105.3% leveraged)  [P95 of the 6 slower KNNs at bar 21]
+  Stop-Loss:       $465.203  (-17.1% asset, -68.2% leveraged)
+  Risk:Reward:     1 : 1.54
+
+  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
+  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
+  Net Take-Profit PnL:  +103.6% leveraged (Funding Discounted)
+  Net Stop-Loss PnL:    -69.9% leveraged (Funding Discounted)
+
+  POSITION SIZE (% of your capital, $1000.00; Settings: 30% per trade, 10% for crypto):
+  - Margin:            15.0% of capital = $150.00  (notional 60.0% = $600.00 at 4x)
+  - Trend sizing:      LONG below its 200-day average (-10.8%): AGAINST the trend, margin x0.5  (base 30.0% -> 15.0% of capital)
+  - At the Stop-Loss:  -10.5% of capital (-$104.83)  |  At the Take-Profit: +15.5% of capital ($155.41)
+  KELLY REFERENCE (margin as % of capital | p_win = 65.0% [held-out years long], edge unproven: probe size):
+  - Quarter Kelly 1.0% | Half Kelly 1.0% | Full Kelly 1.0%  (all three capped: at most 2% of capital lost at the stop, x0.35 probe)
+
+  Liquidation:     $422.744  (-24.6% from entry, at 4x leverage with 0.5% MMR)
+
+  Expected Move:   +6.5% asset (+26.0% on a LONG at 4x) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +8.10% (UP), 70/30 blend with the fan +6.98% (information only)
+  Forecast Range:  $479.693 (P5) -> $711.908 (P95) [average of 7 KNNs]
+
+========================================================================
+  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
+========================================================================
+  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
+  ----------  ------------  ------------  -----------------  --------  ----------  ---------------
+     2x                +52.6%        -34.1%              $281.829      -49.7%      +32.7%  ✅ SAFE
+     3x                +79.0%        -51.2%              $375.772      -33.0%      +15.9%  ⚠️ HIGH DRAWDOWN (51% loss)
+     4x               +105.3%        -68.2%              $422.744      -24.6%       +7.6%  ⚠️ HIGH DRAWDOWN (68% loss) (Active)
+     5x               +131.6%        -85.3%              $450.927      -19.6%       +2.5%  ⚠️ HIGH DRAWDOWN (85% loss)
+     6x               +157.9%       -102.3%              $469.715      -16.2%       -0.8%  💀 LIQ HAZARD (Liquidates before SL!)
+     7x               +184.3%       -119.4%              $483.136      -13.9%       -3.2%  💀 LIQ HAZARD (Liquidates before SL!)
+========================================================================
+  🎯 LEVERAGE & RISK MANAGEMENT ADVISORY:
+     Trade Stop-Loss:       $465.203  (-17.1% asset move)
+     Maximum Safe Leverage: 5x  (At >5x leverage, liquidation occurs BEFORE Stop-Loss!)
+     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
+========================================================================
+
+========================================================================
+  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
+========================================================================
+  TimesFM 21-Day Forecast:        +8.10% (UP)
+  Forward Realized Volatility:    49.2% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BULLISH
+  70/30 Blended Return:           +6.98%
+  Conviction Multiplier:          1.15x
+========================================================================
+
+  Weekly KNN:              +8.0% mean / +5.1% median, 71% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +10.0%, 3-bar +4.5%, 4-bar +6.9%, 5-bar +1.9%, 6-bar +1.5% (part of the fan average)
+  Timescale agreement:     7 up, 0 down of 7 KNNs, all agree (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  STATUS:          GOOD TRADE — Favorable risk/reward (Drawdown Advisory: Consider ≤3x leverage for capital protection)
+  HORIZON:         Exit by 2026-12-11 if neither TP nor SL is hit
+========================================================================

@@ -1,0 +1,53 @@
+{
+  "asset": "INTEL",
+  "mode": "directions",
+  "tuned_at": "2026-11-21T15:17:17Z",
+  "window": [
+    "1982-08-04",
+    "2026-10-21"
+  ],
+  "rows": 11143,
+  "leverage": 4,
+  "margin_fraction": 0.5,
+  "trade": true,
+  "params": {
+    "directions": "both",
+    "min_agree": 6
+  },
+  "global_gates": {
+    "conf_gate_by_regime": [
+      true,
+      true,
+      true
+    ],
+    "min_rr": 1.0,
+    "tp_cap_pct": 0.0,
+    "min_agree": 6,
+    "directions": "both"
+  },
+  "backtest": {
+    "final_from_100": 15.6,
+    "trades": 401,
+    "win_rate_pct": 50.9,
+    "hold_from_100": 16847.6
+  },
+  "directions_replay": {
+    "both": {
+      "final_from_100": 42.4,
+      "trades": 125,
+      "win_rate_pct": 49.6
+    },
+    "long": {
+      "final_from_100": 150.3,
+      "trades": 115,
+      "win_rate_pct": 49.6
+    },
+    "short": {
+      "final_from_100": 34.1,
+      "trades": 15,
+      "win_rate_pct": 53.3
+    }
+  },
+  "replay_on": "validation + test years of permutation 5 (3332 rows)",
+  "note": "Both directions are traded (user decision 2026-10-23). backtest = both directions on all walk-forward rows; directions_replay = each direction on the held-out years (see replay_on), information only."
+}

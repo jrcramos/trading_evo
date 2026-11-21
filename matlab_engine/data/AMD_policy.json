@@ -1,0 +1,230 @@
+{
+  "asset_id": "AMD",
+  "available": true,
+  "generated": "2026-11-21",
+  "period": [
+    "2004-04-30",
+    "2026-10-19"
+  ],
+  "split_date": "2015-07-23",
+  "min_risk_reward": 1.2,
+  "breakeven_pct": 45.5,
+  "timesfm_used": true,
+  "chosen_policy": "short_only+tfm",
+  "confirmed": false,
+  "enabled_long": true,
+  "enabled_short": true,
+  "require_timesfm_agreement": false,
+  "table": {
+    "both": {
+      "select": {
+        "accuracy_pct": 51.4,
+        "n": 55,
+        "ci95": {
+          "low": 38.1,
+          "high": 63.6
+        },
+        "baseline_pct": 49.4,
+        "skill_pts": 2.0,
+        "edge_pts": 5.9
+      },
+      "confirm": {
+        "accuracy_pct": 52.0,
+        "n": 61,
+        "ci95": {
+          "low": 40.2,
+          "high": 64.5
+        },
+        "baseline_pct": 53.1,
+        "skill_pts": -1.1,
+        "edge_pts": 6.5
+      },
+      "full": {
+        "accuracy_pct": 51.7,
+        "n": 116,
+        "ci95": {
+          "low": 42.7,
+          "high": 60.6
+        },
+        "baseline_pct": 51.3,
+        "skill_pts": 0.4,
+        "edge_pts": 6.2
+      }
+    },
+    "long_only": {
+      "select": {
+        "accuracy_pct": 47.6,
+        "n": 40,
+        "ci95": {
+          "low": 32.9,
+          "high": 62.5
+        },
+        "baseline_pct": 48.6,
+        "skill_pts": -1.0,
+        "edge_pts": 2.1
+      },
+      "confirm": {
+        "accuracy_pct": 55.9,
+        "n": 43,
+        "ci95": {
+          "low": 41.1,
+          "high": 69.6
+        },
+        "baseline_pct": 57.5,
+        "skill_pts": -1.6,
+        "edge_pts": 10.4
+      },
+      "full": {
+        "accuracy_pct": 51.9,
+        "n": 83,
+        "ci95": {
+          "low": 41.2,
+          "high": 62.2
+        },
+        "baseline_pct": 53.0,
+        "skill_pts": -1.1,
+        "edge_pts": 6.4
+      }
+    },
+    "short_only": {
+      "select": {
+        "accuracy_pct": 61.4,
+        "n": 16,
+        "ci95": {
+          "low": 38.6,
+          "high": 81.5
+        },
+        "baseline_pct": 51.4,
+        "skill_pts": 10.0,
+        "edge_pts": 15.9
+      },
+      "confirm": {
+        "accuracy_pct": 41.4,
+        "n": 18,
+        "ci95": {
+          "low": 20.3,
+          "high": 61.4
+        },
+        "baseline_pct": 42.5,
+        "skill_pts": -1.1,
+        "edge_pts": -4.1
+      },
+      "full": {
+        "accuracy_pct": 50.6,
+        "n": 34,
+        "ci95": {
+          "low": 34.1,
+          "high": 65.9
+        },
+        "baseline_pct": 47.0,
+        "skill_pts": 3.6,
+        "edge_pts": 5.1
+      }
+    },
+    "both+tfm": {
+      "select": {
+        "accuracy_pct": 50.0,
+        "n": 29,
+        "ci95": {
+          "low": 34.4,
+          "high": 68.6
+        },
+        "baseline_pct": 49.3,
+        "skill_pts": 0.7,
+        "edge_pts": 4.5
+      },
+      "confirm": {
+        "accuracy_pct": 55.4,
+        "n": 28,
+        "ci95": {
+          "low": 39.1,
+          "high": 73.5
+        },
+        "baseline_pct": 54.5,
+        "skill_pts": 0.9,
+        "edge_pts": 9.9
+      },
+      "full": {
+        "accuracy_pct": 52.7,
+        "n": 57,
+        "ci95": {
+          "low": 39.9,
+          "high": 65.0
+        },
+        "baseline_pct": 51.7,
+        "skill_pts": 1.0,
+        "edge_pts": 7.2
+      }
+    },
+    "long_only+tfm": {
+      "select": {
+        "accuracy_pct": 45.8,
+        "n": 21,
+        "ci95": {
+          "low": 28.3,
+          "high": 67.6
+        },
+        "baseline_pct": 48.6,
+        "skill_pts": -2.8,
+        "edge_pts": 0.3
+      },
+      "confirm": {
+        "accuracy_pct": 59.0,
+        "n": 23,
+        "ci95": {
+          "low": 40.8,
+          "high": 77.8
+        },
+        "baseline_pct": 57.5,
+        "skill_pts": 1.5,
+        "edge_pts": 13.5
+      },
+      "full": {
+        "accuracy_pct": 52.5,
+        "n": 44,
+        "ci95": {
+          "low": 37.9,
+          "high": 66.2
+        },
+        "baseline_pct": 53.0,
+        "skill_pts": -0.5,
+        "edge_pts": 7.0
+      }
+    },
+    "short_only+tfm": {
+      "select": {
+        "accuracy_pct": 63.8,
+        "n": 7,
+        "ci95": {
+          "low": 25.0,
+          "high": 84.2
+        },
+        "baseline_pct": 51.4,
+        "skill_pts": 12.4,
+        "edge_pts": 18.3
+      },
+      "confirm": {
+        "accuracy_pct": 39.5,
+        "n": 6,
+        "ci95": {
+          "low": 9.7,
+          "high": 70.0
+        },
+        "baseline_pct": 42.5,
+        "skill_pts": -3.0,
+        "edge_pts": -6.0
+      },
+      "full": {
+        "accuracy_pct": 53.3,
+        "n": 13,
+        "ci95": {
+          "low": 29.1,
+          "high": 76.8
+        },
+        "baseline_pct": 47.0,
+        "skill_pts": 6.3,
+        "edge_pts": 7.8
+      }
+    }
+  }
+}

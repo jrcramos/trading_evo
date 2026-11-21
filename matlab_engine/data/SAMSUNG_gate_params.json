@@ -1,0 +1,53 @@
+{
+  "asset": "SAMSUNG",
+  "mode": "directions",
+  "tuned_at": "2026-11-21T14:25:50Z",
+  "window": [
+    "2002-04-25",
+    "2026-10-21"
+  ],
+  "rows": 6095,
+  "leverage": 4,
+  "margin_fraction": 0.5,
+  "trade": true,
+  "params": {
+    "directions": "both",
+    "min_agree": 6
+  },
+  "global_gates": {
+    "conf_gate_by_regime": [
+      true,
+      true,
+      true
+    ],
+    "min_rr": 1.0,
+    "tp_cap_pct": 0.0,
+    "min_agree": 6,
+    "directions": "both"
+  },
+  "backtest": {
+    "final_from_100": 14.6,
+    "trades": 216,
+    "win_rate_pct": 49.5,
+    "hold_from_100": 2383.8
+  },
+  "directions_replay": {
+    "both": {
+      "final_from_100": 70.4,
+      "trades": 63,
+      "win_rate_pct": 50.8
+    },
+    "long": {
+      "final_from_100": 206.1,
+      "trades": 57,
+      "win_rate_pct": 57.9
+    },
+    "short": {
+      "final_from_100": 49.5,
+      "trades": 14,
+      "win_rate_pct": 35.7
+    }
+  },
+  "replay_on": "validation + test years of permutation 2 (1735 rows)",
+  "note": "Both directions are traded (user decision 2026-10-23). backtest = both directions on all walk-forward rows; directions_replay = each direction on the held-out years (see replay_on), information only."
+}

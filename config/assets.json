@@ -143,7 +143,7 @@
     },
     {
       "id": "NIKKEI",
-      "name": "Nikkei 225 Index",
+      "name": "JP/Nikkei 225",
       "symbol": "^N225",
       "category": "Index",
       "fallback_symbol": null,
@@ -162,6 +162,90 @@
       "tick_decimals": 2,
       "currency": "USD",
       "default_leverage": 1
+    },
+    {
+      "id": "INTEL",
+      "name": "Intel Corp.",
+      "symbol": "INTC",
+      "category": "Equity",
+      "fallback_symbol": null,
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 2
+    },
+    {
+      "id": "KR200",
+      "name": "KOSPI 200 (KODEX 200 ETF)",
+      "symbol": "069500.KS",
+      "category": "Index",
+      "fallback_symbol": null,
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 0,
+      "currency": "KRW",
+      "default_leverage": 1
+    },
+    {
+      "id": "AAPL",
+      "name": "Apple Inc.",
+      "symbol": "AAPL",
+      "category": "Equity",
+      "fallback_symbol": null,
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 2
+    },
+    {
+      "id": "AMD",
+      "name": "Advanced Micro Devices",
+      "symbol": "AMD",
+      "category": "Equity",
+      "fallback_symbol": null,
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 2
+    },
+    {
+      "id": "META",
+      "name": "Meta Platforms",
+      "symbol": "META",
+      "category": "Equity",
+      "fallback_symbol": null,
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 2
+    },
+    {
+      "id": "SAMSUNG",
+      "name": "Samsung Electronics",
+      "symbol": "005930.KS",
+      "category": "Equity",
+      "fallback_symbol": null,
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 0,
+      "currency": "KRW",
+      "default_leverage": 2
+    },
+    {
+      "id": "XMR",
+      "name": "Monero",
+      "symbol": "XMR-USD",
+      "category": "Crypto",
+      "fallback_symbol": null,
+      "source": "yahoo",
+      "enabled": true,
+      "tick_decimals": 2,
+      "currency": "USD",
+      "default_leverage": 3
     }
   ]
 }

@@ -1,0 +1,669 @@
+{
+ "asset": "KR200",
+ "generated_at": "2026-11-21T13:03:27Z",
+ "seed": 20797666,
+ "years": [
+  2007,
+  2009,
+  2010,
+  2011,
+  2012,
+  2013,
+  2014,
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2020,
+  2021,
+  2022,
+  2023,
+  2024,
+  2025,
+  2026
+ ],
+ "complete_years": [
+  2010,
+  2011,
+  2012,
+  2013,
+  2014,
+  2015,
+  2016,
+  2017,
+  2018,
+  2019,
+  2020,
+  2021,
+  2022,
+  2023,
+  2024,
+  2025,
+  2026
+ ],
+ "counts": {
+  "train": 14,
+  "validation": 3,
+  "test": 2
+ },
+ "permutations": [
+  {
+   "index": 1,
+   "train": [
+    2007,
+    2009,
+    2010,
+    2011,
+    2013,
+    2015,
+    2016,
+    2018,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2026
+   ],
+   "validation": [
+    2012,
+    2017,
+    2019
+   ],
+   "test": [
+    2014,
+    2025
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 2,
+   "train": [
+    2007,
+    2009,
+    2010,
+    2011,
+    2013,
+    2015,
+    2016,
+    2017,
+    2019,
+    2020,
+    2021,
+    2022,
+    2024,
+    2025
+   ],
+   "validation": [
+    2012,
+    2018,
+    2026
+   ],
+   "test": [
+    2014,
+    2023
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 3,
+   "train": [
+    2007,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2015,
+    2017,
+    2018,
+    2020,
+    2021,
+    2022,
+    2023,
+    2025
+   ],
+   "validation": [
+    2014,
+    2016,
+    2026
+   ],
+   "test": [
+    2019,
+    2024
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 4,
+   "train": [
+    2007,
+    2009,
+    2010,
+    2011,
+    2013,
+    2014,
+    2016,
+    2017,
+    2019,
+    2021,
+    2022,
+    2023,
+    2025,
+    2026
+   ],
+   "validation": [
+    2012,
+    2015,
+    2018
+   ],
+   "test": [
+    2020,
+    2024
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 5,
+   "train": [
+    2007,
+    2009,
+    2011,
+    2013,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2024,
+    2026
+   ],
+   "validation": [
+    2012,
+    2014,
+    2025
+   ],
+   "test": [
+    2010,
+    2023
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 6,
+   "train": [
+    2007,
+    2009,
+    2010,
+    2012,
+    2014,
+    2016,
+    2017,
+    2018,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2026
+   ],
+   "validation": [
+    2011,
+    2019,
+    2025
+   ],
+   "test": [
+    2013,
+    2015
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 7,
+   "train": [
+    2007,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2018,
+    2019,
+    2021,
+    2023,
+    2025
+   ],
+   "validation": [
+    2017,
+    2020,
+    2026
+   ],
+   "test": [
+    2022,
+    2024
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 8,
+   "train": [
+    2007,
+    2009,
+    2010,
+    2011,
+    2012,
+    2014,
+    2016,
+    2017,
+    2019,
+    2020,
+    2022,
+    2023,
+    2024,
+    2026
+   ],
+   "validation": [
+    2013,
+    2015,
+    2025
+   ],
+   "test": [
+    2018,
+    2021
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 9,
+   "train": [
+    2007,
+    2009,
+    2010,
+    2012,
+    2013,
+    2014,
+    2016,
+    2017,
+    2019,
+    2020,
+    2021,
+    2023,
+    2025,
+    2026
+   ],
+   "validation": [
+    2015,
+    2018,
+    2024
+   ],
+   "test": [
+    2011,
+    2022
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 10,
+   "train": [
+    2007,
+    2009,
+    2010,
+    2011,
+    2012,
+    2014,
+    2016,
+    2017,
+    2019,
+    2021,
+    2022,
+    2023,
+    2025,
+    2026
+   ],
+   "validation": [
+    2015,
+    2018,
+    2024
+   ],
+   "test": [
+    2013,
+    2020
+   ],
+   "adjacent_heldout_pairs": 0
+  }
+ ],
+ "picked": 1,
+ "pick_metric": "val_test_direction_error_pct",
+ "pick_results": [
+  {
+   "index": 1,
+   "validation_raw_accuracy_pct": 57.9,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 58.0,
+   "test_raw_accuracy_pct": 57.5,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 57.7,
+   "val_test_raw_accuracy_pct": 57.7,
+   "val_test_independent_calls": 58,
+   "val_test_active_accuracy_pct": 57.9,
+   "train_raw_accuracy_pct": 45.6,
+   "train_independent_calls": 126,
+   "train_active_accuracy_pct": 45.6,
+   "val_test_direction_error_pct": 42.3
+  },
+  {
+   "index": 2,
+   "validation_raw_accuracy_pct": 53.5,
+   "validation_independent_calls": 33,
+   "validation_active_accuracy_pct": 51.3,
+   "test_raw_accuracy_pct": 49.3,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 49.9,
+   "val_test_raw_accuracy_pct": 51.7,
+   "val_test_independent_calls": 55,
+   "val_test_active_accuracy_pct": 50.7,
+   "train_raw_accuracy_pct": 46.8,
+   "train_independent_calls": 129,
+   "train_active_accuracy_pct": 45.9,
+   "val_test_direction_error_pct": 48.3
+  },
+  {
+   "index": 3,
+   "validation_raw_accuracy_pct": 62.1,
+   "validation_independent_calls": 33,
+   "validation_active_accuracy_pct": 62.5,
+   "test_raw_accuracy_pct": 45.6,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 45.9,
+   "val_test_raw_accuracy_pct": 55.3,
+   "val_test_independent_calls": 56,
+   "val_test_active_accuracy_pct": 55.7,
+   "train_raw_accuracy_pct": 54.7,
+   "train_independent_calls": 128,
+   "train_active_accuracy_pct": 54.9,
+   "val_test_direction_error_pct": 44.7
+  },
+  {
+   "index": 4,
+   "validation_raw_accuracy_pct": 51.3,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 48.5,
+   "test_raw_accuracy_pct": 49.1,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 51.5,
+   "val_test_raw_accuracy_pct": 50.5,
+   "val_test_independent_calls": 58,
+   "val_test_active_accuracy_pct": 49.5,
+   "train_raw_accuracy_pct": 54.0,
+   "train_independent_calls": 126,
+   "train_active_accuracy_pct": 55.1,
+   "val_test_direction_error_pct": 49.5
+  },
+  {
+   "index": 5,
+   "validation_raw_accuracy_pct": 54.8,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 55.3,
+   "test_raw_accuracy_pct": 49.5,
+   "test_independent_calls": 11,
+   "test_active_accuracy_pct": 51.3,
+   "val_test_raw_accuracy_pct": 53.6,
+   "val_test_independent_calls": 46,
+   "val_test_active_accuracy_pct": 54.6,
+   "train_raw_accuracy_pct": 48.2,
+   "train_independent_calls": 137,
+   "train_active_accuracy_pct": 47.5,
+   "val_test_direction_error_pct": 46.4
+  },
+  {
+   "index": 6,
+   "validation_raw_accuracy_pct": 55.8,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 55.3,
+   "test_raw_accuracy_pct": 51.7,
+   "test_independent_calls": 24,
+   "test_active_accuracy_pct": 51.6,
+   "val_test_raw_accuracy_pct": 54.1,
+   "val_test_independent_calls": 59,
+   "val_test_active_accuracy_pct": 54.0,
+   "train_raw_accuracy_pct": 54.0,
+   "train_independent_calls": 125,
+   "train_active_accuracy_pct": 55.0,
+   "val_test_direction_error_pct": 45.9
+  },
+  {
+   "index": 7,
+   "validation_raw_accuracy_pct": 60.3,
+   "validation_independent_calls": 33,
+   "validation_active_accuracy_pct": 60.3,
+   "test_raw_accuracy_pct": 53.6,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 53.6,
+   "val_test_raw_accuracy_pct": 57.4,
+   "val_test_independent_calls": 55,
+   "val_test_active_accuracy_pct": 57.4,
+   "train_raw_accuracy_pct": 47.4,
+   "train_independent_calls": 128,
+   "train_active_accuracy_pct": 47.4,
+   "val_test_direction_error_pct": 42.6
+  },
+  {
+   "index": 8,
+   "validation_raw_accuracy_pct": 52.6,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 51.3,
+   "test_raw_accuracy_pct": 46.9,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 47.8,
+   "val_test_raw_accuracy_pct": 50.3,
+   "val_test_independent_calls": 58,
+   "val_test_active_accuracy_pct": 49.9,
+   "train_raw_accuracy_pct": 52.1,
+   "train_independent_calls": 125,
+   "train_active_accuracy_pct": 53.6,
+   "val_test_direction_error_pct": 49.7
+  },
+  {
+   "index": 9,
+   "validation_raw_accuracy_pct": 51.4,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 53.8,
+   "test_raw_accuracy_pct": 52.3,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 53.3,
+   "val_test_raw_accuracy_pct": 51.7,
+   "val_test_independent_calls": 58,
+   "val_test_active_accuracy_pct": 53.5,
+   "train_raw_accuracy_pct": 52.0,
+   "train_independent_calls": 126,
+   "train_active_accuracy_pct": 51.6,
+   "val_test_direction_error_pct": 48.3
+  },
+  {
+   "index": 10,
+   "validation_raw_accuracy_pct": 55.2,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 63.4,
+   "test_raw_accuracy_pct": 47.4,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 47.1,
+   "val_test_raw_accuracy_pct": 52.1,
+   "val_test_independent_calls": 58,
+   "val_test_active_accuracy_pct": 57.0,
+   "train_raw_accuracy_pct": 51.4,
+   "train_independent_calls": 126,
+   "train_active_accuracy_pct": 51.9,
+   "val_test_direction_error_pct": 47.9
+  }
+ ],
+ "search_progress": {
+  "1": {
+   "index": 1,
+   "validation_raw_accuracy_pct": 57.9,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 58.0,
+   "test_raw_accuracy_pct": 57.5,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 57.7,
+   "val_test_raw_accuracy_pct": 57.7,
+   "val_test_independent_calls": 58,
+   "val_test_active_accuracy_pct": 57.9,
+   "train_raw_accuracy_pct": 45.6,
+   "train_independent_calls": 126,
+   "train_active_accuracy_pct": 45.6,
+   "val_test_direction_error_pct": 42.3
+  },
+  "2": {
+   "index": 2,
+   "validation_raw_accuracy_pct": 53.5,
+   "validation_independent_calls": 33,
+   "validation_active_accuracy_pct": 51.3,
+   "test_raw_accuracy_pct": 49.3,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 49.9,
+   "val_test_raw_accuracy_pct": 51.7,
+   "val_test_independent_calls": 55,
+   "val_test_active_accuracy_pct": 50.7,
+   "train_raw_accuracy_pct": 46.8,
+   "train_independent_calls": 129,
+   "train_active_accuracy_pct": 45.9,
+   "val_test_direction_error_pct": 48.3
+  },
+  "3": {
+   "index": 3,
+   "validation_raw_accuracy_pct": 62.1,
+   "validation_independent_calls": 33,
+   "validation_active_accuracy_pct": 62.5,
+   "test_raw_accuracy_pct": 45.6,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 45.9,
+   "val_test_raw_accuracy_pct": 55.3,
+   "val_test_independent_calls": 56,
+   "val_test_active_accuracy_pct": 55.7,
+   "train_raw_accuracy_pct": 54.7,
+   "train_independent_calls": 128,
+   "train_active_accuracy_pct": 54.9,
+   "val_test_direction_error_pct": 44.7
+  },
+  "4": {
+   "index": 4,
+   "validation_raw_accuracy_pct": 51.3,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 48.5,
+   "test_raw_accuracy_pct": 49.1,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 51.5,
+   "val_test_raw_accuracy_pct": 50.5,
+   "val_test_independent_calls": 58,
+   "val_test_active_accuracy_pct": 49.5,
+   "train_raw_accuracy_pct": 54.0,
+   "train_independent_calls": 126,
+   "train_active_accuracy_pct": 55.1,
+   "val_test_direction_error_pct": 49.5
+  },
+  "5": {
+   "index": 5,
+   "validation_raw_accuracy_pct": 54.8,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 55.3,
+   "test_raw_accuracy_pct": 49.5,
+   "test_independent_calls": 11,
+   "test_active_accuracy_pct": 51.3,
+   "val_test_raw_accuracy_pct": 53.6,
+   "val_test_independent_calls": 46,
+   "val_test_active_accuracy_pct": 54.6,
+   "train_raw_accuracy_pct": 48.2,
+   "train_independent_calls": 137,
+   "train_active_accuracy_pct": 47.5,
+   "val_test_direction_error_pct": 46.4
+  },
+  "6": {
+   "index": 6,
+   "validation_raw_accuracy_pct": 55.8,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 55.3,
+   "test_raw_accuracy_pct": 51.7,
+   "test_independent_calls": 24,
+   "test_active_accuracy_pct": 51.6,
+   "val_test_raw_accuracy_pct": 54.1,
+   "val_test_independent_calls": 59,
+   "val_test_active_accuracy_pct": 54.0,
+   "train_raw_accuracy_pct": 54.0,
+   "train_independent_calls": 125,
+   "train_active_accuracy_pct": 55.0,
+   "val_test_direction_error_pct": 45.9
+  },
+  "7": {
+   "index": 7,
+   "validation_raw_accuracy_pct": 60.3,
+   "validation_independent_calls": 33,
+   "validation_active_accuracy_pct": 60.3,
+   "test_raw_accuracy_pct": 53.6,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 53.6,
+   "val_test_raw_accuracy_pct": 57.4,
+   "val_test_independent_calls": 55,
+   "val_test_active_accuracy_pct": 57.4,
+   "train_raw_accuracy_pct": 47.4,
+   "train_independent_calls": 128,
+   "train_active_accuracy_pct": 47.4,
+   "val_test_direction_error_pct": 42.6
+  },
+  "8": {
+   "index": 8,
+   "validation_raw_accuracy_pct": 52.6,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 51.3,
+   "test_raw_accuracy_pct": 46.9,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 47.8,
+   "val_test_raw_accuracy_pct": 50.3,
+   "val_test_independent_calls": 58,
+   "val_test_active_accuracy_pct": 49.9,
+   "train_raw_accuracy_pct": 52.1,
+   "train_independent_calls": 125,
+   "train_active_accuracy_pct": 53.6,
+   "val_test_direction_error_pct": 49.7
+  },
+  "9": {
+   "index": 9,
+   "validation_raw_accuracy_pct": 51.4,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 53.8,
+   "test_raw_accuracy_pct": 52.3,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 53.3,
+   "val_test_raw_accuracy_pct": 51.7,
+   "val_test_independent_calls": 58,
+   "val_test_active_accuracy_pct": 53.5,
+   "train_raw_accuracy_pct": 52.0,
+   "train_independent_calls": 126,
+   "train_active_accuracy_pct": 51.6,
+   "val_test_direction_error_pct": 48.3
+  },
+  "10": {
+   "index": 10,
+   "validation_raw_accuracy_pct": 55.2,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 63.4,
+   "test_raw_accuracy_pct": 47.4,
+   "test_independent_calls": 23,
+   "test_active_accuracy_pct": 47.1,
+   "val_test_raw_accuracy_pct": 52.1,
+   "val_test_independent_calls": 58,
+   "val_test_active_accuracy_pct": 57.0,
+   "train_raw_accuracy_pct": 51.4,
+   "train_independent_calls": 126,
+   "train_active_accuracy_pct": 51.9,
+   "val_test_direction_error_pct": 47.9
+  }
+ },
+ "picked_at": "2026-11-21T13:13:57Z"
+}

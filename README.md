@@ -6,7 +6,7 @@
 [![Alerts](https://img.shields.io/badge/Broadcast-Discord%20Rich%20Embeds-5865F2?style=flat-square&logo=discord)]()
 [![Evidence](https://img.shields.io/badge/Evidence-Honest%20Walk--Forward-F59E0B?style=flat-square)]()
 
-A local web app that watches **fourteen markets** and, once a day after the close, tells you what to do in each of them. Every asset is
+A local web app that watches **twenty-one markets** and, once a day after the close, tells you what to do in each of them. Every asset is
 traded by one of two **trade modules**, chosen per asset ([Trade modules](#-trade-modules-who-trades-each-asset); the selector under the
 asset's name on the Market Matrix, or Settings):
 
@@ -44,7 +44,7 @@ signals sits a **risk-managed, long-only portfolio page** that forecasts nothing
 The first time an asset is predicted (a new asset, or one with no model), it gets a Full Reset automatically: it trains once per year permutation and keeps the best one (see *How every model is trained*; GOLD about 25 minutes, SP500 about 4 hours on this PC). After that a daily run takes a minute or two per asset.
 Discord is optional: add webhooks under **Settings & Alerts** when you want cards and closure alerts posted.
 
-The fourteen assets: **BTC, ETH, SP500 (^GSPC), GOLD (GC=F), JPY_USD (JPY=X), NVDA, GOOGL, BRK_B, WTOIL (CL=F), US10Y (ZN=F, 10-year Treasury note futures), EUR_USD (EURUSD=X), COPPER (HG=F), NIKKEI (^N225), NASDAQ (^NDX, Nasdaq-100)**. Add more with **+ Add Asset** in the header (checklist: [`ASSET_PLAYBOOK.md`](ASSET_PLAYBOOK.md)); a new asset is trained
+The twenty-one assets: **BTC, ETH, SP500 (^GSPC), GOLD (GC=F), JPY_USD (JPY=X), NVDA, GOOGL, BRK_B, WTOIL (CL=F), US10Y (ZN=F, 10-year Treasury note futures), EUR_USD (EURUSD=X), COPPER (HG=F), NIKKEI (^N225, shown as JP/Nikkei 225 = Hyperliquid's JP225), NASDAQ (^NDX, Nasdaq-100), INTEL (INTC), KR200 (069500.KS, the KODEX 200 ETF: Yahoo has no KOSPI 200 history; prices are the ETF's, about 100x the index, in KRW), AAPL, AMD, META, SAMSUNG (005930.KS, KRW), XMR (XMR-USD, Monero)** (the last seven since 2026-11-21). You choose the ones you trade under Settings > *Trading*. Add more with **+ Add Asset** in the header (checklist: [`ASSET_PLAYBOOK.md`](ASSET_PLAYBOOK.md)); a new asset is trained
 automatically in the background.
 
 | Tab | What it is for |

@@ -1,0 +1,562 @@
+{
+ "asset": "XMR",
+ "generated_at": "2026-11-21T13:35:38Z",
+ "seed": 20614303,
+ "years": [
+  2017,
+  2018,
+  2019,
+  2020,
+  2021,
+  2022,
+  2023,
+  2024,
+  2025,
+  2026
+ ],
+ "complete_years": [
+  2018,
+  2019,
+  2020,
+  2021,
+  2022,
+  2023,
+  2024,
+  2025,
+  2026
+ ],
+ "counts": {
+  "train": 7,
+  "validation": 2,
+  "test": 1
+ },
+ "permutations": [
+  {
+   "index": 1,
+   "train": [
+    2017,
+    2019,
+    2020,
+    2022,
+    2023,
+    2025,
+    2026
+   ],
+   "validation": [
+    2018,
+    2024
+   ],
+   "test": [
+    2021
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 2,
+   "train": [
+    2017,
+    2019,
+    2020,
+    2021,
+    2023,
+    2025,
+    2026
+   ],
+   "validation": [
+    2018,
+    2024
+   ],
+   "test": [
+    2022
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 3,
+   "train": [
+    2017,
+    2018,
+    2019,
+    2021,
+    2022,
+    2023,
+    2025
+   ],
+   "validation": [
+    2020,
+    2026
+   ],
+   "test": [
+    2024
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 4,
+   "train": [
+    2017,
+    2018,
+    2020,
+    2021,
+    2022,
+    2024,
+    2026
+   ],
+   "validation": [
+    2019,
+    2023
+   ],
+   "test": [
+    2025
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 5,
+   "train": [
+    2017,
+    2018,
+    2019,
+    2021,
+    2023,
+    2025,
+    2026
+   ],
+   "validation": [
+    2020,
+    2022
+   ],
+   "test": [
+    2024
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 6,
+   "train": [
+    2017,
+    2018,
+    2019,
+    2020,
+    2022,
+    2024,
+    2026
+   ],
+   "validation": [
+    2021,
+    2023
+   ],
+   "test": [
+    2025
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 7,
+   "train": [
+    2017,
+    2019,
+    2021,
+    2022,
+    2023,
+    2025,
+    2026
+   ],
+   "validation": [
+    2018,
+    2024
+   ],
+   "test": [
+    2020
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 8,
+   "train": [
+    2017,
+    2018,
+    2020,
+    2022,
+    2023,
+    2024,
+    2026
+   ],
+   "validation": [
+    2021,
+    2025
+   ],
+   "test": [
+    2019
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 9,
+   "train": [
+    2017,
+    2019,
+    2021,
+    2022,
+    2023,
+    2024,
+    2026
+   ],
+   "validation": [
+    2018,
+    2025
+   ],
+   "test": [
+    2020
+   ],
+   "adjacent_heldout_pairs": 0
+  },
+  {
+   "index": 10,
+   "train": [
+    2017,
+    2018,
+    2020,
+    2021,
+    2023,
+    2024,
+    2026
+   ],
+   "validation": [
+    2022,
+    2025
+   ],
+   "test": [
+    2019
+   ],
+   "adjacent_heldout_pairs": 0
+  }
+ ],
+ "picked": 3,
+ "pick_metric": "val_test_direction_error_pct",
+ "pick_results": [
+  {
+   "index": 1,
+   "validation_raw_accuracy_pct": 59.1,
+   "validation_independent_calls": 17,
+   "validation_active_accuracy_pct": 58.9,
+   "test_raw_accuracy_pct": 55.9,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 57.3,
+   "val_test_raw_accuracy_pct": 57.5,
+   "val_test_independent_calls": 35,
+   "val_test_active_accuracy_pct": 58.1,
+   "train_raw_accuracy_pct": 52.0,
+   "train_independent_calls": 101,
+   "train_active_accuracy_pct": 53.0,
+   "val_test_direction_error_pct": 42.5
+  },
+  {
+   "index": 2,
+   "validation_raw_accuracy_pct": 59.8,
+   "validation_independent_calls": 17,
+   "validation_active_accuracy_pct": 66.3,
+   "test_raw_accuracy_pct": 46.3,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 42.2,
+   "val_test_raw_accuracy_pct": 53.1,
+   "val_test_independent_calls": 35,
+   "val_test_active_accuracy_pct": 55.0,
+   "train_raw_accuracy_pct": 50.6,
+   "train_independent_calls": 101,
+   "train_active_accuracy_pct": 53.9,
+   "val_test_direction_error_pct": 46.9
+  },
+  {
+   "index": 3,
+   "validation_raw_accuracy_pct": 63.6,
+   "validation_independent_calls": 32,
+   "validation_active_accuracy_pct": 66.3,
+   "test_raw_accuracy_pct": 68.0,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 67.7,
+   "val_test_raw_accuracy_pct": 65.0,
+   "val_test_independent_calls": 49,
+   "val_test_active_accuracy_pct": 66.8,
+   "train_raw_accuracy_pct": 48.4,
+   "train_independent_calls": 86,
+   "train_active_accuracy_pct": 51.4,
+   "val_test_direction_error_pct": 35.0
+  },
+  {
+   "index": 4,
+   "validation_raw_accuracy_pct": 41.9,
+   "validation_independent_calls": 34,
+   "validation_active_accuracy_pct": 41.6,
+   "test_raw_accuracy_pct": 53.4,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 58.4,
+   "val_test_raw_accuracy_pct": 45.8,
+   "val_test_independent_calls": 51,
+   "val_test_active_accuracy_pct": 46.3,
+   "train_raw_accuracy_pct": 45.4,
+   "train_independent_calls": 84,
+   "train_active_accuracy_pct": 46.3,
+   "val_test_direction_error_pct": 54.2
+  },
+  {
+   "index": 5,
+   "validation_raw_accuracy_pct": 54.8,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 54.1,
+   "test_raw_accuracy_pct": 60.8,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 67.2,
+   "val_test_raw_accuracy_pct": 56.9,
+   "val_test_independent_calls": 52,
+   "val_test_active_accuracy_pct": 57.9,
+   "train_raw_accuracy_pct": 51.6,
+   "train_independent_calls": 83,
+   "train_active_accuracy_pct": 51.2,
+   "val_test_direction_error_pct": 43.1
+  },
+  {
+   "index": 6,
+   "validation_raw_accuracy_pct": 56.4,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 56.7,
+   "test_raw_accuracy_pct": 58.1,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 58.1,
+   "val_test_raw_accuracy_pct": 57.1,
+   "val_test_independent_calls": 52,
+   "val_test_active_accuracy_pct": 57.3,
+   "train_raw_accuracy_pct": 50.7,
+   "train_independent_calls": 83,
+   "train_active_accuracy_pct": 50.7,
+   "val_test_direction_error_pct": 42.9
+  },
+  {
+   "index": 7,
+   "validation_raw_accuracy_pct": 57.5,
+   "validation_independent_calls": 17,
+   "validation_active_accuracy_pct": 57.5,
+   "test_raw_accuracy_pct": 52.5,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 52.5,
+   "val_test_raw_accuracy_pct": 54.9,
+   "val_test_independent_calls": 35,
+   "val_test_active_accuracy_pct": 54.9,
+   "train_raw_accuracy_pct": 50.6,
+   "train_independent_calls": 101,
+   "train_active_accuracy_pct": 50.6,
+   "val_test_direction_error_pct": 45.1
+  },
+  {
+   "index": 8,
+   "validation_raw_accuracy_pct": 57.3,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 56.7,
+   "test_raw_accuracy_pct": 46.6,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 44.6,
+   "val_test_raw_accuracy_pct": 53.8,
+   "val_test_independent_calls": 51,
+   "val_test_active_accuracy_pct": 52.3,
+   "train_raw_accuracy_pct": 49.9,
+   "train_independent_calls": 84,
+   "train_active_accuracy_pct": 50.3,
+   "val_test_direction_error_pct": 46.2
+  },
+  {
+   "index": 9,
+   "validation_raw_accuracy_pct": 58.4,
+   "validation_independent_calls": 17,
+   "validation_active_accuracy_pct": 57.8,
+   "test_raw_accuracy_pct": 48.3,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 48.9,
+   "val_test_raw_accuracy_pct": 53.4,
+   "val_test_independent_calls": 35,
+   "val_test_active_accuracy_pct": 53.3,
+   "train_raw_accuracy_pct": 44.2,
+   "train_independent_calls": 101,
+   "train_active_accuracy_pct": 45.1,
+   "val_test_direction_error_pct": 46.6
+  },
+  {
+   "index": 10,
+   "validation_raw_accuracy_pct": 51.0,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 50.4,
+   "test_raw_accuracy_pct": 30.7,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 30.2,
+   "val_test_raw_accuracy_pct": 44.4,
+   "val_test_independent_calls": 51,
+   "val_test_active_accuracy_pct": 43.7,
+   "train_raw_accuracy_pct": 47.8,
+   "train_independent_calls": 84,
+   "train_active_accuracy_pct": 48.0,
+   "val_test_direction_error_pct": 55.6
+  }
+ ],
+ "search_progress": {
+  "1": {
+   "index": 1,
+   "validation_raw_accuracy_pct": 59.1,
+   "validation_independent_calls": 17,
+   "validation_active_accuracy_pct": 58.9,
+   "test_raw_accuracy_pct": 55.9,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 57.3,
+   "val_test_raw_accuracy_pct": 57.5,
+   "val_test_independent_calls": 35,
+   "val_test_active_accuracy_pct": 58.1,
+   "train_raw_accuracy_pct": 52.0,
+   "train_independent_calls": 101,
+   "train_active_accuracy_pct": 53.0,
+   "val_test_direction_error_pct": 42.5
+  },
+  "2": {
+   "index": 2,
+   "validation_raw_accuracy_pct": 59.8,
+   "validation_independent_calls": 17,
+   "validation_active_accuracy_pct": 66.3,
+   "test_raw_accuracy_pct": 46.3,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 42.2,
+   "val_test_raw_accuracy_pct": 53.1,
+   "val_test_independent_calls": 35,
+   "val_test_active_accuracy_pct": 55.0,
+   "train_raw_accuracy_pct": 50.6,
+   "train_independent_calls": 101,
+   "train_active_accuracy_pct": 53.9,
+   "val_test_direction_error_pct": 46.9
+  },
+  "3": {
+   "index": 3,
+   "validation_raw_accuracy_pct": 63.6,
+   "validation_independent_calls": 32,
+   "validation_active_accuracy_pct": 66.3,
+   "test_raw_accuracy_pct": 68.0,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 67.7,
+   "val_test_raw_accuracy_pct": 65.0,
+   "val_test_independent_calls": 49,
+   "val_test_active_accuracy_pct": 66.8,
+   "train_raw_accuracy_pct": 48.4,
+   "train_independent_calls": 86,
+   "train_active_accuracy_pct": 51.4,
+   "val_test_direction_error_pct": 35.0
+  },
+  "4": {
+   "index": 4,
+   "validation_raw_accuracy_pct": 41.9,
+   "validation_independent_calls": 34,
+   "validation_active_accuracy_pct": 41.6,
+   "test_raw_accuracy_pct": 53.4,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 58.4,
+   "val_test_raw_accuracy_pct": 45.8,
+   "val_test_independent_calls": 51,
+   "val_test_active_accuracy_pct": 46.3,
+   "train_raw_accuracy_pct": 45.4,
+   "train_independent_calls": 84,
+   "train_active_accuracy_pct": 46.3,
+   "val_test_direction_error_pct": 54.2
+  },
+  "5": {
+   "index": 5,
+   "validation_raw_accuracy_pct": 54.8,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 54.1,
+   "test_raw_accuracy_pct": 60.8,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 67.2,
+   "val_test_raw_accuracy_pct": 56.9,
+   "val_test_independent_calls": 52,
+   "val_test_active_accuracy_pct": 57.9,
+   "train_raw_accuracy_pct": 51.6,
+   "train_independent_calls": 83,
+   "train_active_accuracy_pct": 51.2,
+   "val_test_direction_error_pct": 43.1
+  },
+  "6": {
+   "index": 6,
+   "validation_raw_accuracy_pct": 56.4,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 56.7,
+   "test_raw_accuracy_pct": 58.1,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 58.1,
+   "val_test_raw_accuracy_pct": 57.1,
+   "val_test_independent_calls": 52,
+   "val_test_active_accuracy_pct": 57.3,
+   "train_raw_accuracy_pct": 50.7,
+   "train_independent_calls": 83,
+   "train_active_accuracy_pct": 50.7,
+   "val_test_direction_error_pct": 42.9
+  },
+  "7": {
+   "index": 7,
+   "validation_raw_accuracy_pct": 57.5,
+   "validation_independent_calls": 17,
+   "validation_active_accuracy_pct": 57.5,
+   "test_raw_accuracy_pct": 52.5,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 52.5,
+   "val_test_raw_accuracy_pct": 54.9,
+   "val_test_independent_calls": 35,
+   "val_test_active_accuracy_pct": 54.9,
+   "train_raw_accuracy_pct": 50.6,
+   "train_independent_calls": 101,
+   "train_active_accuracy_pct": 50.6,
+   "val_test_direction_error_pct": 45.1
+  },
+  "8": {
+   "index": 8,
+   "validation_raw_accuracy_pct": 57.3,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 56.7,
+   "test_raw_accuracy_pct": 46.6,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 44.6,
+   "val_test_raw_accuracy_pct": 53.8,
+   "val_test_independent_calls": 51,
+   "val_test_active_accuracy_pct": 52.3,
+   "train_raw_accuracy_pct": 49.9,
+   "train_independent_calls": 84,
+   "train_active_accuracy_pct": 50.3,
+   "val_test_direction_error_pct": 46.2
+  },
+  "9": {
+   "index": 9,
+   "validation_raw_accuracy_pct": 58.4,
+   "validation_independent_calls": 17,
+   "validation_active_accuracy_pct": 57.8,
+   "test_raw_accuracy_pct": 48.3,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 48.9,
+   "val_test_raw_accuracy_pct": 53.4,
+   "val_test_independent_calls": 35,
+   "val_test_active_accuracy_pct": 53.3,
+   "train_raw_accuracy_pct": 44.2,
+   "train_independent_calls": 101,
+   "train_active_accuracy_pct": 45.1,
+   "val_test_direction_error_pct": 46.6
+  },
+  "10": {
+   "index": 10,
+   "validation_raw_accuracy_pct": 51.0,
+   "validation_independent_calls": 35,
+   "validation_active_accuracy_pct": 50.4,
+   "test_raw_accuracy_pct": 30.7,
+   "test_independent_calls": 17,
+   "test_active_accuracy_pct": 30.2,
+   "val_test_raw_accuracy_pct": 44.4,
+   "val_test_independent_calls": 51,
+   "val_test_active_accuracy_pct": 43.7,
+   "train_raw_accuracy_pct": 47.8,
+   "train_independent_calls": 84,
+   "train_active_accuracy_pct": 48.0,
+   "val_test_direction_error_pct": 55.6
+  }
+ },
+ "picked_at": "2026-11-21T13:42:59Z"
+}

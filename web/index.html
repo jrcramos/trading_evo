@@ -1858,7 +1858,19 @@
               <div class="form-group">
                 <label for="cfg-capital">Base Trading Capital (USD):</label>
                 <input type="number" id="cfg-capital" class="text-input" min="100" step="50" value="1000">
-                <small class="form-help">The account size every card, journal dollar figure and backtest uses.</small>
+                <small class="form-help">Your whole account: the Portfolio tab and the allocation use it. The trade cards do not: they size every asset on its own capital below.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-capital-per-asset">Capital per Traded Asset (USD):</label>
+                <input type="number" id="cfg-capital-per-asset" class="text-input" min="1" step="1" value="100" style="max-width: 160px;">
+                <small class="form-help">Every card sizes its asset as if you had this much for it alone (default $100), whatever else you trade. All sizes are also given in %, so scale them to the money you really put on the asset.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-min-exchange-leverage">Lowest Leverage the Exchange Accepts:</label>
+                <input type="number" id="cfg-min-exchange-leverage" class="text-input" min="1" max="10" step="1" value="2" style="max-width: 160px;">
+                <small class="form-help">Hyperliquid: 2x. An evolved-strategy position of 1x or less is placed at this leverage and the card tells you to add margin up to the order's whole value, so it is backed exactly as the tested 1x position (a long cannot be liquidated).</small>
               </div>
 
               <div class="form-group">
@@ -1893,6 +1905,7 @@
                     <thead>
                       <tr>
                         <th>Asset</th>
+                        <th title="Only the ticked assets run in the daily Scenario 1, open journal trades and post to Discord">Trading<br><small>daily run</small></th>
                         <th>Traded by</th>
                         <th>Validation years<br><small>% a year</small></th>
                         <th>Test years<br><small>% a year</small></th>
@@ -1903,7 +1916,7 @@
                     <tbody id="cfg-evo-assets"></tbody>
                   </table>
                 </div>
-                <small class="form-help">Growth a year of the money given to the asset, on the asset's own validation and test years. Strategy: its saved record (costs and funding, its own size). KNN: the app's own calls replayed with your setup (leverage, margin, trend sizing, costs; longs only while shorts are off). "Better on both" = more growth than the other on the validation AND the test years. Test years are the cleanest check: the strategy never saw them, while its validation years were part of its search and the KNN's year split was picked on validation + test error. On a strategy asset the strategy decides LONG / SHORT / flat and the size after each daily close, opens whenever it holds a position (the KNN's cluster limit does not apply), and the whole position is closed at the close where it goes flat or changes side. Any KNN trade still open on it is handed to the strategy. Capital is split evenly over the strategy assets. The KNN keeps drawing its ranges for every asset. Save, then run the assets.</small>
+                <small class="form-help">Growth a year of the money given to the asset, on the asset's own validation and test years. Strategy: its saved record (costs and funding, its own size). KNN: the app's own calls replayed with your setup (leverage, margin, trend sizing, costs; longs only while shorts are off). "Better on both" = more growth than the other on the validation AND the test years. Test years are the cleanest check: the strategy never saw them, while its validation years were part of its search and the KNN's year split was picked on validation + test error. On a strategy asset the strategy decides LONG / SHORT / flat and the size after each daily close, opens whenever it holds a position (the KNN's cluster limit does not apply), and the whole position is closed at the close where it goes flat or changes side. Any KNN trade still open on it is handed to the strategy. Every traded asset is sized on its own capital (above). Trading: only the ticked assets run in the daily Scenario 1 (scheduled run and "run all"), open journal trades and post to Discord; an unticked asset can still be run by hand for its card. The KNN keeps drawing its ranges for every asset. Save, then run the assets.</small>
               </div>
 
               <div class="form-group">
@@ -2320,7 +2333,7 @@
                     <td><strong>A strategy asset</strong> (every day)</td>
                     <td>Do what <em>Today</em> says on the exchange: open, add X%, reduce by X%, flip (close the whole old side, open the new one), keep, close or stay out.
                       <em>Add / reduce X%</em> is a % of your <strong>open position</strong>: <em>ADD 80%</em> = make it 1.8 times as large, <em>REDUCE 33%</em> = close 33% of it.
-                      The card gives the order in % of capital and in dollars on $1,000 (e.g. 17.73% = $177.33), the leverage to set (isolated margin) and the margin; add margin only when it says so.
+                      The card gives the order in % of the asset's capital and in dollars on its $100 (Settings: Capital per Traded Asset; e.g. 52.19% = $52.19), the leverage to set (isolated margin, never under 2x) and the margin; add margin only when it says so.
                       There is no take-profit and no exit date: the position ends when the strategy goes flat or changes side, and the card then says CLOSE YOUR WHOLE LONG / SHORT.</td>
                     <td>Market Matrix, Forecast &amp; Trade Card</td>
                   </tr>
@@ -2397,7 +2410,7 @@
                   <tr>
                     <td><strong>Size</strong></td>
                     <td>Settings margin (30%, crypto 10%) &times; the trend multiplier, at the Settings leverage</td>
-                    <td>Your capital split evenly over the strategy assets (e.g. 12 assets: 8.33% each) &times; the position. The card gives the <em>order</em> in % of capital, the <em>leverage to set</em> (isolated) and the <em>margin</em>: at 1x or less the order is the margin; above it, add margin up to the asset's share</td>
+                    <td>The asset's own capital ($100, Settings) &times; the position. The card gives the <em>order</em> in % of that capital, the <em>leverage to set</em> (isolated, never under 2x) and the <em>margin</em>: at 1x or less set 2x and add margin up to the order's whole value (backed as at 1x); above it, add margin up to the asset's whole capital</td>
                   </tr>
                   <tr>
                     <td><strong>Exit</strong></td>
@@ -2407,7 +2420,7 @@
                   <tr>
                     <td><strong>Every day</strong></td>
                     <td>Act only on a new LONG / SHORT card</td>
-                    <td>Read the card's <em>Today</em> line: open, add X%, reduce by X% (a % of the open position, with the size before and after in % of capital and dollars on $1,000), flip, keep, close or stay out, and adjust the position on the exchange</td>
+                    <td>Read the card's <em>Today</em> line: open, add X%, reduce by X% (a % of the open position, with the size before and after in % of the asset's capital and dollars on its $100), flip, keep, close or stay out, and adjust the position on the exchange</td>
                   </tr>
                   <tr>
                     <td><strong>Its record on the card</strong></td>

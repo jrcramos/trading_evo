@@ -52,6 +52,9 @@ class SettingsUpdateRequest(BaseModel):
     tuned_gates_enabled: Optional[bool] = None          # per-asset tuned gates from Scenario 2 (core/gate_tuner.py)
     trade_module: Optional[Literal["knn", "evo"]] = None  # who decides the trades (core/evo_strategy.py)
     evo_assets: Optional[List[str]] = Field(None, max_length=64)   # assets traded by their evolved strategy when trade_module = evo
+    traded_assets: Optional[List[str]] = Field(None, max_length=64)  # Currently trading: only these run in the daily Scenario 1
+    capital_per_asset: Optional[float] = Field(None, gt=0, le=1e9)   # dollars every traded asset is sized on ($100)
+    min_exchange_leverage: Optional[int] = Field(None, ge=1, le=10)  # lowest leverage the exchange accepts (Hyperliquid 2x)
     discord_channels: Optional[List[DiscordChannel]] = None
     discord_webhook_url: Optional[str] = None
     discord_active_signals_webhook_url: Optional[str] = None

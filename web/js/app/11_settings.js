@@ -16,6 +16,10 @@ async function loadSettings() {
     const cfgTradeMonInterval = document.getElementById('cfg-trade-monitor-interval');
 
     if (cfgCap && HubState.settings.capital) cfgCap.value = HubState.settings.capital;
+    const cfgCapAsset = document.getElementById('cfg-capital-per-asset');
+    if (cfgCapAsset && HubState.settings.capital_per_asset) cfgCapAsset.value = HubState.settings.capital_per_asset;
+    const cfgMinLev = document.getElementById('cfg-min-exchange-leverage');
+    if (cfgMinLev && HubState.settings.min_exchange_leverage) cfgMinLev.value = HubState.settings.min_exchange_leverage;
     if (cfgLev && HubState.settings.default_leverage) cfgLev.value = HubState.settings.default_leverage;
     if (cfgRisk && HubState.settings.risk_per_trade_pct) cfgRisk.value = HubState.settings.risk_per_trade_pct;
     const cfgMargin = document.getElementById('cfg-margin-pct');
@@ -103,6 +107,17 @@ function renderEvoTable(data) {
       return c;
     };
     td(r.asset);
+    // Currently trading (2026-11-21): only the ticked assets run in the daily Scenario 1, journal and post
+    const trCell = document.createElement('td');
+    trCell.style.textAlign = 'center';
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.className = 'cfg-traded-asset';
+    chk.dataset.asset = r.asset;
+    chk.checked = r.traded !== false;
+    chk.style.cssText = 'accent-color: var(--color-cyan); width: 16px; height: 16px;';
+    trCell.appendChild(chk);
+    tr.appendChild(trCell);
     const selCell = document.createElement('td');
     const sel = document.createElement('select');
     sel.className = 'text-input cfg-evo-asset';
@@ -209,6 +224,12 @@ async function savePortfolioSettings(e) {
   const evoAssets = Array.from(document.querySelectorAll('.cfg-evo-asset')).filter(c => c.value === 'evo').map(c => c.dataset.asset);
   const tradeModule = evoAssets.length ? 'evo' : 'knn';     // one choice per asset: the module is on when any asset uses it
   const capital = parseFloat(document.getElementById('cfg-capital').value);
+  const tradedBoxes = Array.from(document.querySelectorAll('.cfg-traded-asset'));
+  const tradedAssets = tradedBoxes.filter(c => c.checked).map(c => c.dataset.asset);
+  const capPerAssetRaw = parseFloat(document.getElementById('cfg-capital-per-asset')?.value ?? '100');
+  const capitalPerAsset = Number.isFinite(capPerAssetRaw) && capPerAssetRaw > 0 ? capPerAssetRaw : 100;
+  const minLevRaw = parseInt(document.getElementById('cfg-min-exchange-leverage')?.value ?? '2', 10);
+  const minExchangeLeverage = Number.isFinite(minLevRaw) ? Math.min(Math.max(minLevRaw, 1), 10) : 2;
   const leverage = parseFloat(document.getElementById('cfg-leverage').value);
   const risk = parseFloat(document.getElementById('cfg-risk-pct').value);
   const clampPct = (v, d) => (Number.isFinite(v) ? Math.min(Math.max(v, 1), 100) : d);
@@ -245,6 +266,9 @@ async function savePortfolioSettings(e) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         capital,
+        capital_per_asset: capitalPerAsset,
+        min_exchange_leverage: minExchangeLeverage,
+        ...(tradedBoxes.length ? { traded_assets: tradedAssets } : {}),
         default_leverage: leverage,
         risk_per_trade_pct: risk,
         margin_pct_per_trade: marginPct,

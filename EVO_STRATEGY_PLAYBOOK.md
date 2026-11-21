@@ -149,10 +149,11 @@ For a strategy asset the daily run recomputes the inputs from the fresh prices (
 closed bar and writes `matlab_engine/data/<ASSET>_evo_signal.json`. Then:
 
 - **Card:** the strategy's section on top (side, position, since when, size as % of capital, stop), the KNN's card below as ranges only.
-- **Sizing:** capital split evenly over the strategy assets; the position is in units of the asset's share; margin = the asset's WHOLE
-  share (2026-11-13, as tested), so the effective leverage is the position. The card's *ON THE EXCHANGE* block (2026-11-16) gives the
-  order exactly as placed, in % of capital: order size, the whole leverage to set (isolated), the margin to add up to the share (none
-  at 1x or less) and today's change from the bar before; the KNN card below it has its own sizing / leverage table taken out
+- **Sizing:** every traded asset on its own capital (Settings capital_per_asset, $100; 2026-11-21; before: the capital split evenly
+  over the strategy assets); the position is in units of that capital; margin = the asset's WHOLE capital above 1x (2026-11-13, as
+  tested), the order's whole value at 1x or less, so the effective leverage is the position. The card's *ON THE EXCHANGE* block
+  (2026-11-16) gives the order exactly as placed, in % of the asset's capital: order size, the whole leverage to set (isolated, never
+  under min_exchange_leverage = 2x: Hyperliquid has no 1x), the margin to add and today's change from the bar before; the KNN card below it has its own sizing / leverage table taken out
   (`evo_strategy.knn_ranges_only`). No take-profit. The only stop is the move that would take the asset's whole share.
 - **Switching an asset's module:** the selector under the asset's name on its Market Matrix card (`switchTradeModule`, with the
   held-out comparison in the confirmation) or Settings' "Who trades each asset" table; both save `evo_assets`.

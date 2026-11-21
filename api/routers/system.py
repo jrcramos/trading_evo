@@ -168,12 +168,13 @@ def _evo_rows(cmp: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     on = set(evo_strategy.enabled_assets(s))
     picked = {str(a).upper() for a in (s.get("evo_assets") or [])}
     have = set(evo_strategy.available_assets())
+    traded = set(app_settings.traded_assets(s))
     rows = []
     for a in app_settings.asset_ids():
         st = evo_strategy.load_strategy(a) or {}
         r = evo_strategy.reading(a) or {}
         c = ((cmp or {}).get("assets") or {}).get(a) or {}
-        rows.append({"asset": a, "has_strategy": a in have, "selected": a in picked and a in have, "trading": a in on,
+        rows.append({"asset": a, "traded": a in traded, "has_strategy": a in have, "selected": a in picked and a in have, "trading": a in on,
                      "max_leverage": st.get("max_leverage"), "created": st.get("created"), "stats": st.get("stats"),
                      "verdict": c.get("verdict"), "evo": c.get("evo"), "knn": c.get("knn"), "hold": c.get("hold"),
                      "reading": {k: r.get(k) for k in ("bar_date", "direction", "position", "since")} if r else None})

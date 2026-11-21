@@ -378,6 +378,16 @@ class JobManager:
             if job.target_asset == "ALL":
                 reg = load_assets_registry()
                 target_assets = [a["id"] for a in reg if a.get("enabled", True)]
+                if job.scenario == 1:
+                    # the daily run: only the assets the user trades (Settings 'Currently trading', 2026-11-21)
+                    from core import app_settings
+                    traded = set(app_settings.traded_assets(pipeline.settings))
+                    skipped = [a for a in target_assets if a.upper() not in traded]
+                    target_assets = [a for a in target_assets if a.upper() in traded]
+                    if skipped:
+                        job.add_log(f"Not traded, skipped (Settings 'Currently trading'): {', '.join(skipped)}")
+                    if not target_assets:
+                        raise RuntimeError("No asset is ticked in Settings 'Currently trading': nothing to run.")
             elif "," in job.target_asset:
                 target_assets = [t.strip().upper() for t in job.target_asset.split(",") if t.strip()]
             else:

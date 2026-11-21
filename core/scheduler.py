@@ -228,9 +228,11 @@ class DailyAutoRunScheduler:
                 if is_weekend:
                     from core.data_engine import load_assets_registry
                     assets = load_assets_registry()
+                    from core import app_settings
+                    traded = set(app_settings.traded_assets(settings))
                     crypto_ids = [
                         a["id"] for a in assets
-                        if a.get("enabled", True) and (
+                        if a.get("enabled", True) and a["id"].upper() in traded and (
                             "crypto" in str(a.get("category", "")).lower()
                             or a["id"].upper() in ("BTC", "ETH", "SOL")
                         )
@@ -241,6 +243,11 @@ class DailyAutoRunScheduler:
                             f"Weekend schedule: Traditional markets closed. "
                             f"Restricting scheduled daily pipeline to crypto targets ({target_scope})."
                         )
+                    else:
+                        # no traded crypto: nothing trades on a weekend (Settings 'Currently trading')
+                        self._last_run_status = "WEEKEND: no traded crypto asset, nothing to run"
+                        logger.info("Weekend schedule: no crypto asset is in 'Currently trading'; the scheduled run is skipped.")
+                        return
 
                 # Launch via JobManager so progress is visible in the UI banner
                 from core.job_manager import get_job_manager

@@ -46,7 +46,7 @@ def test_position_size_fallback_applies_the_multiplier(monkeypatch):
     monkeypatch.setattr(ts, "trend_side", lambda a, *x, **k: {"side": 1, "dist_pct": 8.0})
     long_ = p._position_size("SP500", {}, "LONG", 4, tp_pct=3.0, sl_pct=2.0)
     assert long_["margin_pct"] == 45.0 and long_["base_margin_pct"] == 30.0 and long_["trend_mult"] == 1.5
-    assert long_["margin_usd"] == 450.0 and long_["notional_pct"] == 180.0 and "WITH the trend" in long_["trend_label"]
+    assert long_["margin_usd"] == 45.0 and long_["notional_pct"] == 180.0 and "WITH the trend" in long_["trend_label"]
     short = p._position_size("SP500", {}, "SHORT", 4, tp_pct=3.0, sl_pct=2.0)
     assert short["margin_pct"] == 15.0 and short["trend_mult"] == 0.5 and "AGAINST the trend" in short["trend_label"]
     btc = p._position_size("BTC", {}, "LONG", 4, tp_pct=3.0, sl_pct=2.0)

@@ -67,7 +67,7 @@ automatically in the background.
 
 | When | What you do | Where | Time |
 |---|---|---|---|
-| **Once a day, after 00:00 UTC** | Set **MODE: Scenario 1 · Today's Prediction** and **TARGET: All Assets**, press the big button (it reads **Run All (Today's Prediction)**), wait for the progress banner to finish. (Or switch on the automatic daily run, see below.) | Header | 2 min of clicking, 15-20 min of waiting |
+| **Once a day, after 00:00 UTC** | Set **MODE: Scenario 1 · Today's Prediction** and **TARGET: All Assets**, press the big button (it reads **Run All (Today's Prediction)**), wait for the progress banner to finish. Only the assets ticked under Settings > *Trading* run. (Or switch on the automatic daily run, see below.) | Header | 2 min of clicking, 15-20 min of waiting |
 | After the run | Read the **Market Matrix**. **KNN asset:** ABSTAIN = do nothing; a new LONG or SHORT card is worth opening. **Strategy asset:** do what the card's **Today** line says (open, add X%, reduce by X%, flip, keep, close, stay out) at the order size, leverage and margin it gives. | Market Matrix → Forecast & Trade Card | 1-5 min |
 | While trades are open | Nothing. KNN trades: the monitor closes them at take-profit, stop-loss or the 21st bar. Strategy trades: the journal closes them at the close where the strategy goes flat or changes side (or at its stop). Both post an alert. Look at the scoreboard when you like. | Live PnL & Performance | — |
 | **Weekly**, after the last trading day's close | Compare *Holding* with *Target if rebalanced today*; trade toward the target at the next close. | Risk-Managed Portfolio | 5 min |
@@ -116,7 +116,7 @@ Leaving `run_hub.bat` open all day is cheap: only the first row below runs by it
 | What | When | What it does |
 |---|---|---|
 | **Trade monitor** | Every 10-30 minutes (Settings; on by default), first check about 15 seconds after launch | Fetches live quotes for every asset (Binance for BTC and ETH, Yahoo for the rest), checks every open trade against the stored daily bars and the live price, closes any that reached take-profit, stop-loss or the 21st bar (net of costs), updates the journal and posts closure alerts to your *Closed trades* Discord channels (retrying any that failed earlier). No MATLAB, TimesFM or model is involved; it is a few seconds of work |
-| **Daily run** | Only if *Daily Automated Execution* is ticked, at the chosen UTC time | Scenario 1 for all assets, posted to Discord. Off by default |
+| **Daily run** | Only if *Daily Automated Execution* is ticked, at the chosen UTC time | Scenario 1 for the assets ticked under Settings > *Trading*, posted to Discord. Off by default |
 | **Readings refresh** | When the hub starts, then at most every 30 minutes while a page is open | In the background: today's prices, the market-context panel (a download, every 12 h), the mixture-of-experts range and the forward-ledger rows. The page shows the saved readings meanwhile (it used to wait up to 3 minutes on the first load of a day) with an *Updating today's readings* notice, then reloads them and shows an amber *Readings updated at HH:MM* warning saying what changed |
 | **Live price ribbon** | Only while a browser tab is open | Streams quotes over a WebSocket; the server refreshes them at most every 8 seconds. With no page open it does nothing |
 | **Job progress** | Only while a run is in progress | Streams progress and log lines to the banner |
@@ -130,11 +130,12 @@ The price files get their new daily bars when a run happens, or when you open an
 1. Read **Today** on the Market Matrix card (or *ON THE EXCHANGE* on the trade card): *OPEN*, *ADD X%*, *REDUCE X%*, *FLIP* (close the
    whole old side, then open the new one), *KEEP*, *CLOSE* or *STAY OUT*. *ADD* / *REDUCE X%* is a % of your **open position**, not of
    the capital: *ADD 80%* = make it 1.8 times as large, *REDUCE 33%* = close 33% of it. The line gives the size before and after in %
-   of capital and in dollars on $1,000 (Settings *capital*): e.g. *ADD 80% to your open SHORT (x1.80): from 9.85% ($98.50) to 17.73%
-   ($177.33) of capital = $78.83 (7.88%) more*.
-2. Place the order as the card gives it, in % of your capital and in dollars on $1,000: **Order** = the position's value (the size you type in), **SET LEV**
-   = the leverage to set, isolated margin, **MARGIN** = what backs it in total (at 1x or less that is the order itself; above 1x, add
-   margin up to the asset's share when the card says *add*), **STOP** = the stop (*none* when the position is smaller than the share).
+   of the asset's capital and in dollars on its $100 (Settings *Capital per Traded Asset*): e.g. *ADD 80% to your open SHORT (x1.80):
+   from 52.10% ($52.10) to 93.78% ($93.78) of capital = $41.68 (41.68%) more*. Scale the % to the money you really put on the asset.
+2. Place the order as the card gives it: **Order** = the position's value (the size you type in), **SET LEV** = the leverage to set,
+   isolated margin (never under 2x, Settings *Lowest Leverage the Exchange Accepts*), **MARGIN** = what backs it in total (at 1x or
+   less the order's whole value: set 2x and add the other half as margin; above 1x, add margin up to the asset's whole capital when the
+   card says *add*), **STOP** = the stop (*none* when the position is 1x or less).
    When an open position only changes size, the card gives the margin it should hold in total (e.g. *8.33% ($83.33)*): the exchange
    adds margin with the added size, so add or remove margin until the position holds that.
 3. There is no take-profit and no exit date. When the strategy goes flat or changes side the card says **CLOSE YOUR WHOLE LONG / SHORT**
@@ -436,14 +437,20 @@ leverage check and accuracy are left out of the post.
 
 **Making a strategy again, or for a new asset:** [EVO_STRATEGY_PLAYBOOK.md](EVO_STRATEGY_PLAYBOOK.md) (`python -m scripts.research.evo.train_assets <ASSET>`).
 
-**Sizing.** Your capital is split evenly over the strategy assets. A strategy position of 1.5x on an asset with a 25% share is a
-notional of 37.5% of capital. Above 1x the whole share (25%) backs the position, as the strategy was tested (2026-11-13): its record
-books a day as liquidated only when the move against the position takes 95% of the share. The card says which whole leverage to set on
-the exchange (2x here) and to add margin up to the share (isolated), so the effective leverage is the position (1.5x) and the stop comes
-before liquidation. With only notional / 2x as margin, an isolated position would be liquidated at about a 50% move, before the stop at
-0.95 / 1.5 = 63%. At 1x or less (e.g. 0.67x = 5.54% of capital on BTC) the order at 1x is the margin and nothing is added: there is no
-stop (the stop would be a move over 100%), and the most at risk is that margin (the Forecast tab's *Most at Risk*). The journal's
-notional (and so its P&L) is the same either way.
+**Sizing.** Every traded asset is sized on its own capital (Settings *Capital per Traded Asset*, $100; 2026-11-21), whatever else
+you trade, and every size is also given in % so you scale it yourself. A strategy position of 1.5x is a notional of 150% = $150. Above
+1x the asset's whole capital backs the position, as the strategy was tested (2026-11-13): its record books a day as liquidated only when
+the move against the position takes 95% of it. The card says which whole leverage to set on the exchange (2x here) and to add margin up
+to the whole capital (isolated), so the effective leverage is the position (1.5x) and the stop comes before liquidation. With only
+notional / 2x as margin, an isolated position would be liquidated at about a 50% move, before the stop at 0.95 / 1.5 = 63%. At 1x or
+less (e.g. 0.52x = $52.19 on BTC) the exchange still takes no less than 2x (Hyperliquid), so the card says set 2x and ADD margin up to
+the order's whole value ($26.10 + $26.10 = $52.19): that is exactly the tested 1x backing, a long cannot be liquidated. There is no stop
+(it would be a move over 100%), and the most at risk is that margin (the Forecast tab's *Most at Risk*). The journal's notional (and so
+its P&L) is the same either way.
+
+**Currently trading.** Settings > *Who trades each asset* has a *Trading* tick per asset (2026-11-21). Only the ticked assets run in
+the daily Scenario 1 (the scheduled run and *Run All*), open journal trades and post to Discord. An unticked asset can still be run by
+hand for its card (nothing is journaled or posted), and a Full Reset of *All Assets* still covers every asset.
 
 **What the card tells you to do (2026-11-16).** Everything in % of your capital, under *ON THE EXCHANGE* (Discord: *Position Size*,
 web: the size widget): the **order size** (side and the position's value, the size you type in: 37.5% above), the **leverage to set**
@@ -547,7 +554,7 @@ Standard mode on the same day held S&P 500 20.5%, Berkshire 16.1%, Alphabet 6.5%
 | Max Account Risk per Trade (%) | 2.0 | A stop-out costs at most this share of capital (35% of it when the edge is unproven) |
 | Max Open Trades per Correlated Group | 2 | Same-direction KNN positions allowed inside one group; each asset also holds one open trade at a time. Strategy trades do not count toward it |
 | Short-Side Policy / Probe Size | probe / 50% | Probe-size, switch off or leave normal every short whose edge is unproven |
-| Enable Daily Automated Execution / Time (UTC) | off / 18:00 | Runs Scenario 1 for all assets once a day and posts to Discord; use about 00:30 |
+| Enable Daily Automated Execution / Time (UTC) | off / 18:00 | Runs Scenario 1 for the assets ticked under *Trading* once a day and posts to Discord; use about 00:30 |
 | Enable Trade Lifecycle Monitor / Frequency | on / 30 min (5-360) | Settles open trades at take-profit, stop-loss or the 21st bar and posts closure alerts |
 
 **Discord Webhook & Member Alerts** (see [Discord](#-discord)) · **API Security** (view, copy, regenerate the key) · **Institutional Model Studio** (pick an asset and run its Full Reset) · **Automated Backups** (see [Backups](#-backups)).

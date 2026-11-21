@@ -55,8 +55,13 @@ def test_sizing_splits_capital_and_sets_the_stop():
     assert sz["margin_usd"] * sz["leverage"] == pytest.approx(1000.0 * 0.375)   # the journal's notional is unchanged
     assert sz["stop_price"] == pytest.approx(100 * (1 + 0.95 / 1.5))         # a short's stop lies above the entry
     small = evo.sizing(0.4, 100.0, 1, 1000.0)
-    assert small["stop_price"] is None and small["exchange_leverage"] == 1.0  # a move of 237% cannot happen to a long
+    assert small["stop_price"] is None and small["exchange_leverage"] == 2.0  # a move of 237% cannot happen to a long
     assert small["margin_usd"] == pytest.approx(1000.0) and small["leverage"] == pytest.approx(0.4)
+    # no 1x on Hyperliquid (user 2026-11-21): set 2x and add the other half, so the order's whole value backs it as at 1x
+    assert small["order_margin_pct"] == pytest.approx(20.0) and small["add_margin_pct"] == pytest.approx(20.0)
+    assert small["total_margin_pct"] == pytest.approx(40.0)
+    one = evo.sizing(0.4, 100.0, 1, 1000.0, min_leverage=1)                    # an exchange that takes 1x: the old rule
+    assert one["exchange_leverage"] == 1.0 and one["add_margin_pct"] == 0.0 and one["total_margin_pct"] == pytest.approx(40.0)
     assert evo.sizing(0.0, 100.0, 4, 1000.0)["margin_usd"] == 0.0
 
 
@@ -122,11 +127,12 @@ def test_pipeline_module_sets_direction_or_refuses_a_stale_reading(tmp_path, mon
     assert sig["direction"] == "SHORT" and sig["knn_direction"] == "LONG" and sig["status"] == "ACTIVE_TRADE"
     assert sig["take_profit"] == 0.0 and sig["stop_loss"] == pytest.approx(4000 * (1 + 0.95 / 2), rel=1e-4)
     assert sig["position_size"]["notional_pct"] == 200.0 and sig["position_size"]["leverage"] == 2.0
-    # the matrix card's "Today": a 1x -> 2x short adds 100% of capital (the share is 100%: one asset on the module)
+    # the matrix card's "Today": a 1x -> 2x short adds 100% of the asset's own $100 (capital_per_asset, 2026-11-21)
     assert sig["evo_strategy"]["today"]["code"] == "resize" and sig["evo_strategy"]["today"]["delta_pct"] == pytest.approx(100.0)
     assert sig["evo_strategy"]["today"]["scale_pct"] == pytest.approx(100.0) and sig["position_size"]["scale_pct"] == 100.0
-    assert sig["evo_strategy"]["today"]["text"].startswith("ADD 100% to your open SHORT (x2.00): from 100.00% ($1,000.00) to 200.00%")
-    assert sig["position_size"]["prev_exchange_leverage"] == 1.0 and sig["position_size"]["prev_total_margin_pct"] == 100.0
+    assert sig["evo_strategy"]["today"]["text"].startswith("ADD 100% to your open SHORT (x2.00): from 100.00% ($100.00) to 200.00% ($200.00)")
+    assert sig["position_size"]["capital"] == 100.0 and sig["position_size"]["share_pct"] == 100.0
+    assert sig["position_size"]["prev_exchange_leverage"] == 2.0 and sig["position_size"]["prev_total_margin_pct"] == 100.0
     assert sig["position_size"]["loss_at_stop_pct"] == pytest.approx(-95.0)          # the stop takes 0.95 of the share
 
     # under the share there is no stop: the most at risk is the isolated margin (the order itself at 1x), not the whole share
@@ -450,9 +456,10 @@ def test_sizing_gives_the_order_leverage_and_margin_to_add():
     assert big["order_margin_pct"] == pytest.approx(big["order_pct"] / 2)
     assert big["order_margin_pct"] + big["add_margin_pct"] == pytest.approx(100 / 12)     # the whole share backs it
     assert big["prev_order_pct"] == pytest.approx(100 / 12 * 1.61)
-    small = evo.sizing(-0.25, 590.0, 12, 1000.0, -0.18)              # under 1x: the order is the margin, nothing to add
-    assert small["exchange_leverage"] == 1.0 and small["add_margin_pct"] == 0.0
+    small = evo.sizing(-0.25, 590.0, 12, 1000.0, -0.18)              # under 1x: set 2x, add margin up to the order's value
+    assert small["exchange_leverage"] == 2.0 and small["add_margin_pct"] == pytest.approx(small["order_pct"] / 2)
     assert small["total_margin_pct"] == pytest.approx(small["order_pct"])
+    assert small["prev_exchange_leverage"] == 2.0 and small["prev_total_margin_pct"] == pytest.approx(small["prev_order_pct"])
     assert evo.sizing(1.0, 100.0, 4, 1000.0, -1.0)["prev_order_pct"] == 0.0               # other side the bar before
     assert evo.sizing(-1.5, 100.0, 4, 1000.0)["margin_usd"] * 1.5 == pytest.approx(375.0)  # journal notional unchanged
 
@@ -467,8 +474,8 @@ def test_order_change_says_what_to_trade_today():
     assert ch(1.5, 1.0)["text"] == ("ADD 50% to your open LONG (x1.50): from 25.00% ($250.00) to 37.50% ($375.00) of capital "
                                     "= $125.00 (12.50%) more")
     assert ch(1.5, 1.0)["scale_pct"] == pytest.approx(50.0) and ch(1.0, 0.0)["scale_pct"] is None
-    assert ch(1.0, 0.0)["text"] == "new position: OPEN a LONG of 25.00% ($250.00) of capital at 1x"
-    assert ch(-1.0, 1.0)["text"] == "the strategy changed side: CLOSE your whole LONG, then OPEN a SHORT of 25.00% ($250.00) of capital at 1x"
+    assert ch(1.0, 0.0)["text"] == "new position: OPEN a LONG of 25.00% ($250.00) of capital at 2x"
+    assert ch(-1.0, 1.0)["text"] == "the strategy changed side: CLOSE your whole LONG, then OPEN a SHORT of 25.00% ($250.00) of capital at 2x"
     assert ch(1.21, 1.2)["code"] == "hold" and ch(1.21, 1.2)["text"].startswith("nothing: keep your LONG")
 
 
@@ -490,7 +497,7 @@ def test_card_says_how_far_to_scale_the_open_order_in_dollars():
     # a new position: the margin a fresh order takes and what to add, in dollars too
     new = evo.card_text("EUR_USD", "2026-11-17", 1.1006, {**r, "previous_position": 0.0}, evo.sizing(-2.128, 1.1006, 12, 1000.0, 0.0), None, "")
     assert "the 3x order takes 5.91% ($59.10); ADD 2.42% ($24.20) to the position's margin" in new
-    assert evo.usd(-8.3) == "-$83.00" and evo.usd(17.733, 1000) == "$177.30" and evo.scale_txt(1.05) == "+5.0%"
+    assert evo.usd(-8.3) == "-$8.30" and evo.usd(-8.3, 1000) == "-$83.00" and evo.usd(17.733, 1000) == "$177.30" and evo.scale_txt(1.05) == "+5.0%"
 
 
 KNN_SIZED = """========================================================================
@@ -548,5 +555,6 @@ def test_strategy_card_drops_the_knns_own_sizing_and_leverage():
     r = {"direction": "SHORT", "position": -0.25, "previous_position": -0.18, "score": -0.7, "bar_date": "2026-11-13",
          "since": "2026-11-10", "bars_in_side": 4, "max_leverage": 5.3, "stats": None}
     txt = evo.card_text("BRK_B", "2026-11-13", 592.94, r, evo.sizing(-0.25, 592.94, 12, 1000.0, -0.18), None, KNN_SIZED)
-    assert "Order size:        SHORT 2.08% of capital" in txt and "Leverage to set:   1x" in txt and "nothing to add" in txt
+    assert "Order size:        SHORT 2.08% of capital" in txt and "Leverage to set:   2x" in txt
+    assert "2.08% ($20.80) in the position in total" in txt and "the order's whole value, as tested at 1x" in txt
     assert txt.count("ACTIONABLE ADVICE:") == 1 and "45.0% of capital" not in txt and "Recommended Leverage" not in txt

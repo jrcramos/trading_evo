@@ -16,10 +16,10 @@ def _pipe(**settings):
 def test_rule_from_settings_when_the_signal_file_has_none():
     p = _pipe()
     eq = p._position_size("SP500", {}, "LONG", 4, tp_pct=3.0, sl_pct=2.0)
-    assert eq["margin_pct"] == 30.0 and eq["notional_pct"] == 120.0 and eq["margin_usd"] == 300.0
+    assert eq["margin_pct"] == 30.0 and eq["notional_pct"] == 120.0 and eq["margin_usd"] == 30.0      # dollars on the asset's own $100 (capital_per_asset, 2026-11-21)
     assert eq["loss_at_stop_pct"] == -2.4 and eq["gain_at_tp_pct"] == 3.6   # 30% x 4x x 2% / 3%
     btc = p._position_size("BTC", {}, "SHORT", 2, tp_pct=5.0, sl_pct=8.0)
-    assert btc["crypto"] and btc["margin_pct"] == 10.0 and btc["margin_usd"] == 100.0 and btc["notional_pct"] == 20.0
+    assert btc["crypto"] and btc["margin_pct"] == 10.0 and btc["margin_usd"] == 10.0 and btc["notional_pct"] == 20.0
     assert p._position_size("BTC", {}, "ABSTAIN", 4, 5.0, 5.0) is None
 
 
@@ -38,7 +38,7 @@ def test_short_probe_scales_the_position_and_says_so_on_the_card(monkeypatch):
     sig = {"direction": "SHORT", "card_text": "card", "kelly_sizing": {"recommended_position_usd": 50.0},
            "position_size": p._position_size("SP500", {}, "SHORT", 4, 3.0, 2.0)}
     p._apply_short_policy(sig, "SP500")
-    assert sig["position_size"]["margin_pct"] == 15.0 and sig["position_size"]["margin_usd"] == 150.0
+    assert sig["position_size"]["margin_pct"] == 15.0 and sig["position_size"]["margin_usd"] == 15.0
     assert "margin 15% of capital" in sig["card_text"]
     p._apply_short_policy(sig, "SP500")                                          # idempotent
     assert sig["position_size"]["margin_pct"] == 15.0

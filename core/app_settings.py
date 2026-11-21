@@ -74,7 +74,15 @@ DEFAULTS: Dict[str, Any] = {
     # stay on the KNN. Default: nothing changes until the user switches it on.
     "trade_module": "knn",
     "evo_assets": [],
-
+    # The assets the user really trades (2026-11-21, Settings "Currently trading"). Only these run in the daily Scenario 1 (the
+    # scheduled run and "run all"), open journal trades and post to Discord. None = every registered asset (the old behaviour).
+    "traded_assets": None,
+    # Dollars every traded asset gets on its own (2026-11-21, user: "always assume I have $100 for it"). Every card's dollar figure is
+    # on this; the % figures are % of it, so the user scales by hand. `capital` stays the total for the Portfolio tab / allocation.
+    "capital_per_asset": 100.0,
+    # Lowest leverage the exchange lets you set (Hyperliquid: 2x up; user 2026-11-21: "long at 1x does not exist"). A smaller
+    # position is placed at this leverage with extra isolated margin, so it is backed exactly as at 1x.
+    "min_exchange_leverage": 2,
 }
 
 
@@ -93,6 +101,45 @@ def read_saved(path: Optional[Path] = None) -> Dict[str, Any]:
 def load(path: Optional[Path] = None) -> Dict[str, Any]:
     """The saved settings over DEFAULTS."""
     return {**DEFAULTS, **read_saved(path)}
+
+
+def traded_assets(settings: Optional[Dict[str, Any]] = None) -> List[str]:
+    """The assets the user trades (Settings 'traded_assets'), in registry order; every registered asset when nothing is picked."""
+    s = settings if settings is not None else load()
+    reg = asset_ids()
+    pick = s.get("traded_assets")
+    if pick is None:
+        return reg
+    on = {str(a).strip().upper() for a in pick}
+    return [a for a in reg if a in on]
+
+
+def is_traded(asset: str, settings: Optional[Dict[str, Any]] = None) -> bool:
+    """Nothing picked = every asset is traded (the old behaviour), registered or not."""
+    s = settings if settings is not None else load()
+    pick = s.get("traded_assets")
+    if pick is None:
+        return True
+    return str(asset or "").strip().upper() in {str(a).strip().upper() for a in pick}
+
+
+def asset_capital(settings: Optional[Dict[str, Any]] = None) -> float:
+    """The dollars one traded asset is sized on (Settings 'capital_per_asset', $100)."""
+    s = settings if settings is not None else load()
+    try:
+        v = float(s.get("capital_per_asset") or 0.0)
+    except (TypeError, ValueError):
+        v = 0.0
+    return v if v > 0 else float(DEFAULTS["capital_per_asset"])
+
+
+def min_leverage(settings: Optional[Dict[str, Any]] = None) -> int:
+    """The lowest leverage the exchange accepts (Settings 'min_exchange_leverage', 2)."""
+    s = settings if settings is not None else load()
+    try:
+        return max(1, int(s.get("min_exchange_leverage") or DEFAULTS["min_exchange_leverage"]))
+    except (TypeError, ValueError):
+        return int(DEFAULTS["min_exchange_leverage"])
 
 
 def asset_ids(path: Optional[Path] = None) -> List[str]:

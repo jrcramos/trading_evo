@@ -294,6 +294,8 @@ class OmniKNNPipeline:
         if "discord_channels" in new_settings:
             # strict: a malformed webhook URL raises ValueError (the API turns it into HTTP 400)
             new_settings["discord_channels"] = normalize_channels(new_settings["discord_channels"], strict=True)
+        if isinstance(new_settings.get("traded_assets"), list):
+            new_settings["traded_assets"] = sorted({str(a).strip().upper() for a in new_settings["traded_assets"] if str(a).strip()})
         self.settings.update(new_settings)
         p = CONFIG_DIR / "app_settings.json"
         with open(p, "w", encoding="utf-8") as f:
@@ -311,7 +313,8 @@ class OmniKNNPipeline:
         txt_path = MATLAB_DATA_DIR / "app_settings.txt"
         try:
             with open(txt_path, "w", encoding="utf-8") as f:
-                f.write(f"capital={self.settings.get('capital', 1000.0):.2f}\n")
+                # the card's dollars are on one asset's own capital ($100, Settings capital_per_asset; 2026-11-21)
+                f.write(f"capital={app_settings.asset_capital(self.settings):.2f}\n")
                 f.write(f"leverage={int(self.settings.get('default_leverage', 3))}\n")
                 f.write(f"daily_funding={trade_costs.get_costs()['daily_funding_pct']:.4f}\n")   # one funding rate for the card and the journal
                 f.write("scenario=1\n")
@@ -1009,9 +1012,10 @@ class OmniKNNPipeline:
         elif bar and str(r.get("bar_date") or "") < bar:
             problem = f"its reading is from {r.get('bar_date')}, older than the last closed bar {bar} (run the asset)"
         entry = float(signal.get("entry_price") or 0.0)
-        capital = float(self.settings.get("capital", 1000.0) or 1000.0)
-        n_on = len(evo_strategy.enabled_assets(self.settings))
-        sz = None if problem else evo_strategy.sizing(float(r["position"]), entry, n_on, capital, r.get("previous_position"))
+        # every traded asset is sized on its own capital (Settings capital_per_asset, $100; 2026-11-21), not a split of the total
+        capital = app_settings.asset_capital(self.settings)
+        sz = None if problem else evo_strategy.sizing(float(r["position"]), entry, 1, capital, r.get("previous_position"),
+                                                      min_leverage=app_settings.min_leverage(self.settings))
         d = "ABSTAIN" if problem else {"LONG": "LONG", "SHORT": "SHORT"}.get(str(r["direction"]).upper(), "ABSTAIN")
         trade = d in ("LONG", "SHORT")
         signal["trade_module"] = "evo"
@@ -1050,7 +1054,7 @@ class OmniKNNPipeline:
                 # the open order of the bar before (same side) and how far it changes in % of itself (+80 = add 80% to it)
                 "prev_exchange_leverage": sz["prev_exchange_leverage"], "prev_total_margin_pct": round(sz["prev_total_margin_pct"], 2),
                 "scale_pct": None if sz["scale_pct"] is None else round(sz["scale_pct"], 1),
-                "rule": f"evolved strategy: {sz['n_assets_on']} asset(s) on the module, {sz['share_pct']:.1f}% of capital each"}
+                "rule": f"evolved strategy: sized on this asset's own {evo_strategy.usd(100, capital)}"}
         else:
             signal["position_size"] = None
         if r is None:
@@ -1178,7 +1182,7 @@ class OmniKNNPipeline:
         """
         if str(direction).upper() not in ("LONG", "SHORT"):
             return None
-        capital = float(self.settings.get("capital", 1000.0) or 1000.0)
+        capital = app_settings.asset_capital(self.settings)       # the asset's own $100 (2026-11-21)
         crypto = bool(s.get("position_is_crypto")) if "position_is_crypto" in s else cluster_of(asset_id) == "crypto"
         pct = _to_float_or_none(s.get("position_margin_pct"))
         if pct is None or pct <= 0:
@@ -1760,6 +1764,12 @@ class OmniKNNPipeline:
         # A strategy trade that this bar ends was already closed by the journal check after the reading (see above).
         already_open = self._flag_if_already_open(mat_sig)
         _check_not_cancelled(epoch, clean_id)  # last checkpoint: past it the run journals and posts
+        # An asset the user does not trade (Settings 'Currently trading', 2026-11-21) gets its card, but no journal trade and no post
+        traded = app_settings.is_traded(clean_id, self.settings)
+        mat_sig["traded"] = traded
+        if not traded:
+            logger.info(f"{clean_id} is not in 'Currently trading': card only, nothing journaled or posted.")
+            return mat_sig
         if not already_open:
             self.journal.log_signal(mat_sig)
         elif mat_sig.get("position_block_code") == "already_open" and mat_sig.get("trade_module") == "evo" and mat_sig.get("existing_trade_id"):
@@ -1899,7 +1909,7 @@ class OmniKNNPipeline:
                    f"an INCREASE in that position. Sizing is your decision; no new trade is journaled.")
             if sig.get("trade_module") == "evo":
                 ps = sig.get("position_size") or {}
-                cap = ps.get("capital") or self.settings.get("capital", 1000.0)
+                cap = ps.get("capital") or app_settings.asset_capital(self.settings)
                 order = float(ps.get("order_pct", ps.get("notional_pct", 0)) or 0)
                 total = float(ps.get("total_margin_pct", ps.get("margin_pct", 0)) or 0)
                 today = ((sig.get("evo_strategy") or {}).get("today") or {}).get("text")
@@ -2028,11 +2038,14 @@ class OmniKNNPipeline:
         dispatch_discord: bool = False,
         scenario: int = 1,
     ) -> List[Dict[str, Any]]:
-        """Runs the MATLAB forecasting pipeline across all enabled assets in the registry."""
+        """Runs the MATLAB forecasting pipeline across all enabled assets in the registry (Scenario 1: only the traded ones)."""
         assets = load_assets_registry()
+        traded = set(app_settings.traded_assets(self.settings))
         results = []
         for a in assets:
             if not a.get("enabled", True):
+                continue
+            if scenario == 1 and str(a["id"]).upper() not in traded:
                 continue
             try:
                 sig = self.run_pipeline(

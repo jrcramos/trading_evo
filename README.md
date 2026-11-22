@@ -72,7 +72,7 @@ automatically in the background.
 | While trades are open | Nothing. KNN trades: the monitor closes them at take-profit, stop-loss or the 21st bar. Strategy trades: the journal closes them at the close where the strategy goes flat or changes side (or at its stop). Both post an alert. Look at the scoreboard when you like. | Live PnL & Performance | — |
 | **Weekly**, after the last trading day's close | Compare *Holding* with *Target if rebalanced today*; trade toward the target at the next close. | Risk-Managed Portfolio | 5 min |
 | **About once a quarter**, or when you add or repair an asset | **MODE: Scenario 2 · Full Reset**, then make a backup snapshot. | Header; Settings → Backups | roughly 1 h for nine assets (unattended; training measured 2026-10-14: GOLD about 2 min, SP500 15-30 min) |
-| **Once a year** | Retrain the pretrained network and the range engine ([Maintenance](#-maintenance--troubleshooting)). | — | ~25 min + ~2 h |
+| **Once a year** | Retrain the pretrained network and the range engine ([Maintenance](#-maintenance--troubleshooting)). | — | ~25 min + ~2-6 h |
 
 ### Why once a day, and why after 00:00 UTC
 
@@ -683,7 +683,7 @@ python scripts/research/global_nn/build_universe.py --refresh
 python scripts/research/global_nn/train_final.py
 ```
 
-**Yearly: retrain the mixture-of-experts range** (a reading from models trained over 400 days ago is flagged *stale: retrain*; about 2 hours on a GPU, because it re-runs the whole out-of-sample chain; it rebuilds the dataset from the price files, refits every expert and the gate, rewrites `models/moe/` and the evidence in `matlab_engine/data/moe_report.json`):
+**Yearly: retrain the mixture-of-experts range** (a reading from models trained over 400 days ago is flagged *stale: retrain*; about 2-6 hours on a GPU (350 minutes for 21 assets), because it re-runs the whole out-of-sample chain; it rebuilds the dataset from the price files, refits every expert and the gate, rewrites `models/moe/` and the evidence in `matlab_engine/data/moe_report.json`):
 
 ```bash
 python -m core.moe_train

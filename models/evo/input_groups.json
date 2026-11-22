@@ -592,7 +592,7 @@
   "NIKKEI": {
    "groups": [],
    "set": "base",
-   "decided": "2026-11-14",
+   "decided": "2026-11-22",
    "run": {
     "seed": 26111,
     "restarts": 12,
@@ -680,6 +680,347 @@
      "pass_all": 0,
      "pass_train_val": 12,
      "median_test_growth": NaN
+    }
+   ]
+  },
+  "INTEL": {
+   "groups": [],
+   "set": "base",
+   "decided": "2026-11-22",
+   "run": {
+    "seed": 26111,
+    "restarts": 12,
+    "per_restart": 40000
+   },
+   "table": [
+    {
+     "set": "all",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "ast",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "base",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "xm",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    }
+   ]
+  },
+  "KR200": {
+   "groups": [
+    "xm"
+   ],
+   "set": "xm",
+   "decided": "2026-11-22",
+   "run": {
+    "seed": 26111,
+    "restarts": 12,
+    "per_restart": 40000
+   },
+   "table": [
+    {
+     "set": "all",
+     "restarts": 12,
+     "pass_all": 2,
+     "pass_train_val": 12,
+     "median_test_growth": 68.25875765785135
+    },
+    {
+     "set": "ast",
+     "restarts": 12,
+     "pass_all": 3,
+     "pass_train_val": 12,
+     "median_test_growth": 50.6579490253867
+    },
+    {
+     "set": "base",
+     "restarts": 12,
+     "pass_all": 6,
+     "pass_train_val": 12,
+     "median_test_growth": 77.9284276418022
+    },
+    {
+     "set": "cal",
+     "restarts": 12,
+     "pass_all": 7,
+     "pass_train_val": 12,
+     "median_test_growth": 67.1072077823277
+    },
+    {
+     "set": "xm",
+     "restarts": 12,
+     "pass_all": 8,
+     "pass_train_val": 12,
+     "median_test_growth": 75.13935338660366
+    }
+   ]
+  },
+  "AAPL": {
+   "groups": [],
+   "set": "base",
+   "decided": "2026-11-22",
+   "run": {
+    "seed": 26111,
+    "restarts": 12,
+    "per_restart": 40000
+   },
+   "table": [
+    {
+     "set": "all",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "ast",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "base",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "xm",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    }
+   ]
+  },
+  "AMD": {
+   "groups": [
+    "ast",
+    "cal",
+    "xm"
+   ],
+   "set": "all",
+   "decided": "2026-11-22",
+   "run": {
+    "seed": 26111,
+    "restarts": 12,
+    "per_restart": 40000
+   },
+   "table": [
+    {
+     "set": "all",
+     "restarts": 12,
+     "pass_all": 2,
+     "pass_train_val": 12,
+     "median_test_growth": 51.65212442479785
+    },
+    {
+     "set": "ast",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 53.3178470413507
+    },
+    {
+     "set": "base",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 85.553943603919
+    },
+    {
+     "set": "cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "xm",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    }
+   ]
+  },
+  "META": {
+   "groups": [
+    "ast"
+   ],
+   "set": "ast",
+   "decided": "2026-11-22",
+   "run": {
+    "seed": 26111,
+    "restarts": 12,
+    "per_restart": 40000
+   },
+   "table": [
+    {
+     "set": "all",
+     "restarts": 12,
+     "pass_all": 2,
+     "pass_train_val": 12,
+     "median_test_growth": 54.40582761439845
+    },
+    {
+     "set": "ast",
+     "restarts": 12,
+     "pass_all": 4,
+     "pass_train_val": 12,
+     "median_test_growth": 53.32336669911045
+    },
+    {
+     "set": "base",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 36.3600093447151
+    },
+    {
+     "set": "cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "xm",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    }
+   ]
+  },
+  "SAMSUNG": {
+   "groups": [
+    "cal"
+   ],
+   "set": "cal",
+   "decided": "2026-11-22",
+   "run": {
+    "seed": 26111,
+    "restarts": 12,
+    "per_restart": 40000
+   },
+   "table": [
+    {
+     "set": "all",
+     "restarts": 12,
+     "pass_all": 2,
+     "pass_train_val": 12,
+     "median_test_growth": 94.85229708458866
+    },
+    {
+     "set": "ast",
+     "restarts": 12,
+     "pass_all": 2,
+     "pass_train_val": 12,
+     "median_test_growth": 67.4962855618231
+    },
+    {
+     "set": "base",
+     "restarts": 12,
+     "pass_all": 12,
+     "pass_train_val": 12,
+     "median_test_growth": 96.0723479587927
+    },
+    {
+     "set": "cal",
+     "restarts": 12,
+     "pass_all": 12,
+     "pass_train_val": 12,
+     "median_test_growth": 124.044505829113
+    },
+    {
+     "set": "xm",
+     "restarts": 12,
+     "pass_all": 9,
+     "pass_train_val": 12,
+     "median_test_growth": 78.9844652294151
+    }
+   ]
+  },
+  "XMR": {
+   "groups": [
+    "xm"
+   ],
+   "set": "xm",
+   "decided": "2026-11-22",
+   "run": {
+    "seed": 26111,
+    "restarts": 12,
+    "per_restart": 40000
+   },
+   "table": [
+    {
+     "set": "all",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "ast",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "base",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 57.700143732664
+    },
+    {
+     "set": "cal",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 29.2543396614473
+    },
+    {
+     "set": "xm",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 190.530411481934
     }
    ]
   }

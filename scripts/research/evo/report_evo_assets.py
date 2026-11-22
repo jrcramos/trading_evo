@@ -32,6 +32,8 @@ def main():
     rows, daily = [], {}
     for f in sorted(glob.glob(os.path.join(RUNS, PREFIX + "_*_daily.csv"))):
         a = os.path.basename(f)[len(PREFIX) + 1:-10]
+        if a not in W.index:                      # a daily file left by an earlier run of other assets
+            continue
         d = pd.read_csv(f, parse_dates=["date"])
         d["hold"] = np.log(np.maximum(1 + d.asset_return, 0.01))
         d["year"] = d.date.dt.year
@@ -61,7 +63,9 @@ def main():
     print(R.round(1).to_string(index=False))
 
     assets = list(daily)
-    fig, axes = plt.subplots(4, 4, figsize=(15, 11), dpi=110)
+    ncol = 4
+    nrow = max(1, -(-len(assets) // ncol))
+    fig, axes = plt.subplots(nrow, ncol, figsize=(15, 2.75 * nrow), dpi=110, squeeze=False)
     for ax in axes.ravel()[len(assets):]:
         ax.axis("off")
     for ax, a in zip(axes.ravel(), assets):

@@ -594,7 +594,7 @@
    "set": "base",
    "decided": "2026-11-22",
    "run": {
-    "seed": 26111,
+    "seed": 26122,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -688,7 +688,7 @@
    "set": "base",
    "decided": "2026-11-22",
    "run": {
-    "seed": 26111,
+    "seed": 26122,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -784,7 +784,7 @@
    "set": "base",
    "decided": "2026-11-22",
    "run": {
-    "seed": 26111,
+    "seed": 26122,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -828,6 +828,55 @@
   },
   "AMD": {
    "groups": [
+    "xm"
+   ],
+   "set": "xm",
+   "decided": "2026-11-22",
+   "run": {
+    "seed": 26122,
+    "restarts": 12,
+    "per_restart": 40000
+   },
+   "table": [
+    {
+     "set": "all",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "ast",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 53.2861518588041
+    },
+    {
+     "set": "base",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 64.9293764136027
+    },
+    {
+     "set": "cal",
+     "restarts": 12,
+     "pass_all": 2,
+     "pass_train_val": 12,
+     "median_test_growth": 64.80429443193745
+    },
+    {
+     "set": "xm",
+     "restarts": 12,
+     "pass_all": 3,
+     "pass_train_val": 12,
+     "median_test_growth": 60.4622252743114
+    }
+   ]
+  },
+  "META": {
+   "groups": [
     "ast",
     "cal",
     "xm"
@@ -835,7 +884,7 @@
    "set": "all",
    "decided": "2026-11-22",
    "run": {
-    "seed": 26111,
+    "seed": 26122,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -843,72 +892,23 @@
     {
      "set": "all",
      "restarts": 12,
-     "pass_all": 2,
+     "pass_all": 7,
      "pass_train_val": 12,
-     "median_test_growth": 51.65212442479785
+     "median_test_growth": 54.9534893372026
     },
     {
      "set": "ast",
      "restarts": 12,
-     "pass_all": 1,
+     "pass_all": 5,
      "pass_train_val": 12,
-     "median_test_growth": 53.3178470413507
+     "median_test_growth": 38.7755703926183
     },
     {
      "set": "base",
      "restarts": 12,
-     "pass_all": 1,
-     "pass_train_val": 12,
-     "median_test_growth": 85.553943603919
-    },
-    {
-     "set": "cal",
-     "restarts": 12,
      "pass_all": 0,
      "pass_train_val": 12,
      "median_test_growth": NaN
-    },
-    {
-     "set": "xm",
-     "restarts": 12,
-     "pass_all": 0,
-     "pass_train_val": 12,
-     "median_test_growth": NaN
-    }
-   ]
-  },
-  "META": {
-   "groups": [
-    "ast"
-   ],
-   "set": "ast",
-   "decided": "2026-11-22",
-   "run": {
-    "seed": 26111,
-    "restarts": 12,
-    "per_restart": 40000
-   },
-   "table": [
-    {
-     "set": "all",
-     "restarts": 12,
-     "pass_all": 2,
-     "pass_train_val": 12,
-     "median_test_growth": 54.40582761439845
-    },
-    {
-     "set": "ast",
-     "restarts": 12,
-     "pass_all": 4,
-     "pass_train_val": 12,
-     "median_test_growth": 53.32336669911045
-    },
-    {
-     "set": "base",
-     "restarts": 12,
-     "pass_all": 1,
-     "pass_train_val": 12,
-     "median_test_growth": 36.3600093447151
     },
     {
      "set": "cal",
@@ -933,7 +933,7 @@
    "set": "cal",
    "decided": "2026-11-22",
    "run": {
-    "seed": 26111,
+    "seed": 26122,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -941,37 +941,37 @@
     {
      "set": "all",
      "restarts": 12,
-     "pass_all": 2,
+     "pass_all": 0,
      "pass_train_val": 12,
-     "median_test_growth": 94.85229708458866
+     "median_test_growth": NaN
     },
     {
      "set": "ast",
      "restarts": 12,
-     "pass_all": 2,
+     "pass_all": 1,
      "pass_train_val": 12,
-     "median_test_growth": 67.4962855618231
+     "median_test_growth": 97.3693581554587
     },
     {
      "set": "base",
      "restarts": 12,
-     "pass_all": 12,
+     "pass_all": 10,
      "pass_train_val": 12,
-     "median_test_growth": 96.0723479587927
+     "median_test_growth": 101.2586929791143
     },
     {
      "set": "cal",
      "restarts": 12,
-     "pass_all": 12,
+     "pass_all": 11,
      "pass_train_val": 12,
-     "median_test_growth": 124.044505829113
+     "median_test_growth": 130.397538795955
     },
     {
      "set": "xm",
      "restarts": 12,
-     "pass_all": 9,
+     "pass_all": 4,
      "pass_train_val": 12,
-     "median_test_growth": 78.9844652294151
+     "median_test_growth": 93.5957446136537
     }
    ]
   },
@@ -982,7 +982,7 @@
    "set": "xm",
    "decided": "2026-11-22",
    "run": {
-    "seed": 26111,
+    "seed": 26122,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -1006,21 +1006,21 @@
      "restarts": 12,
      "pass_all": 1,
      "pass_train_val": 12,
-     "median_test_growth": 57.700143732664
+     "median_test_growth": 53.0491013774812
     },
     {
      "set": "cal",
      "restarts": 12,
      "pass_all": 1,
      "pass_train_val": 12,
-     "median_test_growth": 29.2543396614473
+     "median_test_growth": 73.4048960484405
     },
     {
      "set": "xm",
      "restarts": 12,
-     "pass_all": 1,
+     "pass_all": 4,
      "pass_train_val": 12,
-     "median_test_growth": 190.530411481934
+     "median_test_growth": 126.4805334063675
     }
    ]
   }

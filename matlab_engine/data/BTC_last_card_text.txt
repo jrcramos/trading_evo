@@ -1,40 +1,40 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-11-21
+  TRADE SIGNAL CARD — 2026-11-22
 ========================================================================
   Raw Model Consensus: LONG ▲
   Confidence:          43.9% (Combined = 0.439, Threshold = 0.180)
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 36.8% (COMPRESSING)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 38.1% (COMPRESSING)
   Model Agreement:     16/21 active models agree (76.2% of the models, 78.1% of the vote weight)
   Historical Accuracy: 61.7% on held-out years (95% CI 49.6-72.9%, 63 independent trades; blind guess 54.0%, edge not statistically proven) | Backtest: 55.6% (PF: 1.52, Sharpe: 2.18)
-  Daily Analogs:       166 analogs from only 43 distinct days in 13 months; 65% of their weight ends higher
+  Daily Analogs:       166 analogs from only 42 distinct days in 11 months; 72% of their weight ends higher
   Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $21881 (hold $98460), 204 trades, 54% won
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       RISK GATE: Risk:Reward 1:0.99 is below the minimum 1:1.00.
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.87 is below the minimum 1:1.00.
 
-  Entry Price:     $58,029.99  (current close)
+  Entry Price:     $59,704.09  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move:   +2.6% asset (+10.4% on a LONG at 4x) over 21 days (fan mean [average of 7 KNNs])
-    • TimesFM Forecast:          -0.88% (DOWN), 70/30 blend with the fan +1.55% (information only)
-  Forecast Range:  $49,907.81 (P5) -> $66,433.74 (P95) [average of 7 KNNs]
+  Expected Move:   +2.3% asset (+9.2% on a LONG at 4x) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          -0.76% (DOWN), 70/30 blend with the fan +1.39% (information only)
+  Forecast Range:  $51,775.49 (P5) -> $67,248.72 (P95) [average of 7 KNNs]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        -0.88% (DOWN)
-  Forward Realized Volatility:    36.8% annualized (Trend: COMPRESSING)
+  TimesFM 21-Day Forecast:        -0.76% (DOWN)
+  Forward Realized Volatility:    38.1% annualized (Trend: COMPRESSING)
   Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
-  70/30 Blended Return:           +1.55%
+  70/30 Blended Return:           +1.39%
   Conviction Multiplier:          0.70x
 ========================================================================
 
-  Weekly KNN:              -1.9% mean / -0.0% median, 51% of 20 analogs up (part of the fan average)
-  2-6 bar KNNs (means):    2-bar +3.3%, 3-bar +4.3%, 4-bar +4.3%, 5-bar +1.5%, 6-bar +3.1% (part of the fan average)
+  Weekly KNN:              -2.8% mean / -2.9% median, 35% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +0.4%, 3-bar +2.3%, 4-bar +3.5%, 5-bar +0.3%, 6-bar +2.4% (part of the fan average)
   Timescale agreement:     6 up, 1 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
-  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.99 is below the minimum 1:1.00.
-  HORIZON:         Exit by 2026-12-12 if neither TP nor SL is hit
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.87 is below the minimum 1:1.00.
+  HORIZON:         Exit by 2026-12-13 if neither TP nor SL is hit
 ========================================================================

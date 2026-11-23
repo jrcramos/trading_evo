@@ -626,6 +626,14 @@ function initTargetAssetPicker() {
     });
   }
 
+  const btnTrading = document.getElementById('preset-trading');
+  if (btnTrading) {
+    btnTrading.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectTradedTargets();
+    });
+  }
+
   const btnCrypto = document.getElementById('preset-crypto');
   if (btnCrypto) {
     btnCrypto.addEventListener('click', (e) => {
@@ -692,17 +700,46 @@ function getCryptoAssets() {
   return HubState.assets.filter(a => ['BTC', 'ETH', 'SOL'].includes(a.id.toUpperCase()));
 }
 
+// Settings 'Trading' (2026-11-23): the assets the user trades (asset.traded from /api/assets). The run target defaults to them, like
+// the scheduled daily run; an older hub without the flag counts every asset as traded.
+function getTradedAssets() {
+  return HubState.assets.filter(a => a.traded !== false);
+}
+
+function isTradedSelection() {
+  const traded = getTradedAssets();
+  return traded.length > 0 && traded.length < HubState.assets.length
+    && HubState.selectedTargetAssets.size === traded.length && traded.every(a => HubState.selectedTargetAssets.has(a.id));
+}
+
 function applyScheduleAwareDefaultTargets() {
   HubState.selectedTargetAssets.clear();
   const isWeekend = isWeekendDay();
+  const traded = new Set(getTradedAssets().map(a => a.id));
   if (isWeekend) {
-    // Weekend default: traditional equity/commodity/forex markets are closed, run only 24/7 crypto
-    const cryptos = getCryptoAssets();
-    cryptos.forEach(a => HubState.selectedTargetAssets.add(a.id));
+    // Weekend default: traditional markets are closed, run only the traded 24/7 crypto
+    getCryptoAssets().filter(a => traded.has(a.id)).forEach(a => HubState.selectedTargetAssets.add(a.id));
   } else {
-    // Weekday default: all enabled assets
-    HubState.assets.forEach(a => HubState.selectedTargetAssets.add(a.id));
+    // Weekday default: the assets ticked under Settings 'Trading'
+    traded.forEach(id => HubState.selectedTargetAssets.add(id));
   }
+}
+
+function selectTradedTargets() {
+  HubState._targetUserManuallyChanged = true;
+  HubState.selectedTargetAssets.clear();
+  getTradedAssets().forEach(a => HubState.selectedTargetAssets.add(a.id));
+  syncTargetSelectorUI();
+}
+
+// Called after Settings is saved: the Trading ticks reach the main page without a reload.
+function applyTradedFromSettings(tradedIds) {
+  if (!Array.isArray(tradedIds)) return;
+  const on = new Set(tradedIds.map(t => String(t).toUpperCase()));
+  HubState.assets.forEach(a => { a.traded = on.has(String(a.id).toUpperCase()); });
+  if (!HubState._targetUserManuallyChanged) applyScheduleAwareDefaultTargets();
+  renderTargetAssetsChecklist();
+  syncTargetSelectorUI();
 }
 
 function selectAllTargets() {
@@ -799,6 +836,8 @@ function updateRunButtonState() {
 
   if (count === 1) {
     targetDesc = Array.from(HubState.selectedTargetAssets)[0];
+  } else if (isTradedSelection()) {
+    targetDesc = `Trading (${count})`;
   } else if (isCryptoOnly) {
     targetDesc = 'Crypto';
   } else if (count < total) {
@@ -842,7 +881,7 @@ function syncTargetSelectorUI() {
   const titleEl = document.querySelector('.target-dropdown-title');
   if (titleEl) {
     const isWeekend = isWeekendDay();
-    titleEl.innerHTML = `Select Assets to Run <span style="font-size: 0.68rem; font-weight: 500; opacity: 0.85; margin-left: 6px; padding: 2px 7px; border-radius: 4px; background: ${isWeekend ? 'rgba(56, 189, 248, 0.18); color: var(--color-cyan, #38bdf8);' : 'rgba(255, 255, 255, 0.08); color: var(--text-muted);'}">${isWeekend ? 'Weekend: Crypto Default' : 'Weekday: All Assets Default'}</span>`;
+    titleEl.innerHTML = `Select Assets to Run <span style="font-size: 0.68rem; font-weight: 500; opacity: 0.85; margin-left: 6px; padding: 2px 7px; border-radius: 4px; background: ${isWeekend ? 'rgba(56, 189, 248, 0.18); color: var(--color-cyan, #38bdf8);' : 'rgba(255, 255, 255, 0.08); color: var(--text-muted);'}">${isWeekend ? 'Weekend: traded crypto' : 'Weekday: traded assets'} (Settings &gt; Trading)</span>`;
   }
 
   // 3. Preset pills
@@ -864,6 +903,8 @@ function syncTargetSelectorUI() {
   const isActiveOnly = count === 1 && HubState.selectedTargetAssets.has(HubState.selectedAsset);
 
   if (btnAll) btnAll.classList.toggle('active', count === total && total > 0);
+  const btnTrading = document.getElementById('preset-trading');
+  if (btnTrading) btnTrading.classList.toggle('active', isTradedSelection() || (count === total && total > 0 && getTradedAssets().length === total));
   if (btnCrypto) btnCrypto.classList.toggle('active', isCryptoOnly);
   if (btnEquities) btnEquities.classList.toggle('active', isEquitiesOnly);
   if (btnActive) btnActive.classList.toggle('active', isActiveOnly);
@@ -882,6 +923,9 @@ function syncTargetSelectorUI() {
     } else if (count === 0) {
       iconEl.textContent = '⚠️';
       labelEl.textContent = 'No Assets';
+    } else if (isTradedSelection()) {
+      iconEl.textContent = '💼';
+      labelEl.textContent = `Trading (${count})`;
     } else if (isCryptoOnly) {
       iconEl.textContent = '🪙';
       labelEl.textContent = `Crypto (${count})`;
@@ -940,7 +984,7 @@ function renderTargetAssetsChecklist() {
         <div class="target-asset-info">
           <span class="target-asset-ticker">${escapeHtml(asset.id)}</span>
           <span class="target-asset-name">${escapeHtml(asset.name || '')}</span>
-          <span class="target-asset-cat">${escapeHtml((asset.category || '').toUpperCase())}</span>
+          <span class="target-asset-cat">${escapeHtml((asset.category || '').toUpperCase())}${asset.traded === false ? ' · NOT TRADED' : ''}</span>
         </div>
       </label>
     `;

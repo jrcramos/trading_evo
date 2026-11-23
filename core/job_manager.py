@@ -187,6 +187,11 @@ class JobManager:
         except Exception as e:
             logger.warning(f"Failed to save jobs state to {STATE_FILE}: {e}")
 
+    def is_running(self) -> bool:
+        """A job is running or about to (no side effects, unlike get_active_job)."""
+        with self._lock:
+            return bool(self._active_job and self._active_job.status in ("RUNNING", "PENDING"))
+
     def get_active_job(self) -> Optional[Job]:
         with self._lock:
             if self._active_job:

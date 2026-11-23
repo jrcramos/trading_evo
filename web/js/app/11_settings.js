@@ -122,7 +122,9 @@ function renderEvoTable(data) {
     const sel = document.createElement('select');
     sel.className = 'text-input cfg-evo-asset';
     sel.dataset.asset = r.asset;
-    sel.dataset.verdict = r.verdict || '';
+    // A best-so-far strategy that fails the fair bar (2026-11-23) is never picked by "Use the better module": only by hand.
+    const fails = r.has_strategy && r.passes_fair_bar === false;
+    sel.dataset.verdict = fails ? 'fails' : (r.verdict || '');
     sel.style.cssText = 'min-width: 150px; padding: 4px 6px;';
     const optK = new Option('KNN', 'knn');
     const optE = new Option('Evolved strategy', 'evo');
@@ -131,6 +133,8 @@ function renderEvoTable(data) {
     if (!r.has_strategy) {
       optE.disabled = true;
       optE.text = 'Evolved strategy (none on file)';
+    } else if (fails) {
+      optE.text = 'Evolved strategy (fails the bar)';
     }
     sel.value = r.selected ? 'evo' : 'knn';
     selCell.appendChild(sel);
@@ -158,8 +162,16 @@ function renderEvoTable(data) {
     const v = r.verdict;
     const vCell = td(v === 'evo' ? 'Strategy' : v === 'knn' ? 'KNN' : v === 'mixed' ? 'Mixed' : '—',
       v === 'mixed' ? 'Each module wins one of the two held-out sets' : '');
-    if (v === 'evo') vCell.style.color = 'var(--emerald)';
+    if (v === 'evo' && !fails) vCell.style.color = 'var(--emerald)';
     vCell.style.fontWeight = '600';
+    if (fails) {
+      const w = document.createElement('div');
+      w.textContent = 'Fails the bar';
+      w.style.cssText = 'color: var(--amber, #f59e0b); font-weight: 600; font-size: 0.85em;';
+      w.title = 'Best strategy found so far, but it did not beat holding the asset on the train, validation and test years without '
+        + 'a deeper fall. It trades only if you pick it here.';
+      vCell.appendChild(w);
+    }
     const rd = r.reading;
     const nowCell = td('');
     if (rd && r.has_strategy) {
@@ -301,6 +313,7 @@ async function savePortfolioSettings(e) {
     if (data.success) {
       HubState.settings = data.settings;
       loadEvoStrategies();
+      if (tradedBoxes.length && typeof applyTradedFromSettings === 'function') applyTradedFromSettings(tradedAssets);
       showToast('System and portfolio settings saved!');
     } else {
       // FastAPI's validation errors are a list of { loc, msg }: name the field and the rule, not raw JSON

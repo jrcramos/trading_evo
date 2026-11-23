@@ -614,9 +614,30 @@ class DataEngine:
     def get_market_summary(
         self, asset_id: str, df: Optional[pd.DataFrame] = None, allow_stale: bool = True
     ) -> Dict[str, Any]:
-        """Computes summary metrics for UI display."""
+        """Computes summary metrics for UI display. Page loads (df None, allow_stale) reuse the summary until the price file changes:
+        reading 21 full price files took ~7 s per Market Matrix load (2026-11-23)."""
+        memo_key = None
+        if df is None and allow_stale:
+            try:
+                rid = str(asset_id).strip().upper()
+                paths = [self.get_cache_path(rid), MATLAB_DATA_DIR / f"{rid}_1d.csv"]
+                stats = tuple((p.stat().st_mtime_ns, p.stat().st_size) if p.exists() else None for p in paths)
+                if any(stats):
+                    memo_key = (rid, stats)
+                    hit = self.__dict__.setdefault("_summary_memo", {}).get(rid)
+                    if hit and hit[0] == memo_key:
+                        return dict(hit[1])
+            except Exception:
+                memo_key = None
         if df is None:
             df, _ = self.get_asset_data(asset_id, allow_stale=allow_stale)
+        out = self._market_summary_of(df)
+        if memo_key is not None:
+            self.__dict__.setdefault("_summary_memo", {})[memo_key[0]] = (memo_key, dict(out))
+        return out
+
+    @staticmethod
+    def _market_summary_of(df: pd.DataFrame) -> Dict[str, Any]:
 
         if df.empty or len(df) < 2:
             return {

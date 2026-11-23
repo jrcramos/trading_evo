@@ -9,8 +9,9 @@ function evo_choose(assets, which)
 %   avg_all   the average position of every set's leaders that pass train and validation
 % A candidate is eligible only if it passes the fair bar itself: score > 0 on train, validation AND test and a largest fall no
 % deeper than 1x hold's by more than cfg.dd_tol on each (what a strategy must pass to exist). The pick is the eligible candidate with
-% the best WORST score of the three year sets; 'live' stays unless an eligible candidate beats it; an asset without a live strategy
-% gets none when nothing is eligible.
+% the best WORST score of the three year sets; a passing 'live' stays unless an eligible candidate beats it. When nothing passes,
+% the candidate with the best worst score is still picked, flagged passes_fair_bar = false (2026-11-23: every asset keeps its best
+% so far; the user decides whether it trades).
 % Writes runs/choose_<ASSET>.csv (every candidate), runs/choose_<ASSET>_strategy.mat (members' contributions on the union of
 % inputs, for export_strategies.py), runs/choose_<ASSET>_daily.csv and runs/choose_winners.csv (for report_evo_assets.py).
 if nargin < 2 || isempty(which), which = 'groups'; end
@@ -90,22 +91,31 @@ for a = 1:numel(assets)
         'score_test', 'worst', 'growth_train', 'growth_validation', 'growth_test', 'drawdown_train', 'drawdown_validation', ...
         'drawdown_test', 'deeper_fall_train', 'deeper_fall_validation', 'deeper_fall_test'});
     writetable(T, fullfile(runs, ['choose_' asset '.csv']));
-    % Eligible = passes the fair bar. The best eligible worst score wins; the live strategy stays unless an eligible candidate beats
-    % it; an asset without a live strategy gets none when nothing is eligible.
+    % Eligible = passes the fair bar. The best eligible worst score wins; a live strategy that passes stays unless an eligible
+    % candidate beats it. When nothing passes (2026-11-23, user: "every asset should have their best so far, I will decide if they
+    % are on or not"), the asset still gets its best: the candidate with the best worst score, the live one included, flagged as
+    % failing the bar (passes_fair_bar = false in the strategy file). A failing strategy never trades unless the user switches it on.
     il = find(strcmp({cand.name}, 'live'), 1);
+    live_ok = ~isempty(il) && ok(il);
     elig = find(ok & ~strcmp({cand.name}, 'live'));
     ib = [];
     if ~isempty(elig)
         [~, k] = max(worst(elig)); ib = elig(k);
-        if ~isempty(il) && worst(il) >= worst(ib), ib = il; end
-    elseif ~isempty(il)
+        if live_ok && worst(il) >= worst(ib), ib = il; end
+    elseif live_ok
         ib = il;
+    elseif ~isempty(cand)
+        [~, ib] = max(worst);                                      % best so far, failing the bar
+        if ~isempty(il) && worst(il) >= worst(ib), ib = il; end
     end
     desc = strjoin(arrayfun(@(c) sprintf('%s worst %+.3f%s', cand(c).name, worst(c), pick_flag(ok(c))), 1:numel(cand), 'uni', 0), ' | ');
     if isempty(ib)
-        fprintf('[choose] %s: NONE (no candidate passes the fair bar) | %s\n', asset, desc);
-    else
+        fprintf('[choose] %s: NONE (no candidate) | %s\n', asset, desc);
+    elseif ok(ib)
         fprintf('[choose] %s: pick %s (%d member(s)) | %s\n', asset, cand(ib).name, cand(ib).members, desc);
+    else
+        fprintf('[choose] %s: pick %s (%d member(s)), FAILS THE FAIR BAR (best so far; off until you switch it on) | %s\n', ...
+            asset, cand(ib).name, cand(ib).members, desc);
     end
     if isempty(ib) || strcmp(cand(ib).name, 'live')
         f = fullfile(runs, ['choose_' asset '_strategy.mat']); if isfile(f), delete(f); end
@@ -117,8 +127,8 @@ for a = 1:numel(assets)
     D2 = table(string(d.dates), d.role, d.r, pick.P, Gd, d.dd, repmat(d.fund, numel(d.r), 1), 'VariableNames', ...
         {'date', 'role', 'asset_return', 'position', 'log_growth', 'calendar_days', 'funding'});
     writetable(D2, fullfile(runs, ['choose_' asset '_daily.csv']));
-    X = pick.X; feature_names = names_all; lev = d.lev; emax = cfg0.Emax; candidate = pick.name; %#ok<NASGU>
-    save(fullfile(runs, ['choose_' asset '_strategy.mat']), 'X', 'feature_names', 'lev', 'emax', 'candidate', '-v7');
+    X = pick.X; feature_names = names_all; lev = d.lev; emax = cfg0.Emax; candidate = pick.name; passes_fair_bar = ok(ib); %#ok<NASGU>
+    save(fullfile(runs, ['choose_' asset '_strategy.mat']), 'X', 'feature_names', 'lev', 'emax', 'candidate', 'passes_fair_bar', '-v7');
     wrows(end + 1, :) = {asset, d.lev * cfg0.Emax, d.yrs(1), d.yrs(2), d.yrs(3), pick.name, pick.members}; %#ok<AGROW>
 end
 if ~isempty(wrows)

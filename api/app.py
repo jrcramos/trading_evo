@@ -92,6 +92,7 @@ async def lifespan(app: FastAPI):
     if os.environ.get("OMNIKNN_READINGS_REFRESH") == "1":  # set by run_hub.py; tests never refresh the real readings
         pipeline.readings_refresh_enabled = True
         pipeline.start_readings_refresh()
+        pipeline.start_card_warmer()    # every card built in the background, so the Market Matrix loads at once (2026-11-23)
     yield
     logger.info("OmniKNN Server shutting down gracefully.")
 

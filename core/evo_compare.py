@@ -82,6 +82,14 @@ def verdict(evo: Optional[Dict[str, Any]], knn: Dict[str, Any]) -> str:
     return "evo" if all(wins) else "knn" if not any(wins) else "mixed"
 
 
+def passes_fair_bar(strat: Optional[Dict[str, Any]]) -> Optional[bool]:
+    """None = no strategy file; False = the asset's best so far, which fails the fair bar (evo_choose.m since 2026-11-23); files
+    without the key were exported only because they passed it."""
+    if not strat:
+        return None
+    return bool(strat.get("passes_fair_bar", True))
+
+
 def build(assets: Optional[List[str]] = None, settings: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     s = settings if settings is not None else app_settings.load()
     assets = [a.upper() for a in (assets or app_settings.asset_ids())]
@@ -98,7 +106,7 @@ def build(assets: Optional[List[str]] = None, settings: Optional[Dict[str, Any]]
                    "flat_pct": (st.get(r) or {}).get("flat_pct")} for r in ROLES} if strat else None
         hold = {r: (st.get(r) or {}).get("hold") for r in ROLES} if strat else None
         rows[a] = {"has_strategy": strat is not None, "strategy_id": evo_strategy.strategy_id(strat) if strat else None,
-                   "evo": evo, "knn": k, "hold": hold, "verdict": verdict(evo, k)}
+                   "passes_fair_bar": passes_fair_bar(strat), "evo": evo, "knn": k, "hold": hold, "verdict": verdict(evo, k)}
     out = {"built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "knn_setup": {"leverage": s.get("default_leverage"), "margin_pct": s.get("margin_pct_per_trade"),
                          "crypto_margin_pct": s.get("crypto_margin_pct_per_trade"), "trend_sizing": bool(s.get("trend_sizing_enabled")),
@@ -130,8 +138,10 @@ def stale(cmp: Optional[Dict[str, Any]]) -> bool:
 
 
 def recommended(cmp: Optional[Dict[str, Any]] = None) -> List[str]:
+    """Strategy better than the KNN on both held-out sets AND passing the fair bar (a best-so-far file that fails it is never
+    recommended; the user can still switch it on by hand)."""
     cmp = cmp if cmp is not None else load()
-    return [a for a, r in ((cmp or {}).get("assets") or {}).items() if r.get("verdict") == "evo"]
+    return [a for a, r in ((cmp or {}).get("assets") or {}).items() if r.get("verdict") == "evo" and r.get("passes_fair_bar", True)]
 
 
 if __name__ == "__main__":

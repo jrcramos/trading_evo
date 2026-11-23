@@ -28,6 +28,7 @@ def list_assets() -> Dict[str, Any]:
     refresh_status = pipeline.start_readings_refresh()
     assets = load_assets_registry()
     summaries = []
+    from core import app_settings
 
     for a in assets:
         asset_id = a["id"]
@@ -46,6 +47,8 @@ def list_assets() -> Dict[str, Any]:
         acc = pipeline.get_asset_accuracy(asset_id)
         summaries.append({
             **a,
+            # Settings 'Trading' (2026-11-23): the main page's run target defaults to these
+            "traded": app_settings.is_traded(asset_id, pipeline.settings),
             "market": summary,
             "last_signal": last_sig,
             "historical_accuracy": acc,

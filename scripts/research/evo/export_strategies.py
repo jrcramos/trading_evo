@@ -72,6 +72,9 @@ def main(prefix: str, only: list | None = None) -> None:
             strat["members"] = members                                           # the app trades their average position
         if "candidate" in m:
             strat["candidate"] = str(np.ravel(m["candidate"])[0])
+        # evo_choose.m since 2026-11-23: False = the best so far, which fails the fair bar (off unless the user switches it on).
+        # Files without the key passed it (nothing else was exported before).
+        strat["passes_fair_bar"] = bool(np.ravel(m["passes_fair_bar"])[0]) if "passes_fair_bar" in m else True
         strat["input_groups"] = sorted({n.split("_")[0] for n in names if n.startswith(("ast_", "cal_", "xm_"))})
         strat["max_leverage"] = strat["emax"] * strat["lev"]
         if R is not None:

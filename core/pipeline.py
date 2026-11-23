@@ -502,12 +502,48 @@ class OmniKNNPipeline:
     # analog search, the multiscale reading, the regime / network / meta models), so the Market Matrix and the allocation
     # took 15-40 s per call. A built card is reused while NO input file has changed (newest modification time and file
     # count of the data, model, config and journal folders) and for at most _SIGNAL_CACHE_TTL seconds; callers get a copy.
-    _SIGNAL_CACHE_TTL = 600.0
+    # 2026-11-23 (user: the Market Matrix "takes one minute"): with 21 assets a cold load took ~60 s, and the cache went cold every
+    # 10 minutes and after every price write. Now: 3 h expiry (a card uses the clock only as a fallback date; any input change still
+    # clears it), one folder scan per request instead of two per asset (_STAMP_MEMO_S), and a background warmer
+    # (start_card_warmer, hub only) that rebuilds the cards once the files settle, so a page load finds them ready.
+    _SIGNAL_CACHE_TTL = 3 * 3600.0
+    _STAMP_MEMO_S = 1.0
+    CARD_WARM_EVERY_S = 30.0
+    CARD_SETTLE_S = 20.0
+
+    def _inputs_stamp_memo(self, fresh: bool = False) -> Tuple[int, ...]:
+        """_signal_inputs_stamp, reused for _STAMP_MEMO_S (one scan serves every asset of a page load); fresh=True rescans."""
+        import time as _time
+        memo = self.__dict__.get("_stamp_memo")
+        now = _time.time()
+        if not fresh and memo and now - memo[0] < self._STAMP_MEMO_S:
+            return memo[1]
+        st = self._signal_inputs_stamp()
+        self.__dict__["_stamp_memo"] = (now, st)
+        return st
 
     @staticmethod
-    def _signal_inputs_stamp() -> Tuple[int, int]:
+    def _price_file_tail(path: str) -> str:
+        """The date of a price file's last row (its first field), read from the end of the file only."""
+        try:
+            with open(path, "rb") as f:
+                f.seek(0, os.SEEK_END)
+                size = f.tell()
+                f.seek(max(0, size - 512))
+                lines = [ln for ln in f.read().splitlines() if ln.strip()]
+            return lines[-1].split(b",", 1)[0].decode("ascii", "replace")[:10] if lines else ""
+        except OSError:
+            return ""
+
+    @classmethod
+    def _signal_inputs_stamp(cls) -> Tuple[int, int, int]:
+        """(newest modification time, file count, last dates of the price files) of the data, model, config and journal folders.
+        A price file (<ID>_1d.csv) counts only by its LAST DATE: the live price board writes the live quote into today's bar about
+        once a minute while a page is open (data_engine._update_csv_latest_price), and the cards are built from closed bars, so that
+        must not throw every card away each minute (2026-11-23: it did, and the Market Matrix took a minute to load). A new bar, a
+        run or a refresh still changes the stamp (new last date, new signal / reading files)."""
         root = Path(__file__).resolve().parent.parent
-        newest, count = 0, 0
+        newest, count, tails = 0, 0, []
         for d, nested in ((root / "matlab_engine" / "data", False), (root / "data_cache", False), (root / "config", False),
                           (root / "journal", False), (root / "models", True)):
             if not d.exists():
@@ -515,13 +551,17 @@ class OmniKNNPipeline:
             walker = os.walk(d) if nested else [(str(d), [], [e.name for e in os.scandir(d) if e.is_file()])]
             for base, _dirs, files in walker:
                 for name in files:
+                    fp = os.path.join(base, name)
+                    count += 1
+                    if name.endswith("_1d.csv"):
+                        tails.append(f"{name}:{cls._price_file_tail(fp)}")
+                        continue
                     try:
-                        m = os.stat(os.path.join(base, name)).st_mtime_ns
+                        m = os.stat(fp).st_mtime_ns
                     except OSError:
                         continue
-                    count += 1
                     newest = max(newest, m)
-        return newest, count
+        return newest, count, hash(tuple(sorted(tails)))
 
     def load_matlab_signal(self, asset_id: str, df: Optional[pd.DataFrame] = None, refresh: bool = True) -> Optional[Dict[str, Any]]:
         """Loads and formats signal produced natively by MATLAB engine.
@@ -536,7 +576,7 @@ class OmniKNNPipeline:
             settings_key = json.dumps(self.settings, sort_keys=True, default=str)
         except Exception:
             settings_key = repr(sorted(self.settings.items()))
-        stamp = (self._signal_inputs_stamp(), settings_key)
+        stamp = (self._inputs_stamp_memo(), settings_key)
         lock = self.__dict__.setdefault("_signal_cache_lock", threading.Lock())
         with lock:
             cache = self.__dict__.setdefault("_signal_cache", {})
@@ -546,7 +586,7 @@ class OmniKNNPipeline:
         sig = self._load_matlab_signal_built(asset_id, df=None, refresh=False)
         with lock:
             # Store only if nothing changed while the card was built (a run writing files meanwhile)
-            if self._signal_inputs_stamp() == stamp[0]:
+            if self._inputs_stamp_memo(fresh=True) == stamp[0]:
                 cache[key] = (stamp, _time.time(), copy.deepcopy(sig))
         return sig
 
@@ -2307,6 +2347,70 @@ class OmniKNNPipeline:
         threading.Thread(target=self._refresh_readings, daemon=True, name="ReadingsRefresh").start()
         return status
 
+    def _settings_key(self) -> str:
+        try:
+            return json.dumps(self.settings, sort_keys=True, default=str)
+        except Exception:
+            return repr(sorted(self.settings.items()))
+
+    def warm_card_cache(self, settle: bool = True) -> List[str]:
+        """Build the saved card (load_matlab_signal, refresh=False) of every asset whose cached one is missing, out of date or within
+        10 minutes of expiry, so page loads find them ready. Skipped while a job runs, and (settle=True) while files are still being
+        written (newest input file younger than CARD_SETTLE_S). Returns the assets rebuilt."""
+        import time as _time
+        try:
+            from core.job_manager import get_job_manager
+            if get_job_manager().is_running():
+                return []
+        except Exception:
+            pass
+        stamp = self._inputs_stamp_memo(fresh=True)
+        if settle and _time.time() - stamp[0] / 1e9 < self.CARD_SETTLE_S:
+            return []
+        key = (stamp, self._settings_key())
+        lock = self.__dict__.setdefault("_signal_cache_lock", threading.Lock())
+        built = []
+        for a in load_assets_registry():
+            aid = str(a.get("id") or "").strip().upper()
+            if not aid or not a.get("enabled", True):
+                continue
+            with lock:
+                hit = (self.__dict__.get("_signal_cache") or {}).get(aid)
+            if hit and hit[0] == key and _time.time() - hit[1] < self._SIGNAL_CACHE_TTL - 600:
+                continue
+            try:
+                self.load_matlab_signal(aid, refresh=False)
+                built.append(aid)
+            except Exception as e:
+                logger.debug(f"Card warm-up of {aid} skipped ({e})")
+        for a in load_assets_registry():                          # the Market Matrix's price line, from the live bar
+            try:
+                self.data_engine.get_market_summary(str(a.get("id") or ""))
+            except Exception:
+                pass
+        if built:
+            logger.info(f"Card cache warmed: {', '.join(built)}")
+        return built
+
+    def start_card_warmer(self) -> None:
+        """Hub only (api/app.py): keep every asset's card built in the background (warm_card_cache every CARD_WARM_EVERY_S)."""
+        if self.__dict__.get("_card_warmer"):
+            return
+        import time as _time
+
+        def loop() -> None:
+            while True:
+                try:
+                    if not self.readings_refresh_status().get("running"):
+                        self.warm_card_cache()
+                except Exception as e:
+                    logger.debug(f"Card warmer pass failed: {e}")
+                _time.sleep(self.CARD_WARM_EVERY_S)
+
+        t = threading.Thread(target=loop, daemon=True, name="CardWarmer")
+        self.__dict__["_card_warmer"] = t
+        t.start()
+
     def readings_refresh_status(self) -> Dict[str, Any]:
         with self._readings_lock:
             return dict(self._readings_state)
@@ -2328,6 +2432,11 @@ class OmniKNNPipeline:
             after = self._readings_fingerprint(ids)
             assets = [a for a in ids if before.get(a) != after.get(a)]
             panel = before.get("panel") != after.get("panel")
+            # the page reloads every card when told newer readings are in: build them first, so that reload is not cold
+            try:
+                self.warm_card_cache(settle=False)
+            except Exception as wm_e:
+                logger.warning(f"Card warm-up after the readings refresh failed: {wm_e}")
             if self.scheduler is not None and bool(self.settings.get("auto_backup_enabled", True)):
                 try:
                     self.scheduler.ensure_daily_backup(

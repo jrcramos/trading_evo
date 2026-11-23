@@ -719,3 +719,14 @@ function showCardViewerModal(record) {
   }
 }
 
+
+// The open trades' marks follow the live quotes (2026-11-23: the journal only refreshed on a tab switch or the Refresh button).
+// Every 30 s while the Journal tab is on screen, not while the Fill dialog is open, never two loads at once.
+let _journalAutoBusy = false;
+setInterval(async () => {
+  const pane = document.getElementById('tab-journal');
+  if (!pane || !pane.classList.contains('active') || document.hidden || _journalAutoBusy) return;
+  if (document.getElementById('modal-journal-fill')?.classList.contains('active')) return;
+  _journalAutoBusy = true;
+  try { await loadJournal(); } finally { _journalAutoBusy = false; }
+}, 30000);

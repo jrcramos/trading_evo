@@ -23,12 +23,13 @@ def get_journal(
     filter_type: Optional[str] = Query("all", description="Filter type: all, closed, active, abstain"),
     direction: Optional[str] = Query(None, description="Filter by direction: LONG, SHORT, ABSTAIN"),
 ) -> Dict[str, Any]:
-    """Retrieves the real trade journal (audit records, closed trades and open positions)."""
+    """Retrieves the real trade journal (audit records, closed trades and open positions), marked at the live quotes."""
     return pipeline.journal.get_enriched_records(
         limit=limit,
         asset_id=asset_id,
         filter_type=filter_type,
         direction=direction,
+        live_prices=_live_prices(),
     )
 
 

@@ -1136,10 +1136,10 @@ class TradeJournal:
         if live_prices is None:
             try:
                 from core.data_engine import DataEngine
-                de = DataEngine()
-                if not de._live_price_cache:
-                    de.get_live_ticker_board(force_refresh=True)
-                live_prices = de._live_price_cache or {}
+                live_prices = DataEngine.recent_live_prices()
+                if not live_prices:
+                    DataEngine().get_live_ticker_board(force_refresh=True)
+                    live_prices = DataEngine.recent_live_prices()
             except Exception:
                 live_prices = {}
 
@@ -1301,10 +1301,11 @@ class TradeJournal:
         Only REAL forward trades are returned; there are no simulated or replayed trades anywhere in the system.
         """
         if live_prices is None:
+            # The live quotes this process fetched (shared by every DataEngine). Before 2026-11-23 this read a NEW engine's empty
+            # cache, so the journal's mark was the price file's last close (Friday's close for stocks all Monday).
             try:
                 from core.data_engine import DataEngine
-                de = DataEngine()
-                live_prices = de._live_price_cache or {}
+                live_prices = DataEngine.recent_live_prices()
             except Exception:
                 live_prices = {}
 

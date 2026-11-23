@@ -189,11 +189,24 @@ def get_asset_by_id(asset_id: str) -> Optional[Dict[str, Any]]:
 class DataEngine:
     """Multi-asset data engine with intelligent caching and sanitization."""
 
+    # Live quotes are shared by every DataEngine in the process (2026-11-23: the journal built its own empty engine, so its
+    # "Mark Price (Live)" was the price file's last close: Friday's close for stocks all day Monday). _LIVE_QUOTES keeps the last
+    # good board item per asset with its time, so a quote that is slow or fails keeps the last real quote (up to LIVE_QUOTE_MAX_AGE_S)
+    # instead of dropping back to the file's close.
+    _SHARED_LIVE_PRICES: Dict[str, float] = {}
+    _LIVE_QUOTES: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+    _LIVE_QUOTES_LOCK = threading.Lock()
+    LIVE_QUOTE_MAX_AGE_S = 900.0
+    BOARD_WAIT_S = 6.0
+    BOARD_WORKERS = 8
+
     def __init__(self, cache_dir: Optional[Path] = None):
         self.cache_dir = cache_dir or CACHE_DIR
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._ticker_board_cache: Dict[str, Any] = {"timestamp": 0.0, "data": []}
-        self._live_price_cache: Dict[str, float] = {}
+        self._live_price_cache: Dict[str, float] = DataEngine._SHARED_LIVE_PRICES
+        self._quote_inflight: Dict[str, Any] = {}
+        self._quote_executor: Optional[ThreadPoolExecutor] = None
         self._board_lock = threading.Lock()
         self._http_session = requests.Session()
         self._http_session.headers.update({
@@ -880,9 +893,7 @@ class DataEngine:
             spread_pct = round((spread / lp) * 100.0, 3) if lp > 0 else 0.0
 
             self._live_price_cache[clean_id] = lp
-            self._update_csv_latest_price(clean_id, lp, high=dh, low=dl, volume=vol)
-
-            return {
+            item = {
                 "id": asset_id,
                 "name": a.get("name", asset_id),
                 "symbol": symbol,
@@ -898,8 +909,18 @@ class DataEngine:
                 "volume_24h": round(vol, 2),
                 "updated_at": now_utc,
             }
+            with DataEngine._LIVE_QUOTES_LOCK:
+                DataEngine._LIVE_QUOTES[clean_id] = (time.time(), dict(item))
+            try:
+                self._update_csv_latest_price(clean_id, lp, high=dh, low=dl, volume=vol)
+            except Exception as e:
+                logger.debug(f"Live bar write skipped for {clean_id}: {e}")
+            return item
 
-        # 4. Fallback to local summary
+        # 4. Every quote source failed: keep the last real quote while it is recent, else the price file's last close
+        last = self.last_good_quote(clean_id)
+        if last:
+            return last
         try:
             summary = self.get_market_summary(asset_id, allow_stale=True)
             lp = summary.get("current_price", 0.0)
@@ -1039,17 +1060,43 @@ class DataEngine:
                 except Exception as e:
                     logger.debug(f"Failed to update CSV with latest price for {clean_id} at {c_path}: {e}")
 
+    @classmethod
+    def last_good_quote(cls, asset_id: str, max_age_s: Optional[float] = None) -> Optional[Dict[str, Any]]:
+        """The last successfully fetched board item of an asset if it is younger than max_age_s (default LIVE_QUOTE_MAX_AGE_S),
+        with 'quote_age_s' added; None otherwise."""
+        clean_id = str(asset_id).strip().upper()
+        limit = cls.LIVE_QUOTE_MAX_AGE_S if max_age_s is None else max_age_s
+        with cls._LIVE_QUOTES_LOCK:
+            hit = cls._LIVE_QUOTES.get(clean_id)
+        if not hit:
+            return None
+        age = time.time() - hit[0]
+        if age > limit:
+            return None
+        out = dict(hit[1])
+        out["quote_age_s"] = round(age, 1)
+        return out
+
+    @classmethod
+    def recent_live_prices(cls, max_age_s: Optional[float] = None) -> Dict[str, float]:
+        """{asset id: price} of every live quote fetched in this process within max_age_s (default LIVE_QUOTE_MAX_AGE_S)."""
+        limit = cls.LIVE_QUOTE_MAX_AGE_S if max_age_s is None else max_age_s
+        now = time.time()
+        with cls._LIVE_QUOTES_LOCK:
+            items = list(cls._LIVE_QUOTES.items())
+        out: Dict[str, float] = {}
+        for aid, (ts, item) in items:
+            p = float(item.get("price") or 0.0)
+            if now - ts <= limit and p > 0:
+                out[aid] = p
+        return out
+
     def get_live_price(self, asset_id: str) -> Optional[float]:
-        """Returns the latest real-time market price for an asset."""
+        """Returns the latest real-time market price for an asset (a quote fetched in the last 2 minutes, else a new one)."""
         clean_id = asset_id.strip().upper()
-        if clean_id in self._live_price_cache and self._live_price_cache[clean_id] > 0:
-            return self._live_price_cache[clean_id]
-        for item in self._ticker_board_cache.get("data", []):
-            if str(item.get("id", "")).upper() == clean_id:
-                p = float(item.get("price", 0.0))
-                if p > 0:
-                    self._live_price_cache[clean_id] = p
-                    return p
+        last = self.last_good_quote(clean_id, max_age_s=120.0)
+        if last and float(last.get("price") or 0.0) > 0:
+            return float(last["price"])
         asset_info = get_asset_by_id(clean_id)
         if asset_info:
             now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
@@ -1087,29 +1134,43 @@ class DataEngine:
             assets = load_assets_registry()
             now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
+            # A persistent pool, and the board does not wait for stragglers: a quote still running after BOARD_WAIT_S (Yahoo
+            # sometimes stalls 3.5 s per symbol) shows its last good quote now and refreshes the shared cache when it lands. Before
+            # 2026-11-23 a pass of 21 assets often ran past the wait and the late ones showed the price file's close.
+            if self._quote_executor is None:
+                self._quote_executor = ThreadPoolExecutor(max_workers=self.BOARD_WORKERS, thread_name_prefix="LiveQuote")
+            future_to_asset = {}
+            for a in assets:
+                aid = a["id"]
+                prev = self._quote_inflight.get(aid)
+                if prev is not None and not prev.done():
+                    continue                                            # still fetching from an earlier pass
+                fut = self._quote_executor.submit(self._fetch_single_live_quote, a, now_utc)
+                self._quote_inflight[aid] = fut
+                future_to_asset[fut] = a
+
             board_map: Dict[str, Dict[str, Any]] = {}
-            with ThreadPoolExecutor(max_workers=min(len(assets), 5)) as executor:
-                future_to_asset = {
-                    executor.submit(self._fetch_single_live_quote, a, now_utc): a
-                    for a in assets
-                }
-                try:
-                    for future in as_completed(future_to_asset, timeout=6.0):
-                        try:
-                            res = future.result()
-                            if res and res.get("id"):
-                                board_map[res["id"]] = res
-                        except Exception as e:
-                            a = future_to_asset.get(future, {})
-                            logger.debug(f"Live quote fetch error for {a.get('id')}: {e}")
-                except Exception as e:
-                    logger.debug(f"Timeout or error awaiting quote futures: {e}")
+            try:
+                for future in as_completed(future_to_asset, timeout=self.BOARD_WAIT_S):
+                    try:
+                        res = future.result()
+                        if res and res.get("id"):
+                            board_map[res["id"]] = res
+                    except Exception as e:
+                        a = future_to_asset.get(future, {})
+                        logger.debug(f"Live quote fetch error for {a.get('id')}: {e}")
+            except Exception as e:
+                late = [a.get("id") for f, a in future_to_asset.items() if not f.done()]
+                logger.debug(f"Live quotes still running after {self.BOARD_WAIT_S:.0f} s ({', '.join(late)}): last good quotes used ({e})")
 
             board: List[Dict[str, Any]] = []
             for a in assets:
                 aid = a["id"]
+                last = None if aid in board_map else self.last_good_quote(aid)
                 if aid in board_map:
                     board.append(board_map[aid])
+                elif last:
+                    board.append(last)
                 else:
                     summary = self.get_market_summary(aid, allow_stale=True)
                     lp = float(summary.get("current_price", 0.0))

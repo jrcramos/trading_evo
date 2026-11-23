@@ -1,13 +1,13 @@
 {
   "asset": "KR200",
   "mode": "directions",
-  "tuned_at": "2026-11-21T13:19:52Z",
+  "tuned_at": "2026-11-23T10:38:15Z",
   "window": [
     "2011-08-30",
     "2026-10-21"
   ],
   "rows": 3674,
-  "leverage": 4,
+  "leverage": 7,
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
@@ -26,24 +26,24 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 180.4,
+    "final_from_100": 62.6,
     "trades": 116,
     "win_rate_pct": 49.1,
     "hold_from_100": 337.3
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 164.5,
+      "final_from_100": 182.3,
       "trades": 39,
       "win_rate_pct": 53.8
     },
     "long": {
-      "final_from_100": 210.1,
+      "final_from_100": 297.2,
       "trades": 24,
       "win_rate_pct": 62.5
     },
     "short": {
-      "final_from_100": 49.5,
+      "final_from_100": 26.1,
       "trades": 19,
       "win_rate_pct": 31.6
     }

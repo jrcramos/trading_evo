@@ -1,13 +1,13 @@
 {
   "asset": "NVDA",
   "mode": "directions",
-  "tuned_at": "2026-11-20T08:29:24Z",
+  "tuned_at": "2026-11-23T10:15:57Z",
   "window": [
     "2001-06-12",
     "2026-09-17"
   ],
   "rows": 6354,
-  "leverage": 4,
+  "leverage": 7,
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
@@ -26,19 +26,19 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 2832.1,
+    "final_from_100": 1872.8,
     "trades": 211,
     "win_rate_pct": 54.0,
     "hold_from_100": 52953.3
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 83.8,
+      "final_from_100": 79.7,
       "trades": 59,
       "win_rate_pct": 54.2
     },
     "long": {
-      "final_from_100": 136.6,
+      "final_from_100": 130.0,
       "trades": 57,
       "win_rate_pct": 56.1
     },

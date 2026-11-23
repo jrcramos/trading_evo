@@ -7,7 +7,7 @@
   Model Agreement:     16/21 active models agree (76.2% of the models, 94.4% of the vote weight)
   Historical Accuracy: 56.4% on held-out years (95% CI 48.2-63.6%, 157 independent trades; blind guess 52.9%, edge not statistically proven) | Backtest: 55.2% (PF: 1.27, Sharpe: 1.33)
   Daily Analogs:       166 analogs from only 50 distinct days in 17 months; 23% of their weight ends higher
-  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $16 (hold $16848), 401 trades, 51% won
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $0 (hold $16848), 401 trades, 51% won
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
   Advice Reason:       RISK GATE: Risk:Reward 1:0.64 is below the minimum 1:1.00.

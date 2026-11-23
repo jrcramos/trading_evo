@@ -1,13 +1,13 @@
 {
   "asset": "WTOIL",
   "mode": "directions",
-  "tuned_at": "2026-11-20T08:34:43Z",
+  "tuned_at": "2026-11-23T10:27:01Z",
   "window": [
     "2003-01-27",
     "2026-09-17"
   ],
   "rows": 5942,
-  "leverage": 4,
+  "leverage": 7,
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
@@ -26,24 +26,24 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 260.9,
+    "final_from_100": 73.4,
     "trades": 167,
     "win_rate_pct": 56.9,
     "hold_from_100": 137.0
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 1552.6,
+      "final_from_100": 2466.6,
       "trades": 44,
       "win_rate_pct": 65.9
     },
     "long": {
-      "final_from_100": 1164.9,
+      "final_from_100": 2056.1,
       "trades": 26,
       "win_rate_pct": 76.9
     },
     "short": {
-      "final_from_100": 157.4,
+      "final_from_100": 167.4,
       "trades": 23,
       "win_rate_pct": 60.9
     }

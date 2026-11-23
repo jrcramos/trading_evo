@@ -1,13 +1,13 @@
 {
   "asset": "AMD",
   "mode": "directions",
-  "tuned_at": "2026-11-21T16:30:19Z",
+  "tuned_at": "2026-11-23T10:43:39Z",
   "window": [
     "1982-08-04",
     "2026-10-21"
   ],
   "rows": 11143,
-  "leverage": 4,
+  "leverage": 7,
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
@@ -33,17 +33,17 @@
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 1346.1,
+      "final_from_100": 1783.5,
       "trades": 129,
       "win_rate_pct": 57.4
     },
     "long": {
-      "final_from_100": 8736.2,
+      "final_from_100": 9413.5,
       "trades": 114,
       "win_rate_pct": 58.8
     },
     "short": {
-      "final_from_100": 18.2,
+      "final_from_100": 22.0,
       "trades": 30,
       "win_rate_pct": 46.7
     }

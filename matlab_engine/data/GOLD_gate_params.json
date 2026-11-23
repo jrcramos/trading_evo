@@ -1,13 +1,13 @@
 {
   "asset": "GOLD",
   "mode": "directions",
-  "tuned_at": "2026-11-20T08:23:16Z",
+  "tuned_at": "2026-11-23T10:06:09Z",
   "window": [
     "2003-02-03",
     "2026-09-17"
   ],
   "rows": 5935,
-  "leverage": 4,
+  "leverage": 7,
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
@@ -26,24 +26,24 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 1307.0,
+    "final_from_100": 1622.4,
     "trades": 250,
     "win_rate_pct": 55.2,
     "hold_from_100": 1127.6
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 188.8,
+      "final_from_100": 148.7,
       "trades": 75,
       "win_rate_pct": 57.3
     },
     "long": {
-      "final_from_100": 131.9,
+      "final_from_100": 87.2,
       "trades": 63,
       "win_rate_pct": 54.0
     },
     "short": {
-      "final_from_100": 107.1,
+      "final_from_100": 101.1,
       "trades": 15,
       "win_rate_pct": 66.7
     }

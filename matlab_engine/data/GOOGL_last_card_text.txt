@@ -1,42 +1,42 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-11-19
+  TRADE SIGNAL CARD — 2026-11-20
 ========================================================================
   Raw Model Consensus: SHORT ▼
-  Confidence:          64.2% (Agreement = 0.642, Threshold = 0.500)
+  Confidence:          69.4% (Agreement = 0.694, Threshold = 0.500)
   Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 38.7% (STABLE)
-  Model Agreement:     7/21 active models agree (33.3% of the models, 64.2% of the vote weight)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 40.9% (STABLE)
+  Model Agreement:     9/21 active models agree (42.9% of the models, 69.4% of the vote weight)
   Historical Accuracy: 54.4% on held-out years (95% CI 42.7-65.2%, 72 independent trades; blind guess 53.4%, edge not statistically proven) | Backtest: 49.1% (PF: 0.87, Sharpe: -0.88)
-  Daily Analogs:       166 analogs from only 38 distinct days in 15 months; 40% of their weight ends higher
-  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $10 (hold $2781), 195 trades, 50% won
+  Daily Analogs:       166 analogs from only 37 distinct days in 14 months; 35% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $0 (hold $2781), 195 trades, 50% won
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       RISK GATE: Risk:Reward 1:0.95 is below the minimum 1:1.00.
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.90 is below the minimum 1:1.00.
 
-  Entry Price:     $272.660  (current close)
+  Entry Price:     $265.290  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move:   +0.9% asset (-3.5% on a SHORT at 4x) over 21 days (fan mean [average of 7 KNNs])
-    • TimesFM Forecast:          +4.22% (UP), 70/30 blend with the fan +1.88% (information only)
-  Forecast Range:  $217.147 (P5) -> $334.213 (P95) [average of 7 KNNs]
+  Expected Move:   +1.3% asset (-5.2% on a SHORT at 4x) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +2.44% (UP), 70/30 blend with the fan +1.63% (information only)
+  Forecast Range:  $219.069 (P5) -> $319.275 (P95) [average of 7 KNNs]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        +4.22% (UP)
-  Forward Realized Volatility:    38.7% annualized (Trend: STABLE)
+  TimesFM 21-Day Forecast:        +2.44% (UP)
+  Forward Realized Volatility:    40.9% annualized (Trend: STABLE)
   Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
-  70/30 Blended Return:           +1.88%
+  70/30 Blended Return:           +1.63%
   Conviction Multiplier:          0.50x
   Contrarian Trap Flag:           SET (information only: back-tested, it does not improve short accuracy)
 ========================================================================
 
-  Weekly KNN:              -1.3% mean / -0.6% median, 49% of 20 analogs up (part of the fan average)
-  2-6 bar KNNs (means):    2-bar +2.3%, 3-bar +1.1%, 4-bar +2.9%, 5-bar +0.1%, 6-bar +1.4% (part of the fan average)
+  Weekly KNN:              -2.6% mean / -6.2% median, 45% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +3.0%, 3-bar +1.8%, 4-bar +1.3%, 5-bar +3.2%, 6-bar +3.8% (part of the fan average)
   Timescale agreement:     5 up, 2 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
-  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.95 is below the minimum 1:1.00.
-  HORIZON:         Exit by 2026-12-10 if neither TP nor SL is hit
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.90 is below the minimum 1:1.00.
+  HORIZON:         Exit by 2026-12-11 if neither TP nor SL is hit
 ========================================================================

@@ -1,13 +1,13 @@
 {
   "asset": "SP500",
   "mode": "directions",
-  "tuned_at": "2026-11-20T08:17:25Z",
+  "tuned_at": "2026-11-23T09:58:34Z",
   "window": [
     "1930-05-28",
     "2026-09-17"
   ],
   "rows": 24193,
-  "leverage": 4,
+  "leverage": 7,
   "margin_fraction": 0.5,
   "trade": true,
   "params": {
@@ -26,24 +26,24 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 0.5,
+    "final_from_100": 0.0,
     "trades": 536,
     "win_rate_pct": 51.7,
     "hold_from_100": 31416.9
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 75.3,
+      "final_from_100": 38.2,
       "trades": 167,
       "win_rate_pct": 58.7
     },
     "long": {
-      "final_from_100": 301.0,
+      "final_from_100": 348.8,
       "trades": 124,
       "win_rate_pct": 64.5
     },
     "short": {
-      "final_from_100": 24.8,
+      "final_from_100": 11.0,
       "trades": 49,
       "win_rate_pct": 42.9
     }

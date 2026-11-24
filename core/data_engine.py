@@ -37,6 +37,98 @@ MATLAB_DATA_DIR = Path(__file__).resolve().parent.parent / "matlab_engine" / "da
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 MATLAB_DATA_DIR.mkdir(parents=True, exist_ok=True)
 
+# Binary copies of the make_inputs studio indicator files (matlab_engine/data/<ASSET>_studio_indicators.json, ~100 MB
+# of JSON, ~15 s to parse): <ASSET>.npy (indicators x dates, float64, NaN = missing) + <ASSET>.json (dates, indicator
+# names, and the source file's size + mtime). Rebuilt on the first Studio open after the source changes.
+STUDIO_IND_CACHE_DIR = CACHE_DIR / "studio_indicators"
+_studio_ind_locks: Dict[str, threading.Lock] = {}
+_studio_ind_guard = threading.Lock()
+
+
+def _parse_json_file(path: Path) -> Any:
+    try:
+        import orjson  # several times faster on these files
+        return orjson.loads(path.read_bytes())
+    except ImportError:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+
+def _studio_ind_paths(json_path: Path) -> Tuple[str, Path, Path]:
+    name = Path(json_path).name.replace("_studio_indicators.json", "")
+    return name, STUDIO_IND_CACHE_DIR / f"{name}.npy", STUDIO_IND_CACHE_DIR / f"{name}.json"
+
+
+def studio_indicator_cache_fresh(json_path: Path) -> bool:
+    """True when the binary copy of this studio indicator file matches the file (reads only the small meta file)."""
+    try:
+        st = Path(json_path).stat()
+        _, npy_path, meta_path = _studio_ind_paths(json_path)
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        return npy_path.exists() and meta.get("source") == {"size": st.st_size, "mtime_ns": st.st_mtime_ns}
+    except Exception:
+        return False
+
+
+def load_studio_indicator_matrix(json_path: Path) -> Optional[Tuple[List[str], List[str], np.ndarray]]:
+    """(dates, indicator names, matrix[indicator, date]) of a make_inputs studio indicator file, or None."""
+    json_path = Path(json_path)
+    try:
+        st = json_path.stat()
+    except OSError:
+        return None
+    stamp = {"size": st.st_size, "mtime_ns": st.st_mtime_ns}
+    name, npy_path, meta_path = _studio_ind_paths(json_path)
+
+    def _read_cache():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            if meta.get("source") != stamp:
+                return None
+            mat = np.load(npy_path, allow_pickle=False)
+            if mat.shape != (len(meta["keys"]), len(meta["dates"])):
+                return None
+            return meta["dates"], meta["keys"], mat
+        except Exception:
+            return None
+
+    hit = _read_cache()
+    if hit is not None:
+        return hit
+    with _studio_ind_guard:
+        lock = _studio_ind_locks.setdefault(name, threading.Lock())
+    with lock:
+        hit = _read_cache()  # another request may have just built it
+        if hit is not None:
+            return hit
+        try:
+            data = _parse_json_file(json_path)
+        except Exception as e:
+            logger.warning(f"Failed reading {json_path}: {e}")
+            return None
+        raw = data.get("indicators") if isinstance(data, dict) else None
+        if not isinstance(raw, dict):
+            return None
+        dates = [str(d) for d in data.get("dates", [])]
+        keys = [k for k, v in raw.items() if isinstance(v, list)]
+        mat = np.full((len(keys), len(dates)), np.nan)
+        for r, k in enumerate(keys):
+            arr = raw[k][: len(dates)]
+            if arr:
+                mat[r, : len(arr)] = np.array([np.nan if v is None else v for v in arr], dtype=float)
+        try:
+            STUDIO_IND_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            tmp_npy = npy_path.with_name(f"{name}.{os.getpid()}.{threading.get_ident()}.tmp.npy")
+            np.save(tmp_npy, mat, allow_pickle=False)
+            os.replace(tmp_npy, npy_path)
+            tmp_meta = meta_path.with_name(f"{name}.{os.getpid()}.{threading.get_ident()}.tmp.json")
+            tmp_meta.write_text(json.dumps({"source": stamp, "dates": dates, "keys": keys}), encoding="utf-8")
+            os.replace(tmp_meta, meta_path)
+        except Exception as e:
+            logger.warning(f"Could not write the studio indicator cache for {name}: {e}")
+        return dates, keys, mat
+
+
 # Regex for validating asset IDs to prevent path traversal
 _VALID_ASSET_ID_RE = re.compile(r'^[A-Za-z0-9_=^\-\.]{1,30}$')
 
@@ -1307,13 +1399,8 @@ class DataEngine:
             except Exception as e:
                 logger.warning(f"Could not auto-generate make_inputs dataset for {asset_id}: {e}")
 
-        make_inputs_dataset = None
-        if json_path.exists():
-            try:
-                with open(json_path, "r", encoding="utf-8") as f:
-                    make_inputs_dataset = json.load(f)
-            except Exception as e:
-                logger.warning(f"Failed reading {json_path}: {e}")
+        # The make_inputs file is ~100 MB of JSON (~15 s to parse): read through a binary copy rebuilt when it changes
+        make_inputs_matrix = load_studio_indicator_matrix(json_path) if json_path.exists() else None
 
         # Slice according to the selected horizon, in CALENDAR days: "1 YEAR" is the last 365 days for every asset
         # (it used to be the last 365 bars, i.e. ~17 months of a stock, and the "(1Y)" change covered that span).
@@ -1348,7 +1435,7 @@ class DataEngine:
                 return np.where(np.isnan(a), None, a).tolist()
 
             return {
-                "dates": [d.strftime("%Y-%m-%d") for d in pre.index],
+                "dates": np.datetime_as_string(pre.index.values.astype("datetime64[D]"), unit="D").tolist(),
                 "open": col("Open"), "high": col("High"), "low": col("Low"), "close": col("Close"), "volume": col("Volume"),
             }
 
@@ -1362,50 +1449,36 @@ class DataEngine:
         n_sub = len(sub_df)
         sub_dates = [d.strftime("%Y-%m-%d") for d in sub_df.index]
 
-        if make_inputs_dataset and "indicators" in make_inputs_dataset:
-            raw_inds = make_inputs_dataset["indicators"]
-            json_dates = make_inputs_dataset.get("dates", [])
+        if make_inputs_matrix is not None:
+            json_dates, keys, mat = make_inputs_matrix
+            row_of = {k: r for r, k in enumerate(keys)}
             date_to_idx = {d: i for i, d in enumerate(json_dates)}
+            cols = np.array([date_to_idx.get(dt, -1) for dt in sub_dates], dtype=np.int64)
+            hit = cols >= 0
+            # bars after the file's last date (today's bar before make_inputs ran) repeat the last value in the window
+            tail = (~hit) & np.array([bool(json_dates) and dt > json_dates[-1] for dt in sub_dates], dtype=bool)
+            if n_sub:
+                tail[0] = False
+            block = np.full((len(keys), n_sub), np.nan)
+            if hit.any():
+                block[:, hit] = mat[:, cols[hit]]
+            if tail.any() and hit.any():
+                hit_block = block[:, hit]
+                fin = np.isfinite(hit_block)
+                has = fin.any(axis=1)
+                last_idx = hit_block.shape[1] - 1 - np.argmax(fin[:, ::-1], axis=1)
+                last_val = np.where(has, hit_block[np.arange(len(keys)), last_idx], np.nan)
+                block[:, tail] = last_val[:, None]
 
-            for k, arr in raw_inds.items():
-                if isinstance(arr, list):
-                    aligned = [None] * n_sub
-                    last_val = None
-                    for i, dt in enumerate(sub_dates):
-                        if dt in date_to_idx:
-                            j = date_to_idx[dt]
-                            v = arr[j] if j < len(arr) else None
-                            if v is not None:
-                                last_val = v
-                            aligned[i] = v
-                        elif last_val is not None and i > 0 and (json_dates and dt > json_dates[-1]):
-                            aligned[i] = last_val
-                        else:
-                            aligned[i] = None
+            def _out(row):
+                return np.where(np.isfinite(row), row, None).tolist()
 
-                    # If it's a normalized price-scale indicator, scale by current horizon max_price
-                    if k.endswith("_norm"):
-                        base_key = k[:-5]
-                        if base_key in raw_inds:
-                            base_arr = raw_inds[base_key]
-                            base_aligned = [None] * n_sub
-                            b_last = None
-                            for i, dt in enumerate(sub_dates):
-                                if dt in date_to_idx:
-                                    j = date_to_idx[dt]
-                                    v = base_arr[j] if j < len(base_arr) else None
-                                    if v is not None:
-                                        b_last = v
-                                    base_aligned[i] = round(v / max_price, 5) if v is not None else None
-                                elif b_last is not None and i > 0 and (json_dates and dt > json_dates[-1]):
-                                    base_aligned[i] = round(b_last / max_price, 5)
-                                else:
-                                    base_aligned[i] = None
-                            ind_dict[k] = base_aligned
-                        else:
-                            ind_dict[k] = aligned
-                    else:
-                        ind_dict[k] = aligned
+            for r, k in enumerate(keys):
+                # A normalized price-scale indicator is rescaled by this horizon's max price
+                if k.endswith("_norm") and k[:-5] in row_of:
+                    ind_dict[k] = _out(np.round(block[row_of[k[:-5]]] / max_price, 5))
+                else:
+                    ind_dict[k] = _out(block[r])
 
         # Native full-history rolling drawdowns (100% full coverage across ALL bars with zero phase shift)
         if not df.empty and "Close" in df.columns:

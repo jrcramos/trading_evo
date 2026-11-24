@@ -108,6 +108,12 @@ removes the selected drawing.
 | `web/js/app/18_studio_indicator_library.js` | puts the library in the picker, draws overlays and the stacked panes; `StudioWarmHistory` (history before the window + the window) |
 | `web/js/app/19_studio_layouts.js` | saved and ready-made chart layouts |
 
+The model's `make_inputs.m` features come from `matlab_engine/data/<ASSET>_studio_indicators.json` (~100 MB each). The
+server reads them through a binary copy in `data_cache/studio_indicators/` (`load_studio_indicator_matrix` in
+`core/data_engine.py`), rebuilt when MATLAB rewrites the file; the hub's background card warmer rebuilds the copies once a
+run's files settle, so the first open after the daily run is fast too. The endpoint returns its JSON through orjson.
+Opening an asset on 1 YEAR went from 3-17 s to about 0.5-1.2 s on the server.
+
 Tests: `tests/test_studio_indicator_library.py` runs the library under Node and checks about 30 indicators against
 references written separately in pandas / numpy, plus values worked out by hand, and checks the warm-up join (daily,
 1W, replay); `tests/test_web_scripts_parse.py`

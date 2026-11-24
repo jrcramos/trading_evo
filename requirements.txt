@@ -1,5 +1,6 @@
 # Core API & Server
 fastapi>=0.110.0
+orjson>=3.9  # fast JSON for the large Studio responses and indicator files (both fall back to json)
 uvicorn[standard]>=0.28.0
 python-multipart>=0.0.9
 python-dotenv>=1.0.0

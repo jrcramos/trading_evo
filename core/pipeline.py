@@ -2420,6 +2420,30 @@ class OmniKNNPipeline:
             logger.info(f"Card cache warmed: {', '.join(built)}")
         return built
 
+    def _warm_studio_indicator_cache(self) -> None:
+        """Rebuild the binary copy of every make_inputs studio indicator file MATLAB rewrote (core.data_engine
+        load_studio_indicator_matrix), one at a time, so the first Studio open after a run does not parse ~100 MB of JSON."""
+        try:
+            from core.data_engine import MATLAB_DATA_DIR, load_studio_indicator_matrix, studio_indicator_cache_fresh
+        except Exception:
+            return
+        for a in load_assets_registry():
+            aid = str(a.get("id") or "").strip().upper()
+            path = MATLAB_DATA_DIR / f"{aid}_studio_indicators.json"
+            if not aid or not path.exists() or studio_indicator_cache_fresh(path):
+                continue
+            try:
+                from core.job_manager import get_job_manager
+                if get_job_manager().is_running():
+                    return
+            except Exception:
+                pass
+            try:
+                load_studio_indicator_matrix(path)
+                logger.info(f"Studio indicator cache rebuilt: {aid}")
+            except Exception as e:
+                logger.debug(f"Studio indicator cache of {aid} skipped ({e})")
+
     def start_card_warmer(self) -> None:
         """Hub only (api/app.py): keep every asset's card built in the background (warm_card_cache every CARD_WARM_EVERY_S)."""
         if self.__dict__.get("_card_warmer"):
@@ -2431,6 +2455,8 @@ class OmniKNNPipeline:
                 try:
                     if not self.readings_refresh_status().get("running"):
                         self.warm_card_cache()
+                        if _time.time() - self._inputs_stamp_memo()[0] / 1e9 >= self.CARD_SETTLE_S:
+                            self._warm_studio_indicator_cache()  # only once the run's files have settled
                 except Exception as e:
                     logger.debug(f"Card warmer pass failed: {e}")
                 _time.sleep(self.CARD_WARM_EVERY_S)

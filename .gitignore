@@ -66,6 +66,7 @@ scratch/
 # Indicator datasets and studio indicator caches (>25MB to >205MB per asset, dynamically generated)
 matlab_engine/data/*_studio_indicators.json
 *_studio_indicators.json
+data_cache/studio_indicators/
 matlab_engine/data/*_timesfm_forecast.json
 matlab_engine/data/*_analog_history*
 

@@ -145,6 +145,14 @@ def get_asset_history(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _dump_json(data: Any) -> bytes:
+    try:
+        import orjson
+        return orjson.dumps(data, option=orjson.OPT_SERIALIZE_NUMPY | orjson.OPT_NON_STR_KEYS)
+    except ImportError:
+        return json.dumps(data, default=lambda o: o.item() if hasattr(o, "item") else str(o), allow_nan=False).encode("utf-8")
+
+
 @router.get("/assets/{asset_id}/studio")
 def get_asset_studio_data(
     asset_id: str,
@@ -156,15 +164,15 @@ def get_asset_studio_data(
     computed indicator overlays (SMA, EMA, Bollinger Bands, RSI, MACD, ATR),
     and forward 21-day Monte Carlo fan + historical analog trajectories.
     """
-    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
-    response.headers["Pragma"] = "no-cache"
-    response.headers["Expires"] = "0"
+    no_cache = {"Cache-Control": "no-cache, no-store, must-revalidate, max-age=0", "Pragma": "no-cache", "Expires": "0"}
+    response.headers.update(no_cache)
     if not get_asset_by_id(asset_id):
         raise HTTPException(status_code=404, detail=f"Asset '{asset_id}' not found.")
 
     try:
         data = pipeline.data_engine.get_studio_chart_data(asset_id=asset_id, horizon=horizon)
-        return data
+        # A few MB of number lists: FastAPI's default encoder took several seconds on them, orjson takes milliseconds
+        return Response(content=_dump_json(data), media_type="application/json", headers=no_cache)
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
     except Exception as e:

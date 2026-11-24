@@ -16,9 +16,13 @@ web front end: no Python change, no trading logic, journal or Discord involved.
 | **Replay**, journal **Trades** markers, **PNG** snapshot, fullscreen | buttons above the chart |
 | **Layouts**: save the current indicators (with their settings), chart type, scale and bar interval under a name and load them on any asset; five ready-made layouts (Trend, Momentum, Volatility, Volume, Bill Williams) | `▦ Layouts` next to `𝑓𝑥 Indicators` |
 
-The Studio loads the bars of the horizon you pick (1 YEAR = 365 calendar days). An indicator only starts once it has
-enough bars inside that window, so a 200-bar average on 1 YEAR of daily bars starts about seven months in: pick
-3 YEARS or ALL for long settings.
+The horizon you pick (1 YEAR = 365 calendar days) only sets what is **shown**. With the window the server also sends
+every daily bar before it (`history` in `/api/assets/{id}/studio`), and the Studio's own indicators (the library, the
+pro overlays, the EMA / SMA / BB lines) are computed from the asset's **first bar**, then cut to the window. A 200-bar
+average is therefore already settled on the first visible bar, and a value on 1 YEAR is the same as on ALL for that
+date. On 1W / 1M the earlier bars are resampled the same way; only the window's first bar can differ slightly when it is
+a part week / month. Nothing after the last visible bar is used, so replay stays honest. The model's `make_inputs.m`
+features were already computed on the whole history by the server.
 
 ## Indicators
 
@@ -101,11 +105,12 @@ removes the selected drawing.
 | `web/js/app/14_studio_scales_types.js` | chart types, 1D / 1W / 1M, log / % scales |
 | `web/js/app/15_studio_vpvr_overlays.js` | VPVR, pro overlays, the ⚙ settings popover and saved parameters |
 | `web/js/app/16_studio_replay_compare.js` | replay, compare, trade markers, PNG, fullscreen |
-| `web/js/app/18_studio_indicator_library.js` | puts the library in the picker, draws overlays and the stacked panes |
+| `web/js/app/18_studio_indicator_library.js` | puts the library in the picker, draws overlays and the stacked panes; `StudioWarmHistory` (history before the window + the window) |
 | `web/js/app/19_studio_layouts.js` | saved and ready-made chart layouts |
 
 Tests: `tests/test_studio_indicator_library.py` runs the library under Node and checks about 30 indicators against
-references written separately in pandas / numpy, plus values worked out by hand; `tests/test_web_scripts_parse.py`
+references written separately in pandas / numpy, plus values worked out by hand, and checks the warm-up join (daily,
+1W, replay); `tests/test_web_scripts_parse.py`
 checks every script parses.
 
 ## Sources and licences

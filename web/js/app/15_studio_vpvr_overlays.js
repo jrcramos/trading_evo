@@ -1016,7 +1016,9 @@
         const stRes = computeSupertrend(histHigh, histLow, histClose, params);
         const bullData = padHist(stRes.bullLine);
         const bearData = padHist(stRes.bearLine);
-        const makeFlipPointRadius = (arr) => (c) => {
+        // reads the dataset's own data (the warm-up wrapper cuts it back to the window after this runs)
+        const makeFlipPointRadius = () => (c) => {
+          const arr = (c.dataset && c.dataset.data) || [];
           const i = c.dataIndex;
           return (arr[i] !== null && arr[i - 1] === null && arr[i + 1] === null) ? 3 : 0;
         };
@@ -1187,10 +1189,61 @@
     });
   }
 
+  // Run the pro overlays on the warm-up history + window (window.StudioWarmHistory, 18_studio_indicator_library.js), so
+  // Ichimoku, Supertrend, PSAR, Keltner ... are settled on the first visible bar; then cut every series back to the window.
+  function buildProOverlayDatasetsWarm(data, layerConfig = {}, datasets = [], helpers = {}) {
+    const W = window.StudioWarmHistory;
+    const warm = W && data ? W.get(data) : null;
+    if (!warm || !Array.isArray(datasets) || helpers.nHist === undefined || helpers.totalLen === undefined) {
+      return buildProOverlayDatasets(data, layerConfig, datasets, helpers);
+    }
+    const maxPrice = helpers.maxPrice || 1;
+    const base = helpers.basePrice || 1;
+    const tf = (v) => {
+      if (v === null || v === undefined || !Number.isFinite(v)) return null;
+      if (helpers.isNorm) return v / maxPrice;
+      if (helpers.isPct) return (v / base - 1) * 100;
+      return v;
+    };
+    const fullHist = warm.n;
+    const extra = helpers.totalLen - helpers.nHist; // forecast + padding bars after the last bar
+    const fullTotal = fullHist + extra;
+    const padFull = (arr) => {
+      const out = new Array(fullTotal).fill(null);
+      if (!Array.isArray(arr)) return out;
+      const off = fullHist - Math.min(arr.length, fullHist);
+      const src = arr.length > fullHist ? arr.slice(arr.length - fullHist) : arr;
+      for (let i = 0; i < src.length; i++) {
+        const v = src[i];
+        out[off + i] = (v !== undefined && v !== null && Number.isFinite(v)) ? v : null;
+      }
+      return out;
+    };
+    const fullHelpers = Object.assign({}, helpers, {
+      histOpen: warm.ohlcv.open.map(tf),
+      histHigh: warm.ohlcv.high.map(tf),
+      histLow: warm.ohlcv.low.map(tf),
+      histClose: warm.ohlcv.close.map(tf),
+      histDates: warm.dates,
+      nHist: fullHist,
+      totalLen: fullTotal,
+      padHist: padFull,
+    });
+    delete fullHelpers.allLabels;
+    const tmp = [];
+    buildProOverlayDatasets(data, layerConfig, tmp, fullHelpers);
+    tmp.forEach((ds) => {
+      Object.keys(ds).forEach((k) => {
+        if (Array.isArray(ds[k]) && ds[k].length === fullTotal) ds[k] = ds[k].slice(warm.offset);
+      });
+      datasets.push(ds);
+    });
+  }
+
   window.StudioDatasetHooks = window.StudioDatasetHooks || [];
   if (!window.StudioDatasetHooks.some((fn) => fn && fn._isProOverlayHook)) {
-    buildProOverlayDatasets._isProOverlayHook = true;
-    window.StudioDatasetHooks.push(buildProOverlayDatasets);
+    buildProOverlayDatasetsWarm._isProOverlayHook = true;
+    window.StudioDatasetHooks.push(buildProOverlayDatasetsWarm);
   }
 
   // =========================================================================

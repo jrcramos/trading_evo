@@ -1178,6 +1178,21 @@ function renderStudioMainChart(data, layerConfig = {}) {
   const normAxisId = isNorm ? 'y' : 'yNorm';
   const activeList = layerConfig.activeIndicators || [];
 
+  // Closes for the built-in EMA / SMA / BB lines: the warm-up history before the window (data.history, joined by
+  // window.StudioWarmHistory) + the window, in the chart's scale; offset = where the window starts in it.
+  const warmClose = (() => {
+    const W = (typeof window !== 'undefined') ? window.StudioWarmHistory : null;
+    const warm = W ? W.get(data) : null;
+    if (!warm) return { close: histClose, offset: 0 };
+    const tf = (v) => {
+      if (v === null || v === undefined || !Number.isFinite(v)) return null;
+      if (isNorm) return v / maxPrice;
+      if (isPct) return toPct(v);
+      return v;
+    };
+    return { close: warm.ohlcv.close.map(tf), offset: warm.offset };
+  })();
+
   activeList.forEach((indObj, idx) => {
     if (!indObj || indObj.visible === false) return;
     // CRITICAL: If assigned to Subplot, skip plotting on the main chart
@@ -1188,20 +1203,24 @@ function renderStudioMainChart(data, layerConfig = {}) {
     // A. Bollinger Bands overlay
     if (key === 'bb21') {
       const bbColor = indObj.color || 'rgba(0, 230, 118, 0.45)';
-      const bbSma = calculateSMA(histClose, 21);
-      const bbUp = new Array(totalLen).fill(null);
-      const bbLow = new Array(totalLen).fill(null);
-      for (let i = 0; i < nHist; i++) {
+      // computed on the warm-up history + window, so the bands are settled on the first visible bar
+      const wc = warmClose.close;
+      const bbSma = calculateSMA(wc, 21);
+      const fullUp = new Array(wc.length).fill(null);
+      const fullLow = new Array(wc.length).fill(null);
+      for (let i = 0; i < wc.length; i++) {
         if (bbSma[i] === null) continue;
         const start = Math.max(0, i - 20);
-        const slice = histClose.slice(start, i + 1).filter(v => v !== null && !isNaN(v));
+        const slice = wc.slice(start, i + 1).filter(v => v !== null && !isNaN(v));
         if (!slice.length) continue;
         const mean = bbSma[i];
         const variance = slice.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / slice.length;
         const std = Math.sqrt(variance);
-        bbUp[i] = mean + 2.0 * std;
-        bbLow[i] = mean - 2.0 * std;
+        fullUp[i] = mean + 2.0 * std;
+        fullLow[i] = mean - 2.0 * std;
       }
+      const bbUp = padHist(fullUp.slice(warmClose.offset));
+      const bbLow = padHist(fullLow.slice(warmClose.offset));
       datasets.push({
         label: 'BB Upper (21, 2)',
         indicatorId: 'bb21',
@@ -1234,12 +1253,14 @@ function renderStudioMainChart(data, layerConfig = {}) {
     // Compute directly from actual price data to guarantee mathematical precision and eliminate any outlier scale blowups
     if (key === 'ema21' || key === 'ema55' || key === 'ema89' || key === 'ema233' || key === 'sma89' || key === 'sma21') {
       let plotArr = null;
-      if (key === 'ema21') plotArr = calculateEMA(histClose, 21);
-      else if (key === 'ema55') plotArr = calculateEMA(histClose, 55);
-      else if (key === 'ema89') plotArr = calculateEMA(histClose, 89);
-      else if (key === 'ema233') plotArr = calculateEMA(histClose, 233);
-      else if (key === 'sma21') plotArr = calculateSMA(histClose, 21);
-      else if (key === 'sma89') plotArr = calculateSMA(histClose, 89);
+      const wc = warmClose.close; // warm-up history + window
+      if (key === 'ema21') plotArr = calculateEMA(wc, 21);
+      else if (key === 'ema55') plotArr = calculateEMA(wc, 55);
+      else if (key === 'ema89') plotArr = calculateEMA(wc, 89);
+      else if (key === 'ema233') plotArr = calculateEMA(wc, 233);
+      else if (key === 'sma21') plotArr = calculateSMA(wc, 21);
+      else if (key === 'sma89') plotArr = calculateSMA(wc, 89);
+      if (plotArr) plotArr = plotArr.slice(warmClose.offset);
 
       if (plotArr) {
         datasets.push({

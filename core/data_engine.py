@@ -1338,6 +1338,20 @@ class DataEngine:
             vals = s.iloc[idx_slice].values
             return [None if np.isnan(v) else round(float(v), 5) for v in vals]
 
+        def _history_before(full_df, window_df):
+            pre = full_df[full_df.index < window_df.index[0]] if not window_df.empty else full_df.iloc[0:0]
+
+            def col(name):
+                if name not in pre.columns:
+                    return []
+                a = np.round(pre[name].to_numpy(dtype=float), 5)
+                return np.where(np.isnan(a), None, a).tolist()
+
+            return {
+                "dates": [d.strftime("%Y-%m-%d") for d in pre.index],
+                "open": col("Open"), "high": col("High"), "low": col("Low"), "close": col("Close"), "volume": col("Volume"),
+            }
+
         def _norm_series(s):
             """Normalize price series by max price of horizon: price / max(price)"""
             vals = s.iloc[idx_slice].values
@@ -1519,6 +1533,9 @@ class DataEngine:
             },
             "indicators": ind_dict,
             "forecast": forecast_payload,
+            # The daily bars BEFORE the window, so the Studio's own indicators (library, pro overlays, EMAs) warm up on
+            # the whole history and are already settled on the first visible bar. Empty for "all".
+            "history": _history_before(df, sub_df),
         }
 
 

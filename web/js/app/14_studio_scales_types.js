@@ -969,6 +969,7 @@
     window.setStudioScaleMode = setStudioScaleMode;
     window.toggleAutoYScale = toggleAutoYScale;
     window.aggregateStudioData = aggregateStudioData;
+    window.getStudioPeriodKey = (dateStr, iv) => (String(iv).toLowerCase() === '1w' ? getIsoWeekKey(dateStr) : getMonthKey(dateStr));
     window.ensureStudioIntervalData = ensureStudioIntervalData;
     window.initStudioScalesAndTypes = initStudioScalesAndTypes;
   }

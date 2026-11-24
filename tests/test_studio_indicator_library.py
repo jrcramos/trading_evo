@@ -286,3 +286,85 @@ def test_missing_values_do_not_poison_the_series(market):
     assert all(v is None for v in sma[100:110])
     assert sma[110] is not None and sma[-1] is not None
     assert out[1]["rsi"][-1] is not None
+
+
+# ---------------------------------------------------------------------------
+# Warm-up history: indicators run on the bars before the window + the window, then are cut back to the window
+# ---------------------------------------------------------------------------
+WARM_JS = r"""
+const fs = require('fs'); const vm = require('vm'); const path = require('path');
+const root = process.argv[1];
+const doc = { readyState: 'complete', getElementById: () => null, querySelector: () => null, querySelectorAll: () => [],
+  addEventListener() {}, createElement: () => ({ style: {}, classList: { add() {}, remove() {} }, appendChild() {}, addEventListener() {} }),
+  body: { appendChild() {} } };
+const store = { getItem: () => null, setItem() {} };
+const win = { StudioIndicators: require(path.join(root, 'web/js/studio_indicators.js')), localStorage: store, addEventListener() {} };
+win.window = win;
+const ctx = vm.createContext(Object.assign(win, { document: doc, console, localStorage: store }));
+for (const f of ['web/js/app/14_studio_scales_types.js', 'web/js/app/18_studio_indicator_library.js'])
+  vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
+let raw = ''; process.stdin.on('data', c => raw += c); process.stdin.on('end', () => {
+  const q = JSON.parse(raw);
+  const W = win.StudioWarmHistory; const L = win.StudioIndicators;
+  const cut = (o, a, b) => ({ open: o.open.slice(a, b), high: o.high.slice(a, b), low: o.low.slice(a, b), close: o.close.slice(a, b), volume: o.volume.slice(a, b) });
+  const k = q.split;
+  const full = { dates: q.dates, ohlcv: q.ohlcv };
+  const hist = Object.assign({ dates: q.dates.slice(0, k) }, cut(q.ohlcv, 0, k));
+  const win1 = { dates: q.dates.slice(k), ohlcv: cut(q.ohlcv, k), history: hist };
+  const out = {};
+  // daily
+  const w = W.get(win1);
+  out.daily = { offset: w.offset, n: w.n, close: w.ohlcv.close, dates: w.dates,
+    ema: W.sliceToWindow(L.compute('lib_ema', w.ohlcv, { length: 200 }), w.offset, w.n).ma,
+    emaWindowOnly: L.compute('lib_ema', win1.ohlcv, { length: 200 }).ma };
+  // weekly: the window resampled like the chart does, with the history kept on it
+  const fullW = win.aggregateStudioData(full, '1w');
+  const winW = win.aggregateStudioData(win1, '1w');
+  const ww = W.get(winW);
+  out.weekly = { offset: ww.offset, dates: ww.dates, close: ww.ohlcv.close, fullDates: fullW.dates, fullClose: fullW.ohlcv.close, winDates: winW.dates };
+  // replay: the window cut to its first 30 bars
+  const rep = Object.assign({}, win1, { dates: win1.dates.slice(0, 30), ohlcv: cut(win1.ohlcv, 0, 30) });
+  const wr = W.get(rep);
+  out.replay = { n: wr.n, last: wr.dates[wr.dates.length - 1], repLast: rep.dates[29] };
+  // no history ("all" horizon) -> null, indicators fall back to the window
+  out.none = W.get({ dates: win1.dates, ohlcv: cut(win1.ohlcv, 0) }) === null;
+  process.stdout.write(JSON.stringify(out));
+});
+"""
+
+
+def test_warm_history_joins_history_and_window(market):
+    dates = pd.bdate_range("2023-01-02", periods=len(market)).strftime("%Y-%m-%d").tolist()
+    split = 250
+    payload = {"dates": dates, "ohlcv": ohlcv_of(market), "split": split}
+    res = subprocess.run([NODE, "-e", WARM_JS, str(ROOT)], input=json.dumps(payload), capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr
+    out = json.loads(res.stdout)
+
+    # Daily: history + window is the whole series, and a 200-bar EMA is settled from the first visible bar
+    d = out["daily"]
+    assert d["offset"] == split and d["n"] == len(market)
+    assert d["dates"] == dates
+    assert np.allclose(arr(d["close"]), market["close"].to_numpy())
+    c = market["close"].to_numpy()
+    ema_full = np.full(len(c), np.nan)
+    ema_full[199] = c[:200].mean()  # Pine: seeded with the SMA of the first 200 bars
+    for i in range(200, len(c)):
+        ema_full[i] = c[i] * 2 / 201 + ema_full[i - 1] * 199 / 201
+    ema_win = arr(d["ema"])
+    assert len(ema_win) == len(market) - split
+    assert not np.isnan(ema_win).any()                       # no blank warm-up inside the window
+    assert np.isnan(arr(d["emaWindowOnly"])[:199]).all()     # what the window alone used to give
+    assert np.allclose(ema_win, ema_full[split:], rtol=1e-9)  # exactly the whole-history EMA
+
+    # Weekly: same weeks as resampling the whole series; only the window's first (possibly partial) week may differ
+    w = out["weekly"]
+    assert w["dates"] == w["fullDates"]
+    assert w["dates"][w["offset"]:] == w["winDates"]
+    fc, wc = arr(w["fullClose"]), arr(w["close"])
+    assert np.allclose(np.delete(wc, w["offset"]), np.delete(fc, w["offset"]))
+
+    # Replay: nothing after the replay bar is used
+    assert out["replay"]["last"] == out["replay"]["repLast"]
+    assert out["replay"]["n"] == split + 30
+    assert out["none"] is True

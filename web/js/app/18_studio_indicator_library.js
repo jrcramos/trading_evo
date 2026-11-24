@@ -24,6 +24,86 @@
   }
 
   // ---------------------------------------------------------------------------
+  // 0. Warm-up history: the server sends the daily bars BEFORE the visible window (data.history). Indicators run on
+  //    those bars + the window (resampled to 1W / 1M like the chart), so they start at the asset's first bar and are
+  //    settled on the first visible bar whatever the horizon. The window itself is used as it is (replay cut, live
+  //    last bar), so nothing after the last visible bar is ever used. Shared with charts.js and the pro overlays.
+  // ---------------------------------------------------------------------------
+  const warmCache = new WeakMap();
+  function warmHistory(data) {
+    if (!data || !data.ohlcv || !Array.isArray(data.ohlcv.close) || !Array.isArray(data.dates)) return null;
+    const cached = warmCache.get(data.ohlcv);
+    if (cached !== undefined) return cached;
+    let res = null;
+    try {
+      res = buildWarm(data);
+    } catch (err) {
+      console.warn('Studio warm-up history failed:', err);
+      res = null;
+    }
+    warmCache.set(data.ohlcv, res);
+    return res;
+  }
+
+  function buildWarm(data) {
+    const h = data.history;
+    const n = data.dates.length;
+    if (!h || !Array.isArray(h.dates) || !h.dates.length || !n || data.ohlcv.close.length !== n) return null;
+    const iv = String(data.interval || data._aggregatedInterval || '1d').toLowerCase();
+    const aggregated = iv === '1w' || iv === '1m';
+
+    // Daily history bars that lie wholly before the window's first bar (its first period for 1W / 1M)
+    let cut = 0;
+    if (aggregated) {
+      const keyOf = window.getStudioPeriodKey;
+      const firstKey = (data.period_keys && data.period_keys[0]) || (keyOf ? keyOf(data.dates[0], iv) : null);
+      if (!keyOf || !firstKey) return null;
+      while (cut < h.dates.length && keyOf(h.dates[cut], iv) < firstKey) cut++;
+    } else {
+      while (cut < h.dates.length && h.dates[cut] < data.dates[0]) cut++;
+    }
+    if (!cut) return null;
+    const pick = (k) => (Array.isArray(h[k]) && h[k].length === h.dates.length ? h[k].slice(0, cut) : null);
+    let pre = { dates: h.dates.slice(0, cut), open: pick('open'), high: pick('high'), low: pick('low'), close: pick('close'), volume: pick('volume') };
+    if (!pre.close) return null;
+    if (aggregated) {
+      if (typeof window.aggregateStudioData !== 'function') return null;
+      const agg = window.aggregateStudioData({
+        dates: pre.dates,
+        max_price: 1,
+        ohlcv: { open: pre.open || pre.close, high: pre.high || pre.close, low: pre.low || pre.close, close: pre.close, volume: pre.volume || [] },
+      }, iv);
+      if (!agg || !agg.ohlcv) return null;
+      pre = { dates: agg.dates, open: agg.ohlcv.open, high: agg.ohlcv.high, low: agg.ohlcv.low, close: agg.ohlcv.close, volume: agg.ohlcv.volume };
+    }
+    const offset = pre.dates.length;
+    const o = data.ohlcv;
+    const join = (a, b) => (Array.isArray(b) && b.length === n ? (Array.isArray(a) && a.length === offset ? a : new Array(offset).fill(null)).concat(b) : null);
+    const ohlcv = {
+      open: join(pre.open, o.open) || join(pre.close, o.close),
+      high: join(pre.high, o.high) || join(pre.close, o.close),
+      low: join(pre.low, o.low) || join(pre.close, o.close),
+      close: join(pre.close, o.close),
+      volume: (Array.isArray(o.volume) && o.volume.length === n) ? join(pre.volume, o.volume) : [],
+    };
+    return { ohlcv, dates: pre.dates.concat(data.dates), offset, n: offset + n };
+  }
+
+  // Cut a full-history result back to the visible window: every array of `fullLen` values keeps its last part
+  function sliceToWindow(values, offset, fullLen) {
+    if (Array.isArray(values)) return values.length === fullLen ? values.slice(offset) : values;
+    if (!values || typeof values !== 'object') return values;
+    const out = {};
+    Object.keys(values).forEach((k) => {
+      const v = values[k];
+      out[k] = Array.isArray(v) && v.length === fullLen ? v.slice(offset) : v;
+    });
+    return out;
+  }
+
+  window.StudioWarmHistory = { get: warmHistory, sliceToWindow };
+
+  // ---------------------------------------------------------------------------
   // 1. Register every library indicator in the shared catalog / settings schemas
   // ---------------------------------------------------------------------------
   function registerLibrary() {
@@ -57,7 +137,8 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 2. Computation cache (per OHLCV object, so a new asset / horizon / bar interval / replay step recomputes)
+  // 2. Computation cache (per OHLCV object, so a new asset / horizon / bar interval / replay step recomputes).
+  //    Computed on the warm-up history + window, then cut back to the window.
   // ---------------------------------------------------------------------------
   const cache = new WeakMap();
   function computeFor(data, id) {
@@ -72,7 +153,10 @@
     }
     if (!m.has(key)) {
       try {
-        m.set(key, Lib.compute(id, ohlcv, params));
+        const warm = warmHistory(data);
+        m.set(key, warm
+          ? sliceToWindow(Lib.compute(id, warm.ohlcv, params), warm.offset, warm.n)
+          : Lib.compute(id, ohlcv, params));
       } catch (err) {
         console.warn(`Indicator ${id} failed:`, err);
         m.set(key, {});

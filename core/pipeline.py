@@ -1051,6 +1051,8 @@ class OmniKNNPipeline:
             problem = "no reading yet (run the asset)"
         elif bar and str(r.get("bar_date") or "") < bar:
             problem = f"its reading is from {r.get('bar_date')}, older than the last closed bar {bar} (run the asset)"
+        if r is not None and not problem:
+            r = self._evo_from_held_size(clean, r)
         entry = float(signal.get("entry_price") or 0.0)
         # every traded asset is sized on its own capital (Settings capital_per_asset, $100; 2026-11-21), not a split of the total
         capital = app_settings.asset_capital(self.settings)
@@ -1109,6 +1111,32 @@ class OmniKNNPipeline:
                                                      signal.get("card_text", ""))
         if not problem:
             self._evo_close_note(signal, clean, r, d)
+
+    def _evo_from_held_size(self, clean: str, r: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        The reading with previous_position = the size the open strategy trade HOLDS (journal: its opening size and every ADD / REDUCE
+        booked since), so the card's "from X to Y" and the % to add or close start from what the user holds. Before 2026-11-24 it was
+        the recomputed history's value of the bar before, which can differ from what the app published that day (GOLD 2026-11-23:
+        published 2.5363x, recomputed 1.8865x: the card said REDUCE 61% from 188.65% where the trade held 253.63%). Unchanged when no
+        strategy trade is open on the reading's side, or the trade was opened on this very bar (its opening card keeps saying OPEN).
+        """
+        try:
+            trade = self._open_evo_trade(clean)
+            if not trade or str(trade.get("direction") or "").upper() != str(r.get("direction") or "").upper():
+                return r
+            snap = trade.get("evo_strategy") if isinstance(trade.get("evo_strategy"), dict) else {}
+            bar = str(r.get("bar_date") or "")[:10]
+            if str(snap.get("bar_date") or "")[:10] >= bar:
+                return r
+            held = evo_strategy.held_size(trade, r, before_bar=bar)
+            if held is None:
+                return r
+            sign = 1.0 if str(r.get("direction")).upper() == "LONG" else -1.0
+            return {**r, "previous_position": round(sign * held, 4), "previous_from": "open trade",
+                    "recomputed_previous_position": r.get("previous_position")}
+        except Exception as e:
+            logger.info(f"Held size of the open {clean} strategy trade not read ({e}); the card uses the bar before")
+            return r
 
     def _evo_close_note(self, signal: Dict[str, Any], clean: str, r: Dict[str, Any], d: str) -> None:
         """

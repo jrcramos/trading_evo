@@ -637,6 +637,13 @@ class SignalNotifier:
             title = f"🧬 STRATEGY {'WENT FLAT' if reason == 'strategy_flat' else 'CHANGED SIDE'} — CLOSE THE WHOLE {direction} {asset_id}"
             desc = (f"The evolved strategy for **{asset_name}** ({asset_id}) {what} after the close of `{exit_date}`. The journal "
                     f"closed the whole {direction} at that close, as the strategy was tested. Close your whole position.")
+        elif reason == "strategy_reduce":
+            frac = float(trade_data.get("closed_fraction_pct") or 0.0)
+            title = f"🧬 STRATEGY REDUCED — {frac:.0f}% OF THE {direction} {asset_id} CLOSED"
+            desc = (f"The evolved strategy for **{asset_name}** ({asset_id}) cut the position from "
+                    f"`{float(trade_data.get('from_x') or 0):.2f}x` to `{float(trade_data.get('to_x') or 0):.2f}x` of the share after the "
+                    f"close of `{exit_date}`. The journal booked the {frac:.1f}% closed at that close as its own result (entry = the "
+                    f"average entry of the position); the rest of the {direction} stays open.")
         elif reason == "manual":
             title = f"✋ CLOSED BY YOU — {direction} {asset_id}"
             desc = f"**{asset_name}** ({asset_id}) was closed by hand before its own exit."

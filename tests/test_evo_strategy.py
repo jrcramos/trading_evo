@@ -278,6 +278,80 @@ def test_journal_stop_before_the_flat_bar(tmp_path, monkeypatch):
     assert t["exit_reason"] == "stop" and t["exit_date"] == days[2] and t["exit_price"] == 60.0 and t["outcome"] == "LOSS"
 
 
+def test_chart_draws_a_title_with_dollar_amounts(tmp_path, monkeypatch):
+    # 2026-11-24: "($188.65) -> 73.36% ($73.36)" in the title was read as a math formula and the chart was never sent
+    monkeypatch.setattr(evo, "DATA_DIR", tmp_path)
+    dates = [f"2026-10-{d:02d}" for d in range(1, 21)]
+    pd.DataFrame({"Date": dates, "Close": np.linspace(100, 120, 20)}).to_csv(tmp_path / "TEST_1d.csv", index=False)
+    r = {"position": 0.7336, "previous_position": 1.8865, "bar_date": dates[-1], "sizing": {"share_pct": 100.0, "capital": 100.0,
+         "exchange_leverage": 2}, "history": {"dates": dates, "position": [0.0] * 5 + [1.8865] * 14 + [0.7336]}}
+    assert "$" in evo.action(r)["text"]
+    assert evo.chart_png("TEST", r) is not None
+
+
+def test_size_changes_follow_the_held_size_not_the_bar_before():
+    pos = [("d2", 1.02), ("d3", 1.04), ("d4", 1.06), ("d5", 0.5), ("d6", 0.0), ("d7", 2.0)]
+    # three small steps add up: the third is 0.06 from the held 1.0 -> a resize; then a reduce; flat ends the walk
+    assert evo.size_changes("LONG", 1.0, pos) == [("d4", 1.0, 1.06), ("d5", 1.06, 0.5)]
+    assert evo.size_changes("SHORT", 1.0, [("d2", -1.5), ("d3", 0.2)]) == [("d2", 1.0, 1.5)]
+    trade = {"direction": "LONG", "date": "d1", "evo_strategy": {"bar_date": "d1", "position": 2.5363, "strategy_id": "s1"}}
+    r = _reading(["d1", "d2"], [1.8865, 0.7336])         # recomputed d1 differs from the 2.5363 the app published (GOLD 2026-11-23)
+    assert evo.held_size(trade, r, before_bar="d2") == pytest.approx(2.5363)
+    assert evo.held_size(trade, r) == pytest.approx(0.7336)
+    r3 = _reading(["d1", "d2", "d3"], [1.8865, 1.4, 0.7336])      # d2 booked at 1.0 although the history now says 1.4
+    assert evo.held_size({**trade, "evo_size_events": [{"bar_date": "d2", "from_x": 2.5363, "to_x": 1.0}]}, r3, "d3") == 1.0
+    assert evo.held_size({**trade, "evo_strategy": {"bar_date": "d1", "adopted": True}}, r) is None
+
+
+def _journal_sized_trade(tmp_path, monkeypatch, closes, position, direction="LONG"):
+    j, days = _journal_with_trade(tmp_path, monkeypatch, closes, direction=direction)
+    with j._get_connection() as conn:          # a strategy trade opened at `position` x of a $100 share
+        conn.execute("UPDATE signals SET extra_json = json_set(extra_json, '$.evo_strategy.position', ?, "
+                     "'$.position_size', json(?)) WHERE id = 't1';",
+                     (position, json.dumps({"margin_usd": 100.0, "leverage": abs(position), "notional_pct": 100 * abs(position)})))
+        conn.commit()
+    monkeypatch.setattr("core.trade_costs.round_trip_pct", lambda *a, **k: 0.0)       # costs off: exact arithmetic
+    return j, days
+
+
+def test_journal_books_a_reduce_as_its_own_closed_row(tmp_path, monkeypatch):
+    closes = [100.0, 110.0, 120.0, 90.0, 95.0]
+    j, days = _journal_sized_trade(tmp_path, monkeypatch, closes, 2.0)
+    monkeypatch.setattr(evo, "reading", lambda a: _reading(days, [2.0, 0.5, 0.5, 0.5, 0.5]))   # REDUCE 2.0 -> 0.5 at days[1]
+    j.reconcile_and_persist_trades(live_prices={})
+    rows = {r["id"]: r for r in j.get_records(limit=None)}
+    part = rows[f"t1__reduce_{days[1]}"]
+    # 75% of a $200 long closed at 110 from 100: +10% on $150 = +$15, counted as a WIN
+    assert part["outcome"] == "WIN" and part["exit_reason"] == "strategy_reduce" and part["closed_fraction_pct"] == 75.0
+    assert part["pnl_pct"] == pytest.approx(10.0) and part["dollar_pnl"] == pytest.approx(15.0) and part["exit_price"] == 110.0
+    ev = j._evaluate_live_signal(dict(rows["t1"]), live_prices={})
+    # what is left: $50 at 100, marked at the last close 95
+    assert ev["outcome"] == "ACTIVE" and ev["held_notional_usd"] == pytest.approx(50.0) and ev["dollar_pnl"] == pytest.approx(-2.5)
+    assert rows["t1"]["evo_size_events"] == [{"bar_date": days[1], "from_x": 2.0, "to_x": 0.5, "price": 110.0, "kind": "reduce"}]
+    j.reconcile_and_persist_trades(live_prices={})
+    assert sum(1 for r in j.get_records(limit=None) if r.get("partial_close")) == 1        # booked once
+    # the booked reduce stays as booked even if the recomputed history later says otherwise; the flat bar closes the rest
+    monkeypatch.setattr(evo, "reading", lambda a: _reading(days, [2.0, 2.0, 0.5, 0.0, 0.0]))
+    j.reconcile_and_persist_trades(live_prices={})
+    t = {r["id"]: r for r in j.get_records(limit=None)}["t1"]
+    assert t["exit_reason"] == "strategy_flat" and t["exit_date"] == days[3]
+    assert t["dollar_pnl"] == pytest.approx(-5.0)                     # $50 left, 100 -> 90
+
+
+def test_journal_add_moves_the_average_entry_and_the_stop(tmp_path, monkeypatch):
+    closes = [100.0, 200.0, 200.0, 210.0]
+    j, days = _journal_sized_trade(tmp_path, monkeypatch, closes, 1.0)
+    monkeypatch.setattr(evo, "reading", lambda a: _reading(days, [1.0, 2.0, 2.0, 2.0]))        # ADD 1.0 -> 2.0 at days[1] (200)
+    j.reconcile_and_persist_trades(live_prices={})
+    t = j.get_records()[0]
+    ev = j._evaluate_live_signal(dict(t), live_prices={})
+    # lots: 1 unit at 100 + 0.5 unit at 200 -> 1.5 units, $200 basis, average 133.33; marked at 210: +$115
+    assert ev["avg_entry_price"] == pytest.approx(400 / 3, rel=1e-6) and ev["dollar_pnl"] == pytest.approx(115.0)
+    # the stop at the size held: the move that loses 95% of the $100 share on 1.5 units
+    assert ev["stop_loss_now"] == pytest.approx(400 / 3 - 95 / 1.5, rel=1e-6)
+    assert not any(r.get("partial_close") for r in j.get_records(limit=None))                  # an add closes nothing
+
+
 def test_hold_update_keeps_the_entry_size_and_stop(tmp_path, monkeypatch):
     j, days = _journal_with_trade(tmp_path, monkeypatch, [100.0] * 5, stop=55.0)
     j.update_open_evo_trade("t1", {"stop_loss": 81.0, "position_size": {"notional_pct": 30.0, "margin_usd": 75.0, "leverage": 4.0},

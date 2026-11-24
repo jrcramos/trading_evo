@@ -163,13 +163,20 @@ closed bar and writes `matlab_engine/data/<ASSET>_evo_signal.json`. Then:
   target. The Forecast tab's strips do the same (`applyModuleExecMeta` in `04_forecast_card.js`). Below the share there is no stop,
   so the "most at risk" is the isolated margin (`position_size.loss_at_stop_pct` = -total margin), not the whole share.
 - **Discord:** the title says what the newest closed bar changed (open, hold, size change, side change, went flat, no reading). The
-  first image is the strategy's own chart (price with long / short days shaded, position below). The KNN's forecast chart follows in a
+  first image is the strategy's own chart (2026-11-24: price line coloured green / red / grey by the side held, a thick LONG /
+  SHORT / FLAT ribbon under it, a dashed line with the date at every side change, the order below). The KNN's forecast chart follows in a
   second block labelled as ranges only. The fields give position, entry, stop, size and the strategy's test-year record; the KNN's
   target, stop, leverage check and accuracy are left out because they do not belong to this trade.
 - **Exits (2026-11-13):** when the strategy reads flat or the other side after a close, the WHOLE position goes at that close, as tested.
   The journal closes the whole trade there (exit reason strategy_flat / strategy_flip), the card says "CLOSE YOUR WHOLE ...", and a
   side change opens the new side in the same run. No 21-bar horizon. Published readings decide first; the recomputed history only
   fills unpublished bars of the strategy file that opened the trade (see README, Trade module). A retrain changes `strategy_id`.
+- **Size changes (2026-11-24):** a bar whose size differs from the size HELD by 0.05x or more is the card's ADD / REDUCE, done at that
+  bar's close (`evo_strategy.size_changes`). The card sizes it from the open trade's held size (`pipeline._evo_from_held_size`), not
+  from the recomputed bar before. The journal books it: an ADD is a new lot (average entry and stop move); a REDUCE closes that
+  fraction of every lot and is its own closed row (exit reason `strategy_reduce`, id `<trade>__reduce_<bar>`), counted in wins /
+  losses and dollars, with a closed-trades alert. Booked changes are kept on the trade (`evo_size_events`); each lot pays its own
+  costs. A KNN trade handed to the strategy keeps the KNN's size (no size changes).
 - **Missing or old reading:** NO TRADE with the reason. It never falls back to the KNN's call silently.
 
 ## Log
@@ -185,3 +192,4 @@ closed bar and writes `matlab_engine/data/<ASSET>_evo_signal.json`. Then:
 | 2026-11-22 | Seven new assets + NIKKEI retry | `train_assets --groups-test INTEL KR200 AAPL AMD META SAMSUNG XMR NIKKEI --seed 26111` (5 sets x 12 restarts, 2 MATLAB processes, ~11 h). Groups: KR200 xm, META ast, SAMSUNG cal, XMR xm, AMD all, INTEL / AAPL / NIKKEI base. Only KR200 passes the fair bar: average of all 60 leaders, growth train +124.5 / validation +140.0 / test +46.1%/yr against hold +1.6 / +15.3 / +32.6 (KNN on the test years +34.9), worst fall in a year on the test years -13.2% vs hold -13.5%. INTEL, AAPL, AMD, META, SAMSUNG, XMR and NIKKEI: none passes, they stay on the KNN. `report_evo_assets.py` now skips daily files left by earlier runs. |
 | 2026-11-22 | Retry of every asset with no strategy | `--groups-test NIKKEI INTEL AAPL AMD META SAMSUNG XMR --seed 26122` (new seed, 12 restarts, ~10.5 h). Again none passes the fair bar. The near misses fail on the test years: SAMSUNG avg_cal +114.5%/yr but a -63.2% fall, deeper than hold's; XMR avg_xm +40.0%/yr, -47.8% fall, deeper than hold's; META best leader +33.7%/yr, its fall 0.11 (log) deeper than hold's; AMD avg_xm +39.3%/yr with no deeper fall but behind hold. Train / validation growth far above test growth on all seven (e.g. XMR +3,347 / +7,148%/yr against +40 on test): the leaders fit their own years. All seven stay on the KNN; NIKKEI has now failed four searches. |
 | 2026-11-23 | Every asset keeps its best so far | `evo_choose.m` picks the best candidate even when none passes the fair bar, flagged `passes_fair_bar: false` in the strategy file (Settings: "Fails the bar"; never recommended; off until chosen). Exported for NIKKEI (avg_base), INTEL (avg_all), AAPL (avg_all), AMD (avg_xm), META (best single leader), SAMSUNG (avg_cal), XMR (avg_xm), all from the seed 26122 leaders (the seed 26111 leaders of these assets were deleted when the retry started). SAMSUNG and XMR needed the dataset rebuilt first (`--prep-only`): the 2026-11-22 dataset no longer matched today's files, so Python and MATLAB differed. |
+| 2026-11-24 | Resizes recorded; chart fixed | The Discord chart was missing for every asset whose title held two dollar figures (matplotlib read `$...$` as a formula): BTC, GOLD, ETH, NVDA, EUR_USD, NASDAQ, AMD that day. Chart redrawn for dark screens. Partial closes are now journaled and counted; adds move the average entry; the card's "from" size is the trade's held size (GOLD 2026-11-24 said 188.65% from the recomputed history, the trade held 253.63%). Open trades get their past size changes booked on the first reconcile. |

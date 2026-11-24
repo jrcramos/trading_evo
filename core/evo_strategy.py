@@ -288,6 +288,42 @@ def exit_signal(r: Optional[Dict[str, Any]], direction: str, entry_bar: str,
     return None
 
 
+def size_changes(direction: str, held: float, positions: List[Any]) -> List[Any]:
+    """[(bar_date, from_x, to_x)] the open trade goes through (user 2026-11-24: a reduce closed part of the trade and nothing recorded
+    it). `held` = the size held now (x of the share, unsigned); `positions` = [(bar, signed position)] oldest first. A bar on the
+    trade's side whose size differs from the HELD size by SIZE_STEP or more is a resize (the card says ADD / REDUCE); a smaller change
+    is a hold, the held size stays. Stops at the first bar off the side (the exit, booked by exit_signal)."""
+    s = 1 if str(direction or "").upper() == "LONG" else -1
+    held = abs(float(held))
+    out = []
+    for bar, p in positions:
+        if float(p) * s <= 0:
+            break
+        x = abs(float(p))
+        if abs(x - held) >= SIZE_STEP - 1e-9:
+            out.append((str(bar)[:10], held, x))
+            held = x
+    return out
+
+
+def held_size(trade: Dict[str, Any], r: Optional[Dict[str, Any]], before_bar: Optional[str] = None) -> Optional[float]:
+    """The size (x of the share, unsigned) an open strategy trade holds after the bars before `before_bar`: the size it opened at, the
+    resizes the journal booked (evo_size_events) and the ones not booked yet. None for a trade with no strategy size of its own (a KNN
+    trade handed to the strategy keeps the KNN's size)."""
+    snap = trade.get("evo_strategy") if isinstance(trade.get("evo_strategy"), dict) else {}
+    if snap.get("adopted") or snap.get("position") is None:
+        return None
+    held = abs(float(snap["position"]))
+    last = str(snap.get("bar_date") or trade.get("feature_date") or trade.get("date") or "")[:10]
+    for e in trade.get("evo_size_events") or []:
+        if isinstance(e, dict) and e.get("to_x") is not None and (before_bar is None or str(e.get("bar_date"))[:10] < before_bar):
+            held, last = float(e["to_x"]), max(last, str(e.get("bar_date"))[:10])
+    pos = [(b, p) for b, p in trusted_positions(r, last, snap) if before_bar is None or b < before_bar]
+    for _b, _a, x in size_changes(str(trade.get("direction") or ""), held, pos):
+        held = x
+    return held
+
+
 # ------------------------------------------------------------------------------------------------ Discord (core/notifier.py)
 
 SIZE_STEP = 0.05          # a change of the position smaller than this (x of the share) is reported as a plain hold
@@ -354,42 +390,68 @@ def chart_png(asset: str, r: Optional[Dict[str, Any]] = None) -> Optional[bytes]
         import io
         import matplotlib
         matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-        LONG, SHORT, INK, GRID = "#15803d", "#b91c1c", "#1f2937", "#e5e7eb"
+        from matplotlib.figure import Figure                  # no pyplot: no global state, safe when two runs draw at once
+        from matplotlib.collections import LineCollection
+        from matplotlib.patches import Patch
+        # Strong colours (user 2026-11-24: the faint shading was invisible on a gaming screen and white = flat was the background)
+        LONG, SHORT, FLAT, INK, GRID = "#16a34a", "#dc2626", "#6b7280", "#111827", "#e5e7eb"
         x = np.arange(len(dates))
-        fig, (a1, a2) = plt.subplots(2, 1, figsize=(9, 5.2), dpi=110, sharex=True, gridspec_kw={"height_ratios": [3, 1.3], "hspace": 0.08})
+        side = np.sign(pos).astype(int)
+        col_of = {1: LONG, -1: SHORT, 0: FLAT}
+        fig = Figure(figsize=(9, 5.8), dpi=110)
+        a1, a0, a2 = fig.subplots(3, 1, sharex=True, gridspec_kw={"height_ratios": [3, 0.42, 1.3], "hspace": 0.06})
         for ax in (a1, a2):
             ax.grid(True, color=GRID, linewidth=0.6)
             ax.set_axisbelow(True)
             for sp in ("top", "right"):
                 ax.spines[sp].set_visible(False)
-        # the position decided at the close of bar t is held over the next bar: shade from t to t + 1
-        for side, col in ((1, LONG), (-1, SHORT)):
-            on = np.sign(pos) == side
-            k = 0
-            while k < len(x):
-                if on[k]:
-                    j = k
-                    while j + 1 < len(x) and on[j + 1]:
-                        j += 1
-                    a1.axvspan(k, j + 1 if j + 1 < len(x) else j + 0.5, color=col, alpha=0.13, linewidth=0)
-                    k = j + 1
-                else:
-                    k += 1
-        a1.plot(x, close.to_numpy(), color=INK, linewidth=1.6)
+        # runs of one side: the position decided at the close of bar t is held from t to t + 1
+        runs, k = [], 0
+        while k < len(x):
+            j = k
+            while j + 1 < len(x) and side[j + 1] == side[k]:
+                j += 1
+            runs.append((k, j, int(side[k])))
+            k = j + 1
+        # price line coloured by the side held over each bar (segment t -> t + 1 takes the position read at t)
+        c = close.to_numpy()
+        segs = np.stack([np.column_stack([x[:-1], c[:-1]]), np.column_stack([x[1:], c[1:]])], axis=1)
+        a1.add_collection(LineCollection(segs, colors=[col_of[int(s)] for s in side[:-1]], linewidths=2.4, capstyle="round"))
+        a1.set_xlim(-0.5, len(x) - 0.5)
+        lo, hi = np.nanmin(c), np.nanmax(c)
+        pad = 0.06 * (hi - lo if hi > lo else abs(hi) or 1.0)
+        a1.set_ylim(lo - pad, hi + pad)
         a1.set_ylabel("Close", color=INK)
-        a1.set_title(f"{asset.upper()} evolved strategy: {action(r)['text']}  (closed bar {r.get('bar_date')})", loc="left", fontsize=11, color=INK)
-        a1.text(0.995, 0.03, "green = long, red = short, white = flat", transform=a1.transAxes, ha="right", va="bottom", fontsize=8, color="#6b7280")
+        # a dashed line and the date at every change of side, so where each position starts and ends is plain
+        for k0, _j, s in runs[1:]:
+            a1.axvline(k0, color=col_of[s], linewidth=1.1, linestyle=(0, (4, 3)), alpha=0.9)
+            a1.text(k0, hi + pad * 0.9, dates[k0][5:], color=col_of[s], fontsize=7, ha="center", va="top", rotation=90,
+                    bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.5}, parse_math=False)
+        # parse_math=False: "($188.65) -> 73.36% ($73.36)" is not a formula (matplotlib read it as one and the chart was not sent)
+        a1.set_title(f"{asset.upper()} evolved strategy (closed bar {r.get('bar_date')})\n{action(r)['text']}", loc="left",
+                     fontsize=10.5, color=INK, parse_math=False)
+        # the position ribbon: one thick bar per run, labelled when wide enough
+        for k0, j, s in runs:
+            right = j + 1 if j + 1 < len(x) else j + 0.5
+            a0.barh(0, right - k0, left=k0 - 0.5 if k0 == 0 else k0, height=1.0, color=col_of[s], edgecolor="white", linewidth=1.2)
+            if right - k0 >= 6:
+                a0.text((k0 + right) / 2, 0, {1: "LONG", -1: "SHORT", 0: "FLAT"}[s], color="white", fontsize=8, fontweight="bold",
+                        ha="center", va="center", parse_math=False)
+        a0.set_ylim(-0.5, 0.5)
+        a0.set_yticks([])
+        for sp in a0.spines.values():
+            sp.set_visible(False)
         share = float(((r or {}).get("sizing") or {}).get("share_pct") or 0.0)
-        a2.bar(x, pos * share if share else pos, width=0.9, color=[LONG if v > 0 else SHORT for v in pos], linewidth=0)
+        a2.bar(x, pos * share if share else pos, width=0.9, color=[col_of[int(s)] for s in side], linewidth=0)
         a2.axhline(0, color=INK, linewidth=0.8)
         a2.set_ylabel("Order, % of capital" if share else "Position (x of share)", color=INK, fontsize=8)
         step = max(1, len(x) // 6)
         a2.set_xticks(x[::step])
         a2.set_xticklabels([dates[i] for i in x[::step]], fontsize=8)
+        a2.legend(handles=[Patch(color=LONG, label="long"), Patch(color=SHORT, label="short"), Patch(color=FLAT, label="flat (no position)")],
+                  loc="upper center", bbox_to_anchor=(0.5, -0.22), fontsize=8, ncol=3, frameon=False)
         buf = io.BytesIO()
         fig.savefig(buf, format="png", bbox_inches="tight", facecolor="white")
-        plt.close(fig)
         return buf.getvalue()
     except Exception as e:
         logger.warning(f"Evolved strategy chart of {asset} not drawn ({e})")

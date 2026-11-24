@@ -50,6 +50,11 @@ def _safe_int(val: Any) -> Optional[int]:
         return None
 
 
+def evo_share_liq(share_usd: float) -> float:
+    """Loss ($) that takes an evolved-strategy trade's share: LIQ_SHARE of it (core/evo_strategy.py; the research run's liquidation)."""
+    return 0.95 * float(share_usd)
+
+
 class TradeJournal:
     """Manages appending and retrieving historical trade cards using SQLite."""
 
@@ -915,7 +920,15 @@ class TradeJournal:
         ends at the close of the first bar after its entry bar where the strategy reads flat or the other side (exit_reason
         strategy_flat / strategy_flip), or earlier if a bar touches the stop (the move that takes the asset's whole share; the
         research run books that day as liquidated). No take-profit and no 21-bar horizon. Without a usable reading the trade stays
-        open, marked to the market: it is never closed on a guess. P&L uses the size the trade was opened at.
+        open, marked to the market: it is never closed on a guess.
+
+        Size changes (user 2026-11-24: "part of the trade is closed which is never recorded anywhere"): while the trade is open, a
+        bar where the strategy's size differs from the held size by evo_strategy.SIZE_STEP or more is the card's ADD / REDUCE, done
+        at that bar's close. An ADD is a new lot at that close (the average entry moves); a REDUCE closes the same fraction of every
+        lot at that close and is booked as its own closed row (exit_reason strategy_reduce, see _book_evo_resizes), so it counts in
+        the wins / losses and the dollars. This row then carries what is left: P&L on the lots still held, each paying its own costs.
+        The stop follows the size (the move that takes the share at the size held). Resizes already booked (evo_size_events) are kept
+        as booked, so a later recomputed history cannot rewrite them.
         """
         direction = str(signal.get("direction") or "").upper()
         asset_id = (signal.get("asset_id") or "").strip().upper()
@@ -930,12 +943,21 @@ class TradeJournal:
             df = self._load_prices(asset_id)
             if df is None:
                 return signal
+            reading = None
             try:
                 from core import evo_strategy
-                ex = evo_strategy.exit_signal(evo_strategy.reading(asset_id), direction, entry_bar, snap)
+                reading = evo_strategy.reading(asset_id)
+                ex = evo_strategy.exit_signal(reading, direction, entry_bar, snap)
             except Exception as e:
                 logger.warning(f"Evolved strategy reading for the {asset_id} trade not usable ({e}); the trade stays open")
                 ex = None
+
+            events = self._evo_size_events(signal, snap, entry_bar, direction, reading, df, ex)
+            notional0 = self._position_notional(signal)
+
+            def state(until: Optional[str]) -> Dict[str, Any]:
+                """The lots after the size changes of the bars BEFORE `until` (all when None)."""
+                return self._evo_lots(signal, events, notional0, entry_price, signal_date, until)
 
             today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             live_p = (live_prices.get(asset_id) if live_prices else None) or (
@@ -946,7 +968,8 @@ class TradeJournal:
                 if ex and row_date > ex["bar_date"]:
                     break                                   # the exit bar is missing from the price file: booked below
                 bar_c = float(row.get("Close", entry_price))
-                if sl_price > 0:
+                stop_now = state(row_date)["stop"] if events else sl_price
+                if stop_now > 0:
                     hi, lo = float(row.get("High", bar_c)), float(row.get("Low", bar_c))
                     bar_open = float(row.get("Open", bar_c))
                     if entry_price > 10.0:                  # bad tick guard, as for the KNN trades
@@ -956,12 +979,12 @@ class TradeJournal:
                             hi = max(bar_open, bar_c, entry_price)
                         if bar_open < 0.60 * entry_price or bar_open > 1.80 * entry_price:
                             bar_open = entry_price
-                    hit = lo <= sl_price if direction == "LONG" else hi >= sl_price
+                    hit = lo <= stop_now if direction == "LONG" else hi >= stop_now
                     if hit and row_date == today_str and live_p and (
-                            live_p > 1.05 * sl_price if direction == "LONG" else live_p < 0.95 * sl_price):
+                            live_p > 1.05 * stop_now if direction == "LONG" else live_p < 0.95 * stop_now):
                         hit = False                         # today's forming bar: a wick the live price does not confirm
                     if hit:
-                        exit_price = min(sl_price, bar_open) if direction == "LONG" else max(sl_price, bar_open)
+                        exit_price = min(stop_now, bar_open) if direction == "LONG" else max(stop_now, bar_open)
                         outcome_reason, exit_date = "stop", row_date
                         break
                 if ex and row_date == ex["bar_date"]:
@@ -977,24 +1000,30 @@ class TradeJournal:
                 curr_c = float(df["Close"].iloc[-1])
                 if live_p and live_p > 0 and not (entry_price > 10.0 and (live_p < 0.60 * entry_price or live_p > 1.80 * entry_price)):
                     curr_c = float(live_p)
-                if sl_price > 0 and (curr_c <= sl_price if direction == "LONG" else curr_c >= sl_price):
+                st = state(None)
+                stop_now = st["stop"] if events else sl_price
+                if stop_now > 0 and (curr_c <= stop_now if direction == "LONG" else curr_c >= stop_now):
                     outcome_reason, exit_date = "stop", today_str
-                    exit_price = min(sl_price, curr_c) if direction == "LONG" else max(sl_price, curr_c)
+                    exit_price = min(stop_now, curr_c) if direction == "LONG" else max(stop_now, curr_c)
                 else:
-                    unrealized = ((curr_c - entry_price) if direction == "LONG" else (entry_price - curr_c)) / entry_price * 100
-                    unrealized -= trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, today_str), asset_id=asset_id)
+                    gross_usd, cost_usd, basis = self._evo_close_lots(st["lots"], direction, curr_c, today_str, asset_id)
+                    unrealized = (gross_usd - cost_usd) / basis * 100 if basis > 0 else 0.0
+                    self._evo_mark_state(signal, st, events)
                     signal["outcome"] = "ACTIVE"
                     signal["exit_price"] = round(curr_c, 4)
                     signal["pnl_pct"] = round(unrealized, 2)
-                    signal["dollar_pnl"] = round(self._position_notional(signal) * (unrealized / 100.0), 2)
+                    signal["dollar_pnl"] = round(gross_usd - cost_usd, 2)
                     signal["status"] = f"ACTIVE ({'+' if unrealized >= 0 else ''}{unrealized:.2f}%)"
                     signal["exit_date"] = None              # no date of its own: it ends when the strategy goes flat or turns
                     return signal
 
-            gross = ((exit_price - entry_price) if direction == "LONG" else (entry_price - exit_price)) / entry_price * 100
-            cost = trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, exit_date), asset_id=asset_id)
+            st = state(exit_date)
+            gross_usd, cost_usd, basis = self._evo_close_lots(st["lots"], direction, exit_price, exit_date, asset_id)
+            gross = gross_usd / basis * 100 if basis > 0 else 0.0
+            cost = cost_usd / basis * 100 if basis > 0 else 0.0
             pnl = gross - cost
             outcome = "WIN" if pnl > 0 else "LOSS"
+            self._evo_mark_state(signal, st, [e for e in events if e["bar_date"] < exit_date])
             signal["gross_pnl_pct"] = round(gross, 2)
             signal["cost_pct"] = round(cost, 2)
             signal["outcome"] = outcome
@@ -1002,11 +1031,155 @@ class TradeJournal:
             signal["exit_date"] = exit_date
             signal["exit_reason"] = outcome_reason
             signal["pnl_pct"] = round(pnl, 2)
-            signal["dollar_pnl"] = round(self._position_notional(signal) * (pnl / 100.0), 2)
+            signal["dollar_pnl"] = round(gross_usd - cost_usd, 2)
             signal["status"] = f"{outcome} ({'+' if pnl >= 0 else ''}{pnl:.2f}%)"
         except Exception as e:
             logger.warning(f"Error evaluating evolved-strategy trade: {e}")
         return signal
+
+    def _evo_size_events(self, signal: Dict[str, Any], snap: Dict[str, Any], entry_bar: str, direction: str,
+                         reading: Optional[Dict[str, Any]], df: Any, ex: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """The trade's size changes, oldest first: the ones booked on the row (evo_size_events, kept as booked), then the new ones from
+        the strategy's readings after them, before the exit bar, each at its bar's close. [] for a trade with no strategy size of its
+        own (a KNN trade handed to the strategy keeps the KNN's size)."""
+        from core import evo_strategy
+        if snap.get("adopted") or snap.get("position") is None:
+            return []
+        events = [dict(e, booked=True) for e in (signal.get("evo_size_events") or []) if isinstance(e, dict) and e.get("bar_date")]
+        held = float(events[-1]["to_x"]) if events else abs(float(snap["position"]))
+        last = max([entry_bar] + [str(e["bar_date"])[:10] for e in events])
+        pos = evo_strategy.trusted_positions(reading, last, snap)
+        if ex:
+            pos = [(b, p) for b, p in pos if b < ex["bar_date"]]
+        for bar, a, x in evo_strategy.size_changes(direction, held, pos):
+            prior = df[df["_DateStr"] <= bar]
+            if not len(prior):
+                break
+            events.append({"bar_date": bar, "from_x": round(a, 4), "to_x": round(x, 4), "price": float(prior["Close"].iloc[-1]),
+                           "kind": "add" if x > a else "reduce", "booked": False})
+        return events
+
+    def _evo_lots(self, signal: Dict[str, Any], events: List[Dict[str, Any]], notional0: float, entry_price: float, signal_date: str,
+                  until: Optional[str]) -> Dict[str, Any]:
+        """Lots [qty, price, date] after the size changes before `until`, the partial closes they made and the stop at the size held.
+        The share (the isolated margin the strategy sizes on) = margin_usd; x of the share -> notional = share * x at the bar's close."""
+        direction = str(signal.get("direction") or "").upper()
+        asset_id = str(signal.get("asset_id") or "").upper()
+        ps = signal.get("position_size") if isinstance(signal.get("position_size"), dict) else {}
+        share = _safe_float(ps.get("margin_usd")) or 0.0
+        lots = [[notional0 / entry_price, entry_price, signal_date]]
+        partials = []
+        for e in events:
+            if until is not None and e["bar_date"] >= until:
+                break
+            price, a, x = float(e["price"]), float(e["from_x"]), float(e["to_x"])
+            if price <= 0 or a <= 0:
+                continue
+            if x > a:
+                lots.append([share * (x - a) / price, price, e["bar_date"]])
+            else:
+                f = 1.0 - x / a
+                closed = [[q * f, px, d] for q, px, d in lots]
+                gross_usd, cost_usd, basis = self._evo_close_lots(closed, direction, price, e["bar_date"], asset_id)
+                partials.append({**e, "closed_fraction": f, "gross_usd": gross_usd, "cost_usd": cost_usd, "basis_usd": basis,
+                                 "avg_entry": sum(q * px for q, px, _ in closed) / max(sum(q for q, _, _ in closed), 1e-300)})
+                lots = [[q * (1.0 - f), px, d] for q, px, d in lots]
+        qty = sum(q for q, _, _ in lots)
+        basis = sum(q * px for q, px, _ in lots)
+        avg = basis / qty if qty > 0 else entry_price
+        stop = 0.0
+        if share > 0 and qty > 0 and basis > evo_share_liq(share):
+            stop = avg - evo_share_liq(share) / qty if direction == "LONG" else avg + evo_share_liq(share) / qty
+            stop = max(stop, 0.0)
+        return {"lots": lots, "partials": partials, "qty": qty, "basis": basis, "avg": avg, "stop": stop,
+                "held_x": basis / share if share > 0 else None}
+
+    @staticmethod
+    def _evo_close_lots(lots: List[List[Any]], direction: str, price: float, date: str, asset_id: str):
+        """(gross $, costs $, entry notional $) of closing these lots at `price` on `date`: each lot pays the round trip and the funding
+        of its own days held."""
+        gross = cost = basis = 0.0
+        for q, px, d in lots:
+            n = q * px
+            gross += q * ((price - px) if direction == "LONG" else (px - price))
+            cost += n * trade_costs.round_trip_pct(direction, trade_costs.days_between(d, date), asset_id=asset_id) / 100.0
+            basis += n
+        return gross, cost, basis
+
+    @staticmethod
+    def _evo_mark_state(signal: Dict[str, Any], st: Dict[str, Any], events: List[Dict[str, Any]]) -> None:
+        """Fields the journal page shows for a strategy trade that changed size."""
+        signal["evo_size_events"] = events
+        signal["evo_partial_closes"] = st["partials"]
+        if events:
+            signal["avg_entry_price"] = round(st["avg"], 6)
+            signal["held_notional_usd"] = round(st["basis"], 2)
+            if st.get("held_x") is not None:
+                signal["held_position_x"] = round(st["held_x"], 4)
+            signal["stop_loss_now"] = round(st["stop"], 6)
+
+    def _book_evo_resizes(self, rec: Dict[str, Any], evaluated: Dict[str, Any]) -> int:
+        """Saves the size changes the evaluation found that are not booked yet: each REDUCE as its own closed row (it counts in the
+        wins / losses and the dollars; the closed-trades channel is told), and every change on the trade's row (evo_size_events), so
+        later evaluations start from them. Idempotent: the partial row's id is the trade's id + the bar. Returns rows added."""
+        events = [e for e in (evaluated.get("evo_size_events") or []) if isinstance(e, dict)]
+        if not events or all(e.get("booked") for e in events):
+            return 0
+        partials = {p["bar_date"]: p for p in (evaluated.get("evo_partial_closes") or [])}
+        now = datetime.now(timezone.utc).isoformat()
+        direction = str(rec.get("direction") or "").upper()
+        aid = str(rec.get("asset_id") or "").upper()
+        added = 0
+        try:
+            with self._get_connection() as conn:
+                for e in events:
+                    if e.get("booked") or e.get("kind") != "reduce" or e["bar_date"] not in partials:
+                        continue
+                    p = partials[e["bar_date"]]
+                    basis = float(p["basis_usd"] or 0.0)
+                    if basis <= 0:
+                        continue
+                    gross, cost = 100 * p["gross_usd"] / basis, 100 * p["cost_usd"] / basis
+                    pnl = gross - cost
+                    usd = p["gross_usd"] - p["cost_usd"]
+                    outcome = "WIN" if pnl > 0 else "LOSS"
+                    frac = 100.0 * float(p["closed_fraction"])
+                    text = (f"PARTIAL CLOSE — {aid} {direction}: the evolved strategy cut the position from {float(e['from_x']):.4f}x to "
+                            f"{float(e['to_x']):.4f}x of the share after the close of {e['bar_date']}, so {frac:.1f}% of it was closed "
+                            f"at that close (average entry {p['avg_entry']:.6g} -> {float(e['price']):.6g}: {pnl:+.2f}% after costs, "
+                            f"{'+' if usd >= 0 else '-'}${abs(usd):,.2f} on ${basis:,.2f}). Trade {rec.get('id')}, opened {rec.get('date')}.")
+                    extra = {"trade_module": "evo", "exit_reason": "strategy_reduce", "partial_close": True,
+                             "parent_trade_id": rec.get("id"), "closed_fraction_pct": round(frac, 2), "from_x": e["from_x"],
+                             "to_x": e["to_x"], "gross_pnl_pct": round(gross, 2), "cost_pct": round(cost, 2),
+                             "feature_date": rec.get("feature_date"),
+                             # dollars = this row's notional x its P&L (margin_usd x leverage = the closed notional)
+                             "position_size": {"margin_usd": round(basis, 2), "leverage": 1.0, "notional_usd": round(basis, 2),
+                                               "rule": "part of an evolved-strategy trade closed by a REDUCE"}}
+                    cur = conn.execute(
+                        """
+                        INSERT OR IGNORE INTO signals (
+                            id, logged_at, asset_id, asset_name, date, exit_date, direction, confidence, regime, regime_name,
+                            entry_price, take_profit, stop_loss, risk_reward, status, outcome, exit_price, pnl_pct, dollar_pnl,
+                            card_text, extra_json
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                        """,
+                        (f"{rec.get('id')}__reduce_{e['bar_date']}", now, rec.get("asset_id"), rec.get("asset_name"), rec.get("date"),
+                         e["bar_date"], direction, _safe_float(rec.get("confidence")), _safe_int(rec.get("regime")),
+                         rec.get("regime_name"), round(float(p["avg_entry"]), 6), 0.0, 0.0, 0.0,
+                         f"CLOSED_{outcome} ({'+' if pnl >= 0 else ''}{pnl:.2f}%)", outcome, round(float(e["price"]), 6),
+                         round(pnl, 2), round(usd, 2), text, json.dumps(extra)))
+                    added += cur.rowcount
+                keep = [{k: e[k] for k in ("bar_date", "from_x", "to_x", "price", "kind")} for e in events]
+                conn.execute("UPDATE signals SET extra_json = json_set(COALESCE(NULLIF(extra_json, ''), '{}'), '$.evo_size_events', "
+                             "json(?)) WHERE id = ?;", (json.dumps(keep), rec["id"]))
+                conn.commit()
+            for e in events:
+                if not e.get("booked"):
+                    logger.info(f"{aid} {direction} {rec.get('id')}: size {float(e['from_x']):.4f}x -> {float(e['to_x']):.4f}x booked "
+                                f"at the close of {e['bar_date']} ({float(e['price']):.6g}).")
+        except Exception as ex:
+            logger.warning(f"Could not book the size changes of trade {rec.get('id')}: {ex}")
+        return added
 
     def close_trade_manually(
         self,
@@ -1040,15 +1213,24 @@ class TradeJournal:
             raise ValueError("No usable entry/exit price to close this trade.")
 
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        gross = (px - entry) / entry * 100 if direction == "LONG" else (entry - px) / entry * 100
-        cost = trade_costs.round_trip_pct(direction, trade_costs.days_between(str(rec.get("date"))[:10], today), asset_id=asset_id)
+        if str(rec.get("trade_module") or "").lower() == "evo" and evaluated.get("evo_size_events"):
+            # a strategy trade that changed size: book its partial closes, then close the lots still held
+            self._book_evo_resizes(rec, evaluated)
+            st = self._evo_lots(rec, evaluated["evo_size_events"], self._position_notional(rec), entry, str(rec.get("date"))[:10], None)
+            gross_usd, cost_usd, basis = self._evo_close_lots(st["lots"], direction, px, today, asset_id)
+            gross, cost = 100 * gross_usd / basis, 100 * cost_usd / basis
+            usd_now = gross_usd - cost_usd
+        else:
+            gross = (px - entry) / entry * 100 if direction == "LONG" else (entry - px) / entry * 100
+            cost = trade_costs.round_trip_pct(direction, trade_costs.days_between(str(rec.get("date"))[:10], today), asset_id=asset_id)
+            usd_now = None
         pnl = gross - cost
         outcome = "WIN" if pnl > 0 else "LOSS"
         closed = dict(rec)
         closed.update({
             "outcome": outcome, "exit_price": round(px, 4), "exit_date": today, "pnl_pct": round(pnl, 2),
             "gross_pnl_pct": round(gross, 2), "cost_pct": round(cost, 2),
-            "dollar_pnl": round(self._position_notional(rec) * (pnl / 100.0), 2),
+            "dollar_pnl": round(usd_now if usd_now is not None else self._position_notional(rec) * (pnl / 100.0), 2),
             "status": f"CLOSED_{outcome} ({'+' if pnl >= 0 else ''}{pnl:.2f}%)", "manual_close": True, "exit_reason": "manual",
         })
         with self._get_connection() as conn:
@@ -1161,6 +1343,8 @@ class TradeJournal:
                 continue
 
             evaluated = self._evaluate_live_signal(dict(r), live_prices=live_prices)
+            if str(r.get("trade_module") or "").lower() == "evo":
+                self._book_evo_resizes(r, evaluated)        # a REDUCE is its own closed row; every size change is kept on the trade
             if evaluated.get("outcome") in ("WIN", "LOSS") and evaluated.get("status") != "ACTIVE_TRADE":
                 status_str = f"CLOSED_{evaluated['outcome']} ({'+' if evaluated.get('pnl_pct', 0) >= 0 else ''}{evaluated.get('pnl_pct', 0):.2f}%)"
                 updates_to_persist.append((

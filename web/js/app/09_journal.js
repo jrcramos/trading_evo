@@ -603,6 +603,18 @@ async function loadJournal() {
         exitFillHtml = `<div class="journal-fill-meta">Fill: <strong>${fmtPrice(fill.user_exit_fill_price)}</strong>${exitSlipBadge}</div>`;
       }
 
+      // Evolved-strategy size changes (2026-11-24): a REDUCE is its own closed row; an open trade that changed size shows its
+      // average entry and the size it holds now
+      let sizeHtml = '';
+      let partialBadge = '';
+      if (r.partial_close) {
+        partialBadge = `<div><span class="badge badge-neutral" title="${_journalEsc(r.card_text || '')}">partial close ${Number(r.closed_fraction_pct || 0).toFixed(0)}%</span></div>`;
+      } else if (r.trade_module === 'evo' && Array.isArray(r.evo_size_events) && r.evo_size_events.length) {
+        const ev = r.evo_size_events.map(e => `${e.bar_date}: ${e.kind === 'add' ? 'ADD' : 'REDUCE'} ${Number(e.from_x).toFixed(2)}x -> ${Number(e.to_x).toFixed(2)}x at ${fmtPrice(e.price)}`).join('\n');
+        const held = r.held_notional_usd != null ? ` · holds $${Number(r.held_notional_usd).toFixed(2)}` : '';
+        sizeHtml = `<div class="journal-fill-meta" title="${_journalEsc(ev)}">avg ${fmtPrice(r.avg_entry_price)}${held} · ${r.evo_size_events.length} size change${r.evo_size_events.length > 1 ? 's' : ''}</div>`;
+      }
+
       const hasNotesBadge = (fill && fill.user_notes)
         ? `<span class="badge badge-neutral" title="${_journalEsc(fill.user_notes)}">📝</span>`
         : '';
@@ -610,10 +622,10 @@ async function loadJournal() {
       tr.innerHTML = `
         <td>${_journalEsc(entryDate)}</td>
         <td>${_journalEsc(exitDate)}</td>
-        <td><strong>${_journalEsc(r.asset_id || '--')}</strong></td>
+        <td><strong>${_journalEsc(r.asset_id || '--')}</strong>${partialBadge}</td>
         <td><span class="direction-badge ${dirCls}">${_journalEsc(r.direction || 'ABSTAIN')}</span></td>
         <td>${confStr}</td>
-        <td>${fmtPrice(r.entry_price)}${entryFillHtml}</td>
+        <td>${fmtPrice(r.entry_price)}${sizeHtml}${entryFillHtml}</td>
         <td>${fmtPrice(r.exit_price)}${exitFillHtml}</td>
         <td class="${pnlCls}"><strong>${pnlStr}</strong></td>
         <td class="${dollarCls}"><strong>${dollarStr}</strong></td>

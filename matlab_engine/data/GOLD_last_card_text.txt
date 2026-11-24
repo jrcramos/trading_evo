@@ -1,41 +1,41 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-11-23
+  TRADE SIGNAL CARD — 2026-11-24
 ========================================================================
-  Raw Model Consensus: ABSTAIN ⊘  (the daily vote itself is SHORT ▼; see Advice Reason)
-  Confidence:          52.3% (Agreement = 0.523, Threshold = 0.530)
+  Raw Model Consensus: SHORT ▼
+  Confidence:          54.1% (Agreement = 0.541, Threshold = 0.530)
   Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 37.0% (STABLE)
-  Model Agreement:     10/21 active models agree (47.6% of the models, 52.3% of the vote weight)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 34.8% (STABLE)
+  Model Agreement:     11/21 active models agree (52.4% of the models, 54.1% of the vote weight)
   Historical Accuracy: 56.7% on held-out years (95% CI 44.8-67.0%, 73 independent trades; blind guess 51.7%, edge not statistically proven) | Backtest: 52.6% (PF: 1.33, Sharpe: 1.62)
-  Daily Analogs:       166 analogs from only 42 distinct days in 15 months; 44% of their weight ends higher
+  Daily Analogs:       166 analogs from only 48 distinct days in 16 months; 53% of their weight ends higher
   Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $1622 (hold $1128), 250 trades, 55% won
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       LOW CONFIDENCE: the daily vote is SHORT ▼ with Agreement 0.523, below this regime's threshold 0.530.
+  Advice Reason:       RISK GATE: Risk:Reward 1:0.57 is below the minimum 1:1.00.
 
-  Entry Price:     $3,616.00  (current close)
+  Entry Price:     $3,626.80  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move:   +4.5% asset (+31.2% at 7x) over 21 days (fan mean [average of 7 KNNs])
-    • TimesFM Forecast:          -1.47% (DOWN), 70/30 blend with the fan +2.68% (information only)
-  Forecast Range:  $3,301.33 (P5) -> $4,142.46 (P95) [average of 7 KNNs]
+  Expected Move:   +3.9% asset (-23.4% on a SHORT at 6x) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          -2.60% (DOWN), 70/30 blend with the fan +1.95% (information only)
+  Forecast Range:  $3,310.33 (P5) -> $4,144.50 (P95) [average of 7 KNNs]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        -1.47% (DOWN)
-  Forward Realized Volatility:    37.0% annualized (Trend: STABLE)
+  TimesFM 21-Day Forecast:        -2.60% (DOWN)
+  Forward Realized Volatility:    34.8% annualized (Trend: STABLE)
   Consensus Agreement:            CONTRARIAN_LONG_CONFLICT
-  70/30 Blended Return:           +2.68%
+  70/30 Blended Return:           +1.95%
   Conviction Multiplier:          0.70x
 ========================================================================
 
-  Weekly KNN:              +0.2% mean / -3.0% median, 47% of 20 analogs up (part of the fan average)
-  2-6 bar KNNs (means):    2-bar +7.3%, 3-bar +8.0%, 4-bar +5.4%, 5-bar +5.5%, 6-bar +5.5% (part of the fan average)
+  Weekly KNN:              +1.3% mean / +0.8% median, 58% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar +7.2%, 3-bar +4.6%, 4-bar +5.3%, 5-bar +4.9%, 6-bar +3.9% (part of the fan average)
   Timescale agreement:     6 up, 1 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
-  STATUS:          NO TRADE — LOW CONFIDENCE: the daily vote is SHORT ▼ with Agreement 0.523, below this regime's threshold 0.530.
-  HORIZON:         Exit by 2026-12-14 if neither TP nor SL is hit
+  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.57 is below the minimum 1:1.00.
+  HORIZON:         Exit by 2026-12-15 if neither TP nor SL is hit
 ========================================================================

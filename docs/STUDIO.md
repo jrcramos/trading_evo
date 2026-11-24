@@ -1,0 +1,120 @@
+# TradingView Studio
+
+The **TradingView Studio** tab is the app's TradingView-style chart: price with the KNN fan and analogs, indicators,
+drawing tools, replay and compare. This page lists what it can do and where the code lives. Everything here is in the
+web front end: no Python change, no trading logic, journal or Discord involved.
+
+## Chart
+
+| Feature | Where |
+|---|---|
+| **Chart types**: Candles, Line (area), Heikin Ashi, Hollow candles, OHLC bars, Baseline, **Step**, **Columns**, **High-Low** | type switch above the chart |
+| **Bar interval**: 1D, 1W, 1M (bars built from the daily file) | `1D / 1W / 1M` |
+| **Price scale**: Price ($), Normalized (P / max), Log, %, Auto fit | scale switch |
+| **Crosshair readout**: O / H / L / C / volume of the bar under the pointer; values of every indicator pane at that bar | the line above the chart, the label at the top-left of each pane |
+| **Compare**: overlay other assets (% from the first bar) with rolling correlation | `Compare` |
+| **Replay**, journal **Trades** markers, **PNG** snapshot, fullscreen | buttons above the chart |
+| **Layouts**: save the current indicators (with their settings), chart type, scale and bar interval under a name and load them on any asset; five ready-made layouts (Trend, Momentum, Volatility, Volume, Bill Williams) | `▦ Layouts` next to `𝑓𝑥 Indicators` |
+
+The Studio loads the bars of the horizon you pick (1 YEAR = 365 calendar days). An indicator only starts once it has
+enough bars inside that window, so a 200-bar average on 1 YEAR of daily bars starts about seven months in: pick
+3 YEARS or ALL for long settings.
+
+## Indicators
+
+`𝑓𝑥 Indicators` opens the searchable picker (search box, categories on the left, ★ favourites). It holds the
+model's own `make_inputs.m` features and forecast layers, the earlier pro overlays (Ichimoku, Supertrend, Parabolic
+SAR, Keltner, Donchian, pivots, VPVR) and the **indicator library**: 108 classic indicators in the six
+`Library: …` categories.
+
+* `⧈ Overlay` plots on the price chart; `⧉ Subplot` gives the indicator **its own pane** under the chart (panes stack;
+  the card grows with them). Each pane shows the indicator's name and current values, its reference levels (RSI 30 /
+  50 / 70 ...) and the shaded zone between them. The button switches an indicator between the two at any time.
+* `⚙` on an indicator's chip edits its settings (lengths, multipliers, source, MA type) and its colour. Changes redraw
+  at once and are kept in the browser (`studio_ind_params`).
+* The settings, the list of active indicators and the layouts are per browser, the same on every asset.
+
+Library (¹ = opens in its own pane):
+
+**Moving Averages** (25): SMA, EMA, WMA, Wilder's RMA / SMMA, DEMA, TEMA, Hull (HMA), Volume-Weighted (VWMA), Arnaud
+Legoux (ALMA), Kaufman Adaptive (KAMA), Tillson T3, Zero-Lag EMA, Triangular (TRIMA), Least Squares (LSMA), McGinley
+Dynamic, VIDYA, Fractal Adaptive (FRAMA), Ehlers Super Smoother, Laguerre Filter, Moving Median, Moving Geometric Mean,
+Moving Harmonic Mean, Sine-Weighted MA, Moving Average Cross (fast / slow, any MA type), Moving Average Ribbon.
+
+**Bands, Channels & Stops** (14): Bollinger Bands, MA Envelope, Acceleration Bands, Mean Absolute Deviation Bands,
+STARC Bands, Linear Regression Bands, MA Channel (high / low), Interquartile Range Bands, Rolling VWAP (with deviation
+bands), Chandelier Exit, ATR Trailing Stop, Williams Alligator, Williams Fractals, Zig Zag.
+
+**Oscillators** (35) ¹: RSI, Stochastic, Stochastic RSI, MACD, CCI, Williams %R, Rate of Change, Momentum, TRIX, True
+Strength Index, PPO, Chande Momentum, Detrended Price Oscillator, Awesome Oscillator, Accelerator Oscillator, Ultimate
+Oscillator, Fisher Transform, Schaff Trend Cycle, Stochastic Momentum Index, Connors RSI, Laguerre RSI, Relative Vigor
+Index, DeMarker, Kairi Relative Index, Mass Index, Coppock Curve, Know Sure Thing, Relative Momentum Index, Relative
+Volatility Index, Ehlers Center of Gravity, QStick, Balance of Power, Elder-Ray Bull / Bear Power, Trend Intensity Index,
+Absolute Price Oscillator.
+
+**Trend & Direction** (10) ¹: ADX / DMI, Aroon, Aroon Oscillator, Vortex, Choppiness Index, Vertical Horizontal Filter,
+Random Walk Index, Linear Regression Slope, Mayer Multiple, Drawdown from the all-time high.
+
+**Volume** (14) ¹: OBV, Accumulation / Distribution, Chaikin Money Flow, Chaikin Oscillator, Money Flow Index, Elder
+Force Index, Ease of Movement, Price Volume Trend, Negative / Positive Volume Index, Klinger Oscillator, Percentage
+Volume Oscillator, Volume-Weighted MACD, Net Volume.
+
+**Volatility & Statistics** (10) ¹: ATR, Normalized ATR (%), Historical Volatility (annualised), Bollinger %B,
+Bollinger BandWidth, Ulcer Index, Chaikin Volatility, Standard Deviation, Z-Score, Rolling Kurtosis & Skew.
+
+Conventions are TradingView's (Pine v5): EMA and Wilder's RMA start from the SMA of their first N values, standard
+deviation is the population one, and a value that cannot be computed yet is left blank.
+
+## Drawing tools
+
+The toolbar on the left of the chart. Every drawing is saved **per asset** in the browser (`studio_drawings_<ASSET>`),
+in real prices, so it stays put across horizons, scales and reloads. Click a drawing to select it: drag it or its
+handles, change colour / width / line style / text / levels on the floating bar, lock, hide, clone or delete it;
+Ctrl+Z / Ctrl+Y undo and redo; the object tree lists them all.
+
+* **Lines**: Trend Line, Ray, Info Line, Extended Line, **Trend Angle**, Horizontal Line / Ray, Vertical Line, Cross
+  Line; channels: Parallel Channel, Regression Trend, Flat Top / Bottom, **Disjoint Channel**.
+* **Fibonacci & Gann**: retracement, trend-based extension, channel, time zone, speed resistance fan / arcs,
+  trend-based time, circles, spiral, wedge, pitchfan; Andrews', Schiff, modified Schiff and inside pitchforks; Gann
+  box, square, fixed square, fan.
+* **Position & measure**: Long / Short Position (risk, reward, R:R), Anchored VWAP, Fixed Range Volume Profile, Bars
+  Pattern, Date & Price Range, **Price Range**, **Date Range**, Measure.
+* **Shapes & notes**: Rectangle, Circle, **Ellipse**, Triangle, **Rotated Rectangle**, Curve, Polyline Path, Text Note,
+  Price Label, Trend Arrow, **Callout**, **Flag Mark**, **Arrow Mark Up / Down**.
+* **Patterns & cycles**: XABCD harmonic (names Gartley / Bat / Butterfly / Crab / Cypher), ABCD, Head & Shoulders,
+  Three Drives, Elliott impulse / correction / triangle, **Cyclic Lines**, **Time Cycles**, **Sine Line**.
+* **Shift** while placing or dragging a point snaps the segment to 0° / 45° / 90°. Magnet mode snaps points to the
+  bar's open / high / low / close.
+
+Shortcuts (Studio tab open): Alt+T trend line, Alt+H horizontal line, Alt+J horizontal ray, Alt+V vertical line,
+Alt+F Fib retracement, Alt+R rectangle, Alt+L / Alt+S long / short position, Alt+W anchored VWAP, Esc cancels, Delete
+removes the selected drawing.
+
+## Code
+
+| File | What it holds |
+|---|---|
+| `web/js/charts.js` | `renderStudioMainChart` (chart types, scales, overlays, `StudioDatasetHooks`), `renderStudioOscChart` (the pane card, `StudioOscHooks`) |
+| `web/js/drawings.js` | `DrawingEngine`: every drawing tool, selection, handles, Shift snap, magnet, undo, per-asset storage |
+| `web/js/studio_indicators.js` | the indicator library: pure maths, no page code; also loads under Node for the tests |
+| `web/js/app/12_studio.js` | Studio controller, indicator picker, active-indicator chips |
+| `web/js/app/14_studio_scales_types.js` | chart types, 1D / 1W / 1M, log / % scales |
+| `web/js/app/15_studio_vpvr_overlays.js` | VPVR, pro overlays, the ⚙ settings popover and saved parameters |
+| `web/js/app/16_studio_replay_compare.js` | replay, compare, trade markers, PNG, fullscreen |
+| `web/js/app/18_studio_indicator_library.js` | puts the library in the picker, draws overlays and the stacked panes |
+| `web/js/app/19_studio_layouts.js` | saved and ready-made chart layouts |
+
+Tests: `tests/test_studio_indicator_library.py` runs the library under Node and checks about 30 indicators against
+references written separately in pandas / numpy, plus values worked out by hand; `tests/test_web_scripts_parse.py`
+checks every script parses.
+
+## Sources and licences
+
+* **Indicator list**: chosen from [everget/tradingview-pinescript-indicators](https://github.com/everget/tradingview-pinescript-indicators)
+  (Pine Script). That repository is **GPL-3.0**, so none of its code was copied or translated: each indicator in
+  `studio_indicators.js` was written from its published formula (the authors are named in each indicator's
+  description). The repository served only as the list of which indicators to offer.
+* **Features and drawing tools**: compared with [dylanpersonguy/OpenCharts](https://github.com/dylanpersonguy/OpenCharts)
+  (MIT licence; it renders with TradingView's Lightweight Charts, Apache-2.0). Its feature list was used as a checklist
+  (Shift angle snap, ellipse, price / date range, chart layouts); no code was copied. The Studio keeps rendering with
+  Chart.js.

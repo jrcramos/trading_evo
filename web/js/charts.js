@@ -842,7 +842,10 @@ function renderStudioMainChart(data, layerConfig = {}) {
   const isOhlcBars = (chartType === 'ohlc_bars');
   const isBaseline = (chartType === 'baseline');
   const isLine = (chartType === 'line');
-  const isCandle = (!isLine && !isBaseline && !isOhlcBars);
+  const isStepLine = (chartType === 'step_line');
+  const isColumns = (chartType === 'columns');
+  const isHighLow = (chartType === 'high_low');
+  const isCandle = (!isLine && !isBaseline && !isOhlcBars && !isStepLine && !isColumns && !isHighLow);
   const fwd = data.forecast;
   const hasCone = !!(layerConfig.cone || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_cone' && i.visible !== false)));
   const hasP50 = !!(layerConfig.p50 || (layerConfig.activeIndicators && layerConfig.activeIndicators.some(i => i.id === 'pred_p50' && i.visible !== false)));
@@ -1079,6 +1082,65 @@ function renderStudioMainChart(data, layerConfig = {}) {
       pointHoverRadius: 6,
       tension: 0.15,
       order: 5,
+    });
+  } else if (isStepLine) {
+    datasets.push({
+      type: 'line',
+      label: `${data.asset_id} Close (step)`,
+      data: padHist(histClose),
+      borderColor: '#38BDF8',
+      borderWidth: 1.8,
+      stepped: 'middle',
+      fill: false,
+      pointRadius: 0,
+      pointHoverRadius: 4,
+      order: 5,
+    });
+  } else if (isColumns) {
+    // One column per bar, up to the close, green when the close rose from the previous close
+    const colData = padHist(histClose);
+    datasets.push({
+      type: 'bar',
+      label: `${data.asset_id} Close (columns)`,
+      data: colData,
+      backgroundColor: colData.map((v, i) => {
+        if (v === null || v === undefined) return 'transparent';
+        const p = i > 0 ? colData[i - 1] : null;
+        return (p === null || p === undefined || v >= p) ? 'rgba(0, 230, 118, 0.55)' : 'rgba(255, 23, 68, 0.55)';
+      }),
+      borderWidth: 0,
+      barPercentage: 0.8,
+      categoryPercentage: 0.95,
+      order: 5,
+    });
+  } else if (isHighLow) {
+    // A thin bar from the low to the high of each bar (no open / close marks)
+    const hlData = new Array(totalLen).fill(null);
+    for (let i = 0; i < nHist; i++) {
+      const h = histHigh[i];
+      const l = histLow[i];
+      const c = histClose[i];
+      if (c === null || c === undefined) continue;
+      let lo = (l !== null && l !== undefined) ? l : c;
+      let hi = (h !== null && h !== undefined) ? h : c;
+      if (lo === hi) hi = lo + (isNorm ? 0.001 : (isPct ? 0.05 : Math.max(0.1, Math.abs(c) * 0.0005)));
+      hlData[i] = [lo, hi];
+    }
+    datasets.push({
+      type: 'bar',
+      label: `${data.asset_id} High-Low`,
+      data: hlData,
+      backgroundColor: hlData.map((v, i) => {
+        if (!v) return 'transparent';
+        const o = histOpen[i];
+        const c = histClose[i];
+        return (o === null || o === undefined || c >= o) ? '#26A69A' : '#EF5350';
+      }),
+      borderWidth: 0,
+      barPercentage: 0.35,
+      categoryPercentage: 0.9,
+      isOhlcBar: true,
+      order: 4,
     });
   } else {
     const priceData = padHist(histClose);
@@ -1640,7 +1702,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
     if (isCandle) {
       widen(i, candleSeries.low[i]);
       widen(i, candleSeries.high[i]);
-    } else if (isOhlcBars) {
+    } else if (isOhlcBars || isHighLow) {
       widen(i, histLow[i]);
       widen(i, histHigh[i]);
     } else {
@@ -1709,7 +1771,8 @@ function renderStudioMainChart(data, layerConfig = {}) {
             font: { family: 'Outfit', size: 11, weight: '500' },
             color: '#94A3B8',
             padding: 10,
-            filter: (item) => !item.text.includes('Tail') && !item.text.includes('Core'),
+            filter: (item, chartData) => !item.text.includes('Tail') && !item.text.includes('Core')
+              && !(chartData && chartData.datasets && chartData.datasets[item.datasetIndex] && chartData.datasets[item.datasetIndex].hideInLegend),
           },
         },
         tooltip: {
@@ -2401,6 +2464,21 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
     };
   }
 
+  // External pane hooks (window.StudioOscHooks, e.g. the indicator library): add datasets, stacked y-axis panes and
+  // chart plugins. A hook gets (data, layerConfig, datasets, helpers, scalesConfig).
+  const oscPlugins = [];
+  if (typeof window !== 'undefined' && Array.isArray(window.StudioOscHooks)) {
+    const oscHelpers = { dates, nHist: histDates.length, nFwd, plugins: oscPlugins, card, canvas };
+    window.StudioOscHooks.forEach(hook => {
+      if (typeof hook !== 'function') return;
+      try {
+        hook(data, layerConfig, datasets, oscHelpers, scalesConfig);
+      } catch (err) {
+        console.warn('StudioOscHooks error:', err);
+      }
+    });
+  }
+
   const ctx = canvas.getContext('2d');
   studioOscChartInstance = new Chart(ctx, {
     type: 'line',
@@ -2408,6 +2486,7 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
       labels: dates,
       datasets: datasets,
     },
+    plugins: oscPlugins,
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -2428,6 +2507,7 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
           display: true,
           position: 'top',
           labels: {
+            filter: (item, chartData) => !(chartData && chartData.datasets && chartData.datasets[item.datasetIndex] && chartData.datasets[item.datasetIndex].hideInLegend),
             boxWidth: 10,
             boxHeight: 10,
             font: { family: 'Outfit', size: 10 },

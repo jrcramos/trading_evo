@@ -155,6 +155,20 @@
     elliott_impulse: [],
     elliott_correction: [],
     elliott_triangle: [],
+    // 2026-11-24 additions
+    trend_angle: ['extend', 'text'],
+    disjoint_channel: ['fill'],
+    price_range: ['fill'],
+    date_range: ['fill'],
+    ellipse: ['fill', 'text'],
+    rotated_rectangle: ['fill', 'text'],
+    callout: ['text', 'fill'],
+    flag_mark: ['text'],
+    arrow_up: ['text'],
+    arrow_down: ['text'],
+    cyclic_lines: [],
+    time_cycles: ['fill'],
+    sine_line: [],
   };
 
   // Tool Definitions metadata
@@ -171,6 +185,8 @@
     'parallel_channel':        { name: 'Parallel Channel', category: 'Channels', points: 3, icon: '⫽', group: 'lines' },
     'regression_trend':        { name: 'Regression Trend', category: 'Channels', points: 2, icon: '📉', group: 'lines' },
     'flat_top_bottom':         { name: 'Flat Top/Bottom', category: 'Channels', points: 3, icon: '⏢', group: 'lines' },
+    'trend_angle':             { name: 'Trend Angle', category: 'Lines', points: 2, icon: '∠', group: 'lines' },
+    'disjoint_channel':        { name: 'Disjoint Channel', category: 'Channels', points: 3, icon: '⋎', group: 'lines' },
 
     // Fibonacci
     'fib_retracement':         { name: 'Fib retracement', category: 'Fibonacci', points: 2, shortcut: 'Alt + F', icon: '☰', group: 'fib' },
@@ -204,6 +220,8 @@
     'fixed_range_vp':          { name: 'Fixed Range Volume Profile', category: 'Volume', points: 2, icon: '📊', group: 'position' },
     'bars_pattern':            { name: 'Bars Pattern', category: 'Forecasting', points: 2, icon: '👻', group: 'position' },
     'date_price_range':        { name: 'Date & Price Range', category: 'Utility', points: 2, icon: '◫', group: 'position' },
+    'price_range':             { name: 'Price Range', category: 'Utility', points: 2, icon: '↕', group: 'position' },
+    'date_range':              { name: 'Date Range', category: 'Utility', points: 2, icon: '↔', group: 'position' },
 
     // Geometric Shapes & Annotations
     'rectangle':               { name: 'Rectangle / Zone', category: 'Shapes', points: 2, shortcut: 'Alt + R', icon: '▭', group: 'shapes' },
@@ -214,6 +232,12 @@
     'text_note':               { name: 'Text Note', category: 'Annotation', points: 1, icon: 'T', group: 'shapes' },
     'price_label':             { name: 'Price Label', category: 'Annotation', points: 1, icon: '🏷', group: 'shapes' },
     'arrow_marker':            { name: 'Trend Arrow', category: 'Annotation', points: 2, icon: '➜', group: 'shapes' },
+    'ellipse':                 { name: 'Ellipse', category: 'Shapes', points: 2, icon: '⬭', group: 'shapes' },
+    'rotated_rectangle':       { name: 'Rotated Rectangle', category: 'Shapes', points: 3, icon: '⬗', group: 'shapes' },
+    'callout':                 { name: 'Callout', category: 'Annotation', points: 2, icon: '💬', group: 'shapes' },
+    'flag_mark':               { name: 'Flag Mark', category: 'Annotation', points: 1, icon: '⚑', group: 'shapes' },
+    'arrow_up':                { name: 'Arrow Mark Up', category: 'Annotation', points: 1, icon: '⬆', group: 'shapes' },
+    'arrow_down':              { name: 'Arrow Mark Down', category: 'Annotation', points: 1, icon: '⬇', group: 'shapes' },
 
     // Patterns & Elliott Wave
     'xabcd_pattern':           { name: 'XABCD Harmonic', category: 'Patterns', points: 5, icon: '⋈', group: 'patterns' },
@@ -223,6 +247,11 @@
     'elliott_impulse':         { name: 'Elliott Impulse (12345)', category: 'Elliott', points: 6, icon: '⑤', group: 'patterns' },
     'elliott_correction':      { name: 'Elliott Correction (ABC)', category: 'Elliott', points: 4, icon: 'ⓒ', group: 'patterns' },
     'elliott_triangle':        { name: 'Elliott Triangle (ABCDE)', category: 'Elliott', points: 6, icon: 'ⓔ', group: 'patterns' },
+
+    // Cycles
+    'cyclic_lines':            { name: 'Cyclic Lines', category: 'Cycles', points: 2, icon: '⦀', group: 'patterns' },
+    'time_cycles':             { name: 'Time Cycles', category: 'Cycles', points: 2, icon: '◠◠', group: 'patterns' },
+    'sine_line':               { name: 'Sine Line', category: 'Cycles', points: 2, icon: '∿', group: 'patterns' },
 
     // Utility
     'measure':                 { name: 'Measure', category: 'Utility', points: 2, icon: '📏', group: 'measure' },
@@ -1130,8 +1159,10 @@
         return;
       }
 
-      // 3. In Drawing Tool Mode -> Add Point
-      const dataPoint = this.pixelToData(pt.x, pt.y, chart);
+      // 3. In Drawing Tool Mode -> Add Point (Shift snaps the segment from the previous point to 45°)
+      const prevPt = this.creationPoints[this.creationPoints.length - 1];
+      const placePx = (e.shiftKey && prevPt) ? this.shiftSnap(pt, prevPt, chart) : pt;
+      const dataPoint = this.pixelToData(placePx.x, placePx.y, chart, !(e.shiftKey && prevPt));
       this.creationPoints.push(dataPoint);
 
       const spec = TOOL_SPECS[this.activeTool];
@@ -1183,7 +1214,11 @@
       if (this.isDraggingHandle && this.selectedDrawingId && this.activeHandleIndex !== -1 && !this.lockDrawings) {
         const selDrawing = this.drawings.find(d => d.id === this.selectedDrawingId);
         if (selDrawing && !selDrawing.locked && selDrawing.points[this.activeHandleIndex]) {
-          const dataPt = this.pixelToData(pt.x, pt.y, chart);
+          // Shift: snap to 45° from the neighbouring anchor
+          const hi = this.activeHandleIndex;
+          const other = e.shiftKey ? selDrawing.points[hi > 0 ? hi - 1 : 1] : null;
+          const dragPx = other ? this.shiftSnap(pt, other, chart) : pt;
+          const dataPt = this.pixelToData(dragPx.x, dragPx.y, chart, !other);
           selDrawing.points[this.activeHandleIndex] = dataPt;
           this.constrainDrawing(selDrawing, this.activeHandleIndex, chart);
           this.redraw();
@@ -1246,7 +1281,9 @@
 
       // Active Tool drawing preview (a one-click tool previews before its click)
       if (this.activeTool !== 'cursor' && (this.creationPoints.length > 0 || TOOL_SPECS[this.activeTool]?.points === 1)) {
-        this.tempHoverPoint = this.pixelToData(pt.x, pt.y, chart);
+        const prevPt = this.creationPoints[this.creationPoints.length - 1];
+        const hoverPx = (e.shiftKey && prevPt) ? this.shiftSnap(pt, prevPt, chart) : pt;
+        this.tempHoverPoint = this.pixelToData(hoverPx.x, hoverPx.y, chart, !(e.shiftKey && prevPt));
         this.redraw();
         return;
       }
@@ -2382,6 +2419,11 @@
         lineWidth: 1.5,
       };
       if (type === 'text_note') d.text = 'Price Note';
+      if (type === 'callout') d.text = 'Callout';
+      if (type === 'text_note' || type === 'callout') d.color = '#FBBF24';
+      if (type === 'arrow_up') d.color = '#00E676';
+      if (type === 'arrow_down') d.color = '#FF5252';
+      if (type === 'flag_mark') d.color = '#F23645';
       if (DEFAULT_LEVELS[type]) d.levels = this.toolLevels({ type }).map(l => ({ ...l }));
       d.opts = this.toolOpts({ type });
       if (type === 'gann_square_fixed') {
@@ -2570,6 +2612,45 @@
 
         case 'measure':
           this.drawMeasure(ctx, pts, drawing, chart);
+          break;
+
+        // 2026-11-24 additions
+        case 'trend_angle':
+          this.drawTrendAngle(ctx, pts, drawing);
+          break;
+        case 'disjoint_channel':
+          this.drawDisjointChannel(ctx, pts, drawing);
+          break;
+        case 'price_range':
+          this.drawPriceRange(ctx, pts, drawing);
+          break;
+        case 'date_range':
+          this.drawDateRange(ctx, pts, drawing, chart);
+          break;
+        case 'ellipse':
+          this.drawEllipse(ctx, pts, drawing);
+          break;
+        case 'rotated_rectangle':
+          this.drawRotatedRectangle(ctx, pts, drawing);
+          break;
+        case 'callout':
+          this.drawCallout(ctx, pts, drawing);
+          break;
+        case 'flag_mark':
+          this.drawFlagMark(ctx, pts, drawing);
+          break;
+        case 'arrow_up':
+        case 'arrow_down':
+          this.drawArrowMark(ctx, pts, drawing, drawing.type === 'arrow_up');
+          break;
+        case 'cyclic_lines':
+          this.drawCyclicLines(ctx, pts, drawing, chartArea, chart);
+          break;
+        case 'time_cycles':
+          this.drawTimeCycles(ctx, pts, drawing, chartArea, chart);
+          break;
+        case 'sine_line':
+          this.drawSineLine(ctx, pts, drawing, chartArea);
           break;
         default:
           this.drawTrendline(ctx, pts, drawing);
@@ -4970,6 +5051,388 @@
       const badgeText = `${barDiff} bars | ${priceDiff >= 0 ? '+' : ''}${diffText} (${sign}${pctDiff.toFixed(2)}%)`;
       this.drawPillBadge(ctx, badgeText, (x0 + x1) / 2, (y0 + y1) / 2, 'rgba(14, 19, 31, 0.88)', '#38BDF8', priceDiff >= 0 ? '#00E676' : '#FF1744', '11px "JetBrains Mono", monospace');
       ctx.restore();
+    }
+
+    // -------------------------------------------------------------
+    // 2026-11-24 ADDITIONS: trend angle, disjoint channel, price / date range, ellipse, rotated rectangle,
+    // callout, flag and arrow marks, cyclic lines, time cycles, sine line
+    // -------------------------------------------------------------
+    drawTrendAngle(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      this.drawTrendline(ctx, pts, drawing);
+      const [a, b] = pts;
+      const color = drawing.color || '#38BDF8';
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 4) return;
+      const dir = b.x >= a.x ? 1 : -1;
+      const base = dir === 1 ? 0 : Math.PI;
+      const t = Math.atan2(b.y - a.y, b.x - a.x);
+      let diff = t - base;
+      while (diff > Math.PI) diff -= 2 * Math.PI;
+      while (diff <= -Math.PI) diff += 2 * Math.PI;
+      const r = Math.min(46, Math.max(18, len * 0.35));
+      ctx.save();
+      ctx.strokeStyle = withAlpha(color, 0.75);
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      this.strokeSeg(ctx, a.x, a.y, a.x + dir * (r + 16), a.y);
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, r, base, t, diff < 0);
+      ctx.stroke();
+      ctx.restore();
+      const deg = -diff * 180 / Math.PI * dir;
+      const mid = base + diff / 2;
+      this.drawPillBadge(ctx, `${deg >= 0 ? '+' : ''}${deg.toFixed(1)}°`, a.x + Math.cos(mid) * (r + 22), a.y + Math.sin(mid) * (r + 10),
+        'rgba(14, 19, 31, 0.9)', color, '#F8FAFC', '600 10px "JetBrains Mono", monospace');
+    }
+
+    // Two lines with mirrored slopes over the same bars (a widening or narrowing channel): A-B, then C-D from C
+    drawDisjointChannel(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      if (pts.length < 3) {
+        this.drawSegmentWithText(ctx, pts[0], pts[1], drawing);
+        return;
+      }
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      const [a, b, c] = pts;
+      const d = { x: c.x + (b.x - a.x), y: c.y - (b.y - a.y) };
+      ctx.save();
+      if (o.fill !== false) {
+        ctx.fillStyle = withAlpha(color, 0.1);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.lineTo(d.x, d.y);
+        ctx.lineTo(c.x, c.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.5;
+      this.applyLineStyle(ctx, drawing);
+      this.strokeSeg(ctx, a.x, a.y, b.x, b.y);
+      this.strokeSeg(ctx, c.x, c.y, d.x, d.y);
+      ctx.restore();
+    }
+
+    rangeArrow(ctx, from, to, color) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      this.strokeSeg(ctx, from.x, from.y, to.x, to.y);
+      ctx.restore();
+      if (Math.hypot(to.x - from.x, to.y - from.y) > 12) this.drawArrowhead(ctx, from, to, color);
+    }
+
+    drawPriceRange(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const [p1, p2] = pts;
+      const d1 = drawing.points[0];
+      const d2 = drawing.points[1];
+      const diff = (Number(d2.price) || 0) - (Number(d1.price) || 0);
+      const pct = d1.price ? diff / d1.price * 100 : 0;
+      const color = diff >= 0 ? '#2962FF' : '#F23645';
+      let x0 = Math.min(p1.x, p2.x);
+      let x1 = Math.max(p1.x, p2.x);
+      if (x1 - x0 < 30) { const m = (x0 + x1) / 2; x0 = m - 15; x1 = m + 15; }
+      const y0 = Math.min(p1.y, p2.y);
+      const y1 = Math.max(p1.y, p2.y);
+      ctx.save();
+      if (o.fill !== false) {
+        ctx.fillStyle = withAlpha(color, 0.12);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.25;
+      this.strokeSeg(ctx, x0, p1.y, x1, p1.y);
+      this.strokeSeg(ctx, x0, p2.y, x1, p2.y);
+      ctx.restore();
+      this.hitArea(x0, y0, x1, y1);
+      const xm = (x0 + x1) / 2;
+      this.rangeArrow(ctx, { x: xm, y: p1.y }, { x: xm, y: p2.y }, color);
+      const diffTxt = window.studioFmtPrice ? window.studioFmtPrice(diff) : diff.toFixed(2);
+      const sign = diff >= 0 ? '+' : '';
+      const above = p2.y <= p1.y;
+      this.drawPillBadge(ctx, `${sign}${diffTxt} (${sign}${pct.toFixed(2)}%)`, xm, above ? y0 - 16 : y1 + 16, color, color, '#FFFFFF');
+    }
+
+    drawDateRange(ctx, pts, drawing, chart) {
+      if (pts.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const [p1, p2] = pts;
+      const d1 = drawing.points[0];
+      const d2 = drawing.points[1];
+      const bars = this.pointIdx(d2, chart) - this.pointIdx(d1, chart);
+      const color = bars >= 0 ? '#2962FF' : '#F23645';
+      const x0 = Math.min(p1.x, p2.x);
+      const x1 = Math.max(p1.x, p2.x);
+      let y0 = Math.min(p1.y, p2.y);
+      let y1 = Math.max(p1.y, p2.y);
+      if (y1 - y0 < 30) { const m = (y0 + y1) / 2; y0 = m - 15; y1 = m + 15; }
+      ctx.save();
+      if (o.fill !== false) {
+        ctx.fillStyle = withAlpha(color, 0.12);
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.25;
+      this.strokeSeg(ctx, p1.x, y0, p1.x, y1);
+      this.strokeSeg(ctx, p2.x, y0, p2.x, y1);
+      ctx.restore();
+      this.hitArea(x0, y0, x1, y1);
+      const ym = (y0 + y1) / 2;
+      this.rangeArrow(ctx, { x: p1.x, y: ym }, { x: p2.x, y: ym }, color);
+      let days = '';
+      if (d1.date && d2.date) {
+        const ms = Date.parse(d2.date) - Date.parse(d1.date);
+        if (Number.isFinite(ms)) days = `, ${Math.round(ms / 86400000)}d`;
+      }
+      this.drawPillBadge(ctx, `${bars} bars${days}`, (x0 + x1) / 2, y1 + 16, color, color, '#FFFFFF');
+    }
+
+    drawEllipse(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      const [a, b] = pts;
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+      const rx = Math.abs(b.x - a.x) / 2;
+      const ry = Math.abs(b.y - a.y) / 2;
+      if (rx < 1 || ry < 1) {
+        this.trendGuide(ctx, a, b, drawing);
+        return;
+      }
+      ctx.save();
+      if (o.fill !== false) {
+        ctx.fillStyle = withAlpha(color, 0.12);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.5;
+      this.applyLineStyle(ctx, drawing);
+      this.strokeArc(ctx, cx, cy, rx, ry, 0, Math.PI * 2);
+      ctx.restore();
+      if (o.fill !== false) this.hitArea(cx - rx * 0.7, cy - ry * 0.7, cx + rx * 0.7, cy + ry * 0.7);
+      if (drawing.text) this.levelText(ctx, drawing.text, cx, cy, '#F8FAFC', 'center', 'middle');
+    }
+
+    // A-B is one side; C sets the width (its distance from A-B, measured square to it)
+    drawRotatedRectangle(ctx, pts, drawing) {
+      if (pts.length < 2) return;
+      if (pts.length < 3) {
+        this.trendGuide(ctx, pts[0], pts[1], drawing);
+        return;
+      }
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#38BDF8';
+      const [a, b, c] = pts;
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const nx = -(b.y - a.y) / len;
+      const ny = (b.x - a.x) / len;
+      const w = (c.x - a.x) * nx + (c.y - a.y) * ny;
+      const corners = [a, b, { x: b.x + nx * w, y: b.y + ny * w }, { x: a.x + nx * w, y: a.y + ny * w }];
+      ctx.save();
+      if (o.fill !== false) {
+        ctx.fillStyle = withAlpha(color, 0.12);
+        ctx.beginPath();
+        corners.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.5;
+      this.applyLineStyle(ctx, drawing);
+      for (let i = 0; i < 4; i++) {
+        const p = corners[i];
+        const q = corners[(i + 1) % 4];
+        this.strokeSeg(ctx, p.x, p.y, q.x, q.y);
+      }
+      ctx.restore();
+      if (drawing.text) {
+        const cx = corners.reduce((s, p) => s + p.x, 0) / 4;
+        const cy = corners.reduce((s, p) => s + p.y, 0) / 4;
+        this.levelText(ctx, drawing.text, cx, cy, '#F8FAFC', 'center', 'middle');
+      }
+    }
+
+    // A pointer from the anchored price / bar (A) to a text bubble (B)
+    drawCallout(ctx, pts, drawing) {
+      if (pts.length < 1) return;
+      const o = this.toolOpts(drawing);
+      const color = drawing.color || '#FBBF24';
+      const a = pts[0];
+      const b = pts[1] || { x: a.x + 60, y: a.y - 40 };
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.25;
+      this.strokeSeg(ctx, a.x, a.y, b.x, b.y);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      this.drawPillBadge(ctx, drawing.text || 'Callout', b.x, b.y,
+        o.fill !== false ? withAlpha(color, 0.92) : 'rgba(14, 19, 31, 0.92)', color,
+        o.fill !== false ? '#0E131F' : color, '600 11.5px "Outfit", sans-serif');
+    }
+
+    drawFlagMark(ctx, pts, drawing) {
+      if (pts.length < 1) return;
+      const color = drawing.color || '#F23645';
+      const p = pts[0];
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.75;
+      this.strokeSeg(ctx, p.x, p.y, p.x, p.y - 30);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - 30);
+      ctx.lineTo(p.x + 18, p.y - 25);
+      ctx.lineTo(p.x, p.y - 19);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      this.hitArea(p.x - 3, p.y - 31, p.x + 19, p.y + 2);
+      if (drawing.text) this.levelText(ctx, drawing.text, p.x + 22, p.y - 25, color, 'left', 'middle');
+    }
+
+    // Up arrow drawn under the anchored price (pointing at it), down arrow above it
+    drawArrowMark(ctx, pts, drawing, up) {
+      if (pts.length < 1) return;
+      const color = drawing.color || (up ? '#00E676' : '#FF5252');
+      const p = pts[0];
+      const s = up ? 1 : -1;
+      const tip = { x: p.x, y: p.y + s * 4 };
+      const shape = [
+        tip,
+        { x: p.x + 9, y: tip.y + s * 11 },
+        { x: p.x + 3.5, y: tip.y + s * 11 },
+        { x: p.x + 3.5, y: tip.y + s * 26 },
+        { x: p.x - 3.5, y: tip.y + s * 26 },
+        { x: p.x - 3.5, y: tip.y + s * 11 },
+        { x: p.x - 9, y: tip.y + s * 11 },
+      ];
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      shape.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      this.hitArea(p.x - 10, Math.min(tip.y, tip.y + s * 27), p.x + 10, Math.max(tip.y, tip.y + s * 27));
+      if (drawing.text) this.levelText(ctx, drawing.text, p.x, tip.y + s * 30, color, 'center', up ? 'top' : 'bottom');
+    }
+
+    // Vertical lines every (B - A) bars from A, to the right edge
+    drawCyclicLines(ctx, pts, drawing, chartArea, chart) {
+      if (pts.length < 2) return;
+      const i0 = this.pointIdx(drawing.points[0], chart);
+      const step = Math.abs(this.pointIdx(drawing.points[1], chart) - i0);
+      const color = drawing.color || '#38BDF8';
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.25;
+      this.applyLineStyle(ctx, drawing);
+      if (step < 1) {
+        this.strokeSeg(ctx, pts[0].x, chartArea.top, pts[0].x, chartArea.bottom);
+        ctx.restore();
+        return;
+      }
+      for (let k = 0; k < 400; k++) {
+        const x = this.xOfIdx(i0 + k * step, chart);
+        if (x > chartArea.right + 1) break;
+        if (x < chartArea.left - 1) continue;
+        this.strokeSeg(ctx, x, chartArea.top, x, chartArea.bottom);
+      }
+      ctx.restore();
+      this.levelText(ctx, `${step} bars`, pts[0].x + 4, chartArea.top + 12, color, 'left', 'top');
+    }
+
+    // Half-ellipses spanning each (B - A)-bar cycle from A, as tall as the price move from A to B
+    drawTimeCycles(ctx, pts, drawing, chartArea, chart) {
+      if (pts.length < 2) return;
+      const o = this.toolOpts(drawing);
+      const i0 = this.pointIdx(drawing.points[0], chart);
+      const step = Math.abs(this.pointIdx(drawing.points[1], chart) - i0);
+      if (step < 1) return;
+      const color = drawing.color || '#38BDF8';
+      const baseY = pts[0].y;
+      const up = pts[1].y <= baseY;
+      const ry = Math.max(8, Math.abs(pts[1].y - baseY));
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = drawing.lineWidth || 1.25;
+      this.applyLineStyle(ctx, drawing);
+      for (let k = 0; k < 200; k++) {
+        const xa = this.xOfIdx(i0 + k * step, chart);
+        const xb = this.xOfIdx(i0 + (k + 1) * step, chart);
+        if (xa > chartArea.right) break;
+        if (xb < chartArea.left) continue;
+        const cx = (xa + xb) / 2;
+        const rx = (xb - xa) / 2;
+        const a0 = up ? Math.PI : 0;
+        const a1 = up ? 2 * Math.PI : Math.PI;
+        if (o.fill !== false) {
+          ctx.fillStyle = withAlpha(color, k % 2 ? 0.05 : 0.1);
+          ctx.beginPath();
+          ctx.ellipse(cx, baseY, rx, ry, 0, a0, a1);
+          ctx.closePath();
+          ctx.fill();
+        }
+        this.strokeArc(ctx, cx, baseY, rx, ry, a0, a1);
+      }
+      ctx.restore();
+    }
+
+    // A sine wave with A and B as consecutive extremes (half a period apart), across the whole chart
+    drawSineLine(ctx, pts, drawing, chartArea) {
+      if (pts.length < 2) return;
+      const [a, b] = pts;
+      const half = b.x - a.x;
+      if (Math.abs(half) < 2) {
+        this.trendGuide(ctx, a, b, drawing);
+        return;
+      }
+      const mid = (a.y + b.y) / 2;
+      const amp = (a.y - b.y) / 2;
+      const poly = [];
+      for (let x = chartArea.left; x <= chartArea.right; x += 2) {
+        poly.push({ x, y: mid + amp * Math.cos(Math.PI * (x - a.x) / half) });
+      }
+      ctx.save();
+      ctx.strokeStyle = drawing.color || '#38BDF8';
+      ctx.lineWidth = drawing.lineWidth || 1.5;
+      this.applyLineStyle(ctx, drawing);
+      ctx.beginPath();
+      poly.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.stroke();
+      ctx.restore();
+      this.hitPoly(poly);
+    }
+
+    // Shift while placing or dragging a point: snap the segment from the anchor to the nearest 45° on screen
+    shiftSnap(pt, anchor, chart) {
+      if (!anchor) return pt;
+      const ap = this.dataToPixel(anchor, chart);
+      if (!ap || !ap.valid) return pt;
+      const dx = pt.x - ap.x;
+      const dy = pt.y - ap.y;
+      if (Math.hypot(dx, dy) < 2) return pt;
+      const step = Math.PI / 4;
+      const k = Math.round(Math.atan2(dy, dx) / step);
+      const ang = k * step;
+      if (k % 2 === 0) {
+        // horizontal (same price) or vertical (same bar)
+        return (k % 4 === 0) ? { x: pt.x, y: ap.y } : { x: ap.x, y: pt.y };
+      }
+      // diagonal: stay on the pointer's bar, move the price onto the 45° line
+      return { x: pt.x, y: ap.y + Math.tan(ang) * dx };
     }
   }
 

@@ -2,8 +2,8 @@
 
 Split from the single `web/js/app.js` (6,300 lines) on 2026-10-23, at its section headers, **without changing a line**: the 13 files
 concatenated in order are byte-for-byte the old file. They are plain scripts (not ES modules) that share their top-level functions and
-variables, because `index.html` calls many of them from `onclick` attributes. `index.html` loads them in this order, after `charts.js`
-and `drawings.js`:
+variables, because `index.html` calls many of them from `onclick` attributes. `index.html` loads them in this order, after `charts.js`,
+`drawings.js` and `studio_indicators.js` (see `docs/STUDIO.md` for the Studio):
 
 | File | What it holds |
 |---|---|
@@ -20,6 +20,12 @@ and `drawings.js`:
 | `11_settings.js` | Settings and webhooks, API keys, backups, add asset, toasts |
 | `12_studio.js` | TradingView studio and analog explorer |
 | `13_portfolio.js` | Risk-managed portfolio (Trade Brain) |
+| `14_studio_scales_types.js` | Studio chart types, 1D / 1W / 1M bars, log / % scales, axis drag |
+| `15_studio_vpvr_overlays.js` | Studio VPVR, pro overlays (Ichimoku, Supertrend, ...), the ⚙ indicator settings popover |
+| `16_studio_replay_compare.js` | Studio replay, compare, trade markers, PNG snapshot, fullscreen |
+| `17_hub_pro_tools.js` | Position calculator, price alerts, correlation heatmap |
+| `18_studio_indicator_library.js` | Studio indicator library (maths in `js/studio_indicators.js`): picker entries, overlays, stacked panes |
+| `19_studio_layouts.js` | Studio saved and ready-made chart layouts |
 
 Rules that keep the split safe:
 

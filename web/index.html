@@ -16,7 +16,7 @@
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=47">
+  <link rel="stylesheet" href="/static/css/style.css?v=48">
   <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
   <script>
     (function preApplyTheme() {
@@ -803,6 +803,11 @@
                           <span class="flyout-label">Info Line</span>
                           <span class="flyout-star">★</span>
                         </div>
+                        <div class="flyout-item" data-tool="trend_angle">
+                          <span class="flyout-icon">∠</span>
+                          <span class="flyout-label">Trend Angle</span>
+                          <span class="flyout-star">★</span>
+                        </div>
                         <div class="flyout-item" data-tool="extended_line">
                           <span class="flyout-icon">⤢</span>
                           <span class="flyout-label">Extended Line</span>
@@ -846,6 +851,11 @@
                         <div class="flyout-item" data-tool="flat_top_bottom">
                           <span class="flyout-icon">⏢</span>
                           <span class="flyout-label">Flat Top/Bottom Channel</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="disjoint_channel">
+                          <span class="flyout-icon">⋎</span>
+                          <span class="flyout-label">Disjoint Channel</span>
                           <span class="flyout-star">★</span>
                         </div>
                       </div>
@@ -1008,6 +1018,16 @@
                           <span class="flyout-label">Date &amp; Price Range</span>
                           <span class="flyout-star">★</span>
                         </div>
+                        <div class="flyout-item" data-tool="price_range">
+                          <span class="flyout-icon">↕</span>
+                          <span class="flyout-label">Price Range</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="date_range">
+                          <span class="flyout-icon">↔</span>
+                          <span class="flyout-label">Date Range</span>
+                          <span class="flyout-star">★</span>
+                        </div>
                       </div>
                     </div>
 
@@ -1046,6 +1066,16 @@
                           <span class="flyout-label">Polyline Path</span>
                           <span class="flyout-star">★</span>
                         </div>
+                        <div class="flyout-item" data-tool="ellipse">
+                          <span class="flyout-icon">⬭</span>
+                          <span class="flyout-label">Ellipse</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="rotated_rectangle">
+                          <span class="flyout-icon">⬗</span>
+                          <span class="flyout-label">Rotated Rectangle</span>
+                          <span class="flyout-star">★</span>
+                        </div>
 
                         <div class="flyout-section-title">ANNOTATIONS</div>
                         <div class="flyout-item" data-tool="text_note">
@@ -1061,6 +1091,26 @@
                         <div class="flyout-item" data-tool="arrow_marker">
                           <span class="flyout-icon">➜</span>
                           <span class="flyout-label">Trend Arrow</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="callout">
+                          <span class="flyout-icon">💬</span>
+                          <span class="flyout-label">Callout</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="flag_mark">
+                          <span class="flyout-icon">⚑</span>
+                          <span class="flyout-label">Flag Mark</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="arrow_up">
+                          <span class="flyout-icon">⬆</span>
+                          <span class="flyout-label">Arrow Mark Up</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="arrow_down">
+                          <span class="flyout-icon">⬇</span>
+                          <span class="flyout-label">Arrow Mark Down</span>
                           <span class="flyout-star">★</span>
                         </div>
                       </div>
@@ -1110,6 +1160,23 @@
                         <div class="flyout-item" data-tool="elliott_triangle">
                           <span class="flyout-icon">ⓔ</span>
                           <span class="flyout-label">Elliott Triangle Wave (ABCDE)</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+
+                        <div class="flyout-section-title">CYCLES</div>
+                        <div class="flyout-item" data-tool="cyclic_lines">
+                          <span class="flyout-icon">⦀</span>
+                          <span class="flyout-label">Cyclic Lines</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="time_cycles">
+                          <span class="flyout-icon">◠</span>
+                          <span class="flyout-label">Time Cycles</span>
+                          <span class="flyout-star">★</span>
+                        </div>
+                        <div class="flyout-item" data-tool="sine_line">
+                          <span class="flyout-icon">∿</span>
+                          <span class="flyout-label">Sine Line</span>
                           <span class="flyout-star">★</span>
                         </div>
                       </div>
@@ -3423,8 +3490,9 @@ for analog in data.get('analogs', [])[:3]:
   </div>
 
   <!-- Scripts -->
-  <script src="/static/js/charts.js?v=54"></script>
-  <script src="/static/js/drawings.js?v=53"></script>
+  <script src="/static/js/charts.js?v=55"></script>
+  <script src="/static/js/drawings.js?v=54"></script>
+  <script src="/static/js/studio_indicators.js?v=1"></script>
   <!-- The client app: plain scripts sharing globals, loaded in this order (split from js/app.js on 2026-10-23; see js/app/README.md) -->
   <script src="/static/js/app/01_core.js?v=63"></script>
   <script src="/static/js/app/02_api_explorer.js?v=61"></script>
@@ -3439,9 +3507,11 @@ for analog in data.get('analogs', [])[:3]:
   <script src="/static/js/app/11_settings.js?v=64"></script>
   <script src="/static/js/app/12_studio.js?v=66"></script>
   <script src="/static/js/app/13_portfolio.js?v=62"></script>
-  <script src="/static/js/app/14_studio_scales_types.js?v=1"></script>
+  <script src="/static/js/app/14_studio_scales_types.js?v=2"></script>
   <script src="/static/js/app/15_studio_vpvr_overlays.js?v=1"></script>
   <script src="/static/js/app/16_studio_replay_compare.js?v=1"></script>
   <script src="/static/js/app/17_hub_pro_tools.js?v=1"></script>
+  <script src="/static/js/app/18_studio_indicator_library.js?v=1"></script>
+  <script src="/static/js/app/19_studio_layouts.js?v=1"></script>
 </body>
 </html>

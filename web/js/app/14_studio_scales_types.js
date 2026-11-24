@@ -13,6 +13,9 @@
     'hollow_candles',
     'ohlc_bars',
     'baseline',
+    'step_line',
+    'columns',
+    'high_low',
   ]);
 
   function getStoredInterval() {
@@ -464,6 +467,9 @@
         { id: 'btn-chart-hollow', type: 'hollow_candles', label: 'Hollow', title: 'Hollow Candlesticks' },
         { id: 'btn-chart-ohlc', type: 'ohlc_bars', label: 'OHLC Bars', title: 'OHLC Bar Chart' },
         { id: 'btn-chart-baseline', type: 'baseline', label: 'Baseline', title: 'Baseline Split Area Chart' },
+        { id: 'btn-chart-step', type: 'step_line', label: 'Step', title: 'Step Line (close held flat until the next bar)' },
+        { id: 'btn-chart-columns', type: 'columns', label: 'Columns', title: 'Columns: one bar per close, green up / red down' },
+        { id: 'btn-chart-highlow', type: 'high_low', label: 'High-Low', title: 'High-Low bars (range of each bar)' },
       ];
       extraTypes.forEach((t) => {
         if (!chartTypeSwitch.querySelector(`[data-chart-type="${t.type}"]`)) {

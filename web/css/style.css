@@ -7575,3 +7575,30 @@ html[data-theme="studio-white"] .corr-cell {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================================
+   Studio chart layouts menu (19_studio_layouts.js) and the indicator-library panes (2026-11-24)
+   ========================================================================= */
+.btn-studio-layouts { margin-left: 6px; }
+.studio-layouts-menu { width: 300px; }
+.studio-layouts-menu .ind-settings-body { max-height: 62vh; overflow-y: auto; }
+.layouts-save-row { display: flex; gap: 6px; margin-bottom: 8px; }
+.layouts-save-row .layouts-name-input { flex: 1; width: auto; }
+.layouts-section-title {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+  color: var(--text-muted, #94A3B8); margin: 10px 0 4px;
+}
+.layouts-row { display: flex; align-items: stretch; gap: 4px; margin-bottom: 3px; }
+.layouts-load {
+  flex: 1; text-align: left; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08);
+  color: inherit; border-radius: 6px; padding: 6px 8px; font: 500 12px var(--font-main, 'Outfit', sans-serif); cursor: pointer;
+}
+.layouts-load:hover { border-color: rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.08); }
+.layouts-sub { display: block; font-size: 10px; color: var(--text-muted, #94A3B8); margin-top: 2px; }
+.layouts-del {
+  background: transparent; border: 1px solid rgba(255, 255, 255, 0.08); color: #F87171; border-radius: 6px;
+  width: 28px; cursor: pointer;
+}
+.layouts-del:hover { background: rgba(248, 113, 113, 0.12); }
+.layouts-empty { font-size: 11px; color: var(--text-muted, #94A3B8); padding: 4px 2px; }
+html[data-theme="studio-white"] .layouts-load { background: #F8FAFC; border-color: #E2E8F0; }

@@ -5197,7 +5197,7 @@ html[data-theme="studio-white"] .modal-close:hover {
 /* Studio Workspace */
 .studio-workspace {
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: minmax(0, 1fr); /* the chart takes the full width (analog / risk side cards removed 2026-11-24) */
   gap: 16px;
 }
 

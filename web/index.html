@@ -16,7 +16,7 @@
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=48">
+  <link rel="stylesheet" href="/static/css/style.css?v=49">
   <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
   <script>
     (function preApplyTheme() {
@@ -1271,58 +1271,6 @@
               </div>
             </div>
 
-            <!-- Sidebar: Top Matching Analogs & Quantitative Metrics -->
-            <div class="studio-side-panel">
-              <div class="studio-side-card">
-                <div class="studio-side-title">
-                  <span>🎯 Real Historical Analogs</span>
-                  <span class="text-muted" style="font-size: 11px;">Top 10 (21D)</span>
-                </div>
-                <div class="studio-analogs-list" id="studio-analogs-list">
-                  <div class="loading-state" style="padding: 20px 0;">
-                    <div class="spinner"></div>
-                    <p style="font-size: 12px;">Loading matching analogs...</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="studio-side-card">
-                <div class="studio-side-title">
-                  <span>📊 21-Day Risk & Target Levels</span>
-                  <button type="button" class="btn btn-outline btn-xs studio-plot-rr-btn" id="btn-studio-plot-signal-rr" title="Plot the current signal's Entry, Take-Profit, and Stop-Loss as an interactive Position box on the chart">🎯 Plot R:R</button>
-                </div>
-                <div class="studio-analog-meta" style="gap: 8px;">
-                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
-                    <span class="text-muted">Signal:</span>
-                    <strong id="studio-target-dir">--</strong>
-                  </div>
-                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
-                    <span class="text-muted">Entry:</span>
-                    <strong id="studio-target-entry">--</strong>
-                  </div>
-                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
-                    <span class="text-muted">Take-profit:</span>
-                    <strong class="text-emerald" id="studio-target-tp">--</strong>
-                  </div>
-                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
-                    <span class="text-muted">Stop-loss:</span>
-                    <strong class="text-rose" id="studio-target-sl">--</strong>
-                  </div>
-                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
-                    <span class="text-muted">Exit by (bar 21):</span>
-                    <strong id="studio-target-exit">--</strong>
-                  </div>
-                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
-                    <span class="text-muted">Consensus Confidence:</span>
-                    <strong class="text-cyan" id="studio-confidence-val">--%</strong>
-                  </div>
-                  <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
-                    <span class="text-muted">Volatility Regime:</span>
-                    <strong id="studio-regime-val">--</strong>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </section>

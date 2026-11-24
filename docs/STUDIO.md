@@ -14,6 +14,7 @@ web front end: no Python change, no trading logic, journal or Discord involved.
 | **Crosshair readout**: O / H / L / C / volume of the bar under the pointer; values of every indicator pane at that bar | the line above the chart, the label at the top-left of each pane |
 | **Compare**: overlay other assets (% from the first bar) with rolling correlation | `Compare` |
 | **Replay**, journal **Trades** markers, **PNG** snapshot, fullscreen | buttons above the chart |
+| **Full width**: the chart uses the whole tab (the analogs list and the 21-day risk card on the right were removed 2026-11-24; analogs still plot from `𝑓𝑥 Indicators`) | |
 | **Layouts**: save the current indicators (with their settings), chart type, scale and bar interval under a name and load them on any asset; five ready-made layouts (Trend, Momentum, Volatility, Volume, Bill Williams) | `▦ Layouts` next to `𝑓𝑥 Indicators` |
 
 The horizon you pick (1 YEAR = 365 calendar days) only sets what is **shown**. With the window the server also sends

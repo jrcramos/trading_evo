@@ -15,9 +15,6 @@
   }
 
   const FAVORITES = ['lib_rsi', 'lib_macd', 'lib_bbands', 'lib_ema', 'lib_adx', 'lib_obv', 'lib_stoch', 'lib_atr'];
-  const PANE_STACK = 'studioPanes';
-  const PANE_PX = 118; // height of each extra pane in the subplot card
-  const BASE_PX = 160; // the card's own canvas height (style.css .studio-osc-canvas-container)
 
   function overlays() {
     return window.StudioVpvrOverlays || null;
@@ -309,46 +306,13 @@
   // ---------------------------------------------------------------------------
   // 4. Subplot card: every library indicator gets its own stacked pane (Chart.js stacked y-axes)
   // ---------------------------------------------------------------------------
-  let paneMeta = [];
-
-  function fmtVal(v) {
-    if (v === null || v === undefined || !Number.isFinite(v)) return '—';
-    if (v === 0) return '0';
-    const a = Math.abs(v);
-    if (a >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
-    if (a >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
-    if (a >= 1e4) return `${(v / 1e3).toFixed(1)}K`;
-    if (a >= 100) return v.toFixed(1);
-    if (a >= 1) return v.toFixed(2);
-    return v.toFixed(4);
-  }
-
   function paneHook(data, layerConfig, datasets, helpers, scales) {
-    const container = helpers.canvas && helpers.canvas.parentElement;
-    paneMeta = [];
     const list = ((layerConfig && layerConfig.activeIndicators) || []).filter((i) => i && i.visible !== false && Lib.has(i.id) && (i.panel === 'subplot' || i.panel === 'sub'));
-    if (!list.length) {
-      if (container) container.style.height = '';
-      return;
-    }
+    if (!list.length || !helpers.panes || !helpers.paneAxis) return;
     const total = (helpers.dates || []).length;
     const nHist = helpers.nHist || total;
 
-    // Panes already in the card (volume, model features) join the stack above the library panes
-    const used = new Set(datasets.map((d) => d.yAxisID || 'y'));
-    let weight = 0;
-    let panes = 0;
-    ['yVol', 'y'].forEach((id) => {
-      if (!scales[id]) return;
-      if (!used.has(id)) {
-        delete scales[id];
-        return;
-      }
-      Object.assign(scales[id], { position: 'right', stack: PANE_STACK, stackWeight: 1, offset: true, weight: weight++ });
-      scales[id].grid = Object.assign({}, scales[id].grid || {}, { drawOnChartArea: true });
-      panes++;
-    });
-
+    // charts.js owns the pane list (volume, model features, these), their axes, the labels and the card height
     list.forEach((indObj, k) => {
       const spec = Lib.get(indObj.id);
       const res = computeFor(data, indObj.id);
@@ -365,112 +329,14 @@
         datasets.push(ds);
         outs.push({ label: out.label, color: outputColor(indObj, out, idx), data: ds.data });
       });
-      scales[axisId] = {
-        type: 'linear',
-        position: 'right',
-        stack: PANE_STACK,
-        stackWeight: 1,
-        offset: true,
-        weight: weight++,
-        min: spec.range ? spec.range[0] : undefined,
-        max: spec.range ? spec.range[1] : undefined,
-        grace: spec.range ? 0 : '6%',
-        grid: { color: 'rgba(255, 255, 255, 0.05)', drawOnChartArea: true },
-        border: { display: true, color: 'rgba(148, 163, 184, 0.25)' },
-        ticks: {
-          color: '#94A3B8',
-          font: { family: 'JetBrains Mono', size: 9 },
-          maxTicksLimit: 4,
-          callback: (v) => fmtVal(Number(v)),
-        },
-      };
-      paneMeta.push({ axisId, label: res.label, outs, levels: spec.levels || [], band: spec.band || null });
-      panes++;
+      const pane = { axisId, label: res.label, outs, levels: spec.levels || [], band: spec.band || null };
+      const axis = helpers.paneAxis(pane, helpers.panes.length);
+      if (spec.range) Object.assign(axis, { min: spec.range[0], max: spec.range[1], grace: 0 });
+      scales[axisId] = axis;
+      helpers.panes.push(pane);
     });
-
-    if (container) container.style.height = `${BASE_PX + Math.max(0, panes - 1) * PANE_PX}px`;
-    helpers.plugins.push(panePlugin);
   }
 
-  // Levels, the shaded zone, the pane separators and a TradingView-style "name value value" label per pane
-  const panePlugin = {
-    id: 'studioLibraryPanes',
-    beforeDatasetsDraw(chart) {
-      const area = chart.chartArea;
-      if (!area) return;
-      const ctx = chart.ctx;
-      ctx.save();
-      paneMeta.forEach((m) => {
-        const sc = chart.scales[m.axisId];
-        if (!sc) return;
-        if (m.band) {
-          const y1 = sc.getPixelForValue(m.band[1]);
-          const y0 = sc.getPixelForValue(m.band[0]);
-          const top = Math.max(sc.top, Math.min(y0, y1));
-          const bot = Math.min(sc.bottom, Math.max(y0, y1));
-          if (bot > top) {
-            ctx.fillStyle = 'rgba(126, 87, 194, 0.07)';
-            ctx.fillRect(area.left, top, area.right - area.left, bot - top);
-          }
-        }
-        ctx.setLineDash([4, 4]);
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-        m.levels.forEach((lv) => {
-          const y = sc.getPixelForValue(lv);
-          if (y < sc.top || y > sc.bottom) return;
-          ctx.beginPath();
-          ctx.moveTo(area.left, y);
-          ctx.lineTo(area.right, y);
-          ctx.stroke();
-        });
-        ctx.setLineDash([]);
-      });
-      ctx.restore();
-    },
-    afterDatasetsDraw(chart) {
-      const area = chart.chartArea;
-      if (!area || !paneMeta.length) return;
-      const ctx = chart.ctx;
-      const active = chart.tooltip && chart.tooltip.getActiveElements ? chart.tooltip.getActiveElements() : [];
-      const hoverIdx = active && active.length ? active[0].index : null;
-      ctx.save();
-      paneMeta.forEach((m) => {
-        const sc = chart.scales[m.axisId];
-        if (!sc) return;
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(area.left, sc.top + 0.5);
-        ctx.lineTo(area.right, sc.top + 0.5);
-        ctx.stroke();
-
-        let x = area.left + 6;
-        const y = sc.top + 11;
-        ctx.font = '600 10.5px "Outfit", sans-serif';
-        ctx.textBaseline = 'middle';
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#CBD5E1';
-        ctx.fillText(m.label, x, y);
-        x += ctx.measureText(m.label).width + 8;
-        ctx.font = '600 10px "JetBrains Mono", monospace';
-        m.outs.forEach((o) => {
-          let v = null;
-          if (hoverIdx !== null) v = o.data[hoverIdx];
-          if (v === null || v === undefined) {
-            for (let i = o.data.length - 1; i >= 0; i--) {
-              if (o.data[i] !== null && o.data[i] !== undefined) { v = o.data[i]; break; }
-            }
-          }
-          const t = fmtVal(v);
-          ctx.fillStyle = o.color;
-          ctx.fillText(t, x, y);
-          x += ctx.measureText(t).width + 8;
-        });
-      });
-      ctx.restore();
-    },
-  };
 
   // ---------------------------------------------------------------------------
   // 5. Install
@@ -490,5 +356,5 @@
     document.addEventListener('DOMContentLoaded', registerLibrary);
   }
 
-  window.StudioIndicatorLibrary = { registerLibrary, computeFor, mainChartHook, paneHook, panePlugin };
+  window.StudioIndicatorLibrary = { registerLibrary, computeFor, mainChartHook, paneHook };
 })(window);

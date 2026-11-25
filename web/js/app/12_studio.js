@@ -429,6 +429,12 @@ async function loadIndicatorCatalog() {
       StudioState.catalogCategories = d.categories || [];
       renderCategorySidebar();
       renderIndicatorList();
+      if (normalizeIndicatorPanels()) {
+        renderActiveIndicatorsBar();
+        if (StudioState.data) triggerStudioReRender();
+      } else {
+        renderActiveIndicatorsBar();
+      }
     }
   } catch (err) {
     console.error('Failed to load indicator catalog:', err);
@@ -558,7 +564,8 @@ function renderIndicatorList() {
     const itemColor = activeItem?.color || getStoredIndicatorColor(item.id, item.defaultColor || '#38bdf8');
     const hexColor = normalizeHex(itemColor);
 
-    const isSub = (activeItem?.panel || item.defaultPanel || (item.id === 'asset_volume' ? 'subplot' : 'overlay')) === 'subplot';
+    const isSub = (activeItem?.panel || naturalPanel(item)) === 'subplot';
+    const noData = studioFeatureHasNoData(item);
 
     const row = document.createElement('div');
     row.className = `indicator-item-row ${isAdded ? 'is-active' : ''}`;
@@ -580,28 +587,13 @@ function renderIndicatorList() {
         <span class="cat-pill">${escapeHtml(item.category)}</span>
       </div>
       <div class="indicator-cell-action">
-        <button type="button" class="indicator-panel-toggle-btn ${isSub ? 'is-subplot' : 'is-overlay'}" title="Switch destination: Overlay on main chart vs Subplot window below">
-          ${isSub ? '⧉ Subplot' : '⧈ Overlay'}
-        </button>
+        ${noData ? '<span class="indicator-place-tag is-nodata" title="make_inputs.m does not compute this feature: nothing to draw">no data</span>' : ''}
+        <span class="indicator-place-tag" title="${isSub ? 'Opens in its own pane under the chart' : 'Draws on the price chart'}">${isSub ? '⧉ pane' : '⧈ chart'}</span>
         <button type="button" class="btn-action-add ${isAdded ? 'is-added' : ''}">
           ${isAdded ? '✓ Added' : '+ Add'}
         </button>
       </div>
     `;
-
-    // Destination panel toggle in modal
-    const panelToggleBtn = row.querySelector('.indicator-panel-toggle-btn');
-    if (panelToggleBtn) {
-      panelToggleBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (isAdded) {
-          toggleIndicatorPanel(item.id);
-        } else {
-          item.defaultPanel = (item.defaultPanel === 'subplot') ? 'overlay' : 'subplot';
-        }
-        renderIndicatorList();
-      });
-    }
 
     // Color picker in modal
     const colorInput = row.querySelector('.modal-ind-color-input');
@@ -657,24 +649,65 @@ function renderIndicatorList() {
   });
 }
 
+// Where an indicator goes when added: its own pane for oscillator-like values (model features, volume, library
+// oscillators), the price chart for price-scale lines (moving averages, bands, projections, pro overlays).
+function naturalPanel(item) {
+  if (!item) return 'overlay';
+  if (item.defaultPanel) return item.defaultPanel;
+  if (item.id === 'asset_volume' || item.type === 'normalized' || item.type === 'volume') return 'subplot';
+  return 'overlay';
+}
+
+function studioCatalogItem(id) {
+  return (StudioState.indicatorCatalog || []).find(i => i.id === id) || null;
+}
+
+// Only indicators that make sense in both places can move: model features (scaled 0-100% on the price chart) and the
+// library's indicators. Price-scale lines, projections, volume and the pro overlays stay where they are.
+function canMoveIndicator(ind) {
+  if (!ind || ind.id === 'asset_volume') return false;
+  if (window.StudioIndicators && typeof window.StudioIndicators.has === 'function' && window.StudioIndicators.has(ind.id)) return true;
+  const meta = studioCatalogItem(ind.id);
+  return (meta ? meta.type : ind.type) === 'normalized';
+}
+
+// A model feature the loaded asset's data does not carry (make_inputs.m no longer computes it)
+function studioFeatureHasNoData(item) {
+  const ind = StudioState.data && StudioState.data.indicators;
+  if (!ind || !item || item.type !== 'normalized') return false;
+  if (window.StudioIndicators && typeof window.StudioIndicators.has === 'function' && window.StudioIndicators.has(item.id)) return false;
+  return !(item.id in ind) && !(String(item.id).toLowerCase() in ind);
+}
+
+// An indicator that cannot move but was saved in the other place (the old switch allowed it, and it then drew nothing)
+// goes back where it belongs. Returns true when something changed.
+function normalizeIndicatorPanels() {
+  let changed = false;
+  StudioState.activeIndicators.forEach(ind => {
+    if (canMoveIndicator(ind)) return;
+    const meta = studioCatalogItem(ind.id);
+    if (!meta && ind.id !== 'asset_volume') return;
+    const want = naturalPanel(meta || ind);
+    if (ind.panel !== want) { ind.panel = want; changed = true; }
+  });
+  if (changed) saveActiveIndicatorsToStorage();
+  return changed;
+}
+
 function addIndicator(item, forcedPanel = null) {
   const existing = StudioState.activeIndicators.find(i => i.id === item.id);
   if (existing) {
     existing.visible = true;
-    if (forcedPanel) {
-      existing.panel = forcedPanel;
-    } else if (item.defaultPanel && existing.panel !== item.defaultPanel) {
-      existing.panel = item.defaultPanel;
-    }
+    if (forcedPanel) existing.panel = forcedPanel;
     saveActiveIndicatorsToStorage();
     renderActiveIndicatorsBar();
     renderStudioSidebarAnalogs(StudioState.data?.forecast?.analogs || []);
     triggerStudioReRender();
-    showToast(`Activated indicator: ${existing.name} (${existing.panel === 'subplot' ? 'Subplot' : 'Overlay'})`);
+    showToast(`Activated indicator: ${existing.name} (${existing.panel === 'subplot' ? 'own pane' : 'price chart'})`);
     return;
   }
   const userColor = getStoredIndicatorColor(item.id, item.defaultColor || '#38bdf8');
-  const panel = forcedPanel || item.defaultPanel || (item.id === 'asset_volume' ? 'subplot' : 'overlay');
+  const panel = forcedPanel || naturalPanel(item);
   StudioState.activeIndicators.push({
     id: item.id,
     name: item.name,
@@ -692,17 +725,19 @@ function addIndicator(item, forcedPanel = null) {
   renderActiveIndicatorsBar();
   renderStudioSidebarAnalogs(StudioState.data?.forecast?.analogs || []);
   triggerStudioReRender();
-  showToast(`Added indicator: ${item.name} (${panel === 'subplot' ? 'Subplot' : 'Overlay'})`);
+  showToast(studioFeatureHasNoData(item)
+    ? `${item.name}: no data (make_inputs.m does not compute this feature)`
+    : `Added ${item.name} (${panel === 'subplot' ? 'own pane' : 'price chart'})`, studioFeatureHasNoData(item) ? 'info' : undefined);
 }
 
 function toggleIndicatorPanel(id) {
   const item = StudioState.activeIndicators.find(i => i.id === id);
-  if (item) {
+  if (item && canMoveIndicator(item)) {
     item.panel = (item.panel === 'subplot') ? 'overlay' : 'subplot';
     saveActiveIndicatorsToStorage();
     renderActiveIndicatorsBar();
     triggerStudioReRender();
-    showToast(`${item.name} moved to ${item.panel === 'subplot' ? 'Subplot window' : 'Overlay on main chart'}`);
+    showToast(`${item.name} moved to ${item.panel === 'subplot' ? 'its own pane' : 'the price chart'}`);
   }
 }
 
@@ -757,7 +792,7 @@ function applyStudioPreset(indicatorIds) {
       meta = { id: id, name: id, defaultColor: '#38bdf8', type: 'normalized' };
     }
     const userColor = getStoredIndicatorColor(meta.id, meta.defaultColor || '#38bdf8');
-    const panel = meta.defaultPanel || (meta.id === 'asset_volume' ? 'subplot' : 'overlay');
+    const panel = naturalPanel(meta);
     StudioState.activeIndicators.push({
       id: meta.id,
       name: meta.name,
@@ -818,7 +853,7 @@ function renderActiveIndicatorsBar() {
         <input type="color" class="tag-color-input" value="${hexColor}" data-id="${ind.id}" title="Pick custom color">
       </label>
       <span class="tag-name">${escapeHtml(ind.name)}</span>
-      <button type="button" class="tag-panel-btn ${isSub ? 'is-subplot' : 'is-overlay'}" title="Switch between Overlay on main chart and Subplot window below">${isSub ? '⧉ Sub' : '⧈ Main'}</button>
+      ${canMoveIndicator(ind) ? `<button type="button" class="tag-panel-btn ${isSub ? 'is-subplot' : 'is-overlay'}" title="${isSub ? 'In its own pane under the chart. Click to draw it on the price chart instead' : 'On the price chart. Click to give it its own pane instead'}">${isSub ? '⧉ Pane' : '⧈ Chart'}</button>` : ''}
       <button type="button" class="tag-btn tag-eye-btn" title="${isHidden ? 'Show indicator' : 'Hide indicator'}">${isHidden ? '👁‍🗨' : '👁'}</button>
       <button type="button" class="tag-btn tag-close-btn" title="Remove ${escapeHtml(ind.name)}">✕</button>
     `;

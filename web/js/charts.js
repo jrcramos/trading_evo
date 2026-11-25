@@ -2068,6 +2068,112 @@ function renderStudioMainChart(data, layerConfig = {}) {
   }
 }
 
+// The subplot card: each pane indicator in its own pane (stacked y-axes)
+const STUDIO_PANE_STACK = 'studioPanes';
+const STUDIO_PANE_BASE_PX = 160; // the card's canvas height with one pane (style.css .studio-osc-canvas-container)
+const STUDIO_PANE_PX = 118;      // each extra pane
+
+function studioFmtPaneValue(v) {
+  if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+  if (v === 0) return '0';
+  const a = Math.abs(v);
+  if (a >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
+  if (a >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
+  if (a >= 1e4) return `${(v / 1e3).toFixed(1)}K`;
+  if (a >= 100) return v.toFixed(1);
+  if (a >= 1) return v.toFixed(2);
+  return v.toFixed(4);
+}
+
+// Levels, the shaded zone, the separators and a TradingView-style "name value value" label at the top-left of each pane
+// (the value under the crosshair, else the last one). A pane with no data says so.
+function makeStudioPanePlugin(panes) {
+  return {
+    id: 'studioPanes',
+    beforeDatasetsDraw(chart) {
+      const area = chart.chartArea;
+      if (!area) return;
+      const ctx = chart.ctx;
+      ctx.save();
+      panes.forEach((m) => {
+        const sc = chart.scales[m.axisId];
+        if (!sc) return;
+        if (m.band) {
+          const y1 = sc.getPixelForValue(m.band[1]);
+          const y0 = sc.getPixelForValue(m.band[0]);
+          const top = Math.max(sc.top, Math.min(y0, y1));
+          const bot = Math.min(sc.bottom, Math.max(y0, y1));
+          if (bot > top) {
+            ctx.fillStyle = 'rgba(126, 87, 194, 0.07)';
+            ctx.fillRect(area.left, top, area.right - area.left, bot - top);
+          }
+        }
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+        (m.levels || []).forEach((lv) => {
+          const y = sc.getPixelForValue(lv);
+          if (y < sc.top || y > sc.bottom) return;
+          ctx.beginPath();
+          ctx.moveTo(area.left, y);
+          ctx.lineTo(area.right, y);
+          ctx.stroke();
+        });
+        ctx.setLineDash([]);
+      });
+      ctx.restore();
+    },
+    afterDatasetsDraw(chart) {
+      const area = chart.chartArea;
+      if (!area) return;
+      const ctx = chart.ctx;
+      const active = chart.tooltip && chart.tooltip.getActiveElements ? chart.tooltip.getActiveElements() : [];
+      const hoverIdx = active && active.length ? active[0].index : null;
+      ctx.save();
+      panes.forEach((m, k) => {
+        const sc = chart.scales[m.axisId];
+        if (!sc) return;
+        if (k > 0) {
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(area.left, sc.top + 0.5);
+          ctx.lineTo(area.right, sc.top + 0.5);
+          ctx.stroke();
+        }
+        let x = area.left + 6;
+        const y = sc.top + 11;
+        ctx.font = '600 10.5px "Outfit", sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#CBD5E1';
+        ctx.fillText(m.label, x, y);
+        x += ctx.measureText(m.label).width + 8;
+        ctx.font = '600 10px "JetBrains Mono", monospace';
+        if (m.empty) {
+          ctx.fillStyle = '#64748B';
+          ctx.fillText('no data for this feature (make_inputs.m does not compute it)', x, y);
+          return;
+        }
+        (m.outs || []).forEach((o) => {
+          let v = null;
+          if (hoverIdx !== null) v = o.data[hoverIdx];
+          if (v === null || v === undefined) {
+            for (let i = o.data.length - 1; i >= 0; i--) {
+              if (o.data[i] !== null && o.data[i] !== undefined) { v = o.data[i]; break; }
+            }
+          }
+          const t = (o.label ? `${o.label} ` : '') + (o.fmt === 'volume' ? studioFmtVolume(v) : studioFmtPaneValue(v));
+          ctx.fillStyle = o.color;
+          ctx.fillText(t, x, y);
+          x += ctx.measureText(t).width + 8;
+        });
+      });
+      ctx.restore();
+    },
+  };
+}
+
 function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
   const canvas = document.getElementById('studioOscillatorChart');
   const card = document.getElementById('studio-oscillator-card');
@@ -2142,12 +2248,21 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
   let hasVolSeries = false;
   let hasIndSeries = false;
 
+  // Every pane indicator gets its OWN pane (stacked y-axes, real values, its own scale), as in TradingView. `panes`
+  // describes them for the label plugin below; the indicator library's hook appends its panes to the same list.
+  const panes = [];
+  const fitLen = (arr) => {
+    if (arr.length < dates.length) return new Array(dates.length - arr.length).fill(null).concat(arr);
+    return arr.length > dates.length ? arr.slice(-dates.length) : arr;
+  };
+
   // 1. Process Subplot Indicators
   subplotInds.forEach((indObj, idx) => {
     const key = indObj.id;
 
     if (key === 'asset_volume') {
       hasVolSeries = true;
+      panes.push({ axisId: 'yVol', label: 'Volume', outs: [], levels: [], band: null, isVolume: true });
       const vol = ohlcv.volume || [];
       const close = ohlcv.close || [];
       const open = ohlcv.open || close;
@@ -2196,55 +2311,43 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
         yAxisID: 'yVol',
         order: 1,
       });
+      const volPane = panes[panes.length - 1];
+      volPane.outs = [
+        { label: 'Vol', color: '#CBD5E1', data: fitLen(vol), fmt: 'volume' },
+        { label: 'SMA 20', color: '#00F0FF', data: fitLen(volSma20), fmt: 'volume' },
+      ];
       return;
     }
 
-    // Generic technical / make_inputs feature in subplot
+    // The indicator library draws its own panes (StudioOscHooks)
+    if (window.StudioIndicators && typeof window.StudioIndicators.has === 'function' && window.StudioIndicators.has(key)) return;
+
+    // A make_inputs feature: its own pane, real values on its own axis
+    const axisId = `yFeat_${idx}`;
     const series = ind[key] || ind[key.toLowerCase()] || ind[key.toUpperCase()];
-    if (series && Array.isArray(series)) {
-      hasIndSeries = true;
-      const isNormScale = (layerConfig.indicatorScaleMode !== 'raw');
-      let mappedData = series;
-
-      if (isNormScale) {
-        const validVals = series.filter(v => v !== null && v !== undefined && !isNaN(v));
-        if (validVals.length > 0) {
-          const minV = Math.min(...validVals);
-          const maxV = Math.max(...validVals);
-          const rangeV = maxV - minV;
-          mappedData = rangeV > 1e-7 ? series.map(v => (v !== null && v !== undefined) ? (v - minV) / rangeV : null) : series.map(() => 0.5);
-          if (layerConfig.indicatorScaleMode !== 'raw') {
-            yMin = -0.05;
-            yMax = 1.18;
-          }
-        }
-      }
-
-      // Ensure length matches dates.length exactly for 1:1 timeline synchronization
-      if (mappedData.length < dates.length) {
-        const pad = new Array(dates.length - mappedData.length).fill(null);
-        mappedData = pad.concat(mappedData);
-      } else if (mappedData.length > dates.length) {
-        mappedData = mappedData.slice(-dates.length);
-      }
-
-      datasets.push({
-        type: 'line',
-        label: indObj.name || key,
-        indicatorId: key,
-        data: mappedData,
-        rawData: series,
-        isNormalizedScale: isNormScale,
-        borderColor: indObj.color || '#38bdf8',
-        borderWidth: 1.8,
-        pointRadius: 0,
-        fill: false,
-        tension: 0.15,
-        yAxisID: 'y',
-        order: 1,
-        isIndicator: true,
-      });
+    const color = indObj.color || '#38bdf8';
+    if (!(series && Array.isArray(series) && series.some(v => v !== null && v !== undefined))) {
+      panes.push({ axisId, label: indObj.name || key, outs: [], levels: [], band: null, empty: true });
+      return;
     }
+    hasIndSeries = true;
+    const vals = fitLen(series);
+    datasets.push({
+      type: 'line',
+      label: indObj.name || key,
+      indicatorId: key,
+      data: vals,
+      borderColor: color,
+      borderWidth: 1.6,
+      pointRadius: 0,
+      fill: false,
+      tension: 0.1,
+      yAxisID: axisId,
+      order: 1,
+      isIndicator: true,
+      hideInLegend: true,
+    });
+    panes.push({ axisId, label: indObj.name || key, outs: [{ label: '', color, data: vals }], levels: [], band: null });
   });
 
   // 2. Legacy Oscillators (if selected and not already in subplot)
@@ -2423,73 +2526,44 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
     }
   }
 
-  // Configure Y-axes based on present series
-  if (hasVolSeries && hasIndSeries) {
-    scalesConfig.yVol = {
-      position: 'right',
-      min: 0,
-      max: volMax,
-      grid: { color: 'rgba(255, 255, 255, 0.05)' },
-      ticks: {
-        color: '#94A3B8',
-        font: { family: 'JetBrains Mono', size: 9.5 },
-        callback: (v) => studioFmtVolume(v)  // coins / shares / contracts, not dollars
-      }
-    };
-    scalesConfig.y = {
-      position: 'left',
-      min: yMin,
-      max: yMax,
-      grid: { drawOnChartArea: false },
-      ticks: {
-        color: '#38bdf8',
-        font: { family: 'JetBrains Mono', size: 9.5 },
-        callback: (v) => {
-          if (v <= 1.05 && v >= -0.05) {
-            if (v < -0.01 || v > 1.01) return '';
-            return `${Math.round(v * 100)}%`;
-          }
-          return (typeof v === 'number' ? v.toFixed(2) : v);
-        }
-      }
-    };
-  } else if (hasVolSeries) {
-    scalesConfig.yVol = {
-      position: 'right',
-      min: 0,
-      max: volMax,
-      grid: { color: 'rgba(255, 255, 255, 0.05)' },
-      ticks: {
-        color: '#94A3B8',
-        font: { family: 'JetBrains Mono', size: 9.5 },
-        callback: (v) => studioFmtVolume(v)  // coins / shares / contracts, not dollars
-      }
-    };
-  } else {
-    scalesConfig.y = {
-      position: 'right',
-      min: yMin,
-      max: yMax,
-      grid: { color: 'rgba(255, 255, 255, 0.05)' },
-      ticks: {
-        color: '#94A3B8',
-        font: { family: 'JetBrains Mono', size: 9.5 },
-        callback: (v) => {
-          if (v <= 1.05 && v >= -0.05) {
-            if (v < -0.01 || v > 1.01) return '';
-            return `${Math.round(v * 100)}%`;
-          }
-          return (typeof v === 'number' ? v.toFixed(2) : v);
-        }
-      }
-    };
-  }
+  // A legacy oscillator (RSI / MACD / volume switch) is one more pane
+  const legacyTitle = { rsi: 'RSI 14', macd: 'MACD 12 26 9', volume: 'Volume' }[oscType];
+  ['y', 'yVol'].forEach((axisId) => {
+    if (panes.some(p => p.axisId === axisId)) return;
+    if (datasets.some(d => d.yAxisID === axisId)) {
+      panes.push({ axisId, label: legacyTitle || '', outs: [], levels: oscType === 'rsi' ? [30, 70] : [], band: null, isVolume: axisId === 'yVol' });
+    }
+  });
 
-  // External pane hooks (window.StudioOscHooks, e.g. the indicator library): add datasets, stacked y-axis panes and
-  // chart plugins. A hook gets (data, layerConfig, datasets, helpers, scalesConfig).
+  // One stacked y-axis per pane (Chart.js stacked scales: same 'stack', listed top to bottom by 'weight')
+  const paneAxis = (p, weight) => ({
+    type: 'linear',
+    position: 'right',
+    stack: STUDIO_PANE_STACK,
+    stackWeight: 1,
+    offset: true,
+    weight,
+    min: p.isVolume ? 0 : (p.axisId === 'y' ? yMin : (p.empty ? 0 : undefined)),
+    max: p.isVolume ? volMax : (p.axisId === 'y' ? yMax : (p.empty ? 1 : undefined)),
+    grace: p.isVolume || p.empty ? 0 : '6%',
+    grid: { color: 'rgba(255, 255, 255, 0.05)', drawOnChartArea: true },
+    border: { display: true, color: 'rgba(148, 163, 184, 0.25)' },
+    ticks: {
+      display: !p.empty,
+      color: '#94A3B8',
+      font: { family: 'JetBrains Mono', size: 9 },
+      maxTicksLimit: 4,
+      callback: (v) => (p.isVolume ? studioFmtVolume(v) : studioFmtPaneValue(Number(v))),
+    },
+  });
+  panes.forEach((p, k) => { scalesConfig[p.axisId] = paneAxis(p, k); });
+
+  // External pane hooks (window.StudioOscHooks, e.g. the indicator library): add datasets, panes and chart plugins.
+  // A hook gets (data, layerConfig, datasets, helpers, scalesConfig); it appends its panes to helpers.panes and gives
+  // their axes helpers.paneAxis(pane, weight) with weight = helpers.panes.length before the push.
   const oscPlugins = [];
   if (typeof window !== 'undefined' && Array.isArray(window.StudioOscHooks)) {
-    const oscHelpers = { dates, nHist: histDates.length, nFwd, plugins: oscPlugins, card, canvas };
+    const oscHelpers = { dates, nHist: histDates.length, nFwd, plugins: oscPlugins, card, canvas, panes, paneAxis };
     window.StudioOscHooks.forEach(hook => {
       if (typeof hook !== 'function') return;
       try {
@@ -2499,6 +2573,11 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
       }
     });
   }
+
+  // The card grows with its panes; every pane carries its name and current values (plugin), so no legend
+  const canvasBox = canvas.parentElement;
+  if (canvasBox) canvasBox.style.height = panes.length > 1 ? `${STUDIO_PANE_BASE_PX + (panes.length - 1) * STUDIO_PANE_PX}px` : '';
+  if (panes.length) oscPlugins.push(makeStudioPanePlugin(panes));
 
   const ctx = canvas.getContext('2d');
   studioOscChartInstance = new Chart(ctx, {
@@ -2525,7 +2604,7 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
       },
       plugins: {
         legend: {
-          display: true,
+          display: panes.length === 0,
           position: 'top',
           labels: {
             filter: (item, chartData) => !(chartData && chartData.datasets && chartData.datasets[item.datasetIndex] && chartData.datasets[item.datasetIndex].hideInLegend),
@@ -2547,8 +2626,7 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
               const val = ctx.parsed.y;
               if (val === null || val === undefined) return null;
               if (ctx.dataset.yAxisID === 'yVol') {
-                const formatted = val >= 1e9 ? `$${(val / 1e9).toFixed(3)}B` : (val >= 1e6 ? `$${(val / 1e6).toFixed(2)}M` : `$${Number(val).toLocaleString('en-US')}`);
-                return `${ctx.dataset.label}: ${formatted}`;
+                return `${ctx.dataset.label}: ${studioFmtVolume(val)}`;
               }
               if (ctx.dataset.isIndicator && ctx.dataset.isNormalizedScale) {
                 const rawVal = ctx.dataset.rawData ? ctx.dataset.rawData[ctx.dataIndex] : null;

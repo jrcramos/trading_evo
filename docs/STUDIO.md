@@ -32,9 +32,15 @@ model's own `make_inputs.m` features and forecast layers, the earlier pro overla
 SAR, Keltner, Donchian, pivots, VPVR) and the **indicator library**: 108 classic indicators in the six
 `Library: …` categories.
 
-* `⧈ Overlay` plots on the price chart; `⧉ Subplot` gives the indicator **its own pane** under the chart (panes stack;
-  the card grows with them). Each pane shows the indicator's name and current values, its reference levels (RSI 30 /
-  50 / 70 ...) and the shaded zone between them. The button switches an indicator between the two at any time.
+* **Add** puts an indicator where it belongs: price-scale lines (moving averages, bands, projections, pro overlays) on
+  the price chart, everything else (model features, volume, oscillators) in **its own pane** under the chart. The
+  picker shows which (`⧈ chart` / `⧉ pane`). Panes stack and the card grows with them; each pane has its own scale in
+  the indicator's real values, its name and current value (under the crosshair), its reference levels (RSI 30 / 50 /
+  70 ...) and the shaded zone between them.
+* The `⧉ Pane` / `⧈ Chart` button on a chip moves the indicator between its pane and the price chart (on the chart a
+  pane indicator is scaled 0-100%). It is shown only where both make sense: model features and library indicators.
+* A model feature the data does not carry (`make_inputs.m` no longer computes it: the three `*_Regime_Flag` flags and
+  `log_return_strech`) is marked **no data** in the picker, and its pane says so instead of staying blank.
 * `⚙` on an indicator's chip edits its settings (lengths, multipliers, source, MA type) and its colour. Changes redraw
   at once and are kept in the browser (`studio_ind_params`).
 * The settings, the list of active indicators and the layouts are per browser, the same on every asset.

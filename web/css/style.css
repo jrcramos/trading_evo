@@ -5145,6 +5145,21 @@ html[data-theme="studio-white"] .modal-close:hover {
   color: #00F0FF;
 }
 
+/* Where an indicator opens (own pane / price chart): information only, the chip's button moves it */
+.indicator-place-tag {
+  color: #64748b;
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  white-space: nowrap;
+  margin-right: 4px;
+}
+.indicator-place-tag.is-nodata {
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
 .indicator-panel-toggle-btn {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);

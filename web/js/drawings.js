@@ -739,16 +739,8 @@
       const xScale = chart.scales.x;
       const yScale = chart.scales.y;
 
-      let xIdx = -1;
-      if (point.date && chart.data && chart.data.labels) {
-        xIdx = chart.data.labels.indexOf(point.date);
-      }
-      if (xIdx === -1 && typeof point.timeIndex === 'number') {
-        xIdx = point.timeIndex;
-      }
-      if (xIdx === -1) xIdx = 0;
-
-      const px = xScale.getPixelForValue(xIdx);
+      const xIdx = this.pointIdx(point, chart);
+      const px = this.xOfIdx(xIdx, chart);
       const py = yScale.getPixelForValue(this.toDisplayPrice(point.price));
       return { x: px, y: py, valid: !isNaN(px) && !isNaN(py) };
     }
@@ -1240,10 +1232,10 @@
           const dIdx = cur.timeIndex - this.bodyDragStart.timeIndex;
           const dPrice = cur.price - this.bodyDragStart.price;
           selDrawing.points = this.bodyDragOrig.map(p => {
-            const at = p.date ? labels.indexOf(p.date) : -1;
-            let idx = (at !== -1 ? at : (p.timeIndex || 0)) + dIdx;
-            idx = Math.max(0, Math.min(labels.length - 1, idx));
-            return { date: labels[idx] || '', timeIndex: idx, price: p.price + dPrice };
+            // A point off the loaded window (or between bars) keeps a date, moved by the same number of bars
+            const idx = this.pointIdx(p, chart) + dIdx;
+            if (dIdx === 0) return { date: p.date, timeIndex: idx, price: p.price + dPrice };
+            return { date: this.idxDate(idx, labels) || p.date, timeIndex: idx, price: p.price + dPrice };
           });
           this.canvas.style.cursor = 'move';
           this.redraw();
@@ -1263,9 +1255,11 @@
 
           let newMin = this.panStartMin - barsShift;
           let newMax = this.panStartMax - barsShift;
+          this._lastPanPt = pt;
 
-          // Clamp
+          // Clamp; past the first loaded bar, load more history and keep going
           if (newMin < 0) {
+            this.requestMoreHistory(chart, newMin, newMax);
             newMin = 0;
             newMax = newMin + windowSize;
           }
@@ -1395,6 +1389,7 @@
         let newMin = currentMin + shiftBars;
         let newMax = currentMax + shiftBars;
         if (newMin < 0) {
+          this.requestMoreHistory(chart, newMin, newMax);
           newMin = 0;
           newMax = newMin + currentWindow;
         }
@@ -1409,15 +1404,21 @@
       // Normal wheel: ZOOM
       const mouseRatio = Math.max(0, Math.min(1, (pt.x - chartArea.left) / chartArea.width));
       const zoomFactor = e.deltaY < 0 ? 0.82 : 1.22;
-      let newWindow = Math.round(currentWindow * zoomFactor);
-      newWindow = Math.max(6, Math.min(totalBars, newWindow));
+      const wantWindow = Math.max(6, Math.round(currentWindow * zoomFactor));
+      const focusBar = currentMin + (currentWindow * mouseRatio);
+      // Zooming out past the loaded bars loads more history, then shows the wider view
+      if (zoomFactor > 1 && Math.round(focusBar - (wantWindow * mouseRatio)) < 0) {
+        const wMin = Math.round(focusBar - (wantWindow * mouseRatio));
+        this.requestMoreHistory(chart, wMin, wMin + wantWindow);
+      }
+
+      let newWindow = Math.min(totalBars, wantWindow);
 
       if (newWindow >= totalBars) {
         this.applyZoomPan(null, null);
         return;
       }
 
-      const focusBar = currentMin + (currentWindow * mouseRatio);
       let newMin = Math.round(focusBar - (newWindow * mouseRatio));
       let newMax = newMin + newWindow;
 
@@ -1431,6 +1432,36 @@
       }
 
       this.applyZoomPan(newMin, newMax);
+    }
+
+    // A pan / zoom asked for bars before the first loaded one (wantMin < 0): load a longer horizon, then show the view
+    // that was asked for. The old and new windows end on the same bar, so a bar number moves by the bars added.
+    // Calls while a load is running only update the wanted view.
+    requestMoreHistory(chart, wantMin, wantMax) {
+      if (typeof window.studioExtendHistory !== 'function') return;
+      this._wantView = { min: wantMin, max: wantMax };
+      if (this._extending) return;
+      const oldLen = (chart.data?.labels || []).length;
+      this._extending = true;
+      Promise.resolve(window.studioExtendHistory()).then((ok) => {
+        const c = this.getChart();
+        if (!ok || !c || !this._wantView) return;
+        const n = (c.data?.labels || []).length;
+        const delta = n - oldLen;
+        const span = Math.max(5, this._wantView.max - this._wantView.min);
+        let min = Math.round(this._wantView.min + delta);
+        let max = Math.round(this._wantView.max + delta);
+        if (min < 0) { min = 0; max = Math.min(n - 1, span); }
+        if (max > n - 1) { max = n - 1; min = Math.max(0, max - span); }
+        if (min === 0 && max >= n - 1) this.applyZoomPan(null, null);
+        else this.applyZoomPan(min, max);
+        if (this.isPanning && this._lastPanPt) {
+          this.panStartPt = this._lastPanPt;
+          this.panStartMin = min;
+          this.panStartMax = max;
+        }
+      }).catch((err) => console.warn('Loading more history failed:', err))
+        .finally(() => { this._extending = false; this._wantView = null; });
     }
 
     applyZoomPan(min, max) {
@@ -2706,9 +2737,69 @@
 
     pointIdx(point, chart) {
       const labels = chart.data?.labels || [];
-      const at = (point && point.date) ? labels.indexOf(point.date) : -1;
-      if (at !== -1) return at;
+      const at = (point && point.date) ? this.dateIdx(point.date, labels) : null;
+      if (at !== null) return at;
       return (point && typeof point.timeIndex === 'number') ? point.timeIndex : 0;
+    }
+
+    // Each dated label's bar number and time in ms (cached per labels array)
+    labelMs(labels) {
+      if (this._labelMs && this._labelMs.labels === labels) return this._labelMs;
+      const idx = [];
+      const val = [];
+      labels.forEach((l, i) => {
+        const v = l ? Date.parse(l) : NaN;
+        if (Number.isFinite(v)) { idx.push(i); val.push(v); }
+      });
+      this._labelMs = { labels, idx, val };
+      return this._labelMs;
+    }
+
+    // The date at a bar position: the bar's own label, else interpolated / extrapolated like dateIdx (YYYY-MM-DD)
+    idxDate(idx, labels) {
+      if (!labels || !labels.length) return '';
+      if (idx === Math.round(idx) && idx >= 0 && idx < labels.length && labels[idx]) return labels[idx];
+      const ms = this.labelMs(labels);
+      if (ms.val.length < 2) return '';
+      const { idx: ix, val } = ms;
+      const n = val.length;
+      const perBar = (val[n - 1] - val[0]) / Math.max(1, ix[n - 1] - ix[0]);
+      let t;
+      if (idx <= ix[0]) t = val[0] - (ix[0] - idx) * perBar;
+      else if (idx >= ix[n - 1]) t = val[n - 1] + (idx - ix[n - 1]) * perBar;
+      else {
+        let k = 0;
+        while (k < n - 2 && ix[k + 1] <= idx) k++;
+        t = val[k] + (val[k + 1] - val[k]) * (idx - ix[k]) / (ix[k + 1] - ix[k]);
+      }
+      return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : '';
+    }
+
+    // The bar position of a date on the loaded chart, by DATE (a drawing keeps its date whatever window, horizon or bar
+    // interval is loaded): the exact bar, a fractional position between two bars (a daily date on a 1W / 1M chart), or
+    // a position before the first / after the last bar extrapolated at the chart's average bar spacing (a drawing made
+    // on 3Y and viewed on 1Y sits off the left edge and comes into view when you pan back). Its stored timeIndex was
+    // the bar number on the chart it was drawn on, so it is only used when the date cannot be read. null = no date.
+    dateIdx(date, labels) {
+      if (!date || !labels || !labels.length) return null;
+      const exact = labels.indexOf(date);
+      if (exact !== -1) return exact;
+      const t = Date.parse(date);
+      if (!Number.isFinite(t)) return null;
+      const { idx, val } = this.labelMs(labels);
+      const n = val.length;
+      if (!n) return null;
+      if (n === 1) return idx[0];
+      const perBar = (val[n - 1] - val[0]) / Math.max(1, idx[n - 1] - idx[0]);
+      if (t <= val[0]) return idx[0] - (val[0] - t) / perBar;
+      if (t >= val[n - 1]) return idx[n - 1] + (t - val[n - 1]) / perBar;
+      let lo = 0;
+      let hi = n - 1;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (val[mid] <= t) lo = mid; else hi = mid;
+      }
+      return idx[lo] + (idx[hi] - idx[lo]) * (t - val[lo]) / (val[hi] - val[lo]);
     }
 
     xOfIdx(idx, chart) {

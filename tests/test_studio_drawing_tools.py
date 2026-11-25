@@ -39,7 +39,6 @@ def test_every_html_drawing_tool_has_spec_and_renderer():
         "btn-tool-eye",
         "btn-tool-trash",
         "studio-fav-tools-bar",
-        "btn-studio-plot-signal-rr",
     ]
     for btn_id in required_buttons:
         assert f'id="{btn_id}"' in html, f"Missing expected Studio UI element #{btn_id}"

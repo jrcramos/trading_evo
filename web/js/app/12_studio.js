@@ -949,6 +949,32 @@ async function loadStudioData(assetId = 'BTC', horizon = '1y', force = false) {
   }
 }
 
+function setStudioHorizonPill(hz) {
+  document.querySelectorAll('#studio-horizon-pills .studio-hz-btn[data-hz]').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-hz') === hz);
+  });
+}
+
+// Panning or zooming out past the first loaded bar loads the next longer horizon (1 YEAR -> 3 YEARS -> ALL), as
+// TradingView loads more history while you scroll back. The drawing engine keeps the view (both windows end on the same
+// bar). The horizon you picked stays your saved default; only this view grows. Not in replay (its window is the replay's).
+window.studioExtendHistory = async function () {
+  if (StudioState.replayActive || !StudioState.data) return false;
+  const order = ['7d', '30d', '90d', '180d', '1y', '3y', 'all'];
+  const i = order.indexOf(String(StudioState.horizon || '').toLowerCase());
+  if (i < 0 || i >= order.length - 1) return false;
+  const next = order[i + 1];
+  const asset = StudioState.selectedAsset;
+  const before = (StudioState.data.dates || []).length;
+  setStudioHorizonPill(next);
+  await loadStudioData(asset, next);
+  const d = StudioState.data;
+  if (!d || StudioState.selectedAsset !== asset || String(d.horizon || '').toLowerCase() !== next) return false;
+  // An asset with less history than the step adds no bars: try the next step at once
+  if ((d.dates || []).length <= before && next !== 'all') return window.studioExtendHistory();
+  return (d.dates || []).length > before;
+};
+
 function triggerStudioReRender() {
   if (!StudioState.data) return;
   // Keep the zoom / pan when only the layers change (an indicator, an analog, candles vs line, the scale): the chart

@@ -17,6 +17,11 @@ web front end: no Python change, no trading logic, journal or Discord involved.
 | **Full width**: the chart uses the whole tab (the analogs list and the 21-day risk card on the right were removed 2026-11-24; analogs still plot from `𝑓𝑥 Indicators`) | |
 | **Layouts**: save the current indicators (with their settings), chart type, scale and bar interval under a name and load them on any asset; five ready-made layouts (Trend, Momentum, Volatility, Volume, Bill Williams) | `▦ Layouts` next to `𝑓𝑥 Indicators` |
 
+**Scrolling back in time**: dragging or Shift-scrolling past the first loaded bar, or zooming out past it, loads the next
+longer history (7D → … → 1 YEAR → 3 YEARS → ALL) and keeps the view where it was, as TradingView loads history while you
+scroll. The horizon pill follows (it shows what is loaded); the horizon you clicked stays the saved default for the next
+open. Not during replay.
+
 The horizon you pick (1 YEAR = 365 calendar days) only sets what is **shown**. With the window the server also sends
 every daily bar before it (`history` in `/api/assets/{id}/studio`), and the Studio's own indicators (the library, the
 pro overlays, the EMA / SMA / BB lines) are computed from the asset's **first bar**, then cut to the window. A 200-bar
@@ -79,7 +84,9 @@ deviation is the population one, and a value that cannot be computed yet is left
 ## Drawing tools
 
 The toolbar on the left of the chart. Every drawing is saved **per asset** in the browser (`studio_drawings_<ASSET>`),
-in real prices, so it stays put across horizons, scales and reloads. Click a drawing to select it: drag it or its
+in real prices and **dates**, so it stays put across horizons, bar intervals, scales and reloads: a drawing made on 3
+YEARS sits just off the left edge on 1 YEAR and comes into view when you scroll back; on 1W / 1M a daily date lands
+inside its week / month. Click a drawing to select it: drag it or its
 handles, change colour / width / line style / text / levels on the floating bar, lock, hide, clone or delete it;
 Ctrl+Z / Ctrl+Y undo and redo; the object tree lists them all.
 

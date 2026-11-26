@@ -104,7 +104,8 @@ in real prices and **dates**, so it stays put across horizons, bar intervals, sc
 YEARS sits just off the left edge on 1 YEAR and comes into view when you scroll back; on 1W / 1M a daily date lands
 inside its week / month. Click a drawing to select it: drag it or its
 handles, change colour / width / line style / text / levels on the floating bar, lock, hide, clone or delete it;
-Ctrl+Z / Ctrl+Y undo and redo; the object tree lists them all.
+Ctrl+Z / Ctrl+Y undo and redo; the object tree lists them all. Starring a tool (★ in its menu) adds it to the **★
+Favourites** menu in the left toolbar (it used to be a bar floating over the bottom of the chart).
 
 * **Lines**: Trend Line, Ray, Info Line, Extended Line, **Trend Angle**, Horizontal Line / Ray, Vertical Line, Cross
   Line; channels: Parallel Channel, Regression Trend, Flat Top / Bottom, **Disjoint Channel**.

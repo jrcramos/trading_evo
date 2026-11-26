@@ -658,8 +658,10 @@
       });
     }
 
+    // The starred tools sit in their own ★ menu in the left toolbar (they used to float over the chart)
     renderFavoritesBar() {
       const bar = document.getElementById('studio-fav-tools-bar');
+      const wrap = document.getElementById('wrap-tool-fav-menu');
       if (!bar) return;
       const favTools = [];
       const seen = new Set();
@@ -670,36 +672,57 @@
           favTools.push(key);
         }
       });
-      if (!favTools.length) {
-        bar.style.display = 'none';
-        bar.innerHTML = '';
-        return;
-      }
-      bar.style.display = 'flex';
       bar.innerHTML = '';
+      if (wrap) wrap.style.display = favTools.length ? '' : 'none';
+      if (!favTools.length) return;
+      const title = document.createElement('div');
+      title.className = 'flyout-section-title';
+      title.textContent = 'FAVOURITES';
+      bar.appendChild(title);
       favTools.forEach(key => {
         const spec = TOOL_SPECS[key];
         if (!spec) return;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `fav-tool-pill${this.activeTool === key ? ' active' : ''}`;
-        btn.dataset.favTool = key;
-        btn.title = spec.shortcut ? `${spec.name} (${spec.shortcut})` : spec.name;
+        // No data-tool attribute: the menus' handlers and the favourites scan only look at the real menu rows
+        const row = document.createElement('div');
+        row.className = `flyout-item fav-tool-pill${this.activeTool === key ? ' active' : ''}`;
+        row.dataset.favTool = key;
+        row.title = spec.shortcut ? `${spec.name} (${spec.shortcut})` : spec.name;
         const iconSpan = document.createElement('span');
-        iconSpan.className = 'fav-pill-icon';
+        iconSpan.className = 'flyout-icon';
         iconSpan.textContent = spec.icon || '•';
         const lblSpan = document.createElement('span');
-        lblSpan.className = 'fav-pill-label';
-        lblSpan.textContent = spec.name.replace(/^Trend-based\s+/i, '').replace(/\s*\(.*?\)/g, '');
-        btn.appendChild(iconSpan);
-        btn.appendChild(lblSpan);
-        btn.addEventListener('click', (e) => {
+        lblSpan.className = 'flyout-label';
+        lblSpan.textContent = spec.name.replace(/\s*\(.*?\)/g, '');
+        row.appendChild(iconSpan);
+        row.appendChild(lblSpan);
+        if (spec.shortcut) {
+          const sc = document.createElement('span');
+          sc.className = 'flyout-shortcut';
+          sc.textContent = spec.shortcut;
+          row.appendChild(sc);
+        }
+        row.addEventListener('click', (e) => {
           e.stopPropagation();
           this.setTool(key);
           this.closeFlyout();
         });
-        bar.appendChild(btn);
+        bar.appendChild(row);
       });
+      if (wrap && !wrap._favBound) {
+        wrap._favBound = true;
+        const btn = document.getElementById('btn-tool-fav');
+        if (btn) {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = !wrap.classList.contains('open');
+            this.closeFlyout();
+            if (willOpen) {
+              wrap.classList.add('open');
+              this.positionFlyoutMenu(wrap);
+            }
+          });
+        }
+      }
     }
 
     resize() {

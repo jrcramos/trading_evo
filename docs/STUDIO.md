@@ -22,6 +22,13 @@ longer history (7D → … → 1 YEAR → 3 YEARS → ALL) and keeps the view wh
 scroll. The horizon pill follows (it shows what is loaded); the horizon you clicked stays the saved default for the next
 open. Not during replay.
 
+**Price axis**: on Auto the axis fits the highest and lowest bar in view (wicks, the fan and price-scale indicators)
+plus 5% headroom; on Log the 5% is taken on the log scale. Dragging the chart up or down moves the prices (as in
+TradingView) and dragging the price axis stretches or squeezes it; either turns Auto off, with no limit, also on Log.
+That range stays through zooming, scrolling, loading more history and adding indicators, until `Auto`, a double-click
+on the price axis or the reset-view button puts it back on auto. A mostly sideways drag (under 8 px up / down) leaves
+Auto on.
+
 The horizon you pick (1 YEAR = 365 calendar days) only sets what is **shown**. With the window the server also sends
 every daily bar before it (`history` in `/api/assets/{id}/studio`), and the Studio's own indicators (the library, the
 pro overlays, the EMA / SMA / BB lines) are computed from the asset's **first bar**, then cut to the window. A 200-bar

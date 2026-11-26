@@ -662,15 +662,10 @@ function studioPriceRange(lo, hi, a, b, isNorm, scaleMode) {
     if (mx <= mn) {
       return { min: Math.max(1e-9, mn * 0.99), max: mx * 1.01 };
     }
-    const pad = (mx - mn) * 0.05;
-    let minLog = mn - pad;
-    if (minLog <= 0) {
-      minLog = mn * Math.pow(mn / mx, 0.05);
-    }
-    if (!Number.isFinite(minLog) || minLog <= 0) {
-      minLog = Math.max(1e-9, mn * 0.92);
-    }
-    return { min: minLog, max: mx + pad };
+    // 5% headroom measured on the log scale itself, so the highest and lowest bars sit clear of the edges on any
+    // range (a linear 5% of $2..$126,000 left the top bars flush against the top edge).
+    const k = Math.pow(mx / mn, 0.05);
+    return { min: Math.max(1e-9, mn / k), max: mx * k };
   }
   if (mx <= mn) {
     const pad0 = Math.abs(mx) * 0.01 || (isPct ? 0.5 : 0.01);
@@ -686,9 +681,10 @@ function studioPriceRange(lo, hi, a, b, isNorm, scaleMode) {
 
 // TradingView-style auto-scale: fit the price axis to the bars in view (min..max bar index; null = all bars).
 // Called by the drawing engine on every zoom / pan, so a zoomed window is not squashed into the whole period's range.
-function studioFitPriceAxis(chart, min, max) {
+// A price range the user set by hand ($manualYScale) is kept until `resetY` (Auto button, double-click, reset view).
+function studioFitPriceAxis(chart, min, max, resetY) {
   if (!chart) return;
-  if (min === null && max === null) {
+  if (resetY) {
     chart.$manualYScale = null;
   } else if (chart.$manualYScale) {
     return;
@@ -793,12 +789,18 @@ function renderStudioMainChart(data, layerConfig = {}) {
   if (existingMain) {
     existingMain.destroy();
   }
+  const scaleMode = layerConfig.scaleMode || 'price';
+  // A price range the user set by hand (dragging the chart or the price axis) survives a redraw of the same asset on
+  // the same scale: adding an indicator or loading more history must not snap the axis back to auto.
+  const yKey = `${(window.StudioState && window.StudioState.selectedAsset) || ''}|${scaleMode}`;
+  const prevManualY = (studioMainChartInstance && studioMainChartInstance.$manualYScale
+    && studioMainChartInstance.$yKey === yKey && typeof studioMainChartInstance.$manualYScale === 'object')
+    ? { ...studioMainChartInstance.$manualYScale } : null;
   if (studioMainChartInstance) {
     studioMainChartInstance.destroy();
     studioMainChartInstance = null;
   }
 
-  const scaleMode = layerConfig.scaleMode || 'price';
   const isNorm = (scaleMode === 'norm');
   const isLog = (scaleMode === 'log');
   const isPct = (scaleMode === 'pct');
@@ -2055,7 +2057,15 @@ function renderStudioMainChart(data, layerConfig = {}) {
     }
   });
   studioMainChartInstance.$studioRange = { lo: rangeLo, hi: rangeHi, isNorm, scaleMode };
+  studioMainChartInstance.$yKey = yKey;
+  if (prevManualY && Number.isFinite(prevManualY.min) && Number.isFinite(prevManualY.max)) {
+    studioMainChartInstance.$manualYScale = prevManualY;
+    studioMainChartInstance.options.scales.y.min = prevManualY.min;
+    studioMainChartInstance.options.scales.y.max = prevManualY.max;
+    studioMainChartInstance.update('none');
+  }
   window.studioMainChartInstance = studioMainChartInstance;
+  if (typeof window.studioSyncAutoScaleButton === 'function') window.studioSyncAutoScaleButton();
   if (window.DrawingEngine) {
     if (typeof window.DrawingEngine.updateResetZoomButton === 'function') {
       window.DrawingEngine.updateResetZoomButton(false);

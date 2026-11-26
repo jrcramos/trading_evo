@@ -626,7 +626,7 @@
       const btnZoomReset = document.getElementById('studio-zoom-reset-btn');
       if (btnZoomReset) {
         btnZoomReset.addEventListener('click', () => {
-          this.applyZoomPan(null, null);
+          this.applyZoomPan(null, null, true);
           if (window.showToast) window.showToast('Reset chart view (100%)', 'info');
         });
       }
@@ -1048,7 +1048,7 @@
 
       // Double-click to reset zoom to 100% full view
       this.canvas.addEventListener('dblclick', () => {
-        this.applyZoomPan(null, null);
+        this.applyZoomPan(null, null, true);
         if (window.showToast) window.showToast('Reset chart view (100%)', 'info');
       });
 
@@ -1464,7 +1464,8 @@
         .finally(() => { this._extending = false; this._wantView = null; });
     }
 
-    applyZoomPan(min, max) {
+    // resetY: also put the price axis back on auto (reset view); otherwise a price range set by hand is kept.
+    applyZoomPan(min, max, resetY) {
       const chart = this.getChart();
       if (!chart || !chart.options || !chart.options.scales || !chart.options.scales.x) return;
 
@@ -1476,7 +1477,8 @@
         chart.options.scales.x.max = max;
       }
       if (typeof window.studioFitPriceAxis === 'function') {
-        window.studioFitPriceAxis(chart, min, max);
+        window.studioFitPriceAxis(chart, min, max, !!resetY);
+        if (resetY && typeof window.studioSyncAutoScaleButton === 'function') window.studioSyncAutoScaleButton();
       }
       chart.update('none');
 

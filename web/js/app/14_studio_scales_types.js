@@ -282,6 +282,7 @@
     const isManual = !!(chart && chart.$manualYScale);
     btnAuto.classList.toggle('active', !isManual);
   }
+  if (typeof window !== 'undefined') window.studioSyncAutoScaleButton = syncAutoScaleButton;
 
   function syncScaleButtons() {
     if (typeof document === 'undefined') return;
@@ -813,9 +814,15 @@
           applyXWindowToChart(chart, newXMin, newXMax);
         }
 
-        // 2D vertical pan when Shift is held OR manual Y scale is active
-        if ((e.shiftKey || chart.$manualYScale) && area.height > 0 && Number.isFinite(dragState.startYMin) && Number.isFinite(dragState.startYMax)) {
-          const dy = pt.y - dragState.startY;
+        // Vertical pan, as in TradingView: dragging the chart up or down moves the prices too and turns Auto off (the
+        // Auto button or a double-click on the price axis puts it back). A mostly sideways drag (under 8 px up/down)
+        // leaves the axis on auto. No limit: the range can go past the highest and lowest bars.
+        const dyNow = pt.y - dragState.startY;
+        const deNow = window.DrawingEngine;
+        if (deNow && (deNow.isDraggingHandle || deNow.isDraggingBody || (deNow.activeTool && deNow.activeTool !== 'cursor'))) return;
+        if (!dragState.yPanOn && (e.shiftKey || chart.$manualYScale || Math.abs(dyNow) >= 8)) dragState.yPanOn = true;
+        if (dragState.yPanOn && area.height > 0 && Number.isFinite(dragState.startYMin) && Number.isFinite(dragState.startYMax)) {
+          const dy = dyNow;
           if (Math.abs(dy) >= 1 || dragState.hadManualY) {
             const bounds = computePannedYBounds(dragState.startYMin, dragState.startYMax, dy, area.height, dragState.isLog);
             chart.$manualYScale = { min: bounds.min, max: bounds.max };

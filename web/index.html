@@ -16,7 +16,7 @@
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=50">
+  <link rel="stylesheet" href="/static/css/style.css?v=51">
   <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
   <script>
     (function preApplyTheme() {
@@ -177,6 +177,11 @@
         <span class="pulse-dot-green"></span>
         <span class="ticker-label">LIVE PRICE BOARD</span>
         <span class="ticker-refresh-info" id="ticker-last-sync">Auto-Sync: 8s</span>
+        <label class="ticker-speed" title="Scrolling speed of the price board (0 = stopped). Saved in this browser.">
+          <span class="ticker-speed-label">Speed</span>
+          <input type="range" id="ticker-speed" min="0" max="9" step="1" value="3">
+          <span class="ticker-speed-value" id="ticker-speed-value">3</span>
+        </label>
       </div>
       <div class="ticker-marquee-wrapper" id="ticker-marquee-wrapper">
         <div class="ticker-track" id="ticker-track">
@@ -3446,7 +3451,7 @@ for analog in data.get('analogs', [])[:3]:
   <script src="/static/js/app/02_api_explorer.js?v=61"></script>
   <script src="/static/js/app/03_data_loaders.js?v=64"></script>
   <script src="/static/js/app/04_forecast_card.js?v=66"></script>
-  <script src="/static/js/app/05_live_board.js?v=61"></script>
+  <script src="/static/js/app/05_live_board.js?v=63"></script>
   <script src="/static/js/app/06_horizons.js?v=61"></script>
   <script src="/static/js/app/07_jobs.js?v=61"></script>
   <script src="/static/js/app/08_backtest.js?v=61"></script>

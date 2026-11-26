@@ -7,15 +7,79 @@ let quotesWs = null;
 let quotesWsReconnectTimer = null;
 let quotesWsActive = false;
 
+// Price board speed: a fixed number of pixels per second, so the speed does not
+// change with how many assets are on the board. Level 0 stops it. Saved per browser.
+const TICKER_SPEEDS_PX = [0, 15, 25, 40, 60, 85, 115, 150, 200, 270];  // 9 = the old fixed speed
+const TICKER_SPEED_KEY = 'tickerSpeedLevel';
+let tickerSpeedLevel = 3;
+let tickerHovering = false;
+let tickerResizeTimer = null;
+
+function setTickerPlayState() {
+  const track = document.getElementById('ticker-track');
+  if (!track) return;
+  const stopped = TICKER_SPEEDS_PX[tickerSpeedLevel] === 0;
+  track.style.animationPlayState = (stopped || tickerHovering) ? 'paused' : 'running';
+}
+
+function applyTickerSpeed() {
+  const track = document.getElementById('ticker-track');
+  const container = document.getElementById('ticker-items-container');
+  if (!track || !container) return;
+  const loop = container.getBoundingClientRect().width;   // one copy = 50% of the track
+  const pxPerSec = TICKER_SPEEDS_PX[tickerSpeedLevel];
+  if (loop > 0 && pxPerSec > 0) {
+    // Keep the board where it is: restart the animation at the same point of the loop.
+    let frac = 0;
+    try {
+      const tx = new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
+      frac = (((-tx) % loop) + loop) % loop / loop;
+    } catch (e) { frac = 0; }
+    const dur = loop / pxPerSec;
+    track.style.animationName = 'none';
+    void track.offsetWidth;
+    track.style.animationDuration = `${dur.toFixed(2)}s`;
+    track.style.animationDelay = `${(-frac * dur).toFixed(2)}s`;
+    track.style.animationName = '';
+  }
+  setTickerPlayState();
+}
+
+function initTickerSpeedControl() {
+  const slider = document.getElementById('ticker-speed');
+  const label = document.getElementById('ticker-speed-value');
+  const saved = parseInt(localStorage.getItem(TICKER_SPEED_KEY), 10);
+  if (Number.isFinite(saved) && saved >= 0 && saved < TICKER_SPEEDS_PX.length) tickerSpeedLevel = saved;
+  const show = () => { if (label) label.textContent = tickerSpeedLevel === 0 ? 'Stop' : String(tickerSpeedLevel); };
+  if (slider) {
+    slider.max = String(TICKER_SPEEDS_PX.length - 1);
+    slider.value = String(tickerSpeedLevel);
+    slider.addEventListener('input', () => {
+      tickerSpeedLevel = parseInt(slider.value, 10) || 0;
+      try { localStorage.setItem(TICKER_SPEED_KEY, String(tickerSpeedLevel)); } catch (e) { /* private mode */ }
+      show();
+      applyTickerSpeed();
+    });
+  }
+  show();
+  window.addEventListener('resize', () => {
+    clearTimeout(tickerResizeTimer);
+    tickerResizeTimer = setTimeout(applyTickerSpeed, 250);
+  });
+  applyTickerSpeed();
+}
+
 async function initLivePriceBoard() {
   const wrapper = document.getElementById('ticker-marquee-wrapper');
   const track = document.getElementById('ticker-track');
   if (wrapper && track) {
-    wrapper.addEventListener('mouseenter', () => { track.style.animationPlayState = 'paused'; });
-    wrapper.addEventListener('mouseleave', () => { track.style.animationPlayState = 'running'; });
-    wrapper.addEventListener('touchstart', () => { track.style.animationPlayState = 'paused'; }, { passive: true });
-    wrapper.addEventListener('touchend', () => { track.style.animationPlayState = 'running'; }, { passive: true });
+    const hold = (on) => { tickerHovering = on; setTickerPlayState(); };
+    wrapper.addEventListener('mouseenter', () => hold(true));
+    wrapper.addEventListener('mouseleave', () => hold(false));
+    wrapper.addEventListener('touchstart', () => hold(true), { passive: true });
+    wrapper.addEventListener('touchend', () => hold(false), { passive: true });
   }
+  initTickerSpeedControl();
 
   // Connect to persistent WebSocket stream
   initQuotesWebSocket();
@@ -170,6 +234,7 @@ function applyLiveQuotesToDOM(board, timestampStr) {
         cloneContainer.appendChild(createTickerItemNode(item, ''));
       }
     });
+    applyTickerSpeed();
   } else {
     // In-place update to preserve seamless scrolling animation without DOM reset
     board.forEach((item, idx) => {

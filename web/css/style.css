@@ -2133,6 +2133,34 @@ html[data-theme="studio-white"] .module-evo {
   font-family: var(--font-mono);
 }
 
+.ticker-speed {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 6px;
+  font-size: 10px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  cursor: pointer;
+}
+
+.ticker-speed input[type="range"] {
+  width: 70px;
+  height: 4px;
+  accent-color: var(--emerald);
+  cursor: pointer;
+}
+
+.ticker-speed-value {
+  min-width: 34px;
+  color: #fff;
+  font-weight: 700;
+}
+
+html[data-theme="studio-white"] .ticker-speed-value {
+  color: #0F172A;
+}
+
 .ticker-marquee-wrapper {
   display: flex;
   overflow: hidden;

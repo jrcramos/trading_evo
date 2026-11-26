@@ -528,10 +528,13 @@
 
       // Close flyout when clicking outside any flyout wrapper
       document.addEventListener('click', (e) => {
-        if (!e.target.closest('.studio-tool-flyout-wrap')) {
+        if (!e.target.closest('.studio-tool-flyout-wrap') && !e.target.closest('.drawing-flyout-menu')) {
           this.closeFlyout();
         }
       });
+      // A menu placed on the page would stay behind while the page scrolls: close it
+      window.addEventListener('scroll', () => this.closeFlyout(), { passive: true });
+      window.addEventListener('resize', () => this.closeFlyout());
 
       // 4. Measure tool
       const btnMeasure = document.getElementById('btn-tool-measure');
@@ -634,27 +637,49 @@
       this.updateUndoRedoButtons();
     }
 
-    positionFlyoutMenu(wrap) {
-      const menu = wrap?.querySelector('.drawing-flyout-menu');
-      if (!menu) return;
-      menu.style.top = '';
-      menu.style.bottom = '';
-      const rect = menu.getBoundingClientRect();
-      const vh = window.innerHeight || 900;
-      if (rect.bottom > vh - 12) {
-        menu.style.top = 'auto';
-        menu.style.bottom = '0px';
-        const rect2 = menu.getBoundingClientRect();
-        if (rect2.top < 12) {
-          menu.style.bottom = 'auto';
-          menu.style.top = `${Math.max(-rect.top + 12, -260)}px`;
-        }
+    // An open tool menu is moved onto the page (document.body) and placed next to its button with fixed
+    // coordinates, inside the window: inside the toolbar it was clipped by the panels above the chart.
+    flyoutMenuOf(wrap) {
+      if (!wrap) return null;
+      if (!wrap._flyoutMenu) {
+        const m = wrap.querySelector('.drawing-flyout-menu');
+        if (!m) return null;
+        wrap._flyoutMenu = m;
+        m._flyoutWrap = wrap;
       }
+      return wrap._flyoutMenu;
+    }
+
+    positionFlyoutMenu(wrap) {
+      const menu = this.flyoutMenuOf(wrap);
+      const btn = wrap && wrap.querySelector('.studio-draw-btn');
+      if (!menu || !btn) return;
+      if (menu.parentElement !== document.body) {
+        document.body.appendChild(menu);
+        menu.classList.add('flyout-portal');
+      }
+      menu.classList.add('open');
+      const vh = window.innerHeight || 900;
+      const vw = window.innerWidth || 1400;
+      const r = btn.getBoundingClientRect();
+      const margin = 8;
+      menu.style.maxHeight = `${Math.max(160, Math.min(560, vh - 2 * margin))}px`;
+      menu.style.left = `${Math.min(r.right + 8, vw - menu.offsetWidth - margin)}px`;
+      menu.style.top = '0px';
+      const h = menu.offsetHeight;
+      // Open downwards from the button; when it does not fit, slide it up just enough (never above the window)
+      let top = r.top;
+      if (top + h > vh - margin) top = vh - margin - h;
+      menu.style.top = `${Math.max(margin, top)}px`;
     }
 
     closeFlyout(exceptId = null) {
       document.querySelectorAll('.studio-tool-flyout-wrap.open').forEach(wrap => {
-        if (!exceptId || wrap.id !== exceptId) wrap.classList.remove('open');
+        if (!exceptId || wrap.id !== exceptId) {
+          wrap.classList.remove('open');
+          const m = this.flyoutMenuOf(wrap);
+          if (m) m.classList.remove('open');
+        }
       });
     }
 

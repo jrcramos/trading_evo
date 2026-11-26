@@ -5502,6 +5502,17 @@ html[data-theme="studio-white"] .modal-close:hover {
   display: flex;
 }
 
+/* An open menu is moved to <body> and placed by JS (positionFlyoutMenu) so the panels above cannot cover it */
+.drawing-flyout-menu.flyout-portal {
+  position: fixed;
+  display: none;
+  z-index: 10050;
+}
+
+.drawing-flyout-menu.flyout-portal.open {
+  display: flex;
+}
+
 .flyout-section-title {
   font-size: 10px;
   font-weight: 700;

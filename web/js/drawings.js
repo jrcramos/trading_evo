@@ -1479,6 +1479,7 @@
         if (resetY && typeof window.studioSyncAutoScaleButton === 'function') window.studioSyncAutoScaleButton();
       }
       chart.update('none');
+      if (typeof window.studioSyncYRangeInputs === 'function') window.studioSyncYRangeInputs();
 
       // Synchronize oscillator subplot (RSI / MACD / Volume)
       const oscChart = window.studioOscChartInstance;

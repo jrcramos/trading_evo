@@ -679,23 +679,76 @@ function studioPriceRange(lo, hi, a, b, isNorm, scaleMode) {
   return { min: isNorm ? Math.max(-0.02, mn - pad) : Math.max(0, mn - pad), max: mx + pad };
 }
 
-// TradingView-style auto-scale: fit the price axis to the bars in view (min..max bar index; null = all bars).
-// Called by the drawing engine on every zoom / pan, so a zoomed window is not squashed into the whole period's range.
-// A price range the user set by hand ($manualYScale) is kept until `resetY` (Auto button, double-click, reset view).
-function studioFitPriceAxis(chart, min, max, resetY) {
-  if (!chart) return;
-  if (resetY) {
-    chart.$manualYScale = null;
-  } else if (chart.$manualYScale) {
-    return;
-  }
-  const r = chart.$studioRange;
-  if (!r || !chart.options || !chart.options.scales || !chart.options.scales.y) return;
+// The auto-fit range of the bars in view (min..max bar index; null = all bars), or null.
+function studioAutoPriceRange(chart, min, max) {
+  const r = chart && chart.$studioRange;
+  if (!r) return null;
   const a = (min === null || min === undefined) ? 0 : Math.floor(min);
   const b = (max === null || max === undefined) ? r.lo.length - 1 : Math.ceil(max);
   const fit = studioPriceRange(r.lo, r.hi, a, b, r.isNorm, r.scaleMode);
+  if (!fit) return null;
+  if (r.scaleMode === 'log' && fit.min <= 0) fit.min = 1e-6;
+  return fit;
+}
+
+function studioViewXRange(chart) {
+  const xo = (chart && chart.options && chart.options.scales && chart.options.scales.x) || {};
+  const ok = (v) => v !== undefined && v !== null;
+  return (ok(xo.min) && ok(xo.max)) ? [xo.min, xo.max] : [null, null];
+}
+
+// Set the price axis by hand. fixed = true (typed Min / Max, the Auto lock): the range stays put whatever you zoom.
+// fixed = false (dragging the chart or the price axis, the wheel over the axis): the range is kept RELATIVE to the
+// auto-fit of the bars in view (where it sits and how stretched it is, on the log scale when Log is on), so zooming
+// or scrolling in time still shows the graph, moved / stretched the way you set it.
+function studioSetManualY(chart, min, max, fixed) {
+  if (!chart || !chart.options || !chart.options.scales || !chart.options.scales.y) return;
+  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return;
+  const isLog = chart.$studioRange && chart.$studioRange.scaleMode === 'log';
+  if (isLog && min <= 0) min = Math.max(1e-9, max * 1e-6);
+  const m = { min, max, fixed: !!fixed };
+  if (!fixed) {
+    const [x0, x1] = studioViewXRange(chart);
+    const fit = studioAutoPriceRange(chart, x0, x1);
+    const t = isLog ? Math.log : (v) => v;
+    if (fit && fit.max > fit.min) {
+      const A = t(fit.min);
+      const S = t(fit.max) - A;
+      if (S > 0) m.rel = { lo: (t(min) - A) / S, hi: (t(max) - A) / S };
+    }
+  }
+  chart.$manualYScale = m;
+  chart.options.scales.y.min = min;
+  chart.options.scales.y.max = max;
+}
+
+// TradingView-style auto-scale: fit the price axis to the bars in view (min..max bar index; null = all bars).
+// Called by the drawing engine on every zoom / pan, so a zoomed window is not squashed into the whole period's range.
+// A range set by hand ($manualYScale) is kept until `resetY` (Auto button, double-click, reset view): a fixed one as
+// it is, a dragged one relative to the new auto-fit (studioSetManualY).
+function studioFitPriceAxis(chart, min, max, resetY) {
+  if (!chart) return;
+  if (resetY) chart.$manualYScale = null;
+  if (!chart.options || !chart.options.scales || !chart.options.scales.y) return;
+  const m = chart.$manualYScale;
+  if (m && (m.fixed || !m.rel)) return;
+  const fit = studioAutoPriceRange(chart, min, max);
   if (!fit) return;
-  chart.options.scales.y.min = (r.scaleMode === 'log' && fit.min <= 0) ? 1e-6 : fit.min;
+  if (m && m.rel) {
+    const isLog = chart.$studioRange.scaleMode === 'log';
+    const t = isLog ? Math.log : (v) => v;
+    const inv = isLog ? Math.exp : (v) => v;
+    const A = t(fit.min);
+    const S = t(fit.max) - A;
+    if (S > 0) {
+      m.min = inv(A + m.rel.lo * S);
+      m.max = inv(A + m.rel.hi * S);
+      chart.options.scales.y.min = m.min;
+      chart.options.scales.y.max = m.max;
+    }
+    return;
+  }
+  chart.options.scales.y.min = fit.min;
   chart.options.scales.y.max = fit.max;
 }
 
@@ -735,6 +788,7 @@ function computeHeikinAshi(opens, highs, lows, closes) {
 window.studioFmtPrice = studioFmtPrice;
 window.studioFmtVolume = studioFmtVolume;
 window.studioFitPriceAxis = studioFitPriceAxis;
+window.studioSetManualY = studioSetManualY;
 window.computeHeikinAshi = computeHeikinAshi;
 
 function calculateEMA(prices, period) {
@@ -795,7 +849,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
   const yKey = `${(window.StudioState && window.StudioState.selectedAsset) || ''}|${scaleMode}`;
   const prevManualY = (studioMainChartInstance && studioMainChartInstance.$manualYScale
     && studioMainChartInstance.$yKey === yKey && typeof studioMainChartInstance.$manualYScale === 'object')
-    ? { ...studioMainChartInstance.$manualYScale } : null;
+    ? { ...studioMainChartInstance.$manualYScale, rel: studioMainChartInstance.$manualYScale.rel ? { ...studioMainChartInstance.$manualYScale.rel } : undefined } : null;
   if (studioMainChartInstance) {
     studioMainChartInstance.destroy();
     studioMainChartInstance = null;
@@ -2062,6 +2116,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
     studioMainChartInstance.$manualYScale = prevManualY;
     studioMainChartInstance.options.scales.y.min = prevManualY.min;
     studioMainChartInstance.options.scales.y.max = prevManualY.max;
+    studioFitPriceAxis(studioMainChartInstance, null, null);
     studioMainChartInstance.update('none');
   }
   window.studioMainChartInstance = studioMainChartInstance;

@@ -6575,6 +6575,30 @@ html[data-theme="studio-white"] .modal-close:hover {
   box-shadow: 0 0 10px rgba(56, 189, 248, 0.22);
 }
 
+/* Price axis Min / Max boxes next to Auto */
+.studio-y-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+}
+
+.studio-y-range-input {
+  width: 74px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 5px;
+  color: #E2E8F0;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  padding: 3px 6px;
+}
+
+.studio-y-range-input:focus {
+  outline: none;
+  border-color: rgba(56, 189, 248, 0.6);
+}
+
 /* --- Group 2: VPVR Toggle, Chip Settings Gear & Parameter Popover --- */
 .studio-active-bar-right {
   display: flex;

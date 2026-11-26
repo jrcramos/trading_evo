@@ -281,6 +281,7 @@
     const chart = (typeof window !== 'undefined') ? window.studioMainChartInstance : null;
     const isManual = !!(chart && chart.$manualYScale);
     btnAuto.classList.toggle('active', !isManual);
+    syncYRangeInputs();
     const de = window.DrawingEngine;
     if (chart && de && typeof de.updateResetZoomButton === 'function') {
       const xo = chart.options?.scales?.x || {};
@@ -410,13 +411,9 @@
       const curMin = (yOpts && yOpts.min !== undefined && yOpts.min !== null) ? Number(yOpts.min) : Number(yScale?.min);
       const curMax = (yOpts && yOpts.max !== undefined && yOpts.max !== null) ? Number(yOpts.max) : Number(yScale?.max);
       if (Number.isFinite(curMin) && Number.isFinite(curMax)) {
-        chart.$manualYScale = { min: curMin, max: curMax };
-        if (yOpts) {
-          yOpts.min = curMin;
-          yOpts.max = curMax;
-        }
+        setManualY(chart, curMin, curMax, true);
       } else {
-        chart.$manualYScale = true;
+        chart.$manualYScale = { fixed: true };
       }
       if (typeof window.showToast === 'function') {
         window.showToast('Locked manual Y price scale', 'info');
@@ -536,6 +533,29 @@
         btnAuto.addEventListener('click', toggleAutoYScale);
         scaleSwitch.appendChild(btnAuto);
       }
+      if (!document.getElementById('studio-y-range')) {
+        const wrap = document.createElement('span');
+        wrap.className = 'studio-y-range';
+        wrap.id = 'studio-y-range';
+        wrap.title = 'Price axis Min / Max: type a value and press Enter to fix the range (stays when you zoom). Auto puts it back.';
+        ['min', 'max'].forEach((k) => {
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.inputMode = 'decimal';
+          inp.id = `studio-y-${k}`;
+          inp.className = 'studio-y-range-input';
+          inp.placeholder = k === 'min' ? 'Min' : 'Max';
+          inp.setAttribute('aria-label', `Price axis ${k}`);
+          inp.addEventListener('keydown', (ev) => {
+            ev.stopPropagation();
+            if (ev.key === 'Enter') { applyTypedYRange(); inp.blur(); }
+            if (ev.key === 'Escape') { inp.blur(); syncYRangeInputs(); }
+          });
+          inp.addEventListener('change', applyTypedYRange);
+          wrap.appendChild(inp);
+        });
+        scaleSwitch.appendChild(wrap);
+      }
 
       if (!scaleSwitch._studioSyncBound) {
         scaleSwitch._studioSyncBound = true;
@@ -579,6 +599,60 @@
       }
     }
   }
+
+  function setManualY(chart, min, max, fixed) {
+    if (typeof window.studioSetManualY === 'function') {
+      window.studioSetManualY(chart, min, max, fixed);
+    } else {
+      chart.$manualYScale = { min, max, fixed: !!fixed };
+      chart.options.scales.y.min = min;
+      chart.options.scales.y.max = max;
+    }
+  }
+
+  // Typed Min / Max: a fixed price range (blank = keep that end as it is now). Auto puts the axis back.
+  function applyTypedYRange() {
+    const chart = window.studioMainChartInstance;
+    if (!chart || !chart.scales || !chart.scales.y) return;
+    const parse = (id) => {
+      const el = document.getElementById(id);
+      const v = el ? parseFloat(String(el.value).replace(/[$,\s]/g, '')) : NaN;
+      return Number.isFinite(v) ? v : null;
+    };
+    const tMin = parse('studio-y-min');
+    const tMax = parse('studio-y-max');
+    if (tMin === null && tMax === null) return;
+    const min = tMin !== null ? tMin : Number(chart.scales.y.min);
+    const max = tMax !== null ? tMax : Number(chart.scales.y.max);
+    if (!(max > min)) {
+      if (typeof window.showToast === 'function') window.showToast('Max must be above Min', 'warning');
+      return;
+    }
+    if (chart.$studioRange && chart.$studioRange.scaleMode === 'log' && min <= 0) {
+      if (typeof window.showToast === 'function') window.showToast('On Log the Min must be above 0', 'warning');
+      return;
+    }
+    setManualY(chart, min, max, true);
+    chart.update('none');
+    if (window.DrawingEngine && typeof window.DrawingEngine.redraw === 'function') window.DrawingEngine.redraw();
+    syncAutoScaleButton();
+  }
+
+  // Show the axis range in the Min / Max boxes (not while one is being typed in)
+  function syncYRangeInputs() {
+    const chart = window.studioMainChartInstance;
+    if (!chart || !chart.scales || !chart.scales.y) return;
+    const fmt = (v) => {
+      if (!Number.isFinite(v)) return '';
+      const a = Math.abs(v);
+      return String(Number(v.toPrecision(a >= 1000 ? 6 : 5)));
+    };
+    [['studio-y-min', chart.scales.y.min], ['studio-y-max', chart.scales.y.max]].forEach(([id, v]) => {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el) el.value = fmt(Number(v));
+    });
+  }
+  if (typeof window !== 'undefined') window.studioSyncYRangeInputs = syncYRangeInputs;
 
   function computeScaledYBounds(startMin, startMax, factor, isLog) {
     if (isLog) {
@@ -763,9 +837,7 @@
         const dy = pt.y - dragState.startY;
         const factor = Math.max(0.05, Math.min(20, Math.exp(dy * 0.006)));
         const bounds = computeScaledYBounds(dragState.startMin, dragState.startMax, factor, dragState.isLog);
-        chart.options.scales.y.min = bounds.min;
-        chart.options.scales.y.max = bounds.max;
-        chart.$manualYScale = { min: bounds.min, max: bounds.max };
+        setManualY(chart, bounds.min, bounds.max, false);
         syncAutoScaleButton();
         if (typeof chart.update === 'function') chart.update('none');
         if (window.DrawingEngine && typeof window.DrawingEngine.redraw === 'function') {
@@ -830,9 +902,7 @@
           const dy = dyNow;
           if (Math.abs(dy) >= 1 || dragState.hadManualY) {
             const bounds = computePannedYBounds(dragState.startYMin, dragState.startYMax, dy, area.height, dragState.isLog);
-            chart.$manualYScale = { min: bounds.min, max: bounds.max };
-            chart.options.scales.y.min = bounds.min;
-            chart.options.scales.y.max = bounds.max;
+            setManualY(chart, bounds.min, bounds.max, false);
             syncAutoScaleButton();
             if (typeof chart.update === 'function') chart.update('none');
             if (window.DrawingEngine && typeof window.DrawingEngine.redraw === 'function') {
@@ -906,6 +976,23 @@
     canvas.addEventListener('pointerdown', onBubblePointerDown, false);
     canvas.addEventListener('pointermove', onCanvasHoverMove, false);
     canvas.addEventListener('dblclick', onCaptureDblClick, true);
+    // Wheel over the price axis zooms the prices (around the middle, on the log scale when Log is on)
+    canvas.addEventListener('wheel', (e) => {
+      const chart = window.studioMainChartInstance;
+      if (!chart || !chart.chartArea || !chart.scales || !chart.scales.y) return;
+      const pt = getRelPoint(e);
+      const area = chart.chartArea;
+      if (!(pt.x >= area.right && pt.y <= area.bottom)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const factor = e.deltaY > 0 ? 1.15 : 1 / 1.15;
+      const isLog = chart.scales.y.type === 'logarithmic';
+      const b = computeScaledYBounds(Number(chart.scales.y.min), Number(chart.scales.y.max), factor, isLog);
+      setManualY(chart, b.min, b.max, false);
+      chart.update('none');
+      if (window.DrawingEngine && typeof window.DrawingEngine.redraw === 'function') window.DrawingEngine.redraw();
+      syncAutoScaleButton();
+    }, { passive: false, capture: true });
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('pointermove', onWindowPointerMove, false);
       window.addEventListener('pointerup', onWindowPointerUp, false);

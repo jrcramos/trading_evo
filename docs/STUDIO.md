@@ -24,9 +24,13 @@ open. Not during replay.
 
 **Price axis**: on Auto the axis fits the highest and lowest bar in view (wicks, the fan and price-scale indicators)
 plus 5% headroom; on Log the 5% is taken on the log scale. Dragging the chart up or down moves the prices (as in
-TradingView) and dragging the price axis stretches or squeezes it; either turns Auto off, with no limit, also on Log.
-That range stays through zooming, scrolling, loading more history and adding indicators, until `Auto`, a double-click
-on the price axis or `↺ Reset View` puts it back on auto. A mostly sideways drag (under 8 px up / down) leaves Auto on.
+TradingView), and dragging the price axis or turning the mouse wheel over it stretches or squeezes it; either turns
+Auto off, with no limit, also on Log. Such a range is kept **relative to the auto-fit**: zooming or scrolling in time
+refits the axis to the bars in view and keeps your shift / stretch on top, so zooming out still shows the whole graph.
+To fix the axis instead, type **Min** and **Max** in the boxes next to `Auto` and press Enter (blank = keep that end):
+that range stays put whatever you zoom. The boxes always show the current range. Either kind lasts through zooming,
+scrolling, loading more history and adding indicators, until `Auto`, a double-click on the price axis or
+`↺ Reset View` puts the axis back on auto. A mostly sideways drag (under 8 px up / down) leaves Auto on.
 
 **`↺ Reset View`** (bottom right of the chart; or double-click the chart) goes back to a fresh open of the horizon you
 picked: the history that scrolling back loaded is dropped (ALL → your 1 YEAR), the whole window is in view and the price

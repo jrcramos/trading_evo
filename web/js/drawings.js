@@ -626,8 +626,7 @@
       const btnZoomReset = document.getElementById('studio-zoom-reset-btn');
       if (btnZoomReset) {
         btnZoomReset.addEventListener('click', () => {
-          this.applyZoomPan(null, null, true);
-          if (window.showToast) window.showToast('Reset chart view (100%)', 'info');
+          this.resetView();
         });
       }
 
@@ -1048,8 +1047,7 @@
 
       // Double-click to reset zoom to 100% full view
       this.canvas.addEventListener('dblclick', () => {
-        this.applyZoomPan(null, null, true);
-        if (window.showToast) window.showToast('Reset chart view (100%)', 'info');
+        this.resetView();
       });
 
       this.canvas.addEventListener('mouseenter', () => {
@@ -1501,10 +1499,24 @@
       this.redraw();
     }
 
+    // Reset view (button, double-click): back to the chosen horizon, whole window, price axis on Auto
+    resetView() {
+      const done = () => { if (window.showToast) window.showToast('Reset view: chosen horizon, Auto price scale', 'info'); };
+      if (typeof window.studioResetView === 'function') {
+        Promise.resolve(window.studioResetView()).then(done).catch((err) => console.warn('Reset view failed:', err));
+      } else {
+        this.applyZoomPan(null, null, true);
+        done();
+      }
+    }
+
+    // Shown when zoomed / panned, when scrolling back loaded more history than the chosen horizon, or when the price
+    // axis was set by hand
     updateResetZoomButton(isZoomed) {
       const btn = document.getElementById('studio-zoom-reset-btn');
       if (btn) {
-        btn.classList.toggle('visible', !!isZoomed);
+        const changed = typeof window.studioViewIsChanged === 'function' && window.studioViewIsChanged();
+        btn.classList.toggle('visible', !!isZoomed || changed);
       }
     }
 

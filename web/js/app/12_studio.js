@@ -72,6 +72,8 @@ const _savedActiveInds = loadSavedActiveIndicators();
 const StudioState = {
   selectedAsset: localStorage.getItem('studio_selected_asset') || 'BTC',
   horizon: localStorage.getItem('studio_horizon') || '1y',
+  // The horizon the user picked; `horizon` can grow past it when scrolling back loads more history
+  chosenHorizon: localStorage.getItem('studio_horizon') || '1y',
   scaleMode: localStorage.getItem('studio_scale_mode') || 'price', // 'price' ($) or 'norm' (P / max(P))
   chartType: localStorage.getItem('studio_chart_type') || 'candlestick', // 'candlestick' or 'line'
   data: null,
@@ -172,6 +174,9 @@ function initStudio() {
     assetSelect.addEventListener('change', (e) => {
       StudioState.selectedAsset = e.target.value;
       try { localStorage.setItem('studio_selected_asset', e.target.value); } catch (err) {}
+      // A new asset opens on the horizon you picked, not on the history scrolling back loaded for the last one
+      StudioState.horizon = StudioState.chosenHorizon || StudioState.horizon;
+      setStudioHorizonPill(StudioState.horizon);
       loadStudioData(StudioState.selectedAsset, StudioState.horizon);
     });
   }
@@ -187,6 +192,8 @@ function initStudio() {
       hzBtns.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       StudioState.horizon = btn.getAttribute('data-hz') || '1y';
+      StudioState.chosenHorizon = StudioState.horizon;
+      if (window.studioMainChartInstance) window.studioMainChartInstance.$manualYScale = null;
       try { localStorage.setItem('studio_horizon', StudioState.horizon); } catch (err) {}
       loadStudioData(StudioState.selectedAsset, StudioState.horizon);
     });
@@ -973,6 +980,33 @@ window.studioExtendHistory = async function () {
   // An asset with less history than the step adds no bars: try the next step at once
   if ((d.dates || []).length <= before && next !== 'all') return window.studioExtendHistory();
   return (d.dates || []).length > before;
+};
+
+// True when the view differs from a fresh open of the chosen horizon: more history loaded by scrolling back, or the
+// price axis set by hand. The Reset view button shows then (and when zoomed / panned).
+window.studioViewIsChanged = function () {
+  if (StudioState.replayActive) return false;
+  const c = window.studioMainChartInstance;
+  const loaded = String(StudioState.horizon || '').toLowerCase();
+  const chosen = String(StudioState.chosenHorizon || loaded).toLowerCase();
+  return loaded !== chosen || !!(c && c.$manualYScale);
+};
+
+// Reset view: back to the horizon you picked (unloading the history that scrolling back added), the whole window in
+// view and the price axis on Auto. In replay it only resets the zoom and the price axis.
+window.studioResetView = async function () {
+  const c = window.studioMainChartInstance;
+  if (c) c.$manualYScale = null;
+  const chosen = StudioState.chosenHorizon || StudioState.horizon || '1y';
+  if (!StudioState.replayActive && StudioState.data &&
+      String(StudioState.horizon || '').toLowerCase() !== String(chosen).toLowerCase()) {
+    setStudioHorizonPill(chosen);
+    await loadStudioData(StudioState.selectedAsset, chosen);
+  }
+  if (window.DrawingEngine && typeof window.DrawingEngine.applyZoomPan === 'function') {
+    window.DrawingEngine.applyZoomPan(null, null, true);
+  }
+  if (typeof window.studioSyncAutoScaleButton === 'function') window.studioSyncAutoScaleButton();
 };
 
 function triggerStudioReRender() {

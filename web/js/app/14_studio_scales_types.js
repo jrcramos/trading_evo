@@ -281,6 +281,11 @@
     const chart = (typeof window !== 'undefined') ? window.studioMainChartInstance : null;
     const isManual = !!(chart && chart.$manualYScale);
     btnAuto.classList.toggle('active', !isManual);
+    const de = window.DrawingEngine;
+    if (chart && de && typeof de.updateResetZoomButton === 'function') {
+      const xo = chart.options?.scales?.x || {};
+      de.updateResetZoomButton(xo.min !== undefined && xo.min !== null);
+    }
   }
   if (typeof window !== 'undefined') window.studioSyncAutoScaleButton = syncAutoScaleButton;
 

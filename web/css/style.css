@@ -7645,3 +7645,29 @@ html[data-theme="studio-white"] .corr-cell {
 .layouts-del:hover { background: rgba(248, 113, 113, 0.12); }
 .layouts-empty { font-size: 11px; color: var(--text-muted, #94A3B8); padding: 4px 2px; }
 html[data-theme="studio-white"] .layouts-load { background: #F8FAFC; border-color: #E2E8F0; }
+
+/* Market Matrix: an asset not ticked in Settings > Trading (its card is an old call, not updated daily) */
+.asset-card.asset-card-untraded {
+  opacity: 0.6;
+  filter: grayscale(0.6);
+}
+.asset-card.asset-card-untraded:hover {
+  opacity: 0.9;
+}
+.direction-badge.badge-untraded {
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px dashed rgba(148, 163, 184, 0.55);
+  color: #cbd5e1;
+}
+.untraded-note {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px dashed rgba(148, 163, 184, 0.4);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+html[data-theme="studio-white"] .direction-badge.badge-untraded {
+  color: #334155;
+}

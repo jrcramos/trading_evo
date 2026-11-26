@@ -797,11 +797,28 @@ function renderAssetsGrid() {
     if (body.badge) ({ sigClass, badgeClass, dirIcon, badgeLabel, badgeTitle } = body.badge);
     const sigDate = sig && sig.date ? sig.date : 'Recent';
 
+    // Not ticked in Settings 'Trading': the daily run skips it, so its saved card is an old call. Say so instead of
+    // showing that old LONG/SHORT as if it were today's order.
+    const untraded = asset.traded === false;
+    if (untraded) {
+      const lastCall = (sig && sig.direction) ? sig.direction : 'none';
+      sigClass = 'sig-untraded';
+      badgeClass = 'badge-untraded';
+      dirIcon = '⏸';
+      badgeLabel = 'NOT TRADED';
+      badgeTitle = `${asset.id} is not ticked in Settings > Trading, so the daily run skips it and this card is not updated. Tick it there to trade it again.`;
+      body.metric = `<span class="text-slate">Last call: ${escapeHtml(lastCall)} · ${escapeHtml(String(sigDate))}</span>`;
+      body.metricTitle = 'The last card made for this asset. It is old: nothing is run, journaled or posted for an asset you do not trade.';
+      body.levels = [];
+      body.strips = `<div class="untraded-note">Not run daily, no orders. Tick <strong>${escapeHtml(asset.id)}</strong> in Settings &gt; Trading to trade it again, then run it from the Target bar.</div>`;
+      body.timeline = { cls: 'text-slate', icon: '⏸', text: 'Not updated daily', title: badgeTitle };
+    }
+
     const isTargeted = HubState.selectedTargetAssets.has(asset.id);
     const targetRingClass = (HubState.selectedTargetAssets.size < HubState.assets.length && isTargeted) ? 'asset-card-targeted' : '';
 
     const card = document.createElement('div');
-    card.className = `asset-card ${sigClass} ${targetRingClass}`;
+    card.className = `asset-card ${sigClass} ${targetRingClass} ${untraded ? 'asset-card-untraded' : ''}`;
     card.id = `card-asset-${asset.id}`;
 
     card.innerHTML = `
@@ -826,7 +843,7 @@ function renderAssetsGrid() {
         <div class="confidence-metric" ${body.metricTitle ? `title="${escapeHtml(body.metricTitle)}"` : ''}>${body.metric}</div>
       </div>
 
-      <div class="asset-levels-grid">
+      <div class="asset-levels-grid" ${body.levels.length ? '' : 'style="display:none"'}>
         ${body.levels.map(l => `<div class="level-col" title="${escapeHtml(l.title || '')}"><span class="lvl-lbl">${l.lbl}</span><span class="lvl-val ${l.cls || 'text-slate'}">${l.val}</span></div>`).join('')}
       </div>
 

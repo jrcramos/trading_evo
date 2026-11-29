@@ -1,7 +1,7 @@
 {
   "asset": "BTC",
   "mode": "directions",
-  "tuned_at": "2026-11-26T08:48:20Z",
+  "tuned_at": "2026-11-29T09:27:36Z",
   "window": [
     "2013-04-11",
     "2026-09-27"
@@ -26,21 +26,21 @@
     "directions": "both"
   },
   "backtest": {
-    "final_from_100": 13123.8,
-    "trades": 204,
-    "win_rate_pct": 54.4,
+    "final_from_100": 28712.8,
+    "trades": 202,
+    "win_rate_pct": 55.0,
     "hold_from_100": 98460.4
   },
   "directions_replay": {
     "both": {
-      "final_from_100": 808.3,
-      "trades": 61,
-      "win_rate_pct": 52.5
+      "final_from_100": 1768.4,
+      "trades": 59,
+      "win_rate_pct": 54.2
     },
     "long": {
-      "final_from_100": 2708.1,
-      "trades": 59,
-      "win_rate_pct": 52.5
+      "final_from_100": 5924.8,
+      "trades": 57,
+      "win_rate_pct": 54.4
     },
     "short": {
       "final_from_100": 49.2,

@@ -1,40 +1,41 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-11-26
+  TRADE SIGNAL CARD — 2026-11-29
 ========================================================================
-  Raw Model Consensus: LONG ▲
-  Confidence:          100.0% (Combined = 1.000, Threshold = 0.180)
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 41.3% (COMPRESSING)
-  Model Agreement:     21/21 active models agree (100.0% of the models, 100.0% of the vote weight)
+  Raw Model Consensus: ABSTAIN ⊘  (the daily vote itself is SHORT ▼; see Advice Reason)
+  Confidence:          52.4% (Agreement = 0.524, Threshold = 0.530)
+  Regime Note:         this regime showed no edge on its training years (best threshold right < 52%), it trades anyway
+  Regime:              MEDIUM VOLATILITY (Regime 2) | 21d Fwd Vol: 34.9% (STABLE)
+  Model Agreement:     8/21 active models agree (38.1% of the models, 52.4% of the vote weight)
   Historical Accuracy: 61.7% on held-out years (95% CI 49.6-72.9%, 63 independent trades; blind guess 54.0%, edge not statistically proven) | Backtest: 55.6% (PF: 1.52, Sharpe: 2.18)
-  Daily Analogs:       166 analogs from only 43 distinct days in 14 months; 93% of their weight ends higher
-  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $13124 (hold $98460), 204 trades, 54% won
+  Daily Analogs:       170 analogs from only 51 distinct days in 16 months; 36% of their weight ends higher
+  Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $28713 (hold $98460), 202 trades, 55% won
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       RISK GATE: Risk:Reward 1:0.59 is below the minimum 1:1.00.
+  Advice Reason:       LOW CONFIDENCE: the daily vote is SHORT ▼ with Agreement 0.524, below this regime's threshold 0.530.
 
-  Entry Price:     $60,862.49  (current close)
+  Entry Price:     $58,747.47  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move:   +2.2% asset (+13.0% on a LONG at 6x) over 21 days (fan mean [average of 7 KNNs])
-    • TimesFM Forecast:          +1.60% (UP), 70/30 blend with the fan +2.00% (information only)
-  Forecast Range:  $52,110.21 (P5) -> $67,251.14 (P95) [average of 7 KNNs]
+  Expected Move:   -2.6% asset (-18.0% at 7x) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          -1.09% (DOWN), 70/30 blend with the fan -2.13% (information only)
+  Forecast Range:  $44,255.18 (P5) -> $64,046.06 (P95) [average of 7 KNNs]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        +1.60% (UP)
-  Forward Realized Volatility:    41.3% annualized (Trend: COMPRESSING)
-  Consensus Agreement:            AGREE_BULLISH
-  70/30 Blended Return:           +2.00%
+  TimesFM 21-Day Forecast:        -1.09% (DOWN)
+  Forward Realized Volatility:    34.9% annualized (Trend: STABLE)
+  Consensus Agreement:            AGREE_BEARISH
+  70/30 Blended Return:           -2.13%
   Conviction Multiplier:          1.15x
 ========================================================================
 
-  Weekly KNN:              -1.8% mean / -0.9% median, 47% of 20 analogs up (part of the fan average)
-  2-6 bar KNNs (means):    2-bar -1.8%, 3-bar +0.1%, 4-bar +1.7%, 5-bar -1.5%, 6-bar +0.1% (part of the fan average)
-  Timescale agreement:     4 up, 3 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
-  STATUS:          NO TRADE — RISK GATE: Risk:Reward 1:0.59 is below the minimum 1:1.00.
-  HORIZON:         Exit by 2026-12-17 if neither TP nor SL is hit
+  Weekly KNN:              -6.0% mean / -2.3% median, 41% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar -7.2%, 3-bar -0.8%, 4-bar -0.4%, 5-bar -0.9%, 6-bar -1.3% (part of the fan average)
+  Timescale agreement:     0 up, 7 down of 7 KNNs, all agree (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  STATUS:          NO TRADE — LOW CONFIDENCE: the daily vote is SHORT ▼ with Agreement 0.524, below this regime's threshold 0.530.
+  HORIZON:         Exit by 2026-12-20 if neither TP nor SL is hit
 ========================================================================

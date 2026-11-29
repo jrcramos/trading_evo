@@ -4615,7 +4615,7 @@
     "status": "SUCCESS",
     "current_volatility": 126,
     "predicted_avg_volatility": 108.35,
-    "predicted_terminal_volatility": 106.08,
+    "predicted_terminal_volatility": 106.09,
     "vol_delta_pct": -14,
     "vol_trend": "COMPRESSING",
     "regime": "HIGH",
@@ -4627,12 +4627,12 @@
       113.71,
       116.78,
       119.09,
-      117.16,
-      115.19,
-      112.83,
-      114.75,
-      106.61,
-      95.69,
+      117.15,
+      115.18,
+      112.82,
+      114.74,
+      106.6,
+      95.7,
       96.27,
       96.21,
       101.11,
@@ -4640,8 +4640,8 @@
       103.37,
       103.84,
       104.05,
-      105.29,
-      106.08
+      105.3,
+      106.09
     ]
   },
   "blended_return_pct": 13.033718195469078,
@@ -4735,7 +4735,7 @@
   "tuned_gates": {
     "asset": "INTEL",
     "mode": "directions",
-    "tuned_at": "2026-11-26T09:27:16Z",
+    "tuned_at": "2026-11-27T08:23:46Z",
     "window": [
       "1982-08-04",
       "2026-10-21"

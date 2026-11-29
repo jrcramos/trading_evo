@@ -1,11 +1,11 @@
 {
  "asset": "NVDA",
  "bar_date": "2026-11-25",
- "computed_at": "2026-11-26T09:12:49+00:00",
+ "computed_at": "2026-11-27T08:09:57+00:00",
  "direction": "LONG",
- "position": 1.4161,
+ "position": 1.4159,
  "previous_position": 0.2668,
- "score": 0.89582,
+ "score": 0.89555,
  "since": "2026-11-18",
  "bars_in_side": 6,
  "max_leverage": 2.13,
@@ -292,7 +292,7 @@
    1.7998,
    0.0382,
    0.2668,
-   1.4161
+   1.4159
   ]
  },
  "published": {
@@ -316,7 +316,7 @@
    2.0347,
    0.4611,
    0.267,
-   1.4161
+   1.4159
   ],
   "strategy_id": [
    "14ea03cd75cc",

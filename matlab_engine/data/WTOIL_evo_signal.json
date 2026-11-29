@@ -1,11 +1,11 @@
 {
  "asset": "WTOIL",
  "bar_date": "2026-11-25",
- "computed_at": "2026-11-26T09:22:46+00:00",
+ "computed_at": "2026-11-27T08:19:57+00:00",
  "direction": "FLAT",
  "position": 0.0,
  "previous_position": 0.0,
- "score": 0.42791,
+ "score": 0.42675,
  "since": "2026-11-18",
  "bars_in_side": 6,
  "max_leverage": 2.61,

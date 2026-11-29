@@ -1,11 +1,11 @@
 {
  "asset": "GOOGL",
  "bar_date": "2026-11-25",
- "computed_at": "2026-11-26T09:18:05+00:00",
+ "computed_at": "2026-11-27T08:15:11+00:00",
  "direction": "FLAT",
  "position": 0.0,
  "previous_position": 0.0,
- "score": -0.10177,
+ "score": -0.10198,
  "since": "2026-11-23",
  "bars_in_side": 3,
  "max_leverage": 3.77,

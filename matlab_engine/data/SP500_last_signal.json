@@ -4735,7 +4735,7 @@
   "tuned_gates": {
     "asset": "SP500",
     "mode": "directions",
-    "tuned_at": "2026-11-26T08:54:53Z",
+    "tuned_at": "2026-11-27T07:50:48Z",
     "window": [
       "1930-05-28",
       "2026-09-17"

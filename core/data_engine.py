@@ -24,7 +24,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-from core import data_sources, prehistory
+from core import data_sources, prehistory, price_settled
 
 # Silence noisy scraping logs from yfinance (delisted warnings, 404s, curl internal messages)
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
@@ -351,7 +351,8 @@ class DataEngine:
         if resolved_id == "BTC":
             df = self._fetch_btc(full_history)
             if df is not None:
-                self._write_price_files(df, resolved_id, cache_file, matlab_file)
+                if self._write_price_files(df, resolved_id, cache_file, matlab_file):
+                    price_settled.record_download(resolved_id, matlab_file.parent)
                 return df
             logger.error("Binance BTC data unavailable; keeping the saved BTC history (no Yahoo fallback, so every BTC file stays one source).")
             for c_path in [cache_file, matlab_file]:
@@ -362,7 +363,8 @@ class DataEngine:
         if not full_history:
             df = self._incremental_update(symbol, resolved_id, cache_file, matlab_file)
             if df is not None:
-                self._write_price_files(df, resolved_id, cache_file, matlab_file)
+                if self._write_price_files(df, resolved_id, cache_file, matlab_file):
+                    price_settled.record_download(resolved_id, matlab_file.parent)
                 return df
 
         # Fetch the whole history from Yahoo Finance
@@ -393,6 +395,7 @@ class DataEngine:
         df = self._repair_source(df, resolved_id)
         if self._write_price_files(df, resolved_id, cache_file, matlab_file):
             self._record_full_refresh(resolved_id)
+            price_settled.record_download(resolved_id, matlab_file.parent)
         return df
 
     def _repair_source(self, df: pd.DataFrame, resolved_id: str, roll_gaps: Optional[Dict[Any, Any]] = None) -> pd.DataFrame:

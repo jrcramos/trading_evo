@@ -100,3 +100,6 @@ matlab_engine/_perm_work/
 scripts/training/global_nn/_work/
 # derived astral inputs of the evolved strategies (core/evo_extra_inputs.py), rebuilt on demand
 data_cache/evo_astro_daily_*.parquet
+
+# real price download stamps (core/price_settled.py), machine-local
+matlab_engine/data/_price_downloads.json

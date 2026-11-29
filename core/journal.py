@@ -19,7 +19,7 @@ import os
 from pathlib import Path
 from typing import Any, Callable, Dict, Generator, List, Optional
 
-from core import trade_costs
+from core import price_settled, trade_costs
 from core.horizon import horizon_exit_date, trades_every_day
 
 logger = logging.getLogger(__name__)
@@ -678,6 +678,10 @@ class TradeJournal:
             df = self._load_prices(asset_id)
             if df is None:
                 return signal
+            # Bars dated on/after `settled` may still carry an intraday price (the live board's row, not yet downloaded again):
+            # a level touch on them counts, but the trade is never closed at their close (core/price_settled.py).
+            settled = price_settled.settled_before(asset_id, DATA_DIR)
+            wait_close = False
 
             match_idx = df.index[df["_DateStr"] == signal_date].tolist()
             if not match_idx:
@@ -819,6 +823,9 @@ class TradeJournal:
 
                 # If bar reached or passed scheduled exit date, close trade on expiration
                 if exit_date_target and row_date >= exit_date_target:
+                    if row_date >= settled:
+                        wait_close = True               # the horizon bar's close is not final yet: closed after the download
+                        break
                     last_c = float(row["Close"])
                     exit_price = last_c
                     exit_date = row_date
@@ -833,7 +840,7 @@ class TradeJournal:
                 today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
                 is_past_exit_date = bool(exit_date_target and today_str > exit_date_target)
 
-                if has_reached_horizon or is_past_exit_date:
+                if (has_reached_horizon or is_past_exit_date) and not wait_close and str(sub_df.iloc[-1]["_DateStr"]) < settled:
                     last_row = sub_df.iloc[-1]
                     exit_price = float(last_row["Close"])
                     exit_date = str(last_row["_DateStr"])
@@ -952,7 +959,8 @@ class TradeJournal:
                 logger.warning(f"Evolved strategy reading for the {asset_id} trade not usable ({e}); the trade stays open")
                 ex = None
 
-            events = self._evo_size_events(signal, snap, entry_bar, direction, reading, df, ex)
+            settled = price_settled.settled_before(asset_id, DATA_DIR)   # see core/price_settled.py
+            events = self._evo_size_events(signal, snap, entry_bar, direction, reading, df, ex, settled)
             notional0 = self._position_notional(signal)
 
             def state(until: Optional[str]) -> Dict[str, Any]:
@@ -988,9 +996,10 @@ class TradeJournal:
                         outcome_reason, exit_date = "stop", row_date
                         break
                 if ex and row_date == ex["bar_date"]:
-                    outcome_reason, exit_price, exit_date = ex["reason"], bar_c, row_date
-                    break
-            if outcome_reason is None and ex:
+                    if row_date < settled:              # the exit bar's close is final: the whole trade goes at it
+                        outcome_reason, exit_price, exit_date = ex["reason"], bar_c, row_date
+                    break                               # else it stays open, marked, until the price download
+            if outcome_reason is None and ex and str(ex["bar_date"]) < settled and not (df["_DateStr"] == ex["bar_date"]).any():
                 prior = df[df["_DateStr"] <= ex["bar_date"]]
                 if len(prior):
                     outcome_reason, exit_date = ex["reason"], ex["bar_date"]
@@ -1038,7 +1047,8 @@ class TradeJournal:
         return signal
 
     def _evo_size_events(self, signal: Dict[str, Any], snap: Dict[str, Any], entry_bar: str, direction: str,
-                         reading: Optional[Dict[str, Any]], df: Any, ex: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+                         reading: Optional[Dict[str, Any]], df: Any, ex: Optional[Dict[str, Any]],
+                         settled: Optional[str] = None) -> List[Dict[str, Any]]:
         """The trade's size changes, oldest first: the ones booked on the row (evo_size_events, kept as booked), then the new ones from
         the strategy's readings after them, before the exit bar, each at its bar's close. [] for a trade with no strategy size of its
         own (a KNN trade handed to the strategy keeps the KNN's size)."""
@@ -1052,6 +1062,8 @@ class TradeJournal:
         if ex:
             pos = [(b, p) for b, p in pos if b < ex["bar_date"]]
         for bar, a, x in evo_strategy.size_changes(direction, held, pos):
+            if settled and bar >= settled:
+                break                                   # its close is not final yet: booked after the price download
             prior = df[df["_DateStr"] <= bar]
             if not len(prior):
                 break

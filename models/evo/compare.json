@@ -1,5 +1,5 @@
 {
- "built_at": "2026-11-30T11:19:06+00:00",
+ "built_at": "2026-11-30T21:30:43+00:00",
  "knn_setup": {
   "leverage": 7.0,
   "margin_pct": 30.0,
@@ -827,23 +827,23 @@
   },
   "AMD": {
    "has_strategy": true,
-   "strategy_id": "f3488fe85f10",
+   "strategy_id": "27fec7481854",
    "passes_fair_bar": false,
    "evo": {
     "train": {
-     "growth": 69.64,
-     "drawdown": -62.36,
-     "flat_pct": 3.32
+     "growth": 63.48,
+     "drawdown": -62.78,
+     "flat_pct": 0.06
     },
     "validation": {
-     "growth": 124.92,
-     "drawdown": -40.71,
-     "flat_pct": 4.31
+     "growth": 116.95,
+     "drawdown": -40.11,
+     "flat_pct": 0.0
     },
     "test": {
-     "growth": 39.31,
-     "drawdown": -58.93,
-     "flat_pct": 3.5
+     "growth": 46.9,
+     "drawdown": -55.38,
+     "flat_pct": 0.0
     }
    },
    "knn": {
@@ -869,7 +869,7 @@
    "hold": {
     "train": 0.72,
     "validation": 35.35,
-    "test": 46.27
+    "test": 46.1
    },
    "verdict": "evo"
   },

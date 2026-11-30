@@ -1,5 +1,5 @@
 {
- "built_at": "2026-11-23T09:15:22+00:00",
+ "built_at": "2026-11-30T11:19:06+00:00",
  "knn_setup": {
   "leverage": 7.0,
   "margin_pct": 30.0,
@@ -11,22 +11,22 @@
  "assets": {
   "BTC": {
    "has_strategy": true,
-   "strategy_id": "109a45fc53aa",
+   "strategy_id": "e6618628a133",
    "passes_fair_bar": true,
    "evo": {
     "train": {
-     "growth": 264.98,
-     "drawdown": -61.13,
-     "flat_pct": 0.03
+     "growth": 877.04,
+     "drawdown": -41.51,
+     "flat_pct": 0.0
     },
     "validation": {
-     "growth": 772.31,
-     "drawdown": -63.63,
+     "growth": 2288.19,
+     "drawdown": -49.38,
      "flat_pct": 0.0
     },
     "test": {
-     "growth": 139.48,
-     "drawdown": -28.73,
+     "growth": 153.24,
+     "drawdown": -26.17,
      "flat_pct": 0.0
     }
    },
@@ -51,7 +51,7 @@
     }
    },
    "hold": {
-    "train": 52.54,
+    "train": 48.91,
     "validation": 222.19,
     "test": 120.95
    },
@@ -251,22 +251,22 @@
   },
   "NVDA": {
    "has_strategy": true,
-   "strategy_id": "14ea03cd75cc",
+   "strategy_id": "6e00a094c7a6",
    "passes_fair_bar": true,
    "evo": {
     "train": {
-     "growth": 173.55,
-     "drawdown": -55.5,
+     "growth": 175.14,
+     "drawdown": -55.34,
      "flat_pct": 0.0
     },
     "validation": {
-     "growth": 341.91,
-     "drawdown": -45.8,
+     "growth": 336.35,
+     "drawdown": -45.0,
      "flat_pct": 0.0
     },
     "test": {
-     "growth": 70.2,
-     "drawdown": -84.62,
+     "growth": 82.87,
+     "drawdown": -83.89,
      "flat_pct": 0.0
     }
    },
@@ -291,7 +291,7 @@
     }
    },
    "hold": {
-    "train": 21.63,
+    "train": 20.96,
     "validation": 92.5,
     "test": 1.16
    },

@@ -67,11 +67,21 @@ for a = 1:numel(assets)
         J = jsondecode(fileread(live));
         [tf, loc] = ismember(J.feature_names, names_all);
         if all(tf)
-            xl = zeros(Fall + 4, 1);
-            xl(loc) = J.w * sqrt(Fall / numel(J.feature_names));
-            xl(Fall + 1:end) = [J.bias; J.dead_band; J.gain; J.smoothing];
-            [~, P] = evo_returns(d, xl, cfg0);
-            cand(end + 1) = struct('name', 'live', 'members', 1, 'P', P, 'X', xl); %#ok<AGROW>
+            % a live file is one strategy (w, bias, ...) or an average of members (2026-11-14; core/evo_strategy.positions trades
+            % the average of the members' positions), so score it the same way
+            if isfield(J, 'members') && ~isempty(J.members)
+                M = J.members; if ~iscell(M), M = num2cell(M); end
+            else
+                M = {J};
+            end
+            xl = zeros(Fall + 4, numel(M)); Pl = zeros(numel(d.r), numel(M));
+            for k = 1:numel(M)
+                m = M{k};
+                xl(loc, k) = m.w(:) * sqrt(Fall / numel(J.feature_names));
+                xl(Fall + 1:end, k) = [m.bias; m.dead_band; m.gain; m.smoothing];
+                [~, Pl(:, k)] = evo_returns(d, xl(:, k), cfg0);
+            end
+            cand(end + 1) = struct('name', 'live', 'members', numel(M), 'P', mean(Pl, 2), 'X', xl); %#ok<AGROW>
         end
     end
     if ~isempty(best), cand(end + 1) = struct('name', best.name, 'members', 1, 'P', best.P, 'X', best.X); end %#ok<AGROW>

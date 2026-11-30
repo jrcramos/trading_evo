@@ -1,40 +1,41 @@
 ========================================================================
-  TRADE SIGNAL CARD — 2026-11-27
+  TRADE SIGNAL CARD — 2026-11-30
 ========================================================================
   Raw Model Consensus: SHORT ▼
-  Confidence:          93.9% (Agreement = 0.939, Threshold = 0.500)
-  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 45.4% (STABLE)
-  Model Agreement:     20/21 active models agree (95.2% of the models, 93.9% of the vote weight)
+  Confidence:          79.1% (Agreement = 0.791, Threshold = 0.500)
+  Regime:              HIGH VOLATILITY (Regime 3) | 21d Fwd Vol: 43.5% (EXPANDING)
+  Model Agreement:     19/21 active models agree (90.5% of the models, 79.1% of the vote weight)
   Historical Accuracy: 59.4% on held-out years (95% CI 47.3-71.0%, 62 independent trades; blind guess 50.3%, edge not statistically proven) | Backtest: 56.3% (PF: 1.27, Sharpe: 1.13)
-  Daily Analogs:       166 analogs from only 68 distinct days in 15 months; 34% of their weight ends higher
+  Daily Analogs:       166 analogs from only 64 distinct days in 17 months; 35% of their weight ends higher
   Tuned Gates:         6 of 7 agree | LONG and SHORT | backtest $100 -> $73 (hold $137), 167 trades, 57% won
 
   ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘
-  Advice Reason:       TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+  Advice Reason:       TIMESCALE GATE: only 4 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
 
-  Entry Price:     $86.0000  (current close)
+  Entry Price:     $83.6800  (current close)
   Take-Profit:     N/A (no trade)
   Stop-Loss:       N/A (no trade)
   Risk:Reward:     N/A
   Liquidation:     N/A
 
-  Expected Move:   +1.4% asset (-4.3% on a SHORT at 3x) over 21 days (fan mean [average of 7 KNNs])
-    • TimesFM Forecast:          -0.03% (DOWN), 70/30 blend with the fan +1.00% (information only)
-  Forecast Range:  $61.9806 (P5) -> $107.692 (P95) [average of 7 KNNs]
+  Expected Move:   +0.0% asset (-0.0% on a SHORT at 4x) over 21 days (fan mean [average of 7 KNNs])
+    • TimesFM Forecast:          +1.17% (UP), 70/30 blend with the fan +0.36% (information only)
+  Forecast Range:  $57.5241 (P5) -> $103.110 (P95) [average of 7 KNNs]
 
 ========================================================================
   TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
 ========================================================================
-  TimesFM 21-Day Forecast:        -0.03% (DOWN)
-  Forward Realized Volatility:    45.4% annualized (Trend: STABLE)
-  Consensus Agreement:            NEUTRAL
-  70/30 Blended Return:           +1.00%
-  Conviction Multiplier:          1.00x
+  TimesFM 21-Day Forecast:        +1.17% (UP)
+  Forward Realized Volatility:    43.5% annualized (Trend: EXPANDING)
+  Consensus Agreement:            CONTRARIAN_SHORT_CONFLICT
+  70/30 Blended Return:           +0.36%
+  Conviction Multiplier:          0.50x
+  Contrarian Trap Flag:           SET (information only: back-tested, it does not improve short accuracy)
 ========================================================================
 
-  Weekly KNN:              +1.0% mean / -2.6% median, 42% of 20 analogs up (part of the fan average)
-  2-6 bar KNNs (means):    2-bar -1.9%, 3-bar +11.3%, 4-bar +4.4%, 5-bar +3.9%, 6-bar -3.2% (part of the fan average)
-  Timescale agreement:     4 up, 3 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
-  STATUS:          NO TRADE — TIMESCALE GATE: only 3 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
-  HORIZON:         Exit by 2026-12-18 if neither TP nor SL is hit
+  Weekly KNN:              -7.7% mean / -10.2% median, 21% of 20 analogs up (part of the fan average)
+  2-6 bar KNNs (means):    2-bar -1.7%, 3-bar +7.1%, 4-bar +4.9%, 5-bar -0.8%, 6-bar +3.1% (part of the fan average)
+  Timescale agreement:     3 up, 4 down of 7 KNNs (tuned gate: a LONG needs 6 of 7 up, a SHORT 6 of 7 down)
+  STATUS:          NO TRADE — TIMESCALE GATE: only 4 of 7 KNNs point DOWN with the SHORT call; a trade needs 6 of 7 (daily, weekly, 2- to 6-bar) to agree (tuned for this asset).
+  HORIZON:         Exit by 2026-12-21 if neither TP nor SL is hit
 ========================================================================

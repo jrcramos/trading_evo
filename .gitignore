@@ -103,3 +103,7 @@ data_cache/evo_astro_daily_*.parquet
 
 # real price download stamps (core/price_settled.py), machine-local
 matlab_engine/data/_price_downloads.json
+
+# SQLite side files
+*.db-shm
+*.db-wal

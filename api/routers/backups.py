@@ -1,5 +1,5 @@
 """
-OmniKNN API - Automated Backups & System Snapshots Router
+Evo Trading Hub API - Automated Backups & System Snapshots Router
 Provides institutional snapshot management, integrity verification, and instant restoration.
 """
 

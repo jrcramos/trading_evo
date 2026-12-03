@@ -12,7 +12,6 @@ yfinance>=0.2.38
 numpy>=1.26.0
 scipy>=1.12.0
 pandas>=2.2.0
-scikit-learn>=1.4.0
 requests>=2.31.0
 matplotlib>=3.8.0
 
@@ -20,7 +19,5 @@ matplotlib>=3.8.0
 pytest>=8.0.0
 httpx>=0.27.0
 
-# Optional Foundation AI / Deep Learning:
-# torch>=2.2.0   (also needed by the mixture-of-experts range: core/moe_*.py, models/moe/; without it that card is simply absent)
-# timesfm3
+# Evolved strategies
 pyswisseph==2.10.3.2      # astral inputs of the evolved strategies (core/evo_extra_inputs.py); pinned: same numbers on every machine

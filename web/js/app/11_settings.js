@@ -4,100 +4,43 @@ async function loadSettings() {
     const res = await fetch('/api/settings');
     const data = await res.json();
     HubState.settings = data.settings || {};
+    const st = HubState.settings;
+    const val = (id, v) => { const el = document.getElementById(id); if (el && v != null && v !== '') el.value = v; };
+    const chk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v; };
 
-    const cfgCap = document.getElementById('cfg-capital');
-    const cfgLev = document.getElementById('cfg-leverage');
-    const cfgRisk = document.getElementById('cfg-risk-pct');
-    const cfgBot = document.getElementById('cfg-bot-name');
-    const cfgAvatar = document.getElementById('cfg-avatar-url');
-    const cfgAutoEnabled = document.getElementById('cfg-auto-run-enabled');
-    const cfgAutoTime = document.getElementById('cfg-auto-run-time');
-    const cfgTradeMonEnabled = document.getElementById('cfg-trade-monitor-enabled');
-    const cfgTradeMonInterval = document.getElementById('cfg-trade-monitor-interval');
-
-    if (cfgCap && HubState.settings.capital) cfgCap.value = HubState.settings.capital;
-    const cfgCapAsset = document.getElementById('cfg-capital-per-asset');
-    if (cfgCapAsset && HubState.settings.capital_per_asset) cfgCapAsset.value = HubState.settings.capital_per_asset;
-    const cfgMinLev = document.getElementById('cfg-min-exchange-leverage');
-    if (cfgMinLev && HubState.settings.min_exchange_leverage) cfgMinLev.value = HubState.settings.min_exchange_leverage;
-    if (cfgLev && HubState.settings.default_leverage) cfgLev.value = HubState.settings.default_leverage;
-    if (cfgRisk && HubState.settings.risk_per_trade_pct) cfgRisk.value = HubState.settings.risk_per_trade_pct;
-    const cfgMargin = document.getElementById('cfg-margin-pct');
-    const cfgCryptoMargin = document.getElementById('cfg-crypto-margin-pct');
-    if (cfgMargin && HubState.settings.margin_pct_per_trade) cfgMargin.value = HubState.settings.margin_pct_per_trade;
-    if (cfgCryptoMargin && HubState.settings.crypto_margin_pct_per_trade) cfgCryptoMargin.value = HubState.settings.crypto_margin_pct_per_trade;
-    const cfgTrendOn = document.getElementById('cfg-trend-sizing');
-    const cfgTrendUp = document.getElementById('cfg-trend-up');
-    const cfgTrendDown = document.getElementById('cfg-trend-down');
-    if (cfgTrendOn) cfgTrendOn.checked = HubState.settings.trend_sizing_enabled !== false;
-    if (cfgTrendUp && HubState.settings.trend_size_up != null) cfgTrendUp.value = HubState.settings.trend_size_up;
-    if (cfgTrendDown && HubState.settings.trend_size_down != null) cfgTrendDown.value = HubState.settings.trend_size_down;
-    const cfgTrendFilter = document.getElementById('cfg-trend-filter');
-    if (cfgTrendFilter) cfgTrendFilter.checked = HubState.settings.trend_filter_enabled === true;
-    loadEvoStrategies();
-    const cfgCluster = document.getElementById('cfg-max-open-cluster');
-    const cfgShorts = document.getElementById('cfg-shorts-mode');
-    const cfgProbe = document.getElementById('cfg-short-probe-scale');
-    if (cfgCluster && HubState.settings.max_open_per_cluster) cfgCluster.value = HubState.settings.max_open_per_cluster;
-    if (cfgShorts && HubState.settings.shorts_mode) cfgShorts.value = HubState.settings.shorts_mode;
-    if (cfgProbe && HubState.settings.short_probe_scale) cfgProbe.value = Math.round(HubState.settings.short_probe_scale * 100);
-    renderDiscordChannels(HubState.settings.discord_channels || []);
-    if (cfgBot && HubState.settings.discord_bot_name) cfgBot.value = HubState.settings.discord_bot_name;
-    if (cfgAvatar && HubState.settings.discord_avatar_url) cfgAvatar.value = HubState.settings.discord_avatar_url;
-    if (cfgAutoEnabled) cfgAutoEnabled.checked = Boolean(HubState.settings.auto_run_enabled);
-    if (cfgAutoTime && HubState.settings.auto_run_time) cfgAutoTime.value = HubState.settings.auto_run_time;
-    if (cfgTradeMonEnabled) cfgTradeMonEnabled.checked = HubState.settings.trade_monitor_enabled !== false;
-    if (cfgTradeMonInterval && HubState.settings.trade_monitor_interval_minutes) cfgTradeMonInterval.value = HubState.settings.trade_monitor_interval_minutes;
-    const cfgTsFan = document.getElementById('cfg-timescale-fan');
-    const cfgTsGate = document.getElementById('cfg-timescale-gate');
-    if (cfgTsFan) cfgTsFan.checked = HubState.settings.timescale_fan_enabled !== false;
-    if (cfgTsGate) cfgTsGate.checked = HubState.settings.timescale_agreement_gate !== false;
-    const cfgFanRr = document.getElementById('cfg-fan-min-rr');
-    if (cfgFanRr && HubState.settings.fan_min_risk_reward != null) cfgFanRr.value = HubState.settings.fan_min_risk_reward;
-    const cfgTuned = document.getElementById('cfg-tuned-gates');
-    if (cfgTuned) cfgTuned.checked = HubState.settings.tuned_gates_enabled !== false;
-    const cfgTpCap = document.getElementById('cfg-tp-cap');
-    if (cfgTpCap && HubState.settings.take_profit_cap_pct != null) cfgTpCap.value = HubState.settings.take_profit_cap_pct;
-    const cfgAutoBkOn = document.getElementById('cfg-auto-backup-enabled');
-    const cfgAutoBkJob = document.getElementById('cfg-auto-backup-on-job');
-    const cfgAutoBkType = document.getElementById('cfg-auto-backup-type');
-    const cfgAutoBkKeep = document.getElementById('cfg-auto-backup-keep');
-    if (cfgAutoBkOn) cfgAutoBkOn.checked = HubState.settings.auto_backup_enabled !== false;
-    if (cfgAutoBkJob) cfgAutoBkJob.checked = HubState.settings.auto_backup_on_job_complete !== false;
-    if (cfgAutoBkType && HubState.settings.auto_backup_type) cfgAutoBkType.value = HubState.settings.auto_backup_type;
-    if (cfgAutoBkKeep && HubState.settings.auto_backup_keep_count != null) cfgAutoBkKeep.value = HubState.settings.auto_backup_keep_count;
+    val('cfg-capital', st.capital);
+    val('cfg-capital-per-asset', st.capital_per_asset);
+    val('cfg-min-exchange-leverage', st.min_exchange_leverage);
+    loadTradingTable();
+    renderDiscordChannels(st.discord_channels || []);
+    val('cfg-bot-name', st.discord_bot_name);
+    val('cfg-avatar-url', st.discord_avatar_url);
+    chk('cfg-auto-run-enabled', Boolean(st.auto_run_enabled));
+    val('cfg-auto-run-time', st.auto_run_time);
+    chk('cfg-trade-monitor-enabled', st.trade_monitor_enabled !== false);
+    val('cfg-trade-monitor-interval', st.trade_monitor_interval_minutes);
+    chk('cfg-auto-backup-enabled', st.auto_backup_enabled !== false);
+    chk('cfg-auto-backup-on-job', st.auto_backup_on_job_complete !== false);
+    val('cfg-auto-backup-type', st.auto_backup_type);
+    val('cfg-auto-backup-keep', st.auto_backup_keep_count);
 
     const cfgKey = document.getElementById('cfg-api-key');
     if (cfgKey) {
-      cfgKey.value = HubState.apiKey || HubState.settings.api_key || '';
+      cfgKey.value = HubState.apiKey || st.api_key || '';
     }
   } catch (err) {
     console.error('Failed to load settings:', err);
   }
 }
 
-// Who trades each asset (GET /api/evo/strategies): one row per asset with a KNN / strategy choice, both modules' growth on the
-// validation and test years and the verdict (core/evo_compare.py). trade_module is derived on save: 'evo' when any asset is on it.
-function renderEvoTable(data) {
+// Trading (Settings): one row per asset with a strategy (GET /api/evo/explain): the 'Trading' tick (only the ticked assets run in the
+// daily Scenario 1, journal and post), whether the strategy passes the fair bar, its growth on the test years against hold, and now.
+function renderTradingTable(list) {
   const body = document.getElementById('cfg-evo-assets');
-  const note = document.getElementById('cfg-evo-compare-note');
   if (!body) return;
-  const rows = data.strategies || [];
   const pct = v => (v == null ? 'n/a' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
-  const cmp = data.compare;
-  if (note) {
-    if (!cmp) {
-      note.textContent = 'No comparison yet: press "Recompute the comparison" (about 30 seconds).';
-    } else {
-      const k = cmp.knn_setup || {};
-      note.textContent = `Comparison of ${String(cmp.built_at || '').slice(0, 10)}. KNN replayed at ${k.leverage}x, margin ${k.margin_pct}% `
-        + `(crypto ${k.crypto_margin_pct}%)${k.trend_sizing ? ' with trend sizing' : ''}${k.longs_only ? ', longs only (shorts are off)' : ''}.`
-        + (data.compare_stale ? ' A strategy file changed since: recompute it.' : '')
-        + ` The strategy is better on both held-out sets for: ${(data.recommended || []).join(', ') || 'none'}.`;
-    }
-  }
   body.textContent = '';
-  rows.forEach(r => {
+  list.forEach(r => {
     const tr = document.createElement('tr');
     const td = (text, title) => {
       const c = document.createElement('td');
@@ -107,134 +50,40 @@ function renderEvoTable(data) {
       return c;
     };
     td(r.asset);
-    // Currently trading (2026-11-21): only the ticked assets run in the daily Scenario 1, journal and post
     const trCell = document.createElement('td');
     trCell.style.textAlign = 'center';
-    const chk = document.createElement('input');
-    chk.type = 'checkbox';
-    chk.className = 'cfg-traded-asset';
-    chk.dataset.asset = r.asset;
-    chk.checked = r.traded !== false;
-    chk.style.cssText = 'accent-color: var(--color-cyan); width: 16px; height: 16px;';
-    trCell.appendChild(chk);
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.className = 'cfg-traded-asset';
+    box.dataset.asset = r.asset;
+    box.checked = r.traded !== false;
+    box.style.cssText = 'accent-color: var(--color-cyan); width: 16px; height: 16px;';
+    trCell.appendChild(box);
     tr.appendChild(trCell);
-    const selCell = document.createElement('td');
-    const sel = document.createElement('select');
-    sel.className = 'text-input cfg-evo-asset';
-    sel.dataset.asset = r.asset;
-    // A best-so-far strategy that fails the fair bar (2026-11-23) is never picked by "Use the better module": only by hand.
-    const fails = r.has_strategy && r.passes_fair_bar === false;
-    sel.dataset.verdict = fails ? 'fails' : (r.verdict || '');
-    sel.style.cssText = 'min-width: 150px; padding: 4px 6px;';
-    const optK = new Option('KNN', 'knn');
-    const optE = new Option('Evolved strategy', 'evo');
-    sel.add(optK);
-    sel.add(optE);
-    if (!r.has_strategy) {
-      optE.disabled = true;
-      optE.text = 'Evolved strategy (none on file)';
-    } else if (fails) {
-      optE.text = 'Evolved strategy (fails the bar)';
-    }
-    sel.value = r.selected ? 'evo' : 'knn';
-    selCell.appendChild(sel);
-    tr.appendChild(selCell);
-    // one line per module, the larger of strategy / KNN in bold
-    const lines = (cell, items) => {
-      cell.style.whiteSpace = 'nowrap';
-      items.forEach(([label, text, bold, color]) => {
-        const div = document.createElement('div');
-        div.textContent = `${label} ${text}`;
-        if (bold) div.style.fontWeight = '700';
-        if (color) div.style.color = color;
-        cell.appendChild(div);
-      });
-    };
-    ['validation', 'test'].forEach(role => {
-      const e = ((r.evo || {})[role] || {}).growth;
-      const k = ((r.knn || {})[role] || {}).growth;
-      const h = (r.hold || {})[role];
-      const c = td('', `Growth a year on the ${role} years`);
-      const eWins = r.has_strategy && e != null && k != null && e > k;
-      lines(c, [['Strategy', r.has_strategy ? pct(e) : '—', eWins], ['KNN', pct(k), !eWins && k != null && r.has_strategy],
-                ['Hold', h == null ? '—' : pct(h), false, 'var(--text-muted)']]);
-    });
-    const v = r.verdict;
-    const vCell = td(v === 'evo' ? 'Strategy' : v === 'knn' ? 'KNN' : v === 'mixed' ? 'Mixed' : '—',
-      v === 'mixed' ? 'Each module wins one of the two held-out sets' : '');
-    if (v === 'evo' && !fails) vCell.style.color = 'var(--emerald)';
-    vCell.style.fontWeight = '600';
-    if (fails) {
-      const w = document.createElement('div');
-      w.textContent = 'Fails the bar';
-      w.style.cssText = 'color: var(--amber, #f59e0b); font-weight: 600; font-size: 0.85em;';
-      w.title = 'Best strategy found so far, but it did not beat holding the asset on the train, validation and test years without '
-        + 'a deeper fall. It trades only if you pick it here.';
-      vCell.appendChild(w);
-    }
+    const fair = td(r.passes_fair_bar ? 'Passes the fair bar' : 'Fails the bar',
+      r.passes_fair_bar ? 'Beat holding the asset and its own constant average size on the train, validation and test years'
+        : 'Best strategy found so far; it did not beat holding and its own average size on the train, validation AND test years');
+    fair.style.cssText = `font-weight: 600; color: ${r.passes_fair_bar ? 'var(--emerald)' : 'var(--amber, #f59e0b)'};`;
+    const t = ((r.stats || {}).test) || {};
+    td(`${pct(t.growth)} (hold ${pct(t.hold)})`, 'Growth a year on the test years, never used in the fit, with costs and funding');
     const rd = r.reading;
-    const nowCell = td('');
-    if (rd && r.has_strategy) {
-      lines(nowCell, [[rd.direction, `${Number(rd.position).toFixed(2)}x`, false,
-        rd.direction === 'LONG' ? 'var(--emerald)' : rd.direction === 'SHORT' ? 'var(--crimson)' : ''],
-        ['bar', String(rd.bar_date || '').slice(5), false, 'var(--text-muted)']]);
-    } else {
-      nowCell.textContent = '—';
-    }
+    const now = td(rd ? `${rd.direction} ${Number(rd.position || 0).toFixed(2)}x · ${String(rd.bar_date || '').slice(5)}` : '—');
+    if (rd) now.style.color = rd.direction === 'LONG' ? 'var(--emerald)' : rd.direction === 'SHORT' ? 'var(--crimson)' : '';
     body.appendChild(tr);
   });
 }
 
-async function loadEvoStrategies() {
+async function loadTradingTable() {
   try {
-    const res = await fetch('/api/evo/strategies');
-    renderEvoTable(await res.json());
+    const res = await fetch('/api/evo/explain');
+    renderTradingTable((await res.json()).assets || []);
   } catch (err) {
-    console.error('Failed to load the evolved strategies:', err);
+    console.error('Failed to load the trading table:', err);
   }
 }
 
-document.addEventListener('click', async (e) => {
-  if (e.target && e.target.id === 'cfg-evo-use-better') {
-    document.querySelectorAll('.cfg-evo-asset').forEach(sel => {
-      sel.value = sel.dataset.verdict === 'evo' ? 'evo' : 'knn';
-    });
-    showToast('Picked the better module on every asset. Press Save to keep it.');
-  }
-  if (e.target && e.target.id === 'cfg-evo-rebuild') {
-    const btn = e.target;
-    btn.disabled = true;
-    const label = btn.textContent;
-    btn.textContent = 'Recomputing...';
-    try {
-      const res = await fetch('/api/evo/compare', { method: 'POST' });
-      const data = await res.json();
-      if (res.ok) {
-        // keep the choices on screen that are not saved yet
-        const chosen = {};
-        document.querySelectorAll('.cfg-evo-asset').forEach(sel => { chosen[sel.dataset.asset] = sel.value; });
-        renderEvoTable(data);
-        document.querySelectorAll('.cfg-evo-asset').forEach(sel => {
-          if (chosen[sel.dataset.asset] && !sel.querySelector(`option[value="${chosen[sel.dataset.asset]}"]`).disabled) {
-            sel.value = chosen[sel.dataset.asset];
-          }
-        });
-      } else {
-        showToast(`Comparison failed: ${data.detail || res.status}`);
-      }
-    } catch (err) {
-      console.error('Comparison failed:', err);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = label;
-    }
-  }
-});
-
 async function savePortfolioSettings(e) {
   e.preventDefault();
-  const evoAssets = Array.from(document.querySelectorAll('.cfg-evo-asset')).filter(c => c.value === 'evo').map(c => c.dataset.asset);
-  const tradeModule = evoAssets.length ? 'evo' : 'knn';     // one choice per asset: the module is on when any asset uses it
   const capital = parseFloat(document.getElementById('cfg-capital').value);
   const tradedBoxes = Array.from(document.querySelectorAll('.cfg-traded-asset'));
   const tradedAssets = tradedBoxes.filter(c => c.checked).map(c => c.dataset.asset);
@@ -242,30 +91,10 @@ async function savePortfolioSettings(e) {
   const capitalPerAsset = Number.isFinite(capPerAssetRaw) && capPerAssetRaw > 0 ? capPerAssetRaw : 100;
   const minLevRaw = parseInt(document.getElementById('cfg-min-exchange-leverage')?.value ?? '2', 10);
   const minExchangeLeverage = Number.isFinite(minLevRaw) ? Math.min(Math.max(minLevRaw, 1), 10) : 2;
-  const leverage = parseFloat(document.getElementById('cfg-leverage').value);
-  const risk = parseFloat(document.getElementById('cfg-risk-pct').value);
-  const clampPct = (v, d) => (Number.isFinite(v) ? Math.min(Math.max(v, 1), 100) : d);
-  const marginPct = clampPct(parseFloat(document.getElementById('cfg-margin-pct')?.value), 30);
-  const cryptoMarginPct = clampPct(parseFloat(document.getElementById('cfg-crypto-margin-pct')?.value), 10);
   const autoEnabled = document.getElementById('cfg-auto-run-enabled')?.checked || false;
   const autoTime = document.getElementById('cfg-auto-run-time')?.value || '18:00';
   const tradeMonEnabled = document.getElementById('cfg-trade-monitor-enabled')?.checked ?? true;
   const tradeMonInterval = parseInt(document.getElementById('cfg-trade-monitor-interval')?.value || '30', 10);
-  const maxOpenCluster = parseInt(document.getElementById('cfg-max-open-cluster')?.value || '2', 10);
-  const shortsMode = document.getElementById('cfg-shorts-mode')?.value || 'probe';
-  const shortProbeScale = Math.min(Math.max(parseFloat(document.getElementById('cfg-short-probe-scale')?.value || '50'), 5), 100) / 100;
-  const timescaleFan = document.getElementById('cfg-timescale-fan')?.checked ?? true;
-  const timescaleGate = document.getElementById('cfg-timescale-gate')?.checked ?? true;
-  const fanMinRr = Math.min(Math.max(parseFloat(document.getElementById('cfg-fan-min-rr')?.value || '1'), 0.1), 5);
-  const tunedGates = document.getElementById('cfg-tuned-gates')?.checked ?? true;
-  const trendOn = document.getElementById('cfg-trend-sizing')?.checked ?? true;
-  const trendFilter = document.getElementById('cfg-trend-filter')?.checked ?? false;
-  const trendUpRaw = parseFloat(document.getElementById('cfg-trend-up')?.value ?? '1.5');
-  const trendDownRaw = parseFloat(document.getElementById('cfg-trend-down')?.value ?? '0.5');
-  const trendUp = Number.isFinite(trendUpRaw) ? Math.min(Math.max(trendUpRaw, 0.1), 3) : 1.5;
-  const trendDown = Number.isFinite(trendDownRaw) ? Math.min(Math.max(trendDownRaw, 0.1), 3) : 0.5;
-  const tpCapRaw = parseFloat(document.getElementById('cfg-tp-cap')?.value ?? '0');
-  const tpCap = Number.isFinite(tpCapRaw) ? Math.min(Math.max(tpCapRaw, 0), 100) : 0;
   const autoBkEnabled = document.getElementById('cfg-auto-backup-enabled')?.checked ?? true;
   const autoBkOnJob = document.getElementById('cfg-auto-backup-on-job')?.checked ?? true;
   const autoBkType = document.getElementById('cfg-auto-backup-type')?.value || 'essential';
@@ -281,10 +110,6 @@ async function savePortfolioSettings(e) {
         capital_per_asset: capitalPerAsset,
         min_exchange_leverage: minExchangeLeverage,
         ...(tradedBoxes.length ? { traded_assets: tradedAssets } : {}),
-        default_leverage: leverage,
-        risk_per_trade_pct: risk,
-        margin_pct_per_trade: marginPct,
-        crypto_margin_pct_per_trade: cryptoMarginPct,
         auto_run_enabled: autoEnabled,
         auto_run_time: autoTime,
         trade_monitor_enabled: tradeMonEnabled,
@@ -293,28 +118,14 @@ async function savePortfolioSettings(e) {
         auto_backup_on_job_complete: autoBkOnJob,
         auto_backup_type: autoBkType,
         auto_backup_keep_count: autoBkKeep,
-        max_open_per_cluster: maxOpenCluster,
-        shorts_mode: shortsMode,
-        short_probe_scale: shortProbeScale,
-        timescale_fan_enabled: timescaleFan,
-        timescale_agreement_gate: timescaleGate,
-        fan_min_risk_reward: fanMinRr,
-        take_profit_cap_pct: tpCap,
-        tuned_gates_enabled: tunedGates,
-        trend_sizing_enabled: trendOn,
-        trend_filter_enabled: trendFilter,
-        trend_size_up: trendUp,
-        trend_size_down: trendDown,
-        trade_module: tradeModule,
-        evo_assets: evoAssets,
       }),
     });
     const data = await res.json();
     if (data.success) {
       HubState.settings = data.settings;
-      loadEvoStrategies();
+      loadTradingTable();
       if (tradedBoxes.length && typeof applyTradedFromSettings === 'function') applyTradedFromSettings(tradedAssets);
-      showToast('System and portfolio settings saved!');
+      showToast('Settings saved!');
     } else {
       // FastAPI's validation errors are a list of { loc, msg }: name the field and the rule, not raw JSON
       const detail = Array.isArray(data.detail)
@@ -330,7 +141,7 @@ async function savePortfolioSettings(e) {
 const DISCORD_PURPOSES = [
   { key: 'all_signals', label: 'All trade cards (incl. no-trade updates)' },
   { key: 'active_signals', label: 'Active LONG/SHORT entries only' },
-  { key: 'closed_trades', label: 'Closed trades (TP / SL / expiry)' },
+  { key: 'closed_trades', label: 'Closed trades (stop, flat / flip, by hand)' },
 ];
 
 function renderDiscordChannels(channels) {

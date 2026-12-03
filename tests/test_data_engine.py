@@ -303,18 +303,6 @@ def _studio_engine(tmp_path, monkeypatch, every_day):
     return eng
 
 
-def test_studio_forecast_bars_skip_weekends_for_stocks(tmp_path, monkeypatch):
-    from core.horizon import horizon_exit_date
-
-    out = _studio_engine(tmp_path, monkeypatch, every_day=False).get_studio_chart_data("NVDA", "1y")
-    fwd = out["forecast"]["forward_dates"]
-    assert len(fwd) == 21
-    assert all(pd.Timestamp(d).weekday() < 5 for d in fwd)                    # one date per trading bar
-    assert fwd[-1] == horizon_exit_date("NVDA", "2026-11-02") == "2026-12-02"  # the card's exit date
-    assert out["forecast"]["confidence_pct"] == 81.5                          # the risk panel's confidence
-    assert out["forecast"]["exit_date"] == "2026-12-02"
-
-
 def test_studio_horizon_is_calendar_span(tmp_path, monkeypatch):
     stock = _studio_engine(tmp_path, monkeypatch, every_day=False).get_studio_chart_data("NVDA", "1y")
     first = pd.Timestamp(stock["dates"][0])
@@ -323,8 +311,7 @@ def test_studio_horizon_is_calendar_span(tmp_path, monkeypatch):
 
     crypto = _studio_engine(tmp_path, monkeypatch, every_day=True).get_studio_chart_data("BTC", "1y")
     assert crypto["bars_count"] == 365
-    assert crypto["forecast"]["forward_dates"][0] == "2026-11-03"
-    assert crypto["forecast"]["forward_dates"][-1] == "2026-11-23"           # crypto: 21 calendar days
+    assert crypto.get("forecast") is None                                    # no forecast fan: the KNN is gone
 
 
 def _quiet_bars(n=320, price=1.30, seed=3, start="2011-01-03"):

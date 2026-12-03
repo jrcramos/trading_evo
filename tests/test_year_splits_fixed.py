@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from core import training_split, year_splits
+from core import year_splits
 
 # The picks made on 2026-10-13 / 14 (Full Reset on the user's method). They must never change.
 PICKED = {"BRK_B": 5, "BTC": 9, "ETH": 7, "GOLD": 8, "GOOGL": 5, "JPY_USD": 4, "NVDA": 5, "SP500": 2, "WTOIL": 10,
@@ -74,12 +74,3 @@ def test_years_after_the_file_are_train_years_and_heldout_years_never_move():
     assert {2027, 2028} <= set(q["train"]) and set(p["train"]) <= set(q["train"])
     r = year_splits.roles("BTC", years_now=obj["years"] + [2027])
     assert r[2027] == "train" and all(r[y] == "validation" for y in p["validation"]) and all(r[y] == "test" for y in p["test"])
-
-
-def test_the_file_written_for_matlab_is_the_picked_permutation(tmp_path):
-    for f in ("GOLD_year_splits.json", "GOLD_1d.csv"):
-        shutil.copy(year_splits.DATA_DIR / f, tmp_path / f)
-    training_split.write_for_asset("GOLD", tmp_path)
-    txt = (tmp_path / "yearsplit.txt").read_text(encoding="utf-8")
-    p = year_splits.picked("GOLD")
-    assert f"val={','.join(map(str, p['validation']))}" in txt and f"test={','.join(map(str, p['test']))}" in txt

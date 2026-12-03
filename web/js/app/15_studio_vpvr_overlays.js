@@ -1,5 +1,5 @@
 // =========================================================================
-// OmniKNN Market Studio — Group 2: VPVR, Pro Overlays & Indicator Parameters
+// Evo Market Studio — Group 2: VPVR, Pro Overlays & Indicator Parameters
 // Plain browser script (NOT ES module). Must parse cleanly under `node --check`.
 // =========================================================================
 

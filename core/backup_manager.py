@@ -1,5 +1,5 @@
 """
-OmniKNN Trading Hub — Automated Backup & Snapshot Engine
+Evo Trading Hub — Automated Backup & Snapshot Engine
 Provides zero-dependency, transactional snapshot creation and restoration for:
   - SQLite trade journal, trade audit logs, and performance reconciliation data
   - Platform configurations, assets registry, and risk parameters
@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-logger = logging.getLogger("OmniKNN-BackupManager")
+logger = logging.getLogger("Evo-BackupManager")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 BACKUPS_DIR = PROJECT_ROOT / "backups"
@@ -57,9 +57,9 @@ class BackupManager:
     def _collect_files(self, backup_type: str = "essential", asset_id: Optional[str] = None) -> List[Path]:
         """
         Gathers list of existing relative paths based on the requested backup profile:
-          - 'essential': Journal SQLite database, text logs, forward ledger, configs, and latest signal JSONs (< 5MB)
-          - 'models': Native MATLAB .mat weights and search matrices (per-asset or all)
-          - 'full': Everything included in 'essential' + all trained model .mat weights
+          - 'essential': Journal SQLite database, text logs, configs, strategies and each asset's latest reading (< 5MB)
+          - 'models': the evolved strategies (models/evo)
+          - 'full': Everything included in 'essential' + 'models'
         """
         files: List[Path] = []
         target_asset = asset_id.upper() if asset_id else None
@@ -72,25 +72,17 @@ class BackupManager:
                 self.project_root / "journal" / "trade_journal.json",
                 self.project_root / "journal" / "trade_journal.txt",
                 self.project_root / "trade_journal.txt",
-                # The forward ledger is the pre-registered live test: every row is a reading that can never be re-created.
-                self.project_root / "journal" / "forward_ledger.csv",
             ]
             for p in journal_paths:
                 if p.exists() and p.is_file():
                     files.append(p)
 
-            # The mixture-of-experts models (about 2 hours of training) and the evidence file that goes with them
-            for p in (self.project_root / "models" / "moe" / "meta.json", self.project_root / "models" / "moe" / "nets.pt",
-                      self.project_root / "matlab_engine" / "data" / "moe_report.json"):
-                if p.exists() and p.is_file() and not target_asset:
-                    files.append(p)
-
-            # Evolved strategies (models/evo/*.json): active trading strategies and comparison evidence
+            # Evolved strategies (models/evo/*.json): the trading strategies
             evo_dir = self.project_root / "models" / "evo"
             if evo_dir.exists():
                 for p in evo_dir.glob("*.json"):
                     if target_asset:
-                        if p.stem.upper() in (target_asset, f"{target_asset}USDT", "COMPARE", "INPUT_GROUPS"):
+                        if p.stem.upper() in (target_asset, f"{target_asset}USDT", "INPUT_GROUPS"):
                             files.append(p)
                     else:
                         files.append(p)
@@ -108,17 +100,12 @@ class BackupManager:
                 if p.exists() and p.is_file():
                     files.append(p)
 
-            # Signal states, tuned gates, honest validation & trade cards in matlab_engine/data
+            # Each asset's strategy reading and trade card in matlab_engine/data
             matlab_data = self.project_root / "matlab_engine" / "data"
             if matlab_data.exists():
                 patterns = [
-                    "*_last_signal.json",
-                    "*_last_card_text.txt",
-                    "*_gates.json",
-                    "*_honest_validation.json",
-                    "app_settings.txt",
-                    "last_signal.json",
-                    "last_card_text.txt",
+                    "*_evo_signal.json",
+                    "*_year_splits.json",
                 ]
                 for pat in patterns:
                     for p in matlab_data.glob(pat):
@@ -128,48 +115,12 @@ class BackupManager:
                         else:
                             files.append(p)
 
-        # 2. MATLAB Model binary weights (*.mat) & Global Neural Network checkpoints
+        # 2. The evolved strategies
         if backup_type in ("models", "full"):
-            matlab_dir = self.project_root / "matlab_engine"
-            matlab_data = matlab_dir / "data"
-
-            # Global neural network & evolved strategy weights when backing up models
-            if not target_asset:
-                gnn_dir = self.project_root / "models" / "global_nn"
-                if gnn_dir.exists():
-                    for p in gnn_dir.glob("*"):
-                        if p.is_file():
-                            files.append(p)
             evo_dir = self.project_root / "models" / "evo"
             if evo_dir.exists():
                 for p in evo_dir.glob("*.json"):
-                    if not target_asset or p.stem.upper() in (target_asset, f"{target_asset}USDT", "COMPARE", "INPUT_GROUPS"):
-                        files.append(p)
-
-            # Root models
-            if not target_asset:
-                for root_mat in [matlab_dir / "knn_model.mat", matlab_dir / "heterogeneous_search_results.mat"]:
-                    if root_mat.exists() and root_mat.is_file():
-                        files.append(root_mat)
-
-            # Asset-specific data models
-            if matlab_data.exists():
-                if target_asset:
-                    asset_mat_patterns = [
-                        f"{target_asset}_knn_model.mat",
-                        f"{target_asset}USDT_knn_model.mat",
-                        f"{target_asset}_heterogeneous_search_results.mat",
-                        f"{target_asset}_last_signal.mat",
-                    ]
-                    for pat in asset_mat_patterns:
-                        for p in matlab_data.glob(pat):
-                            files.append(p)
-                else:
-                    for p in matlab_data.glob("*_knn_model.mat"):
-                        files.append(p)
-                    for p in matlab_data.glob("*_heterogeneous_search_results.mat"):
-                        files.append(p)
-                    for p in matlab_data.glob("*_last_signal.mat"):
+                    if not target_asset or p.stem.upper() in (target_asset, f"{target_asset}USDT", "INPUT_GROUPS"):
                         files.append(p)
 
         # Deduplicate paths
@@ -199,7 +150,7 @@ class BackupManager:
         now_utc = datetime.now(timezone.utc)
         ts_str = now_utc.strftime("%Y%m%d_%H%M%S_%f")[:19]
         target_suffix = f"_{asset_id.upper()}" if asset_id else ""
-        filename = f"omniknn_{backup_type}{target_suffix}_{ts_str}.zip"
+        filename = f"evo_{backup_type}{target_suffix}_{ts_str}.zip"
         zip_path = self.backups_dir / filename
         temp_zip_path = self.backups_dir / f"{filename}.tmp"
 

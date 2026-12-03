@@ -686,12 +686,12 @@ vm.runInContext(fs.readFileSync({json.dumps(str(replay_js))}, 'utf8'), sandbox);
   const pngUrl = sandbox.exportStudioSnapshotPng();
   assert.ok(pngUrl.startsWith('data:image/png'), 'PNG data URL generated');
   assert.ok(snapshotOps.some(op => op[0] === 'fillRect' && op[1] === '#0B0F19'), 'Dark #0B0F19 background filled');
-  assert.ok(snapshotOps.some(op => op[0] === 'fillText' && String(op[1]).includes('BTC • 1Y • OmniKNN Studio')), 'Title banner drawn');
+  assert.ok(snapshotOps.some(op => op[0] === 'fillText' && String(op[1]).includes('BTC • 1Y • Evo Studio')), 'Title banner drawn');
   assert.ok(snapshotOps.some(op => op[0] === 'drawImage' && op[1] === 'studioMainChart'), 'Main chart composited');
   assert.ok(snapshotOps.some(op => op[0] === 'drawImage' && op[1] === 'studioDrawingCanvas'), 'Drawing canvas composited');
   assert.ok(snapshotOps.some(op => op[0] === 'drawImage' && op[1] === 'studioOscillatorChart'), 'Oscillator chart composited');
   assert.strictEqual(linksClicked.length, 1);
-  assert.strictEqual(linksClicked[0].download, 'omniknn_BTC_' + dates[44] + '.png');
+  assert.strictEqual(linksClicked[0].download, 'evo_BTC_' + dates[44] + '.png');
 
   snapshotOps.length = 0;
   oscCard.style.display = 'none';

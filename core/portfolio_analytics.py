@@ -16,10 +16,8 @@ import numpy as np
 import pandas as pd
 
 from core import trade_costs
-from core.data_engine import load_assets_registry
 from core.horizon import bars_elapsed
 from core.journal import TradeJournal
-from core.live_scoreboard import build_scoreboard
 
 logger = logging.getLogger(__name__)
 
@@ -226,9 +224,9 @@ def evaluate_active_positions(
             "asset_name": r.get("asset_name", asset_id),
             "direction": dir_raw,
             "entry_date": entry_date_str,
-            "exit_date": r.get("exit_date", "21 Days"),
+            "exit_date": r.get("exit_date") or "strategy decides",
             "days_active": days_in_trade,
-            "max_days": 21,
+            "max_days": None,   # no fixed horizon: the strategy closes the trade (flat / flip / stop)
             "entry_price": entry_price,
             "current_price": current_price,
             "take_profit": tp_price,
@@ -246,7 +244,7 @@ def evaluate_active_positions(
             "confidence": float(r.get("confidence") or 0.0),
             "regime_name": r.get("regime_name", "ACTIVE REGIME"),
             "gauge_pct": round(gauge_pct, 1),
-            "status": f"{'+' if unrealized_pct >= 0 else ''}{unrealized_pct:.2f}% (Day {days_in_trade}/21)",
+            "status": f"{'+' if unrealized_pct >= 0 else ''}{unrealized_pct:.2f}% (bar {days_in_trade})",
         })
 
     # Sort by absolute dollar PnL descending
@@ -594,7 +592,6 @@ def get_full_performance_dashboard_data(
     initial_capital: float = 1000.0,
     timeframe: str = "ALL",
     asset_id: Optional[str] = None,
-    ledger: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Assembles the complete payload for the Live PnL & Performance Tab.
@@ -661,11 +658,8 @@ def get_full_performance_dashboard_data(
     long_pnl = sum(float(r.get("dollar_pnl") or 0) for r in long_trades)
     short_pnl = sum(float(r.get("dollar_pnl") or 0) for r in short_trades)
 
-    scoreboard = build_scoreboard(records, open_positions=active_positions, ledger=ledger)
-
     return {
         "success": True,
-        "scoreboard": scoreboard,
         "kpis": {
             "total_realized_dollar": round(total_realized_dollar, 2),
             "floating_dollar_pnl": round(floating_dollar, 2),

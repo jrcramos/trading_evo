@@ -55,7 +55,7 @@ def main(prefix: str, only: list | None = None) -> None:
             x = np.ravel(m["x"]).astype(float)
             members = [{"w": [float(v) for v in x[:F]], "bias": float(x[F]), "dead_band": float(x[F + 1]), "gain": float(x[F + 2]),
                         "smoothing": float(x[F + 3])}]
-        b = prep.build(asset, s, with_knn=False)                                   # the research rows: names, train mean / sd
+        b = prep.build(asset, s)                                   # the research rows: names, train mean / sd
         col = {n: i for i, n in enumerate(b["feature_names"])}
         idx = [col[n] for n in names]
         strat = {
@@ -81,7 +81,7 @@ def main(prefix: str, only: list | None = None) -> None:
             strat["stats"] = {r["years"]: {k: (None if pd.isna(r[k]) else round(float(r[k]), 2)) for k in (
                 "growth", "hold", "same_size_hold", "drawdown", "hold_drawdown", "long_pct", "short_pct", "flat_pct", "avg_size",
                 "flips_per_year")} for _, r in R[R.asset == asset].iterrows()}
-        frame, _ = prep.feature_frame(asset, s, with_knn=False)
+        frame, _ = prep.feature_frame(asset, s)
         py = evo_strategy.positions(strat, frame)["position"]
         ml = pd.read_csv(RUNS / f"{prefix}_{asset}_daily.csv").set_index("date")["position"]
         both = pd.concat([py.rename("py"), ml.rename("ml")], axis=1, join="inner")

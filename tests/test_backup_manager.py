@@ -1,5 +1,5 @@
 """
-Unit Tests for OmniKNN Backup & Snapshot Manager
+Unit Tests for the Evo Trading Hub Backup & Snapshot Manager
 Verifies snapshot creation, listing, integrity verification, path traversal protection,
 and REST API endpoints.
 """
@@ -44,8 +44,10 @@ def temp_env(tmp_path):
     # Create dummy matlab engine data
     matlab_data = root / "matlab_engine" / "data"
     matlab_data.mkdir(parents=True)
-    (matlab_data / "BTC_last_signal.json").write_text('{"direction": "LONG"}', encoding="utf-8")
-    (matlab_data / "BTC_knn_model.mat").write_bytes(b"dummy-mat-binary-weights")
+    (matlab_data / "BTC_evo_signal.json").write_text('{"direction": "LONG"}', encoding="utf-8")
+    evo_dir = root / "models" / "evo"
+    evo_dir.mkdir(parents=True)
+    (evo_dir / "BTC.json").write_text('{"members": []}', encoding="utf-8")
 
     mgr = BackupManager(project_root=root, backups_dir=backups)
     return mgr, root, backups
@@ -77,23 +79,6 @@ def test_create_essential_backup(temp_env):
             assert len(f["sha256"]) == 64
 
 
-def test_essential_backup_keeps_the_forward_ledger(temp_env):
-    """The forward ledger is the pre-registered live test: its rows cannot be re-created, so it must be in every snapshot."""
-    mgr, root, backups = temp_env
-    (root / "journal" / "forward_ledger.csv").write_text("as_of,asset_id\n2026-10-01,BTC\n", encoding="utf-8")
-
-    for kind in ("essential", "full"):
-        res = mgr.create_backup(backup_type=kind)
-        with zipfile.ZipFile(backups / res["filename"], "r") as zf:
-            assert any(n.replace("\\", "/").endswith("journal/forward_ledger.csv") for n in zf.namelist()), kind
-
-    # and a restore brings it back
-    (root / "journal" / "forward_ledger.csv").unlink()
-    latest = mgr.list_backups()[0]["filename"]
-    mgr.restore_backup(latest, safety_snapshot=False)
-    assert "2026-10-01,BTC" in (root / "journal" / "forward_ledger.csv").read_text(encoding="utf-8")
-
-
 def test_create_models_backup(temp_env):
     mgr, root, backups = temp_env
     res = mgr.create_backup(backup_type="models", asset_id="BTC")
@@ -105,7 +90,7 @@ def test_create_models_backup(temp_env):
     zip_file = backups / res["filename"]
     with zipfile.ZipFile(zip_file, "r") as zf:
         namelist = zf.namelist()
-        assert any("BTC_knn_model.mat" in name for name in namelist)
+        assert any(name.replace("\\", "/").endswith("models/evo/BTC.json") for name in namelist)
 
 
 def test_list_backups(temp_env):
@@ -254,7 +239,7 @@ def test_auto_backup_includes_evo_strategies_and_prunes_only_auto_snapshots(temp
     """Automated backups include models/evo/*.json and prune older [Auto] snapshots while preserving manual ones."""
     mgr, root, backups = temp_env
     evo_dir = root / "models" / "evo"
-    evo_dir.mkdir(parents=True)
+    evo_dir.mkdir(parents=True, exist_ok=True)
     (evo_dir / "BTC.json").write_text('{"asset": "BTC", "max_leverage": 4}', encoding="utf-8")
     (evo_dir / "compare.json").write_text('{"built_at": "2026-11-17"}', encoding="utf-8")
 

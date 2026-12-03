@@ -2,7 +2,7 @@
 
 async function loadAssetsMatrix() {
   try {
-    const [res] = await Promise.all([fetch('/api/assets'), loadModuleRows()]);
+    const res = await fetch('/api/assets');
     const data = await res.json();
     HubState.assets = data.assets || [];
     trackReadingsRefresh(data.readings_refresh);
@@ -24,11 +24,6 @@ async function loadAssetsMatrix() {
     // Render cards immediately with full cached signals
     renderAssetsGrid();
     updateHeaderStats();
-
-    // If current selected asset has a cached signal, render its forecast & trade card immediately
-    if (HubState.signalsCache[HubState.selectedAsset]) {
-      renderForecastSignal(HubState.signalsCache[HubState.selectedAsset]);
-    }
   } catch (err) {
     console.error('Failed to load assets:', err);
     showToast('Failed to load assets matrix', 'error');
@@ -189,45 +184,7 @@ async function pollReadingsRefresh() {
 }
 
 function populateAssetSelects() {
-  const selects = ['forecast-asset-select', 'bt-asset-select', 'cfg-opt-asset-select'];
-  selects.forEach(selId => {
-    const el = document.getElementById(selId);
-    if (!el) return;
-    const currentVal = el.value;
-    el.innerHTML = '';
-    HubState.assets.forEach(a => {
-      const opt = document.createElement('option');
-      opt.value = a.id;
-      opt.textContent = `${a.id} • ${a.name}`;
-      el.appendChild(opt);
-    });
-    if (currentVal && HubState.assets.some(a => a.id === currentVal)) {
-      el.value = currentVal;
-    } else if (HubState.selectedAsset && HubState.assets.some(a => a.id === HubState.selectedAsset)) {
-      el.value = HubState.selectedAsset;
-    }
-  });
-
-  const activeAsset = document.getElementById('bt-asset-select')?.value || HubState.selectedAsset;
-  updateTuningBadge(activeAsset);
   updateActivePresetLabel();
-}
-
-function updateTuningBadge(assetId) {
-  const badge = document.getElementById('asset-tuning-status-badge');
-  if (!badge) return;
-  const tunedAssets = (HubState.assets || []).map(a => String(a.id).toUpperCase());   // the registry (config/assets.json)
-  if (tunedAssets.includes(assetId)) {
-    badge.textContent = `Model: ${assetId} Native Tuned (63 Models)`;
-    badge.style.color = 'var(--emerald)';
-    badge.style.borderColor = 'rgba(0, 230, 118, 0.3)';
-    badge.style.background = 'rgba(0, 230, 118, 0.1)';
-  } else {
-    badge.textContent = `Model: Baseline (Ready to Tune)`;
-    badge.style.color = '#a5b4fc';
-    badge.style.borderColor = 'rgba(99, 102, 241, 0.3)';
-    badge.style.background = 'rgba(99, 102, 241, 0.1)';
-  }
 }
 
 function updateHeaderStats() {
@@ -236,8 +193,6 @@ function updateHeaderStats() {
 
   let activeCount = 0;
   let abstainCount = 0;
-  let sumAcc = 0;
-  let countAcc = 0;
   let provenCount = 0;
 
   HubState.assets.forEach(asset => {
@@ -250,186 +205,18 @@ function updateHeaderStats() {
       abstainCount++;
     }
 
-    // Walk-forward accuracy only: the tuned-block backtest figure was measured on the data used to choose the
-    // thresholds, so averaging it under an "out-of-sample" label overstated the model.
-    // KNN-traded assets only: an asset on another module (evolved strategy) is not traded on the KNN's calls.
-    if (matrixCardModule(sig) !== 'knn') return;
-    const acc = asset.historical_accuracy || (sig ? sig.historical_accuracy : null);
-    if (acc && acc.available && acc.walk_forward_accuracy_pct != null) {
-      sumAcc += Number(acc.walk_forward_accuracy_pct);
-      countAcc++;
-      if (acc.edge_proven) provenCount++;
-    }
+    if (sig && sig.evo_strategy && sig.evo_strategy.passes_fair_bar) provenCount++;
   });
 
   document.getElementById('stat-active-signals').textContent = activeCount;
   document.getElementById('stat-abstain-signals').textContent = abstainCount;
 
   const avgAccEl = document.getElementById('stat-avg-accuracy');
-  if (avgAccEl) {
-    avgAccEl.textContent = countAcc > 0 ? `${(sumAcc / countAcc).toFixed(1)}%` : '--%';
-  }
+  if (avgAccEl) avgAccEl.textContent = `${provenCount} / ${total}`;
   const avgAccSub = document.getElementById('stat-avg-accuracy-sub');
-  if (avgAccSub) avgAccSub.textContent = countAcc > 0 ? `KNN-traded assets: ${provenCount} of ${countAcc} beat their baseline with confidence` : 'No asset is traded by the KNN';
+  if (avgAccSub) avgAccSub.textContent = 'strategies that beat hold and their own average size on train, validation and test years';
 }
 
-
-// Per-asset gate file (core/gate_tuner.py, written by every Scenario 2): the directions (both since 2026-10-23), the backtest and each
-// direction's replay on the held-out years; any other gate the file sets (older files) is listed too.
-function tunedGatesStrip(t) {
-  if (!t) return '';
-  if (!t.trade || !t.params) {
-    return `<div class="asset-tuned-strip" title="No setting made money on this asset's walk-forward history, so it is set to not trade until the next Scenario 2.">
-      <div class="acc-badge"><span class="acc-icon">⚙️</span><span class="acc-title">Tuned gates</span><strong class="acc-value text-slate">not traded</strong></div></div>`;
-  }
-  const p = t.params, b = t.backtest || {};
-  const onoff = (v) => (v ? 'on' : 'off');
-  const dirs = { both: 'LONG + SHORT', long: 'LONG only', short: 'SHORT only' }[p.directions] || p.directions;
-  const parts = [];
-  if (p.conf_gate_by_regime) parts.push(`conf ${p.conf_gate_by_regime.map(onoff).join('/')}`);
-  if (p.min_rr != null) parts.push(`R:R ≥ ${p.min_rr}`);
-  if (p.tp_cap_pct != null) parts.push(p.tp_cap_pct > 0 ? `TP ${p.tp_cap_pct}%` : 'TP fan');
-  if (p.min_agree != null) parts.push(`${p.min_agree}/7 agree`);
-  const rp = t.directions_replay || {};
-  const unseen = (rp.long && rp.short)
-    ? `<span class="acc-detail">held-out years: LONG $${Math.round(rp.long.final_from_100)}, SHORT $${Math.round(rp.short.final_from_100)}, both $${Math.round((rp.both || {}).final_from_100)}</span>` : '';
-  const tip = `Scenario 2 (${(t.tuned_at || '').slice(0, 10)}), walk-forward history ${(t.window || []).join(' to ')}: `
-    + `${dirs}${parts.length ? ' (' + parts.join(', ') + ')' : ', every other gate at the global settings'}. `
-    + `Backtest $100 -> $${b.final_from_100} (holding $${b.hold_from_100}), ${b.trades} trades, ${b.win_rate_pct}% won. `
-    + `Every asset trades LONG and SHORT since 2026-10-23 (the per-asset LONG / SHORT-only pick lost money on test years); `
-    + `the held-out figures replay each direction alone, for information.`;
-  return `
-    <div class="asset-tuned-strip" title="${tip}">
-      <div class="acc-badge">
-        <span class="acc-icon">⚙️</span>
-        <span class="acc-title">Gates: ${dirs}</span>
-        <strong class="acc-value ${b.final_from_100 >= b.hold_from_100 ? 'text-emerald' : 'text-amber'}">$100 → $${Math.round(b.final_from_100)}</strong>
-        <span class="acc-detail">hold $${Math.round(b.hold_from_100)}</span>
-      </div>
-      ${parts.length ? `<div class="acc-meta">${parts.map(x => `<span class="acc-detail">${x}</span>`).join('<span class="acc-sep">•</span>')}</div>` : ''}
-      <div class="acc-meta">
-        <span class="acc-detail">${b.trades} trades, ${b.win_rate_pct}% won</span>
-        ${unseen ? `<span class="acc-sep">•</span>${unseen}` : ''}
-      </div>
-    </div>`;
-}
-
-// --- Matrix card per trade module ---
-// Each asset is traded by one module (Settings: KNN or the evolved strategy; the pipeline sets sig.trade_module). The card's header,
-// badge and buttons are shared; the size slot, the four levels, the record strips and the timeline come from that module, so a card
-// shows only its own module's numbers. A new module adds an entry here (an unknown one shows the KNN body) and a way to save the choice
-// in switchTradeModule (today the choice is Settings' evo_assets: an asset is on the strategy when listed, else on the KNN).
-const MATRIX_CARD_MODULES = {
-  knn: {
-    label: 'KNN',
-    name: 'the KNN',
-    body: knnCardBody,
-    available: () => true,
-  },
-  evo: {
-    label: '🧬 Strategy',
-    name: 'the evolved strategy',
-    body: evoCardBody,
-    // an asset with no strategy file (NIKKEI) cannot be put on it
-    available: (assetId) => { const r = (HubState.evoRows || {})[assetId]; return !r || !!r.has_strategy; },
-  },
-};
-
-// The module selector under the asset's name: who trades the asset, changed right here (the same setting as Settings' table)
-function matrixModuleSwitch(assetId, mod) {
-  const opts = Object.entries(MATRIX_CARD_MODULES).map(([key, m]) => {
-    const ok = key === mod || m.available(assetId);
-    return `<option value="${key}" ${key === mod ? 'selected' : ''} ${ok ? '' : 'disabled'}>${m.label}${ok ? '' : ' (none on file)'}</option>`;
-  }).join('');
-  return `<select class="module-tag module-select module-${mod}" data-module-asset="${assetId}" aria-label="Who trades ${assetId}"
-    title="Who trades ${assetId}: ${MATRIX_CARD_MODULES[mod].name}. Change it here or in Settings.">${opts}</select>`;
-}
-
-// Who trades each asset (GET /api/evo/strategies): has a strategy file, picked, and both modules' record on the held-out years
-async function loadModuleRows() {
-  try {
-    const res = await fetch('/api/evo/strategies');
-    if (!res.ok) return;
-    const data = await res.json();
-    HubState.evoRows = {};
-    (data.strategies || []).forEach((r) => { HubState.evoRows[r.asset] = r; });
-  } catch (err) {
-    // the selector then allows every module; the server refuses an asset without a strategy file
-  }
-}
-
-async function switchTradeModule(assetId, to, sel) {
-  const rows = HubState.evoRows || {};
-  const evo = new Set(Object.values(rows).filter((x) => x.selected).map((x) => x.asset));
-  if (!Object.keys(rows).length) {
-    HubState.assets.forEach((a) => { if (matrixCardModule(HubState.signalsCache[a.id]) === 'evo') evo.add(a.id); });
-  }
-  const from = evo.has(assetId) ? 'evo' : 'knn';
-  if (from === to) return;
-  if (to === 'evo') evo.add(assetId); else evo.delete(assetId);
-  const r = rows[assetId] || {};
-  const pct = (v) => (v == null ? 'n/a' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
-  const rec = (m) => `validation ${pct(((r[m] || {}).validation || {}).growth)}, test ${pct(((r[m] || {}).test || {}).growth)}`;
-  const lines = [];
-  if (r.evo || r.knn) {
-    lines.push('Growth a year on its held-out years:', `  Strategy: ${rec('evo')}`, `  KNN: ${rec('knn')}`);
-    if (r.hold) lines.push(`  Hold: validation ${pct(r.hold.validation)}, test ${pct(r.hold.test)}`);
-    lines.push(`  Better on both: ${{ evo: 'the strategy', knn: 'the KNN', mixed: 'neither (mixed)' }[r.verdict] || 'not compared yet'}`, '');
-  }
-  const effect = to === 'evo'
-    ? `The card changes now. From the next run the strategy trades ${assetId}: an open KNN trade on it is handed to the strategy. `
-      + 'Until the asset is run, its card may say NO TRADE (the strategy must have read the last closed bar).'
-    : `The card changes now. From the next run the KNN trades ${assetId}. An open strategy trade on it is still closed by the `
-      + "strategy's own rule (when it goes flat or changes side).";
-  // the capital is split evenly over the strategy assets, so every strategy card's order changes with their number
-  const nOld = evo.size + (to === 'evo' ? -1 : 1);
-  const share = (n) => (n > 0 ? `${(100 / n).toFixed(2)}%` : '-');
-  const split = `Strategy assets: ${nOld} -> ${evo.size}, so each one's share of the capital goes from ${share(nOld)} to ${share(evo.size)} `
-    + '(every strategy card resizes).';
-  const ok = window.confirm(`Trade ${assetId} with ${MATRIX_CARD_MODULES[to].name} instead of ${MATRIX_CARD_MODULES[from].name}?\n\n`
-    + `${lines.join('\n')}\n${effect}\n\n${split}`);
-  if (!ok) {
-    if (sel) sel.value = from;
-    return;
-  }
-  if (sel) sel.disabled = true;
-  try {
-    const res = await fetch('/api/settings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ trade_module: evo.size ? 'evo' : 'knn', evo_assets: [...evo] }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail || res.status);
-    if (data.settings) HubState.settings = data.settings;
-    if (rows[assetId]) rows[assetId].selected = to === 'evo';
-    // this card at once; the others follow in the background (their share of the capital changed; ~45 s for all assets)
-    try {
-      const one = await (await fetch(`/api/assets/${encodeURIComponent(assetId)}/signal`)).json();
-      if (one && one.last_signal) HubState.signalsCache[assetId] = one.last_signal;
-      const a = HubState.assets.find((x) => x.id === assetId);
-      if (a && one && one.historical_accuracy) a.historical_accuracy = one.historical_accuracy;
-      renderAssetsGrid();
-      updateHeaderStats();
-    } catch (err) {
-      // the full reload below redraws it
-    }
-    showToast(`${assetId} is now traded by ${MATRIX_CARD_MODULES[to].name}. The other strategy cards update in the background.`);
-    loadAssetsMatrix();
-    if (typeof loadEvoStrategies === 'function') loadEvoStrategies();     // keep the Settings table in step
-  } catch (err) {
-    showToast(`Not changed: ${err.message || err}`, 'error');
-    if (sel) {
-      sel.value = from;
-      sel.disabled = false;
-    }
-  }
-}
-
-function matrixCardModule(sig) {
-  const m = String((sig && sig.trade_module) || 'knn').toLowerCase();
-  return MATRIX_CARD_MODULES[m] ? m : 'knn';
-}
 
 function matrixSideColor(dir, isBlocked) {
   if (isBlocked) return 'text-amber';
@@ -441,105 +228,6 @@ function matrixLevel(v) {
   return Number(v) > 1000 ? `$${Number(v).toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : fmtPriceLevel(v);
 }
 
-// KNN: confidence, the 21-day fan bracket (TP / SL / R:R), held-out accuracy and the per-asset gates, a 21-day target date.
-function knnCardBody(asset, sig, c) {
-  const { dir, isBlocked, blockCode, isRiskGate, mkt, badgeTitle } = c;
-  const targetDate = (sig && sig.dates && sig.dates.length > 0) ? sig.dates[sig.dates.length - 1] : '+21D';
-  let timelineInfo = '';
-  if (isBlocked) {
-    if (blockCode === 'already_open' || (sig && sig.already_open)) {
-      timelineInfo = 'Existing trade open';
-    } else if (blockCode === 'cluster_cap') {
-      timelineInfo = 'Cluster cap full (not entered)';
-    } else if (blockCode === 'opposite_open') {
-      timelineInfo = 'Opposite trade open';
-    } else {
-      timelineInfo = 'Entry blocked by risk rules';
-    }
-  } else if (isRiskGate) {
-    timelineInfo = 'Vetoed: Negative EV / R:R';
-  } else if (dir === 'LONG' || dir === 'SHORT') {
-    timelineInfo = `Target: ${targetDate} (21D)`;
-  } else {
-    timelineInfo = `Capital Preserved`;
-  }
-
-  const entryVal = (sig && sig.entry_price) ? sig.entry_price : (mkt.current_price || 0);
-  const entryStr = entryVal > 0 ? matrixLevel(entryVal) : '--';
-
-  // The averaged-fan bracket takes profit at the fan's P95 (P5 for a short), not at the median.
-  const fanTp = sig && sig.bracket_rule === 'fan_p95_p5';
-  const capTp = fanTp && sig.tp_capped;
-  const tpLbl = capTp ? `TP (${dir === 'SHORT' ? '-' : '+'}${sig.tp_cap_pct}% cap)` : (fanTp ? (dir === 'SHORT' ? 'TP (P5)' : 'TP (P95)') : 'TP (P50)');
-  const tpTitle = capTp ? `21-day take-profit capped at ${sig.tp_cap_pct}% from the entry (fan ${dir === 'SHORT' ? 'P5' : 'P95'}: ${sig.tp_fan_price})`
-    : (fanTp ? (sig.bracket_source === 'slow6_bar21'
-      ? '21-day take-profit: P95 (long) / P5 (short) of the 6 slower KNNs at bar 21, the rule the gate backtest replays'
-      : '21-day take-profit: outer line of the averaged fan (P95 long / P5 short)') : '21-Day Median Target (P50)');
-  const tpStr = (sig && sig.take_profit && (dir !== 'ABSTAIN' || isRiskGate)) ? matrixLevel(sig.take_profit) : '--';
-  const slStr = (sig && sig.stop_loss && (dir !== 'ABSTAIN' || isRiskGate)) ? matrixLevel(sig.stop_loss) : '--';
-  const rrStr = (sig && sig.risk_reward && (dir !== 'ABSTAIN' || isRiskGate))
-    ? (isRiskGate ? `1 : ${sig.risk_reward} ⚠️` : `1 : ${sig.risk_reward}`)
-    : '--';
-
-  // Historical Accuracy & Causal Backtest Performance
-  const acc = asset.historical_accuracy || (sig ? sig.historical_accuracy : null) || {};
-  let accHtml = '';
-  if (acc && acc.available && (acc.walk_forward_accuracy_pct != null || acc.directional_accuracy_pct > 0)) {
-    const wf = acc.walk_forward_accuracy_pct;
-    const base = acc.walk_forward_baseline_pct;
-    // green only when the edge is statistically proven; amber when merely above the blind-guess baseline
-    const accColor = wf == null ? 'text-slate' : (acc.edge_proven ? 'text-emerald' : (base != null && wf > base ? 'text-amber' : 'text-rose'));
-    accHtml = `
-      <div class="asset-accuracy-strip" title="Held-out years: the daily KNN's calls as MATLAB traded them (thresholds tuned on the TRAIN years only), scored on the validation + test years of this asset's picked year permutation, one trade per 21 days. Changes only after a Scenario 2.">
-        <div class="acc-badge">
-          <span class="acc-icon">🎯</span>
-          <span class="acc-title">Held-out accuracy</span>
-          <strong class="acc-value ${accColor}">${wf != null ? Number(wf).toFixed(1) + '%' : 'n/a'}</strong>
-        </div>
-        <div class="acc-meta">
-          ${acc.walk_forward_independent_trades != null ? `<span class="acc-detail">${acc.walk_forward_independent_trades} trades</span><span class="acc-sep">•</span>` : ''}
-          <span class="acc-detail">blind guess ${base != null ? base + '%' : '--'}</span>
-        </div>
-      </div>
-      ${tunedGatesStrip(acc.tuned_gates)}
-    `;
-  } else {
-    accHtml = `
-      <div class="asset-accuracy-strip" title="21-Day causal walk-forward model calibration">
-        <div class="acc-badge">
-          <span class="acc-icon">🎯</span>
-          <span class="acc-title">Causal Accuracy:</span>
-          <strong class="acc-value text-slate">Calibrating...</strong>
-        </div>
-        <div class="acc-meta">
-          <span class="acc-detail">21D Regime Adaptive</span>
-        </div>
-      </div>
-    `;
-  }
-
-  const color = matrixSideColor(dir, isBlocked);
-  return {
-    metric: `<span class="text-dim">Confidence:</span> <span class="conf-val ${color}">${sig ? sig.confidence : '--'}%</span>`,
-    levels: [
-      { lbl: 'ENTRY', val: entryStr, cls: 'text-slate', title: 'Baseline entry reference price at signal generation' },
-      { lbl: tpLbl, val: tpStr, cls: isRiskGate ? 'text-slate' : 'text-emerald', title: tpTitle },
-      { lbl: 'SL (TAIL)', val: slStr, cls: isRiskGate ? 'text-slate' : 'text-rose', title: 'Adverse Tail Stop-Loss' },
-      { lbl: 'R : R', val: rrStr, cls: isRiskGate ? 'text-amber' : 'text-indigo', title: isRiskGate && sig.risk_gate ? sig.risk_gate : 'Risk to Reward Ratio' },
-    ],
-    strips: accHtml,
-    timeline: { text: timelineInfo, cls: color, icon: isBlocked ? '🛡️' : (isRiskGate ? '⚠️' : '⏱️'), title: badgeTitle || '21-Day forecast target horizon' },
-    madeTitle: 'Prediction generation date',
-    recordOpensBacktest: true,
-  };
-}
-
-// Evolved strategy: the order in % of capital, the leverage to set, the margin and the stop; its record on the held-out years
-// against holding the asset; what to trade today. No take-profit and no target date: it re-reads every closed bar and the
-// position ends when it goes flat or changes side.
-// The strategy's order as placed, in % of capital. A signal built by a server that predates these fields (running since before an
-// update) has no order_pct / total_margin_pct: derive them from the position's value and the leverage to set (margin = the order
-// itself at 1x or less, else up to the asset's whole share), so the card never shows a 0.00% order.
 function evoOrderNumbers(sig) {
   const ps = Object.assign({}, (sig && sig.position_size) || {});
   if (ps.order_pct == null && ps.notional_pct != null) {
@@ -637,6 +325,17 @@ function evoCardBody(asset, sig, c) {
         </div>
       </div>`;
   }
+  if (e.passes_fair_bar === false) {
+    strips += `
+      <div class="asset-tuned-strip evo-weak-strip" title="Best strategy found for this asset, but it did not beat holding and its own constant average size on the train, validation AND test years.">
+        <div class="acc-badge">
+          <span class="acc-icon">⚠️</span>
+          <span class="acc-title">Fair bar</span>
+          <strong class="acc-value text-amber">not passed</strong>
+        </div>
+        <div class="acc-meta"><span class="acc-detail acc-wrap">Best strategy found so far; trade it only if you accept that.</span></div>
+      </div>`;
+  }
   // What to trade today, and how long the strategy has held this side
   // a resize names how far to scale the OPEN order (ADD 80% = make it 1.8 times as large), not a % of capital (user 2026-11-17)
   const scale = evoScalePct(ps, today);
@@ -680,32 +379,12 @@ function evoCardBody(asset, sig, c) {
     strips,
     timeline,
     madeTitle: `Card date; the strategy read the close of ${e.bar_date || '--'}`,
-    recordOpensBacktest: false,
   };
-}
-
-// The line under the matrix title: which module trades how many assets, and where to change it
-function renderModuleSummary() {
-  const el = document.getElementById('matrix-module-summary');
-  if (!el) return;
-  const by = {};
-  HubState.assets.forEach((a) => {
-    const m = matrixCardModule(HubState.signalsCache[a.id]);
-    (by[m] = by[m] || []).push(a.id);
-  });
-  const parts = Object.keys(MATRIX_CARD_MODULES).filter((m) => by[m]).sort((a, b) => by[b].length - by[a].length).map((m) => {
-    const ids = by[m];
-    const list = ids.length <= 4 ? ` (${ids.join(', ')})` : '';
-    return `<strong>${MATRIX_CARD_MODULES[m].label}</strong> on ${ids.length} asset${ids.length === 1 ? '' : 's'}${list}`;
-  });
-  el.innerHTML = `Trade modules: ${parts.join(' · ') || 'none yet'}. Change an asset's module with the selector under its name `
-    + `(or in Settings). <a href="#guide-sec-evo" onclick="switchTab('tab-guide')" class="matrix-module-link">How the modules work &rarr;</a>`;
 }
 
 function renderAssetsGrid() {
   const container = document.getElementById('assets-grid');
   if (!container) return;
-  renderModuleSummary();
 
   const filtered = HubState.assets.filter(a => {
     if (HubState.activeFilter === 'all') return true;
@@ -791,9 +470,8 @@ function renderAssetsGrid() {
         : (rule ? `ABSTAIN (${rule[1].toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())})` : 'ABSTAIN');
     }
 
-    // The card's body comes from the module that trades the asset (KNN, evolved strategy, ...)
-    const mod = matrixCardModule(sig);
-    const body = MATRIX_CARD_MODULES[mod].body(asset, sig, { dir, isBlocked, blockCode, isRiskGate, mkt, badgeTitle });
+    // The card's body: the asset's evolved strategy
+    const body = evoCardBody(asset, sig, { dir, isBlocked, blockCode, isRiskGate, mkt, badgeTitle });
     if (body.badge) ({ sigClass, badgeClass, dirIcon, badgeLabel, badgeTitle } = body.badge);
     const sigDate = sig && sig.date ? sig.date : 'Recent';
 
@@ -830,7 +508,7 @@ function renderAssetsGrid() {
               ${isTargeted ? '✓ Target' : '+ Target'}
             </button>
           </h3>
-          <span class="asset-name">${asset.name} ${matrixModuleSwitch(asset.id, mod)}</span>
+          <span class="asset-name">${asset.name}</span>
         </div>
         <div class="asset-price-box">
           <div class="asset-price">${price}</div>
@@ -861,8 +539,7 @@ function renderAssetsGrid() {
       </div>
 
       <div class="asset-card-actions">
-        <button class="btn btn-secondary btn-sm btn-view-fc" data-asset="${asset.id}">Forecast</button>
-        <button class="btn btn-view-studio btn-sm btn-card-studio" data-asset="${asset.id}" title="Optimize native features and backtest in Model Studio">🔬 Studio</button>
+        <button class="btn btn-secondary btn-sm btn-view-fc" data-asset="${asset.id}" title="How this asset's evolved strategy decides">🧬 Strategy</button>
         <button class="btn btn-history btn-sm btn-view-hist" data-asset="${asset.id}">📈 History</button>
         <button class="btn btn-discord btn-sm btn-dispatch-card" data-asset="${asset.id}" title="Send signal card to Discord">💬 Post</button>
       </div>
@@ -881,46 +558,13 @@ function renderAssetsGrid() {
     card.querySelector('.btn-view-fc').addEventListener('click', () => {
       HubState.selectedAsset = asset.id;
       updateActivePresetLabel();
-      const sel = document.getElementById('forecast-asset-select');
-      if (sel) sel.value = asset.id;
-      switchTab('tab-forecast');
+      switchTab('tab-evo');
+      if (typeof selectEvoAsset === 'function') selectEvoAsset(asset.id);
     });
-
-    card.querySelector('.btn-card-studio').addEventListener('click', () => {
-      HubState.selectedAsset = asset.id;
-      updateActivePresetLabel();
-      const selBt = document.getElementById('bt-asset-select');
-      if (selBt) selBt.value = asset.id;
-      const selOpt = document.getElementById('cfg-opt-asset-select');
-      if (selOpt) selOpt.value = asset.id;
-      updateTuningBadge(asset.id);
-      loadCachedBacktest(asset.id);
-      switchTab('tab-backtest');
-    });
-
-    const accStrip = card.querySelector('.asset-accuracy-strip');
-    if (accStrip && body.recordOpensBacktest) {
-      accStrip.style.cursor = 'pointer';
-      accStrip.title = 'Click to open Backtest & Model Studio for this asset';
-      accStrip.addEventListener('click', () => {
-        HubState.selectedAsset = asset.id;
-        updateActivePresetLabel();
-        const selBt = document.getElementById('bt-asset-select');
-        if (selBt) selBt.value = asset.id;
-        const selOpt = document.getElementById('cfg-opt-asset-select');
-        if (selOpt) selOpt.value = asset.id;
-        updateTuningBadge(asset.id);
-        loadCachedBacktest(asset.id);
-        switchTab('tab-backtest');
-      });
-    }
 
     card.querySelector('.btn-view-hist').addEventListener('click', () => {
       openHistoryModal(asset.id);
     });
-
-    const modSel = card.querySelector('.module-select');
-    if (modSel) modSel.addEventListener('change', () => switchTradeModule(asset.id, modSel.value, modSel));
 
     card.querySelector('.btn-dispatch-card').addEventListener('click', () => {
       dispatchDiscord(asset.id);

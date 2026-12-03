@@ -1,5 +1,5 @@
 """
-OmniKNN Trading Hub - FastAPI Backend Server
+Evo Trading Hub - FastAPI Backend Server
 Modular Application Factory & Service Orchestrator.
 Mounts security middleware, real-time WebSocket channels, and domain routers.
 """
@@ -20,17 +20,13 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from api.context import analog_engine, pipeline, timesfm_engine
-from api.routers.analogs_export import router as analogs_export_router
+from api.context import pipeline
 from api.routers.auth import router as auth_router
 from api.routers.backups import router as backups_router
 from api.routers.hub_extras import router as hub_extras_router
 from api.routers.journal import router as journal_router
 from api.routers.market import router as market_router
-from api.routers.moe import router as moe_router
 from api.routers.pipeline import router as pipeline_router
-from api.routers.portfolio import router as portfolio_router
-from api.routers.predict import router as predict_router
 from api.routers.system import router as system_router
 from api.routers.websockets import router as websockets_router
 from api.schemas import AssetCreateRequest, SettingsUpdateRequest, WebhookTestRequest
@@ -38,7 +34,7 @@ from api.websockets import websocket_manager
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logging.getLogger("yfinance").setLevel(logging.CRITICAL)
-logger = logging.getLogger("OmniKNN-API")
+logger = logging.getLogger("Evo-API")
 
 # Windows CPython asyncio fix: silence harmless WinError 10054 when browser tabs close or refresh
 if sys.platform.startswith("win"):
@@ -88,19 +84,19 @@ async def lifespan(app: FastAPI):
         pass
 
     websocket_manager.initialize(pipeline)
-    logger.info("OmniKNN WebSocket Manager initialized on server startup.")
+    logger.info("WebSocket Manager initialized on server startup.")
     if os.environ.get("OMNIKNN_READINGS_REFRESH") == "1":  # set by run_hub.py; tests never refresh the real readings
         pipeline.readings_refresh_enabled = True
         pipeline.start_readings_refresh()
         pipeline.start_card_warmer()    # every card built in the background, so the Market Matrix loads at once (2026-11-23)
     yield
-    logger.info("OmniKNN Server shutting down gracefully.")
+    logger.info("Server shutting down gracefully.")
 
 
 app = FastAPI(
-    title="OmniKNN Trading Prediction Hub",
-    description="Institutional-grade regime-conditional KNN analog forecasting and orchestration hub",
-    version="2.0.0",
+    title="Evo Trading Hub",
+    description="One evolved strategy per asset: daily reading, trade card, journal and Discord",
+    version="3.0.0",
     lifespan=lifespan,
 )
 
@@ -197,10 +193,6 @@ app.include_router(backups_router)
 app.include_router(market_router)
 app.include_router(pipeline_router)
 app.include_router(journal_router)
-app.include_router(portfolio_router)
-app.include_router(moe_router)
-app.include_router(analogs_export_router)
-app.include_router(predict_router)
 app.include_router(hub_extras_router)
 app.include_router(websockets_router)
 
@@ -236,8 +228,6 @@ if WEB_DIR.exists():
 __all__ = [
     "app",
     "pipeline",
-    "analog_engine",
-    "timesfm_engine",
     "AssetCreateRequest",
     "SettingsUpdateRequest",
     "WebhookTestRequest",

@@ -1,5 +1,5 @@
 /**
- * OmniKNN Studio - TradingView-Style Fibonacci & Gann Drawing Engine
+ * Evo Studio - TradingView-Style Fibonacci & Gann Drawing Engine
  * Full suite of Fibonacci & Gann technical analysis tools with interactive canvas rendering,
  * anchor handle manipulation, and per-asset local persistence.
  */

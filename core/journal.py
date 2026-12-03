@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Generator, List, Optional
 
 from core import price_settled, trade_costs
-from core.horizon import horizon_exit_date, trades_every_day
+from core.horizon import trades_every_day
 
 logger = logging.getLogger(__name__)
 
@@ -389,7 +389,6 @@ class TradeJournal:
             except Exception as e:
                 logger.warning(f"Open-position check: reconcile skipped ({e})")
 
-        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         out: List[Dict[str, Any]] = []
         for r in self.get_records(limit=None, where=self.OPEN_ROWS_SQL):
             if not self._is_trade(r):
@@ -398,10 +397,6 @@ class TradeJournal:
                 continue
             if str(r.get("status") or "").upper().startswith("CLOSED"):
                 continue
-            if r.get("trade_module") != "evo":
-                exit_d = self._scheduled_exit(r)
-                if exit_d and exit_d[0].isdigit() and exit_d < today_str:
-                    continue  # holding horizon already elapsed; reconcile closes it
             out.append(r)
         return out
 
@@ -501,7 +496,7 @@ class TradeJournal:
                     logger.warning(f"Closure alert hook failed for {tid}: {e}")
                 self._finish_alert(tid, delivered)
 
-        threading.Thread(target=_worker, name="OmniKNN-ClosureAlerts", daemon=True).start()
+        threading.Thread(target=_worker, name="ClosureAlerts", daemon=True).start()
 
     @staticmethod
     def _load_prices(asset_id: str):
@@ -513,7 +508,7 @@ class TradeJournal:
         routine as the model's loader, so the exchange file's '29-Sep-2026' style works too.
         """
         import pandas as pd
-        from core.timesfm_backtest import parse_dates
+        from core.price_settled import parse_dates
 
         aid = str(asset_id or "").strip().upper()
         main = DATA_DIR / f"{aid}_1d.csv"
@@ -577,16 +572,7 @@ class TradeJournal:
 
     @staticmethod
     def _scheduled_exit(rec: Dict[str, Any]) -> str:
-        """
-        Last day of the holding period. Equities, indices, gold and FX run to the 21st BAR (core/horizon.py), not the
-        21st calendar day; crypto trades every day, so its recorded exit date already is 21 bars.
-        """
-        aid = str(rec.get("asset_id") or "").strip().upper()
-        start = str(rec.get("date") or "")[:10]
-        if aid and start and not trades_every_day(aid):
-            bar_exit = horizon_exit_date(aid, start)
-            if bar_exit:
-                return bar_exit
+        """The recorded exit date (strategy trades have no scheduled exit)."""
         return str(rec.get("exit_date") or "").strip()[:10]
 
     # Fallbacks for legacy rows that carry no recorded position size: mirror the live sizing rule
@@ -620,12 +606,7 @@ class TradeJournal:
         return cls.DEFAULT_CAPITAL
 
     def _evaluate_live_signal(self, signal: Dict[str, Any], live_prices: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
-        """
-        Evaluates an active or logged signal against actual historical price bars
-        and real-time live prices if exit date has passed or price touched TP/SL.
-        """
-        import pandas as pd
-
+        """A logged record's state: a strategy trade is judged by its strategy (_evaluate_evo_trade); anything else is only marked."""
         direction = signal.get("direction", "ABSTAIN")
         if direction == "ABSTAIN":
             signal["outcome"] = "ABSTAIN"
@@ -639,285 +620,32 @@ class TradeJournal:
 
         if str(signal.get("trade_module") or "").lower() == "evo":
             return self._evaluate_evo_trade(signal, live_prices)
+        # Any other trade predates this strategies-only app (2026-12-03): nothing closes it automatically. It stays open until it is
+        # closed by hand (close_trade_manually), marked at the latest close for the open-P&L columns.
+        return self._mark_open_trade(signal, live_prices)
 
-        asset_id = (signal.get("asset_id") or "").strip().upper()
-        entry_price = float(signal.get("entry_price") or 0)
-        tp_price = float(signal.get("take_profit") or 0)
-        sl_price = float(signal.get("stop_loss") or 0)
-        signal_date = str(signal.get("date") or "")[:10]
-        # Resolve target scheduled horizon date (e.g. 21 days from entry)
-        exit_date_target = None
-        card_text = signal.get("card_text") or ""
-        m_target = re.search(r"Exit by\s+(\d{4}-\d{2}-\d{2})", card_text)
-        if m_target:
-            exit_date_target = m_target.group(1)
-        if not exit_date_target:
-            raw_exit = str(signal.get("exit_date") or "").strip()
-            if len(raw_exit) >= 10 and raw_exit[0].isdigit() and "-" in raw_exit[:10]:
-                exit_date_target = raw_exit[:10]
-
-        # Guard: If target exit date was mistakenly recorded as <= signal_date, default to 21 days forward
-        if exit_date_target and signal_date and exit_date_target <= signal_date:
-            try:
-                exit_date_target = (pd.to_datetime(signal_date) + pd.Timedelta(days=21)).strftime("%Y-%m-%d")
-            except Exception as e:
-                logger.warning(f"exit date not derived from the signal date ({type(e).__name__}: {e})")
-
-        # The holding period is 21 BARS (the horizon the model is validated on), so non-crypto assets run past the 21st
-        # calendar day; see core/horizon.py. The exit date printed on older cards was 21 calendar days.
-        if asset_id and signal_date and not trades_every_day(asset_id):
-            bar_exit = horizon_exit_date(asset_id, signal_date)
-            if bar_exit:
-                exit_date_target = bar_exit
-
-        if not asset_id or entry_price <= 0 or not signal_date:
-            return signal
-
-        # Look for price history
+    def _mark_open_trade(self, signal: Dict[str, Any], live_prices: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
+        asset_id = str(signal.get("asset_id") or "").strip().upper()
+        direction = str(signal.get("direction") or "").upper()
+        entry = _safe_float(signal.get("entry_price")) or 0.0
+        start = str(signal.get("date") or "")[:10]
         try:
-            df = self._load_prices(asset_id)
-            if df is None:
+            px = (live_prices or {}).get(asset_id)
+            if not px:
+                df = self._load_prices(asset_id)
+                px = float(df["Close"].iloc[-1]) if df is not None and len(df) else None
+            if not px or entry <= 0 or direction not in ("LONG", "SHORT"):
                 return signal
-            # Bars dated on/after `settled` may still carry an intraday price (the live board's row, not yet downloaded again):
-            # a level touch on them counts, but the trade is never closed at their close (core/price_settled.py).
-            settled = price_settled.settled_before(asset_id, DATA_DIR)
-            wait_close = False
-
-            match_idx = df.index[df["_DateStr"] == signal_date].tolist()
-            if not match_idx:
-                # A signal dated on a non-trading day (a weekend) carries the last completed bar's price, so the
-                # trade starts from THAT bar and the first real bar after it is checked against TP/SL. (Starting at
-                # the next bar skipped it.) A signal newer than the data starts from the latest bar and is marked
-                # to the live price.
-                before = df.index[df["_DateStr"] < signal_date].tolist()
-                match_idx = before[-1:] or df.index[df["_DateStr"] >= signal_date].tolist()
-            if not match_idx:
-                return signal
-
-            start_idx = match_idx[0]
-            sub_df = df.iloc[start_idx:start_idx + 22]
-            if len(sub_df) <= 1:
-                curr_c = float(sub_df.iloc[0]["Close"]) if len(sub_df) == 1 else entry_price
-                if live_prices and asset_id in live_prices and live_prices[asset_id] > 0:
-                    curr_c = float(live_prices[asset_id])
-                elif live_prices and asset_id == "BTC" and "BTCUSDT" in live_prices and live_prices["BTCUSDT"] > 0:
-                    curr_c = float(live_prices["BTCUSDT"])
-
-                if entry_price > 10.0 and (curr_c < 0.60 * entry_price or curr_c > 1.80 * entry_price):
-                    logger.warning(f"Journal evaluation: ignoring anomalous live price {curr_c} for {asset_id} (entry was {entry_price})")
-                    curr_c = entry_price
-
-                today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-                outcome = None
-                exit_price = None
-                exit_date = None
-                if direction == "LONG":
-                    if tp_price > 0 and curr_c >= tp_price:
-                        outcome = "WIN"
-                        exit_price = tp_price
-                        exit_date = today_str
-                    elif sl_price > 0 and curr_c <= sl_price:
-                        outcome = "LOSS"
-                        exit_price = min(sl_price, curr_c)
-                        exit_date = today_str
-                elif direction == "SHORT":
-                    if tp_price > 0 and curr_c <= tp_price:
-                        outcome = "WIN"
-                        exit_price = tp_price
-                        exit_date = today_str
-                    elif sl_price > 0 and curr_c >= sl_price:
-                        outcome = "LOSS"
-                        exit_price = max(sl_price, curr_c)
-                        exit_date = today_str
-
-                if outcome is None:
-                    if direction == "LONG":
-                        unrealized_pct = ((curr_c - entry_price) / entry_price) * 100
-                    else:
-                        unrealized_pct = ((entry_price - curr_c) / entry_price) * 100
-                    # Mark to market NET of costs: entry + exit fees and slippage, plus funding accrued so far
-                    unrealized_pct -= trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, today_str), asset_id=asset_id)
-                    signal["outcome"] = "ACTIVE"
-                    signal["exit_price"] = round(curr_c, 4)
-                    signal["pnl_pct"] = round(unrealized_pct, 2)
-                    signal["dollar_pnl"] = round(self._position_notional(signal) * (unrealized_pct / 100.0), 2)
-                    signal["status"] = f"ACTIVE ({'+' if unrealized_pct >= 0 else ''}{unrealized_pct:.2f}%)"
-                    signal["exit_date"] = exit_date_target
-                    return signal
-
-            outcome = None
-            exit_price = None
-            exit_date = None
-            today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-            live_p = (live_prices.get(asset_id) if live_prices else None) or (live_prices.get("BTCUSDT") if live_prices and asset_id == "BTC" else None)
-
-            for _, row in sub_df.iloc[1:].iterrows():
-                curr_h = float(row.get("High", row["Close"]))
-                curr_l = float(row.get("Low", row["Close"]))
-                row_date = str(row["_DateStr"])
-                bar_c = float(row.get("Close", entry_price))
-
-                # Outlier / bad tick guard: ignore corrupt wicks or scale mismatches
-                if entry_price > 10.0:
-                    if curr_l <= 0 or curr_l < 0.60 * entry_price:
-                        logger.warning(f"Journal evaluation: ignoring anomalous bar Low {curr_l} for {asset_id} on {row_date} (entry was {entry_price})")
-                        curr_l = min(float(row.get("Open", entry_price)), bar_c, entry_price)
-                        if curr_l < 0.60 * entry_price:
-                            curr_l = entry_price
-                    if curr_h > 1.80 * entry_price or curr_h <= 0:
-                        logger.warning(f"Journal evaluation: ignoring anomalous bar High {curr_h} for {asset_id} on {row_date} (entry was {entry_price})")
-                        curr_h = max(float(row.get("Open", entry_price)), bar_c, entry_price)
-                        if curr_h > 1.80 * entry_price:
-                            curr_h = entry_price
-
-                # A daily bar does not say which level was touched first. When ONE bar touches both the take-profit and the
-                # stop the trade is booked as a LOSS (the pessimistic order), and a stop that the bar gaps through fills
-                # at the bar's open, not at the stop price. Both used to favour the trade (TP was tested first and the
-                # stop always filled at its own price), which inflated the win rate of every real trade.
-                bar_open = float(row.get("Open", bar_c))
-                if entry_price > 10.0 and (bar_open < 0.60 * entry_price or bar_open > 1.80 * entry_price):
-                    bar_open = entry_price   # bad tick: do not let it set a fill price
-                is_today = row_date == today_str
-                if direction == "LONG":
-                    tp_hit = tp_price > 0 and curr_h >= tp_price
-                    sl_hit = sl_price > 0 and curr_l <= sl_price
-                    both_touched = tp_hit and sl_hit
-                    if tp_hit and is_today and live_p and live_p < 0.95 * tp_price:
-                        logger.info(f"Journal evaluation: suppressing false LONG TP on current bar for {asset_id} (live price {live_p} < TP {tp_price})")
-                        tp_hit = False
-                    if sl_hit and is_today and live_p and live_p > 1.05 * sl_price:
-                        logger.info(f"Journal evaluation: suppressing false LONG SL on current bar for {asset_id} (live price {live_p} > SL {sl_price})")
-                        sl_hit = False
-                    if both_touched and is_today:
-                        # Today's bar touched both levels and a tick filter discarded one of them: the order is unknowable and
-                        # the bar is still forming, so decide nothing yet instead of booking the flattering side.
-                        tp_hit = sl_hit = False
-                    if sl_hit:
-                        outcome, exit_date = "LOSS", row_date
-                        exit_price = min(sl_price, bar_open) if bar_open > 0 else sl_price
-                        break
-                    if tp_hit:
-                        outcome, exit_price, exit_date = "WIN", tp_price, row_date
-                        break
-                elif direction == "SHORT":
-                    tp_hit = tp_price > 0 and curr_l <= tp_price
-                    sl_hit = sl_price > 0 and curr_h >= sl_price
-                    both_touched = tp_hit and sl_hit
-                    if tp_hit and is_today and live_p and live_p > 1.05 * tp_price:
-                        logger.info(f"Journal evaluation: suppressing false SHORT TP on current bar for {asset_id} (live price {live_p} > TP {tp_price})")
-                        tp_hit = False
-                    if sl_hit and is_today and live_p and live_p < 0.95 * sl_price:
-                        logger.info(f"Journal evaluation: suppressing false SHORT SL on current bar for {asset_id} (live price {live_p} < SL {sl_price})")
-                        sl_hit = False
-                    if both_touched and is_today:
-                        # Today's bar touched both levels and a tick filter discarded one of them: the order is unknowable and
-                        # the bar is still forming, so decide nothing yet instead of booking the flattering side.
-                        tp_hit = sl_hit = False
-                    if sl_hit:
-                        outcome, exit_date = "LOSS", row_date
-                        exit_price = max(sl_price, bar_open) if bar_open > 0 else sl_price
-                        break
-                    if tp_hit:
-                        outcome, exit_price, exit_date = "WIN", tp_price, row_date
-                        break
-
-                # If bar reached or passed scheduled exit date, close trade on expiration
-                if exit_date_target and row_date >= exit_date_target:
-                    if row_date >= settled:
-                        wait_close = True               # the horizon bar's close is not final yet: closed after the download
-                        break
-                    last_c = float(row["Close"])
-                    exit_price = last_c
-                    exit_date = row_date
-                    if direction == "LONG":
-                        outcome = "WIN" if exit_price >= entry_price else "LOSS"
-                    else:
-                        outcome = "WIN" if exit_price <= entry_price else "LOSS"
-                    break
-
-            if outcome is None:
-                has_reached_horizon = len(sub_df) >= 22
-                today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-                is_past_exit_date = bool(exit_date_target and today_str > exit_date_target)
-
-                if (has_reached_horizon or is_past_exit_date) and not wait_close and str(sub_df.iloc[-1]["_DateStr"]) < settled:
-                    last_row = sub_df.iloc[-1]
-                    exit_price = float(last_row["Close"])
-                    exit_date = str(last_row["_DateStr"])
-                    if direction == "LONG":
-                        outcome = "WIN" if exit_price >= entry_price else "LOSS"
-                    else:
-                        outcome = "WIN" if exit_price <= entry_price else "LOSS"
-                else:
-                    curr_c = float(sub_df.iloc[-1]["Close"])
-                    if live_prices and asset_id in live_prices and live_prices[asset_id] > 0:
-                        curr_c = float(live_prices[asset_id])
-                    elif live_prices and asset_id == "BTC" and "BTCUSDT" in live_prices and live_prices["BTCUSDT"] > 0:
-                        curr_c = float(live_prices["BTCUSDT"])
-
-                    if entry_price > 10.0 and (curr_c < 0.60 * entry_price or curr_c > 1.80 * entry_price):
-                        logger.warning(f"Journal evaluation: ignoring anomalous live price {curr_c} for {asset_id} (entry was {entry_price})")
-                        curr_c = entry_price
-
-                    # Check if live quote crossed TP or SL
-                    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-                    if direction == "LONG":
-                        if tp_price > 0 and curr_c >= tp_price:
-                            outcome = "WIN"
-                            exit_price = tp_price
-                            exit_date = today_str
-                        elif sl_price > 0 and curr_c <= sl_price:
-                            outcome = "LOSS"
-                            exit_price = min(sl_price, curr_c)
-                            exit_date = today_str
-                    elif direction == "SHORT":
-                        if tp_price > 0 and curr_c <= tp_price:
-                            outcome = "WIN"
-                            exit_price = tp_price
-                            exit_date = today_str
-                        elif sl_price > 0 and curr_c >= sl_price:
-                            outcome = "LOSS"
-                            exit_price = max(sl_price, curr_c)
-                            exit_date = today_str
-
-                    if outcome is None:
-                        if direction == "LONG":
-                            unrealized_pct = ((curr_c - entry_price) / entry_price) * 100
-                        else:
-                            unrealized_pct = ((entry_price - curr_c) / entry_price) * 100
-                        unrealized_pct -= trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, today_str), asset_id=asset_id)
-                        signal["outcome"] = "ACTIVE"
-                        signal["exit_price"] = round(curr_c, 4)
-                        signal["pnl_pct"] = round(unrealized_pct, 2)
-                        signal["dollar_pnl"] = round(self._position_notional(signal) * (unrealized_pct / 100.0), 2)
-                        signal["status"] = f"ACTIVE ({'+' if unrealized_pct >= 0 else ''}{unrealized_pct:.2f}%)"
-                        signal["exit_date"] = exit_date_target
-                        return signal
-
-            # Realized exit
-            if direction == "LONG":
-                pnl_pct = ((exit_price - entry_price) / entry_price) * 100
-            else:
-                pnl_pct = ((entry_price - exit_price) / entry_price) * 100
-
-            # Realised P&L is NET of costs (fees and slippage both ways, funding for longs): a trade that closes a hair
-            # above its entry is a loss once it has paid for itself, so the outcome follows the net result.
-            gross_pct = pnl_pct
-            cost_pct = trade_costs.round_trip_pct(direction, trade_costs.days_between(signal_date, exit_date), asset_id=asset_id)
-            pnl_pct = gross_pct - cost_pct
-            outcome = "WIN" if pnl_pct > 0 else "LOSS"
-            signal["gross_pnl_pct"] = round(gross_pct, 2)
-            signal["cost_pct"] = round(cost_pct, 2)
-            dollar_pnl = round(self._position_notional(signal) * (pnl_pct / 100.0), 2)
-            signal["outcome"] = outcome
-            signal["exit_price"] = round(exit_price, 4)
-            signal["exit_date"] = exit_date
-            signal["pnl_pct"] = round(pnl_pct, 2)
-            signal["dollar_pnl"] = dollar_pnl
-            signal["status"] = f"{outcome} ({'+' if pnl_pct >= 0 else ''}{pnl_pct:.2f}%)"
+            today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            move = (px - entry) / entry * 100 if direction == "LONG" else (entry - px) / entry * 100
+            move -= trade_costs.round_trip_pct(direction, trade_costs.days_between(start, today), asset_id=asset_id)
+            signal["outcome"] = "ACTIVE"
+            signal["exit_price"] = round(float(px), 4)
+            signal["pnl_pct"] = round(move, 2)
+            signal["dollar_pnl"] = round(self._position_notional(signal) * (move / 100.0), 2)
+            signal["status"] = f"ACTIVE ({'+' if move >= 0 else ''}{move:.2f}%, close it by hand)"
         except Exception as e:
-            logger.warning(f"Error evaluating live signal: {e}")
-
+            logger.warning(f"Open trade {signal.get('id')} not marked ({e})")
         return signal
 
     def _evaluate_evo_trade(self, signal: Dict[str, Any], live_prices: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
@@ -980,7 +708,7 @@ class TradeJournal:
                 if stop_now > 0:
                     hi, lo = float(row.get("High", bar_c)), float(row.get("Low", bar_c))
                     bar_open = float(row.get("Open", bar_c))
-                    if entry_price > 10.0:                  # bad tick guard, as for the KNN trades
+                    if entry_price > 10.0:                  # bad tick guard
                         if lo <= 0 or lo < 0.60 * entry_price:
                             lo = min(bar_open, bar_c, entry_price)
                         if hi <= 0 or hi > 1.80 * entry_price:
@@ -1051,7 +779,7 @@ class TradeJournal:
                          settled: Optional[str] = None) -> List[Dict[str, Any]]:
         """The trade's size changes, oldest first: the ones booked on the row (evo_size_events, kept as booked), then the new ones from
         the strategy's readings after them, before the exit bar, each at its bar's close. [] for a trade with no strategy size of its
-        own (a KNN trade handed to the strategy keeps the KNN's size)."""
+        own."""
         from core import evo_strategy
         if snap.get("adopted") or snap.get("position") is None:
             return []
@@ -1200,9 +928,9 @@ class TradeJournal:
         live_prices: Optional[Dict[str, float]] = None,
     ) -> Dict[str, Any]:
         """
-        Closes one open trade on the user's say-so, before its target, stop or 21-bar horizon is reached. Booked exactly
-        like a natural close (net of fees, slippage and funding for the days held) at `exit_price`, or at the current
-        mark when none is given. A trade that already ended by TP/SL/horizon is settled normally and refused here.
+        Closes one open trade on the user's say-so. Booked exactly like a natural close (net of fees, slippage and funding for the
+        days held) at `exit_price`, or at the current mark when none is given. A strategy trade its strategy already ended is settled
+        normally and refused here.
         """
         rec = next((r for r in self.get_records(limit=None) if str(r.get("id")) == str(trade_id)), None)
         if rec is None:
@@ -1215,7 +943,7 @@ class TradeJournal:
         evaluated = self._evaluate_live_signal(dict(rec), live_prices=live_prices or {})
         if evaluated.get("outcome") in ("WIN", "LOSS"):
             self.reconcile_and_persist_trades(live_prices=live_prices or {})
-            raise ValueError("Trade already ended by its target, stop or horizon; it has been settled automatically.")
+            raise ValueError("Trade already ended by its strategy (flat, other side or stop); it has been settled automatically.")
 
         direction = str(rec.get("direction")).upper()
         asset_id = str(rec.get("asset_id") or "").upper()
@@ -1263,35 +991,6 @@ class TradeJournal:
             logger.warning(f"Manual-close alert dispatch skipped: {e}")
         return closed
 
-    def adopt_into_evo(self, asset_id: str, from_bar: Optional[str] = None) -> List[str]:
-        """
-        The asset is now traded by its evolved strategy (user 2026-11-13: "it should replace knn in the stocks i choose"): an open trade
-        the KNN opened on it is handed to the strategy. From the handover on it ends like a strategy trade, at the close of the first
-        bar where the strategy is flat or on the other side (or at its stop); the KNN's target and 21-bar horizon no longer apply.
-        `from_bar` = the last bar BEFORE the strategy's first reading of the asset: bars up to it were the KNN's, so the strategy's
-        readings of them never close the trade (only bars after it count). The trade itself (entry, size, stop) is not changed.
-        Returns the ids handed over.
-        """
-        clean = str(asset_id or "").strip().upper()
-        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        ids = []
-        for r in self.open_positions(reconcile=False):
-            if str(r.get("asset_id") or "").strip().upper() != clean or str(r.get("trade_module") or "").lower() == "evo":
-                continue
-            entry_bar = max(str(r.get("feature_date") or r.get("date") or "")[:10], str(from_bar or "")[:10])
-            try:
-                with self._get_connection() as conn:
-                    conn.execute(
-                        "UPDATE signals SET extra_json = json_set(COALESCE(NULLIF(extra_json, ''), '{}'), '$.trade_module', 'evo', "
-                        "'$.evo_adopted_on', ?, '$.evo_strategy', json(?)) WHERE id = ?;",
-                        (today, json.dumps({"bar_date": entry_bar, "adopted": True}), r["id"]))
-                    conn.commit()
-                ids.append(r["id"])
-                logger.info(f"Open KNN {r.get('direction')} {clean} ({r['id']}) handed to the evolved strategy (entry bar {entry_bar}).")
-            except Exception as e:
-                logger.warning(f"Could not hand trade {r.get('id')} to the evolved strategy: {e}")
-        return ids
-
     def strategy_closes(self, asset_id: str, since: str) -> List[Dict[str, Any]]:
         """Strategy trades of the asset closed on or after `since` (a date) for flat / flip, newest first (the card's close note)."""
         return [r for r in self.get_records(limit=None, where="UPPER(asset_id) = ? AND outcome IN ('WIN', 'LOSS') AND exit_date >= ?",
@@ -1322,8 +1021,8 @@ class TradeJournal:
     def reconcile_and_persist_trades(self, live_prices: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
         """
         Scans all journal entries in SQLite.
-        For active signals, evaluates historical bars and live prices.
-        If a trade reached its 21-day horizon or hit TP/SL, updates its
+        For active trades, evaluates historical bars and live prices.
+        If a strategy trade ended (flat, other side, stop), updates its
         outcome (WIN/LOSS), exit_price, exit_date, pnl_pct, dollar_pnl, and status,
         and saves updates back to SQLite.
         """
@@ -1443,25 +1142,13 @@ class TradeJournal:
             ) if x
         )
         low = text.lower()
-        if "asset policy" in low:
-            return "Asset policy veto (direction switched off for this asset)"
-        if "contrarian" in low or "short blocked" in low or "protected by timesfm" in low:
-            return "Contrarian filter (TimesFM disagrees with the KNN call)"
-        if "risk management" in low or "risk:reward" in low or ("reward" in low and "minimum" in low):
-            return "Risk gate: reward/risk below the minimum"
-        if "liquidation" in low:
-            return "Risk gate: stop-loss beyond the liquidation price"
-        if "shorts off" in low:
-            return "Shorts switched off in settings"
-        if "regime off" in low:
-            return "Regime switched off for this asset (no edge in this volatility regime)"
-        if "low coherence" in low:
-            return "Analogs split (coherence below the regime's minimum)"
-        if "timescale gate" in low:
-            return "Timescale gate: too few of the 7 KNNs agree"
-        if "low model consensus" in low or "confidence below" in low or "threshold" in low:
-            return "Model confidence below the abstention threshold"
-        return "Model chose not to trade (no reason recorded)"
+        if "fair bar" in low:
+            return "Strategy did not pass the fair bar"
+        if "reading" in low and ("missing" in low or "older" in low or "unavailable" in low):
+            return "Strategy reading missing or out of date"
+        if "flat" in low:
+            return "Strategy is flat"
+        return "No trade (no reason recorded)"
 
     @classmethod
     def _summarize(cls, rows: List[Dict[str, Any]]) -> Dict[str, Any]:

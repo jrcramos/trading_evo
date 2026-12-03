@@ -1,5 +1,5 @@
 """
-OmniKNN Trading Hub — WebSocket Streaming Service
+Evo Trading Hub — WebSocket Streaming Service
 Provides low-latency real-time streaming for:
   1. /ws/live-quotes: Real-time price ticks, bid/ask spreads, 24h ranges, and market stats.
   2. /ws/pipeline: Event-driven pipeline execution progress, step updates, and log lines.
@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Set
 
 from fastapi import WebSocket, WebSocketDisconnect
 
-logger = logging.getLogger("OmniKNN-WebSockets")
+logger = logging.getLogger("Evo-WebSockets")
 
 
 class WebSocketManager:

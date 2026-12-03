@@ -1555,7 +1555,7 @@
     ctx.stroke();
 
     const replayTag = ReplayState.active ? ' [REPLAY]' : '';
-    const titleText = `${asset} • ${horizon} • OmniKNN Studio${replayTag}`;
+    const titleText = `${asset} • ${horizon} • Evo Studio${replayTag}`;
     ctx.fillStyle = '#F8FAFC';
     ctx.font = '700 14px "Outfit", sans-serif';
     ctx.textBaseline = 'middle';
@@ -1591,7 +1591,7 @@
 
     const safeAsset = asset.replace(/[^A-Za-z0-9_-]/g, '_');
     const safeDate = String(lastDate).replace(/[^0-9A-Za-z_-]/g, '_');
-    const filename = `omniknn_${safeAsset}_${safeDate}.png`;
+    const filename = `evo_${safeAsset}_${safeDate}.png`;
     const dataUrl = typeof out.toDataURL === 'function' ? out.toDataURL('image/png') : '';
 
     const link = document.createElement('a');

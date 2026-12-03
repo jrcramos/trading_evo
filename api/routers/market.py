@@ -1,5 +1,5 @@
 """
-OmniKNN API - Market Data & Assets Router
+Evo Trading Hub API - Market Data & Assets Router
 Handles asset registry, multi-timeframe history explorers, studio feeds, indicators, and live quotes.
 """
 
@@ -8,14 +8,14 @@ import logging
 from pathlib import Path
 from typing import Any, Dict
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from api.context import pipeline
 from api.schemas import AssetCreateRequest
 from core.data_engine import get_asset_by_id, load_assets_registry, save_assets_registry
 from core.indicator_catalog import get_full_indicator_catalog
 
-logger = logging.getLogger("OmniKNN-MarketRouter")
+logger = logging.getLogger("Evo-MarketRouter")
 
 router = APIRouter(prefix="/api", tags=["Market Data & Assets"])
 
@@ -37,21 +37,19 @@ def list_assets() -> Dict[str, Any]:
         except Exception:
             summary = {"current_price": 0.0, "change_24h_pct": 0.0, "bars_count": 0}
 
-        # Automatically load latest signal from MATLAB / disk cache so dashboard is never empty
+        # The asset's saved card (the strategy's last reading) so the dashboard is never empty
         last_sig = None
         try:
             last_sig = pipeline.load_matlab_signal(asset_id, refresh=False)
         except Exception as e:
             logger.warning(f"Failed to load last signal for {asset_id}: {e}")
 
-        acc = pipeline.get_asset_accuracy(asset_id)
         summaries.append({
             **a,
             # Settings 'Trading' (2026-11-23): the main page's run target defaults to these
             "traded": app_settings.is_traded(asset_id, pipeline.settings),
             "market": summary,
             "last_signal": last_sig,
-            "historical_accuracy": acc,
         })
 
     return {"assets": summaries, "readings_refresh": refresh_status}
@@ -64,8 +62,7 @@ def asset_signal(asset_id: str) -> Dict[str, Any]:
     clean = asset_id.strip().upper()
     if not get_asset_by_id(clean):
         raise HTTPException(status_code=404, detail=f"Unknown asset '{clean}'.")
-    return {"id": clean, "last_signal": pipeline.load_matlab_signal(clean, refresh=False),
-            "historical_accuracy": pipeline.get_asset_accuracy(clean)}
+    return {"id": clean, "last_signal": pipeline.load_matlab_signal(clean, refresh=False)}
 
 
 @router.get("/readings/refresh-status")
@@ -75,12 +72,8 @@ def readings_refresh_status() -> Dict[str, Any]:
 
 
 @router.post("/assets")
-def add_asset(
-    asset_req: AssetCreateRequest,
-    background_tasks: BackgroundTasks,
-    auto_calibrate: bool = Query(True, description="Automatically screen features and optimize thresholds for this asset"),
-) -> Dict[str, Any]:
-    """Adds a new asset ticker to the registry and automatically kicks off feature optimization."""
+def add_asset(asset_req: AssetCreateRequest) -> Dict[str, Any]:
+    """Adds a new asset ticker to the registry. It trades only once it has an evolved strategy (EVO_STRATEGY_PLAYBOOK.md)."""
     assets = load_assets_registry()
     clean_id = asset_req.id.strip().upper()
 
@@ -102,11 +95,7 @@ def add_asset(
     assets.append(new_asset)
     save_assets_registry(assets)
 
-    if auto_calibrate:
-        logger.info(f"Queuing automatic background feature optimization & calibration for new asset '{clean_id}'...")
-        background_tasks.add_task(pipeline.ensure_asset_optimized, clean_id)
-
-    return {"success": True, "asset": new_asset, "auto_calibrating": auto_calibrate}
+    return {"success": True, "asset": new_asset, "auto_calibrating": False}
 
 
 @router.delete("/assets/{asset_id}")
@@ -162,7 +151,7 @@ def get_asset_studio_data(
     """
     Returns rich TradingView-grade studio chart data including full OHLCV history,
     computed indicator overlays (SMA, EMA, Bollinger Bands, RSI, MACD, ATR),
-    and forward 21-day Monte Carlo fan + historical analog trajectories.
+    (no forecast fan: the KNN was removed).
     """
     no_cache = {"Cache-Control": "no-cache, no-store, must-revalidate, max-age=0", "Pragma": "no-cache", "Expires": "0"}
     response.headers.update(no_cache)
@@ -184,7 +173,7 @@ def get_asset_studio_data(
 def get_studio_indicators_catalog() -> Dict[str, Any]:
     """
     Returns the comprehensive catalog of 222+ indicators from make_inputs.m,
-    trend overlays, and OmniKNN forecasts for TradingView-style search, filtering, and selection.
+    and trend overlays for TradingView-style search, filtering, and selection.
     """
     features_json = Path(__file__).resolve().parent.parent.parent / "matlab_engine" / "data" / "make_inputs_all_feature_names.json"
     feat_names = []

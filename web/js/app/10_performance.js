@@ -177,70 +177,11 @@ function applyGauge(tr, p) {
   if (tick) tick.style.left = `${e}%`;
   const prog = Number(p.progress_to_tp_pct ?? 0), r = Number(p.r_multiple ?? 0);
   if (label) {
-    label.textContent = `${prog >= 0 ? '+' : ''}${prog.toFixed(0)}% to TP`;
-    label.classList.toggle('tpsl-away', prog < 0);
+    // a strategy trade has no take-profit: it ends when the strategy goes flat or changes side
+    label.textContent = Number(p.take_profit) > 0 ? `${prog >= 0 ? '+' : ''}${prog.toFixed(0)}% to TP` : 'exit: flat or flip';
+    label.classList.toggle('tpsl-away', Number(p.take_profit) > 0 && prog < 0);
   }
   if (sub) sub.textContent = `${r >= 0 ? '+' : ''}${r.toFixed(2)}R  (1R = distance to stop)`;
-}
-
-function renderScoreboard(sb) {
-  if (!sb) return;
-  const $ = (id) => document.getElementById(id);
-  const closed = sb.closed || {}, base = sb.baselines || {}, dirs = sb.by_direction || {}, verdict = sb.verdict || {}, open = sb.open || {};
-  const pct = (v) => (v == null ? '--' : `${Number(v).toFixed(1)}%`);
-  const signed = (v) => (v == null ? '--' : `${v >= 0 ? '+' : ''}${Number(v).toFixed(2)}%`);
-  const money = (v) => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
-
-  const badge = $('sb-verdict-badge');
-  if (badge) {
-    badge.textContent = verdict.label || '--';
-    badge.className = `badge ${verdict.level === 'supported' ? 'badge-emerald' : (verdict.level === 'no_edge' ? 'badge-rose' : 'badge-neutral')}`;
-  }
-  set('sb-closed', closed.n ?? 0);
-  set('sb-closed-sub', `${closed.independent ?? 0} independent; ${verdict.needed_independent ?? 30} needed to judge`);
-  set('sb-winrate', closed.n ? pct(closed.win_rate_pct) : '--');
-  set('sb-winrate-sub', closed.n && closed.ci95 ? `95% CI ${closed.ci95.low}% to ${closed.ci95.high}% (${closed.wins}W / ${closed.losses}L)` : 'no closed trades yet');
-  set('sb-always-long', pct(base.always_long_win_pct));
-  set('sb-blind', pct(base.blind_same_mix_win_pct));
-  set('sb-bar-sub', base.bar_pct != null ? `bar to beat: ${base.bar_pct}% (best of this, always-long, 50%)` : 'the bar is the best of this, always-long and 50%');
-  set('sb-mean', closed.n ? signed(closed.mean_pnl_pct) : '--');
-  set('sb-mean-sub', base.always_long_mean_pct != null ? `holding the market over the same windows: ${signed(base.always_long_mean_pct)}` : ' ');
-  set('sb-open', `${open.count ?? 0} in ${open.distinct_assets ?? 0} assets`);
-  const clusters = Object.entries(open.by_cluster || {}).map(([k, v]) => `${k} x${v}`).join(', ');
-  set('sb-open-sub', `${open.count ? money(open.floating_dollar_pnl ?? 0) + ' floating. ' : ''}${clusters}`.trim() || ' ');
-
-  const l = dirs.long || {}, sh = dirs.short || {};
-  const sideTxt = (name, d) => (d.n ? `${name}: ${d.n} closed, ${pct(d.win_rate_pct)} won (the market moved that way in ${pct(d.market_moved_that_way_pct)} of those windows).` : `${name}: none closed yet.`);
-  set('sb-verdict-text', `${verdict.reason || ''} ${sideTxt('Longs', l)} ${sideTxt('Shorts', sh)} ${sb.open && sb.open.note ? sb.open.note : ''}`.trim());
-
-  const fl = sb.forward_ledger;
-  set('sb-ledger', fl
-    ? `Forward test of the market-context filter: ${fl.logged_rows ?? 0} readings logged, ${fl.resolved_rows ?? 0} resolved; ${fl.favorable_independent ?? 0} of ${fl.min_independent_favorable ?? 30} independent favorable trades needed before any verdict (${fl.status || ''}${fl.first_resolved_expected ? '; first outcomes expected ' + fl.first_resolved_expected : ''}).`
-    : '');
-
-  const tbody = $('sb-trades-tbody');
-  if (tbody) {
-    const rows = sb.trades || [];
-    if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="text-center">No closed real trades yet.</td></tr>';
-    } else {
-      tbody.innerHTML = '';
-      rows.slice().reverse().forEach((t) => {
-        const tr = document.createElement('tr');
-        const cls = (v) => (v == null ? '' : (v >= 0 ? 'text-emerald' : 'text-rose'));
-        tr.innerHTML = `
-          <td><strong>${escapeHtml(t.asset_id)}</strong></td>
-          <td><span class="direction-badge ${t.direction === 'LONG' ? 'badge-long' : 'badge-short'}">${escapeHtml(t.direction)}</span></td>
-          <td>${escapeHtml(t.entry_date)}</td>
-          <td>${escapeHtml(t.exit_date)}</td>
-          <td class="${cls(t.pnl_pct)}"><strong>${signed(t.pnl_pct)}</strong></td>
-          <td class="${cls(t.market_move_pct)}">${signed(t.market_move_pct)}</td>
-          <td class="${cls(t.vs_always_long_pct)}">${signed(t.vs_always_long_pct)}</td>`;
-        tbody.appendChild(tr);
-      });
-    }
-  }
 }
 
 async function loadPerformanceDashboard(forceReload = false) {
@@ -254,12 +195,10 @@ async function loadPerformanceDashboard(forceReload = false) {
     if (!data || !data.success) return;
 
     _perfDataCache = data;
-    renderScoreboard(data.scoreboard);
     const kpis = data.kpis || {};
     const kpiNote = document.getElementById('perf-kpi-note');
     if (kpiNote) {
-      const sbc = (data.scoreboard && data.scoreboard.closed) || {};
-      kpiNote.innerHTML = `<strong>These statistics describe ${kpis.total_closed_trades ?? 0} closed real trade${(kpis.total_closed_trades ?? 0) === 1 ? '' : 's'} (${sbc.independent ?? 0} independent).</strong> `
+      kpiNote.innerHTML = `<strong>These statistics describe ${kpis.total_closed_trades ?? 0} closed real trade${(kpis.total_closed_trades ?? 0) === 1 ? '' : 's'}.</strong> `
         + 'Sharpe, profit factor, drawdown and expectancy are not meaningful below about 30 independent trades; treat them as a log, not evidence.';
     }
     const active = data.active_positions || [];
@@ -382,7 +321,7 @@ async function loadPerformanceDashboard(forceReload = false) {
               <span class="tpsl-sub"></span>
             </div>
           </td>
-          <td><span class="badge badge-neutral">Day ${p.days_active}/21</span></td>
+          <td><span class="badge badge-neutral">Bar ${p.days_active}</span></td>
           <td>${fmtP(p.position_size_usd)}<span class="pos-size-sub">margin ${fmtP(p.margin_usd)} x ${Number(p.leverage || 1).toFixed(0)}</span></td>
           <td><span class="badge badge-indigo" style="font-size: 0.75rem;">${escapeHtml(p.regime_name)}</span></td>
         `;

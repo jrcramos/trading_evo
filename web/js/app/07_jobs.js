@@ -190,7 +190,7 @@ function initJobTracker() {
 async function startBackgroundJob(scenario, targetAsset = 'ALL') {
   const btn = document.getElementById('btn-run-all');
   const btnLabel = document.getElementById('btn-run-all-label');
-  const originalText = btnLabel ? btnLabel.textContent : 'Run All Forecasts';
+  const originalText = btnLabel ? btnLabel.textContent : 'Run All';
 
   if (btn) {
     btn.disabled = true;
@@ -198,7 +198,7 @@ async function startBackgroundJob(scenario, targetAsset = 'ALL') {
   }
 
   const scenarioTitles = {
-    1: "Today's Prediction",
+    1: "Today's Reading",
     2: 'Full Reset (63-Model Rebuild)'
   };
 
@@ -378,12 +378,6 @@ function renderJobState(job) {
         if (!HubState.signalsCache[r.asset_id] || HubState.signalsCache[r.asset_id].date !== r.signal.date) {
           HubState.signalsCache[r.asset_id] = r.signal;
           updatedAny = true;
-          if (r.asset_id === HubState.selectedAsset) {
-            renderForecastSignal(r.signal);
-            if (job.scenario > 1) {
-              loadCachedBacktest(r.asset_id);
-            }
-          }
         }
       }
     });

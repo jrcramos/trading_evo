@@ -1,29 +1,26 @@
 """
-Evolved strategy module (2026-11-10, user: "let KNN be only to plot the ranges it currently does and switch strategy to this one,
-let it be like modules. for trading i want this module on").
+Evolved strategy per asset (trading_evo: the only trading model of this app; the KNN was stripped on 2026-12-03).
 
-One evolved strategy per asset (scripts/research/evo: REvo over the 214 make_inputs signals + 16 Fibonacci readings, no KNN reading;
-picked per asset on train + validation years against the asset's own buy-and-hold with drawdown in the score, test years never in
-the fit). A strategy is a file models/evo/<ASSET>.json:
+One evolved strategy per asset (scripts/research/evo: REvo over the make_inputs signals, the 16 Fibonacci readings and, per asset, the
+extra groups; picked per asset on train + validation years against the asset's own buy-and-hold with drawdown in the score, test years
+never in the fit). A strategy is a file models/evo/<ASSET>.json:
 
     score(t)    = EMA_smoothing( z(t) . w / sqrt(F) + bias ),   z = (input - train mean) / train sd, clipped to +/-5, missing = 0
     position(t) = sign(score) * min(emax, gain * max(0, |score| - dead_band)) * lev
 
-position is in units of the capital given to the asset (2 = a long worth twice it), decided at the close of bar t and held to the
-close of bar t+1. No take-profit and no stop: the position is whatever the strategy says after each closed bar.
+(a strategy with "members" trades the average of its members' positions). position is in units of the capital given to the asset
+(2 = a long worth twice it), decided at the close of bar t and held to the close of bar t+1.
 
 Daily use: refresh(assets) recomputes the inputs from the price files (MATLAB make_inputs through
-scripts/research/evo/export_evo_features.m, about 5 s an asset, then the Fibonacci readings in Python) and writes
-matlab_engine/data/<ASSET>_evo_signal.json; reading(asset) returns it. The KNN is not involved: it keeps drawing the ranges.
-
-Settings (core/app_settings.py): trade_module "knn" | "evo", evo_assets = the assets the module trades.
+scripts/research/evo/export_evo_features.m, about 5 s an asset, then core/evo_inputs.py) and writes
+matlab_engine/data/<ASSET>_evo_signal.json; reading(asset) returns it. Every asset with a strategy file is on it; Settings 'Trading'
+ticks decide which ones are journaled and posted.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import re
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,7 +31,7 @@ import pandas as pd
 
 from core import app_settings
 
-logger = logging.getLogger("OmniKNN-Evo")
+logger = logging.getLogger("Evo-Strategy")
 
 ROOT = Path(__file__).resolve().parent.parent
 STRATEGY_DIR = ROOT / "models" / "evo"
@@ -68,12 +65,8 @@ def available_assets() -> List[str]:
 
 
 def enabled_assets(settings: Optional[Dict[str, Any]] = None) -> List[str]:
-    """Assets the module trades now: trade_module is 'evo', the asset is switched on and it has a strategy."""
-    s = settings if settings is not None else app_settings.load()
-    if str(s.get("trade_module", "knn")).lower() != "evo":
-        return []
-    on = {str(a).upper() for a in (s.get("evo_assets") or [])}
-    return [a for a in available_assets() if a in on]
+    """Assets with a strategy file (every one is on its strategy; settings kept for the callers' signature)."""
+    return available_assets()
 
 
 def is_enabled(asset: str, settings: Optional[Dict[str, Any]] = None) -> bool:
@@ -112,6 +105,63 @@ def positions(strategy: Dict[str, Any], frame: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame({"score": score_sum / k, "position": pos_sum / k}, index=frame.index)
 
 
+def drivers(strategy: Dict[str, Any], frame: pd.DataFrame, row: int = -1, top: int = 15) -> Dict[str, Any]:
+    """Why the strategy reads what it reads on one bar (default the last row of `frame`): its score split EXACTLY into one part per
+    input plus the lean (bias). The smoothing is linear, so the smoothed score is the sum of each input's own smoothed part; with
+    members, each part is the members' average (as the score is). Positive parts push towards LONG, negative towards SHORT.
+    Returns the parts that matter most, the total per input family and the check that the parts add up to the score."""
+    from scipy.signal import lfilter
+    names = list(strategy["feature_names"])
+    F = frame[names].to_numpy(float)
+    mu, sd = np.asarray(strategy["mu"], float), np.asarray(strategy["sd"], float)
+    good = np.asarray(strategy["good"], bool)
+    Z = np.zeros_like(F)
+    Z[:, good] = np.clip((F[:, good] - mu[good]) / sd[good], -5, 5)
+    Z = np.nan_to_num(Z, nan=0.0)
+    n = row if row >= 0 else len(frame) + row
+    members = strategy.get("members") or [strategy]
+    part = np.zeros(len(names))
+    lean = 0.0
+    for m in members:
+        al = float(m["smoothing"])
+        C = Z[: n + 1] * (np.asarray(m["w"], float) / np.sqrt(len(names)))
+        b = np.full(n + 1, float(m["bias"]))
+        if al > 0:
+            C = lfilter([1 - al], [1, -al], C, axis=0)
+            b = lfilter([1 - al], [1, -al], b)
+        part += C[-1]
+        lean += float(b[-1])
+    k = float(len(members))
+    part, lean = part / k, lean / k
+    z_now = Z[n]
+    order = np.argsort(-np.abs(part))
+    from core import evo_explain
+    rows = [{"input": names[i], "part": round(float(part[i]), 5), "z": round(float(z_now[i]), 2),
+             "family": evo_explain.family_of(names[i])} for i in order[:top]]
+    fam: Dict[str, float] = {}
+    for i, nm in enumerate(names):
+        f = evo_explain.family_of(nm)
+        fam[f] = fam.get(f, 0.0) + float(part[i])
+    return {"bar_date": str(frame.index[n]), "score": round(float(part.sum() + lean), 5), "lean": round(lean, 5),
+            "top": rows, "families": {f: round(v, 5) for f, v in sorted(fam.items(), key=lambda kv: -abs(kv[1]))},
+            "members": [{"score": round(sc, 4), "position": round(ps, 4)} for sc, ps in _member_positions(strategy, Z[: n + 1])]}
+
+
+def _member_positions(strategy: Dict[str, Any], Z: np.ndarray) -> List[Any]:
+    """Each member's (score, position) on the last row of Z (the strategy trades the average position)."""
+    out = []
+    for m in strategy.get("members") or [strategy]:
+        raw = Z @ np.asarray(m["w"], float) / np.sqrt(Z.shape[1]) + float(m["bias"])
+        al = float(m["smoothing"])
+        if al > 0:
+            from scipy.signal import lfilter
+            raw = lfilter([1 - al], [1, -al], raw)
+        sc = float(raw[-1])
+        size = min(float(strategy["emax"]), float(m["gain"]) * max(0.0, abs(sc) - float(m["dead_band"])))
+        out.append((sc, float(np.sign(sc) * size * float(strategy["lev"]))))
+    return out
+
+
 def export_features(assets: List[str], timeout_sec: int = 900) -> None:
     """make_inputs' features of the given assets from the current price files, to FEATURE_DIR (MATLAB, about 5 s an asset)."""
     FEATURE_DIR.mkdir(parents=True, exist_ok=True)
@@ -122,10 +172,10 @@ def export_features(assets: List[str], timeout_sec: int = 900) -> None:
         raise RuntimeError(f"MATLAB feature export failed: {(res.stderr or res.stdout)[-400:]}")
 
 
-def feature_frame(asset: str, settings: Dict[str, Any]) -> pd.DataFrame:
-    """Raw inputs per bar from the exported features and the price file (no KNN reading)."""
-    from scripts.research.evo import prep_evo_data          # the research builder, so the live inputs are the researched ones
-    df, _px = prep_evo_data.feature_frame(asset, settings, with_knn=False, feat_dir=FEATURE_DIR)
+def feature_frame(asset: str, settings: Optional[Dict[str, Any]] = None) -> pd.DataFrame:
+    """Raw inputs per bar from the exported features and the price file (core/evo_inputs.py)."""
+    from core import evo_inputs
+    df, _px = evo_inputs.feature_frame(asset, feat_dir=FEATURE_DIR)
     return df
 
 
@@ -180,7 +230,16 @@ def compute(asset: str, settings: Optional[Dict[str, Any]] = None, today: Option
         "strategy_id": strategy_id(strat),
         "stats": strat.get("stats"),
         "history": {"dates": [str(x) for x in tail.index], "position": [round(float(x), 4) for x in tail["position"]]},
+        "drivers": _safe_drivers(strat, frame.loc[closed.index], asset),
     }
+
+
+def _safe_drivers(strat: Dict[str, Any], frame: pd.DataFrame, asset: str) -> Optional[Dict[str, Any]]:
+    try:
+        return drivers(strat, frame)
+    except Exception as e:                       # the explanation must never cost the reading
+        logger.warning(f"{asset}: strategy drivers not computed ({e})")
+        return None
 
 
 def signal_path(asset: str) -> Path:
@@ -308,8 +367,7 @@ def size_changes(direction: str, held: float, positions: List[Any]) -> List[Any]
 
 def held_size(trade: Dict[str, Any], r: Optional[Dict[str, Any]], before_bar: Optional[str] = None) -> Optional[float]:
     """The size (x of the share, unsigned) an open strategy trade holds after the bars before `before_bar`: the size it opened at, the
-    resizes the journal booked (evo_size_events) and the ones not booked yet. None for a trade with no strategy size of its own (a KNN
-    trade handed to the strategy keeps the KNN's size)."""
+    resizes the journal booked (evo_size_events) and the ones not booked yet. None for a trade with no strategy size of its own."""
     snap = trade.get("evo_strategy") if isinstance(trade.get("evo_strategy"), dict) else {}
     if snap.get("adopted") or snap.get("position") is None:
         return None
@@ -575,14 +633,10 @@ def _fmt_stats(stats: Optional[Dict[str, Any]]) -> List[str]:
     return out
 
 
-KNN_LABELS = (("ACTIONABLE ADVICE:", "KNN's own call:   "), ("Advice Reason:", "KNN's reason: "), ("STATUS:", "KNN status:"),
-              ("HORIZON:", "KNN horizon:"), ("TRADE SIGNAL CARD", "KNN CARD (ranges; not deciding this trade)"))
-
-
 def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], sz: Optional[Dict[str, Any]], problem: Optional[str],
-              knn_card: str) -> str:
-    """The card of an asset traded by the evolved strategy: its own section on top, the KNN's card (ranges) below with its
-    advice / status labels renamed, so nothing that reads 'ACTIONABLE ADVICE:' or 'STATUS:' picks up the KNN's call."""
+              fair: bool = True) -> str:
+    """The asset's trade card (text): the strategy's call, the order on the exchange, its record, the status. fair=False adds the
+    warning that the strategy did not pass the fair bar (exported as the best found)."""
     bar = "=" * 72
     L = [bar, f"  TRADE SIGNAL CARD — {date}   [trade module: EVOLVED STRATEGY]", bar]
     if problem or r is None or sz is None:
@@ -650,8 +704,7 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
                    f"  ON THE EXCHANGE (capital {u(100)}; {sz['n_assets_on']} asset(s) on the strategy, {share:.2f}% = {u(share)} of capital each):"),
                   f"  - Today:             {today['text']}",
                   f"  - Order size:        {d} {order:.2f}% of capital = {u(order)} (the position's value: the size you type in)",
-                  f"  - Leverage to set:   {lev:g}x, isolated margin{lev_was}"] + margin + [
-                  "  - Only these numbers size this trade; the KNN card below gives ranges only (its own sizing is left out)."]
+                  f"  - Leverage to set:   {lev:g}x, isolated margin{lev_was}"] + margin
         st = _fmt_stats(r.get("stats"))
         if st:
             L += ["", "  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):"] + st
@@ -659,51 +712,8 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
         L += ["", f"  STATUS:          {status}",
               "  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE",
               "                   position is closed at that close (the journal books it there), as the strategy was tested"]
+    if not fair:
+        L += ["", "  WARNING:         this strategy did NOT pass the fair bar (beat hold and its own average size on train, validation",
+              "                   AND test years); it is the best one found so far. Trade it only if you accept that."]
     L += [bar, ""]
-    knn = knn_ranges_only(knn_card or "")
-    for old, new in KNN_LABELS:
-        knn = knn.replace(old, new)
-    return "\n".join(L) + knn
-
-
-KNN_LEVEL_LABELS = (("  Take-Profit:     ", "  KNN take-profit: "), ("  Stop-Loss:       ", "  KNN stop-loss:   "),
-                    ("  Risk:Reward:     ", "  KNN risk:reward: "))
-_LEVERAGED = re.compile(r", [+-]?[\d.]+% leveraged\)")
-_MOVE_AT_LEV = re.compile(r"(Expected Move:\s+[+-]?[\d.]+% asset) \([^)]*\bat \d+x\)")
-
-
-def knn_ranges_only(knn: str) -> str:
-    """The KNN's card as it goes under a strategy card: its ranges and votes, without the KNN's own trade sizing (the POSITION SIZE
-    and KELLY lines with the Settings margin and 4x, the funding block at 4x, the liquidation line, the 2x-7x LEVERAGE RISK ANALYSIS
-    table and its advisory, and the 'leveraged' / 'at 4x' figures). Those size a trade the KNN would make, not the strategy's, and
-    read like a second set of instructions (user 2026-11-16). Its take-profit / stop-loss lines stay, labelled as the KNN's."""
-    lines, out, i = knn.split("\n"), [], 0
-    while i < len(lines):
-        t = lines[i].strip()
-        if t.startswith("LEVERAGE RISK ANALYSIS"):
-            # bar, title, bar, table, bar, advisory, bar (trade_signal.m): drop the bar before and everything through the third bar
-            if out and out[-1].strip().startswith("===="):
-                out.pop()
-            j, bars = i + 1, 0
-            while j < len(lines) and bars < 3:
-                bars += lines[j].strip().startswith("====")
-                j += 1
-            i = j + (1 if j < len(lines) and not lines[j].strip() else 0)
-            continue
-        if t.startswith(("FUNDING DISCOUNT ANALYSIS", "POSITION SIZE (", "KELLY REFERENCE")):
-            j = i + 1                                       # the block (POSITION SIZE runs on into KELLY) ends at the next blank line
-            while j < len(lines) and lines[j].strip():
-                j += 1
-            i = j + (1 if j < len(lines) else 0)
-            continue
-        if t.startswith("Liquidation:"):
-            i += 1
-            continue
-        s = _MOVE_AT_LEV.sub(r"\1", _LEVERAGED.sub(")", lines[i]))
-        for old, new in KNN_LEVEL_LABELS:
-            if s.startswith(old):
-                s = new + s[len(old):]
-        if not (s.strip() == "" and out and out[-1].strip() == ""):      # no double blank where a block was taken out
-            out.append(s)
-        i += 1
-    return "\n".join(out)
+    return "\n".join(L)

@@ -1,5 +1,5 @@
 @echo off
-title OmniKNN Trading Prediction Hub
+title Evo Trading Hub
 color 0A
 
 echo ========================================================================

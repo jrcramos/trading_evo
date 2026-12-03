@@ -15,7 +15,6 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
-from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -95,7 +94,7 @@ class SignalNotifier:
     def __init__(
         self,
         webhook_url: Optional[str] = None,
-        bot_name: str = "OmniKNN Trading Hub",
+        bot_name: str = "Evo Trading Hub",
         avatar_url: Optional[str] = None,
         active_signals_webhook_url: Optional[str] = None,
         closed_signals_webhook_url: Optional[str] = None,
@@ -155,10 +154,7 @@ class SignalNotifier:
         signal_data: Dict[str, Any],
         webhook_url_override: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """
-        Sends an institutional-grade Discord Rich Embed trade signal card
-        with embedded native MATLAB forecast chart image and comprehensive metrics.
-        """
+        """Posts the asset's strategy card to Discord: what the strategy does, the order, its record, its chart and the card text."""
         # Channel routing (by purpose) is resolved once the card is built, below.
 
         raw_dir = str(signal_data.get("direction", "ABSTAIN")).upper()
@@ -166,179 +162,79 @@ class SignalNotifier:
         asset_name = signal_data.get("asset_name") or asset_id
         signal_date = signal_data.get("date", "")
         entry = float(signal_data.get("entry_price", 0.0))
-        tp = float(signal_data.get("take_profit", 0.0))
         sl = float(signal_data.get("stop_loss", 0.0))
-        # Which fan line the take-profit is: fan P95 / P5 in the averaged-fan bracket, otherwise the median.
-        if signal_data.get("tp_capped") and signal_data.get("tp_cap_pct"):
-            tp_tag = f"TP ({'-' if 'SHORT' in str(signal_data.get('direction', '')).upper() else '+'}{float(signal_data['tp_cap_pct']):g}% cap)"
-        elif signal_data.get("bracket_rule") == "fan_p95_p5":
-            tp_tag = "TP (P5)" if "SHORT" in str(signal_data.get("direction", "")).upper() else "TP (P95)"
-        else:
-            tp_tag = "TP (P50)"
-
-        # Percentage moves with rock-solid mathematical calculation
-        tp_pct = float(signal_data.get("tp_pct", 0.0))
-        if tp_pct == 0.0 and entry > 0 and tp > 0:
-            tp_pct = round(abs(tp - entry) / entry * 100, 1)
-
         sl_pct = float(signal_data.get("sl_pct", 0.0))
         if sl_pct == 0.0 and entry > 0 and sl > 0:
             sl_pct = round(abs(entry - sl) / entry * 100, 1)
-
-        rr = float(signal_data.get("risk_reward", 1.0))
-        conf = float(signal_data.get("confidence", 0.0))
-
         card_text = signal_data.get("card_text", "")
 
-        # Abstention threshold calculation
-        th = float(signal_data.get("abstention_threshold", 0.0))
-        if th == 0.0 and "Threshold =" in card_text:
-            try:
-                th_part = card_text.split("Threshold =")[1].split(")")[0].strip()
-                th = float(th_part)
-            except Exception as e:
-                logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
-        th_pct = th * 100 if 0 < th <= 1.0 else th
-
-        regime_name = signal_data.get("regime_name", "UNKNOWN")
-
-        # Consensus & Agreement
-        models_agree = str(signal_data.get("agreement_models", ""))
-        models_pct = float(signal_data.get("agreement_pct", 0.0))
-        if not models_agree or models_pct == 0.0:
-            if "Model Agreement:" in card_text:
-                try:
-                    models_agree = card_text.split("Model Agreement:")[1].split("\n")[0].strip()
-                except Exception as e:
-                    logger.debug(f"best-effort step skipped ({type(e).__name__}: {e})")
-            if not models_agree:
-                models_agree = signal_data.get("consensus_str", f"{conf:.1f}% Agreement")
-            if models_pct == 0.0:
-                models_pct = conf
-
-        status = signal_data.get("status", "")
-
-        # Horizon
-        exit_date = signal_data.get("exit_date", "")
-        if not exit_date:
-            dates = signal_data.get("dates", [])
-            if dates and len(dates) > 0:
-                exit_date = dates[-1]
-            elif "Exit by" in card_text:
-                try:
-                    exit_date = card_text.split("Exit by")[1].split()[0].strip()
-                except Exception:
-                    exit_date = "+21 Days"
-            else:
-                exit_date = "+21 Days"
-        horizon_str = f"21 Days ({exit_date})" if exit_date and "21" not in exit_date else (exit_date or "21 Days")
-
-        # Embed color & Icon
         if "LONG" in raw_dir:
-            color = COLOR_LONG
-            icon_emoji = "🟢"
-            direction_label = "LONG ▲"
+            color, icon_emoji, direction_label = COLOR_LONG, "🟢", "LONG ▲"
         elif "SHORT" in raw_dir:
-            color = COLOR_SHORT
-            icon_emoji = "🔴"
-            direction_label = "SHORT ▼"
+            color, icon_emoji, direction_label = COLOR_SHORT, "🔴", "SHORT ▼"
         else:
-            color = COLOR_ABSTAIN
-            icon_emoji = "⚪"
-            direction_label = "ABSTAIN ⊘"
+            color, icon_emoji, direction_label = COLOR_ABSTAIN, "⚪", "FLAT ⊘"
 
-        consensus_field_val = f"`{models_agree}`" if "(" in models_agree else f"`{models_agree}` ({models_pct:.1f}%)"
-        vw = (signal_data.get("card_details") or {}).get("vote_weight_pct")
-        if vw is not None:   # the confidence weighs each model by its vote weight: 11 of 21 models can carry 97% of the vote
-            consensus_field_val += f", {vw:.1f}% of the vote weight"
-
+        # The asset's evolved strategy (core/evo_strategy.py) decides direction and size.
+        evo = signal_data.get("evo_strategy") or {"problem": "no strategy reading"}
+        fields: List[Dict[str, Any]] = [{}, {}, {}]
+        ps_e = signal_data.get("position_size") or {}
+        from core import evo_strategy
+        if evo.get("problem"):
+            what = f"**NO TRADE ⊘**\nReading unavailable: {evo['problem']}"
+        else:
+            share = float(ps_e.get("share_pct") or (evo.get("sizing") or {}).get("share_pct") or 0.0)
+            pos_txt = (f"`{float(evo.get('position') or 0):+.2f}x` of its `{share:.2f}%` share" if share else
+                       f"`{float(evo.get('position') or 0):+.2f}x` of the asset's share")
+            what = (f"**{direction_label if 'ABSTAIN' not in raw_dir else 'FLAT ⊘'}**\n**Reading:** {pos_txt}\n"
+                    f"**Since:** {evo.get('since')} ({evo.get('bars_in_side')} bars) | bar {evo.get('bar_date')}")
         if "ABSTAIN" in raw_dir:
-            exec_levels_val = f"**Entry:** `{fmt_price(entry)}`\n**{tp_tag}:** `N/A (Abstaining)`\n**SL (Tail):** `N/A (Abstaining)`"
-            rr_field_val = f"**Ratio:** `N/A`\n**Consensus:** {consensus_field_val}\n**Horizon:** `{horizon_str}`"
+            levels = f"**Entry:** `{fmt_price(entry)}`\nNo position: the strategy is flat."
+            size = "`none`"
         else:
-            tp_sign, sl_sign = ("-", "+") if "SHORT" in raw_dir else ("+", "-")   # asset moves: a SHORT's target lies below its entry
-            exec_levels_val = (f"**Entry:** `{fmt_price(entry)}`\n**{tp_tag}:** `{fmt_price(tp)}` *({tp_sign}{tp_pct:.1f}%)*\n"
-                               f"**SL (Tail):** `{fmt_price(sl)}` *({sl_sign}{sl_pct:.1f}%)*")
-            rr_field_val = f"**Ratio:** `1 : {rr:.2f}`\n**Consensus:** {consensus_field_val}\n**Horizon:** `{horizon_str}`"
-        cd = signal_data.get("card_details") or {}
-
-        # Construct embed fields
-        fields = [
-            {
-                "name": "📊 Signal & Regime",
-                "value": f"**{direction_label}**\n**Regime:** {regime_name}\n**Confidence:** {conf:.1f}% *(Threshold: {th_pct:.1f}%)*",
-                "inline": True,
-            },
-            {
-                "name": "🎯 Execution Levels",
-                "value": exec_levels_val,
-                "inline": True,
-            },
-            {
-                "name": "⚖️ Risk : Reward",
-                "value": rr_field_val,
-                "inline": True,
-            },
-        ]
-
-        # Trade module "evo" (core/evo_strategy.py): the asset's evolved strategy decides; the KNN only gives the ranges below.
-        evo = signal_data.get("evo_strategy") if signal_data.get("trade_module") == "evo" else None
-        if evo is not None:
-            ps_e = signal_data.get("position_size") or {}
-            from core import evo_strategy
-            if evo.get("problem"):
-                what = f"**NO TRADE ⊘**\nReading unavailable: {evo['problem']}"
-            else:
-                share = float(ps_e.get("share_pct") or (evo.get("sizing") or {}).get("share_pct") or 0.0)
-                pos_txt = (f"`{float(evo.get('position') or 0):+.2f}x` of its `{share:.2f}%` share" if share else
-                           f"`{float(evo.get('position') or 0):+.2f}x` of the asset's share")
-                what = (f"**{direction_label if 'ABSTAIN' not in raw_dir else 'FLAT ⊘'}**\n**Reading:** {pos_txt}\n"
-                        f"**Since:** {evo.get('since')} ({evo.get('bars_in_side')} bars) | bar {evo.get('bar_date')}")
-            if "ABSTAIN" in raw_dir:
-                levels = f"**Entry:** `{fmt_price(entry)}`\nNo position: the strategy is flat."
-                size = "`none`"
-            else:
-                stop_txt = f"`{fmt_price(sl)}` *({'+' if 'SHORT' in raw_dir else '-'}{sl_pct:.1f}%, takes the asset's whole share)*" if sl > 0 else "`none`"
-                levels = (f"**Entry:** `{fmt_price(entry)}`\n**Take-profit:** `none`\n**Stop:** {stop_txt}\n"
-                          f"**Exit:** when the strategy goes flat or changes side")
-                if ps_e.get("order_pct") is not None:
-                    # The order exactly as placed (2026-11-16): size, leverage to set, margin to add, what changed since the bar before
-                    side = "SHORT" if "SHORT" in raw_dir else "LONG"
-                    lev_set, add = float(ps_e.get("exchange_leverage") or 1), float(ps_e.get("add_margin_pct") or 0)
-                    # every % of capital with its dollars on the capital ($1,000: 8.33% = $83.33; user 2026-11-17)
-                    cap = float(ps_e.get("capital") or evo_strategy.CAPITAL)
-                    pu = lambda x: f"`{float(x or 0):.2f}%` ({evo_strategy.usd(x, cap)})"          # noqa: E731
-                    ch = evo_strategy.order_change(evo, {**(evo.get("sizing") or {}), **ps_e})
-                    held = ch["code"] in ("resize", "hold") and float(ps_e.get("prev_order_pct") or 0) > 0
-                    if held:   # an open position that changes size already holds its margin: the total it should hold
-                        margin = (f"**Margin:** {pu(ps_e.get('total_margin_pct'))} in the position in total"
-                                  + ("" if ch["code"] == "hold" else "; after the change of size add or remove margin to that"))
-                    elif add > 0.005:
-                        margin = (f"**Margin:** order takes {pu(ps_e.get('order_margin_pct'))}, **add** {pu(add)} → "
-                                  f"{pu(ps_e.get('total_margin_pct'))} in total")
-                    else:
-                        margin = f"**Margin:** {pu(ps_e.get('total_margin_pct'))} (the order itself, nothing to add)"
-                    size = (f"**Today:** {ch['text']}\n**Order:** {side} {pu(ps_e['order_pct'])} of capital\n"
-                            f"**Leverage:** set `{lev_set:g}x` isolated\n{margin}")
-                elif ps_e.get("whole_share_margin"):
-                    size = (f"**Notional:** `{ps_e.get('notional_pct', 0):g}%` of capital\n**Margin:** `{ps_e.get('margin_pct', 0):g}%` = the "
-                            f"asset's whole share\n**Exchange:** set `{ps_e.get('exchange_leverage', 1):g}x`, add margin up to the share "
-                            f"(effective `{float(ps_e.get('leverage') or 0):.2f}x`)\n*{ps_e.get('rule', '')}*")
+            stop_txt = f"`{fmt_price(sl)}` *({'+' if 'SHORT' in raw_dir else '-'}{sl_pct:.1f}%, takes the asset's whole share)*" if sl > 0 else "`none`"
+            levels = (f"**Entry:** `{fmt_price(entry)}`\n**Take-profit:** `none`\n**Stop:** {stop_txt}\n"
+                      f"**Exit:** when the strategy goes flat or changes side")
+            if ps_e.get("order_pct") is not None:
+                # The order exactly as placed (2026-11-16): size, leverage to set, margin to add, what changed since the bar before
+                side = "SHORT" if "SHORT" in raw_dir else "LONG"
+                lev_set, add = float(ps_e.get("exchange_leverage") or 1), float(ps_e.get("add_margin_pct") or 0)
+                # every % of capital with its dollars on the capital ($1,000: 8.33% = $83.33; user 2026-11-17)
+                cap = float(ps_e.get("capital") or evo_strategy.CAPITAL)
+                pu = lambda x: f"`{float(x or 0):.2f}%` ({evo_strategy.usd(x, cap)})"          # noqa: E731
+                ch = evo_strategy.order_change(evo, {**(evo.get("sizing") or {}), **ps_e})
+                held = ch["code"] in ("resize", "hold") and float(ps_e.get("prev_order_pct") or 0) > 0
+                if held:   # an open position that changes size already holds its margin: the total it should hold
+                    margin = (f"**Margin:** {pu(ps_e.get('total_margin_pct'))} in the position in total"
+                              + ("" if ch["code"] == "hold" else "; after the change of size add or remove margin to that"))
+                elif add > 0.005:
+                    margin = (f"**Margin:** order takes {pu(ps_e.get('order_margin_pct'))}, **add** {pu(add)} → "
+                              f"{pu(ps_e.get('total_margin_pct'))} in total")
                 else:
-                    size = (f"**Notional:** `{ps_e.get('notional_pct', 0):g}%` of capital\n**Margin:** `{ps_e.get('margin_pct', 0):g}%` at "
-                            f"`{ps_e.get('leverage', 1):g}x`\n*{ps_e.get('rule', '')}*")
-            fields[:3] = [
-                {"name": "🧬 Evolved Strategy", "value": what[:1024], "inline": True},
-                {"name": "🎯 Execution", "value": levels[:1024], "inline": True},
-                {"name": "💼 Position Size", "value": size[:1024], "inline": True},
-            ]
-            st = (evo.get("stats") or {}).get("test") or {}
-            if st.get("growth") is not None:
-                fields.append({"name": "📜 Strategy Record (test years, never used in the fit)",
-                               "value": (f"`{st['growth']:+.1f}%` a year vs hold `{st['hold']:+.1f}%` | largest fall `{st['drawdown']:.0f}%` "
-                                         f"(hold `{st['hold_drawdown']:.0f}%`)")[:1024], "inline": False})
-            fields.append({"name": "📐 KNN (ranges only)", "value": f"The KNN's own call was `{signal_data.get('knn_direction') or 'n/a'}`; "
-                           "it does not decide this trade.", "inline": False})
+                    margin = f"**Margin:** {pu(ps_e.get('total_margin_pct'))} (the order itself, nothing to add)"
+                size = (f"**Today:** {ch['text']}\n**Order:** {side} {pu(ps_e['order_pct'])} of capital\n"
+                        f"**Leverage:** set `{lev_set:g}x` isolated\n{margin}")
+            elif ps_e.get("whole_share_margin"):
+                size = (f"**Notional:** `{ps_e.get('notional_pct', 0):g}%` of capital\n**Margin:** `{ps_e.get('margin_pct', 0):g}%` = the "
+                        f"asset's whole share\n**Exchange:** set `{ps_e.get('exchange_leverage', 1):g}x`, add margin up to the share "
+                        f"(effective `{float(ps_e.get('leverage') or 0):.2f}x`)\n*{ps_e.get('rule', '')}*")
+            else:
+                size = (f"**Notional:** `{ps_e.get('notional_pct', 0):g}%` of capital\n**Margin:** `{ps_e.get('margin_pct', 0):g}%` at "
+                        f"`{ps_e.get('leverage', 1):g}x`\n*{ps_e.get('rule', '')}*")
+        fields[:3] = [
+            {"name": "🧬 Evolved Strategy", "value": what[:1024], "inline": True},
+            {"name": "🎯 Execution", "value": levels[:1024], "inline": True},
+            {"name": "💼 Position Size", "value": size[:1024], "inline": True},
+        ]
+        st = (evo.get("stats") or {}).get("test") or {}
+        if st.get("growth") is not None:
+            fields.append({"name": "📜 Strategy Record (test years, never used in the fit)",
+                           "value": (f"`{st['growth']:+.1f}%` a year vs hold `{st['hold']:+.1f}%` | largest fall `{st['drawdown']:.0f}%` "
+                                     f"(hold `{st['hold_drawdown']:.0f}%`)")[:1024], "inline": False})
+        if evo.get("passes_fair_bar") is False:
+            fields.insert(0, {"name": "⚠️ Strategy did NOT pass the fair bar",
+                              "value": "It is the best one found so far; it did not beat holding the asset (and its own average size) on "
+                                       "every year set. Trade it only if you accept that.", "inline": False})
 
         close_rec = signal_data.get("close_recommendation")
         if close_rec:
@@ -349,189 +245,32 @@ class SignalNotifier:
                 "value": str(close_rec)[:1000],
                 "inline": False,
             })
-
         inc_rec = signal_data.get("increase_recommendation")
         if inc_rec:
-            fields.insert(0, {"name": (f"📈 OPEN {raw_dir}: ADJUST TO TODAY'S STRATEGY POSITION" if evo is not None
-                                       else f"📈 RECOMMENDATION: CONSIDER INCREASING THE OPEN {raw_dir}"),
-                              "value": str(inc_rec)[:1000], "inline": False})
+            fields.insert(0, {"name": f"📈 OPEN {raw_dir}: ADJUST TO TODAY'S STRATEGY POSITION", "value": str(inc_rec)[:1000], "inline": False})
 
-        # Position size: the % of capital to put in as margin (Settings), and what the stop and the target do to the capital
-        ps = signal_data.get("position_size") or {}
-        if ps.get("margin_pct", 0) > 0 and "ABSTAIN" not in raw_dir and evo is None:
-            probe = f" (short probe: {ps['short_probe_scale']:.0%} of normal)" if ps.get("short_probe_scale") else ""
-            from core.evo_strategy import usd
-            cap = float(ps.get("capital") or 1000.0)      # dollars on the capital next to every % (user 2026-11-17)
-            fields.append({
-                "name": f"💼 Position Size (% of your capital, {usd(100, cap)})",
-                "value": (
-                    f"• **Margin:** `{ps['margin_pct']:g}%` ({usd(ps['margin_pct'], cap)}) of capital{probe} | notional "
-                    f"`{ps.get('notional_pct', 0):g}%` ({usd(ps.get('notional_pct', 0), cap)}) at `{ps.get('leverage', 1):g}x`\n"
-                    f"• **At the stop-loss:** `{ps.get('loss_at_stop_pct', 0):+.1f}%` ({usd(ps.get('loss_at_stop_pct', 0), cap)}) of capital | "
-                    f"**At the take-profit:** `{ps.get('gain_at_tp_pct', 0):+.1f}%` ({usd(ps.get('gain_at_tp_pct', 0), cap)}) of capital\n"
-                    + (f"• **Trend sizing:** {ps['trend_label']} (base `{ps.get('base_margin_pct', 0):g}%` → `{ps['margin_pct']:g}%`)\n"
-                       if ps.get("trend_label") else "")
-                    + f"• *Settings: {ps.get('rule', '')}*"
-                ),
-                "inline": False,
-            })
-        if evo is not None:
-            pass          # the three fields above already say what the strategy does and why
-        elif "ABSTAIN" in raw_dir:
-            # The card's own reason (MATLAB's gate, or the rule that overrode MATLAB's call); it used to say "The model abstains." always.
-            why = (signal_data.get("actionable_reason") or signal_data.get("governance_note") or signal_data.get("risk_gate")
-                   or "The model abstains.")
-            vote = cd.get("raw_consensus") or ""
-            fields.append({
-                "name": "🛡️ Why No Trade",
-                "value": ((f"**Daily vote:** {vote}\n" if vote else "") + f"{why}\nNo position: capital stays in cash.")[:1024],
-                "inline": False,
-            })
-        elif cd.get("status_str"):
-            fields.append({"name": "🧭 Status", "value": str(cd["status_str"])[:1024], "inline": False})
-
-        if "ABSTAIN" not in raw_dir and cd.get("liq_price") and evo is None:
-            lev_txt = f"`{cd.get('leverage')}x`" + (f" (auto-reduced from {cd.get('leverage_requested')}x: liquidation lay before the stop)"
-                                                    if cd.get("leverage_auto_reduced") else "")
-            lines = [f"• **Leverage:** {lev_txt} | **max safe** `{cd.get('max_safe_leverage')}x` (above it liquidation comes before the stop)",
-                     f"• **Liquidation:** `{fmt_price(cd['liq_price'])}` ({_num(cd, 'liq_dist_pct') or 0:+.1f}% from entry"
-                     + (f", {cd['mmr_pct']:g}% MMR)" if cd.get("mmr_pct") is not None else ")")]
-            if _num(cd, "net_leveraged_tp_pct") is not None and _num(cd, "net_leveraged_sl_pct") is not None:
-                lines.append(f"• **Net of 21-day funding ({_num(cd, 'funding_acc_pct') or 0:.2f}%):** TP `{cd['net_leveraged_tp_pct']:+.1f}%` | "
-                             f"SL `{cd['net_leveraged_sl_pct']:+.1f}%` of the margin")
-            fields.append({"name": "⚙️ Leverage & Liquidation", "value": "\n".join(lines)[:1024], "inline": False})
-
-        fc_lines = []
-        if _num(cd, "expected_move_pct") is not None:
-            fc_lines.append(f"• **Expected move:** `{cd['expected_move_pct']:+.1f}%` over 21 bars (fan mean"
-                            + (f", {cd['range_note']})" if cd.get("range_note") else ")"))
-        if cd.get("range_p5") and cd.get("range_p95"):
-            fc_lines.append(f"• **Range:** `{fmt_price(cd['range_p5'])}` (P5) → `{fmt_price(cd['range_p95'])}` (P95)")
-        ag = cd.get("timescale_agreement") or {}
-        if ag.get("n_voices"):
-            need = f"; a LONG needs {cd['min_agree']} of 7 up, a SHORT {cd['min_agree']} of 7 down" if cd.get("min_agree") else ""
-            fc_lines.append(f"• **Timescale KNNs:** `{ag.get('n_up')} up / {ag.get('n_down')} down` of {ag['n_voices']}{need}")
-        if cd.get("analog_n_days"):
-            fc_lines.append(f"• **Daily analogs:** {cd.get('analog_n')} from {cd['analog_n_days']} distinct days in "
-                            f"{cd.get('analog_n_months')} months; {cd.get('analog_up_weight_pct')}% of their weight ends higher")
-        if cd.get("regime_no_edge"):
-            fc_lines.append("• **Regime note:** this regime showed no edge on its training years; it trades anyway")
-        if fc_lines:
-            fields.append({"name": "🔭 21-Bar Forecast", "value": "\n".join(fc_lines)[:1024], "inline": False})
-
-        # Historical Accuracy validation badge if available
-        acc = signal_data.get("historical_accuracy", {})
-        if evo is not None:
-            acc = {}          # the KNN's accuracy says nothing about a trade the evolved strategy decides
-        if acc and acc.get("available") and (acc.get("walk_forward_accuracy_pct") is not None or acc.get("directional_accuracy_pct", 0) > 0):
-            wf_acc = acc.get("walk_forward_accuracy_pct")
-            ci = acc.get("walk_forward_ci95") or {}
-            ci_str = f" [95% CI {ci.get('low')}-{ci.get('high')}%]" if ci.get("low") is not None else ""
-            trades_str = f" on {acc.get('walk_forward_independent_trades')} trades" if acc.get("walk_forward_independent_trades") is not None else ""
-            base_str = f" (blind guess {acc.get('walk_forward_baseline_pct')}%)" if acc.get("walk_forward_baseline_pct") is not None else ""
-            lines = []
-            if wf_acc is not None:
-                lines.append(f"**Held-out years:** `{wf_acc:.1f}%`{ci_str}{trades_str}{base_str}")
-            if acc.get("directional_accuracy_pct", 0) > 0:
-                lines.append(f"**Realistic Backtest:** `{acc['directional_accuracy_pct']:.1f}%` Win | **PF:** `{acc['profit_factor']:.2f}` | **Sharpe:** `{acc['sharpe']:.2f}` ({acc.get('active_trades', 0)} trades)")
-            fields.append({
-                "name": "🎯 Accuracy on Held-Out Years",
-                "value": "\n".join(lines),
-                "inline": False,
-            })
-
-        # TimesFM 3.0 Foundation AI Validation Badge
-        tfm_val = signal_data.get("timesfm_validation")
-        tfm_fc = signal_data.get("timesfm_forecast")
-        if tfm_val and tfm_fc:
-            agree = tfm_val.get("agreement", "")
-            blend_ret = tfm_val.get("blended_return_pct", 0.0)
-            tfm_ret = tfm_fc.get("predicted_return_pct", 0.0)
-            tfm_dir = tfm_fc.get("predicted_direction", "UP")
-            agree_icon = "🟢" if "AGREE" in agree else "⚠️"
-            vol_info = ""
-            if "timesfm_volatility" in signal_data:
-                vol_d = signal_data["timesfm_volatility"]
-                vol_info = f"\n📊 **Forecast 21d Volatility:** `{vol_d.get('predicted_avg_volatility', 'N/A')}%` ({vol_d.get('regime_name', '')})"
-
-            fields.append({
-                "name": f"{agree_icon} TimesFM 3.0 Foundation AI (70/30 Hybrid)",
-                "value": (
-                    f"🤖 **Foundation Model 21d:** `{tfm_ret:+.2f}%` [{tfm_dir}] *(80% Band: {tfm_fc.get('lower_bound_return_pct', 0):+.1f}% to {tfm_fc.get('upper_bound_return_pct', 0):+.1f}%)*\n"
-                    f"⚖️ **Blended 70/30 Signal:** `{blend_ret:+.2f}%` ({agree})\n"
-                    f"🎯 **Model Agreement:** `{agree}` (Conviction Multiplier: `{tfm_val.get('confidence_multiplier', 1.0)}x`)"
-                    f"{vol_info}"
-                ),
-                "inline": False,
-            })
-
+        # The title says what the newest closed bar changed (open / hold / resize / side change / flat): a strategy position is held
+        # for many days and must not read like a new trade each morning.
+        act = evo_strategy.action(evo)
+        head = {"open": "🚀", "flip": "⚠️", "close": "⚠️", "resize": "📐", "hold": "⏸️", "flat": "⏸️", "none": "⛔"}[act["code"]]
         embed = {
-            "title": (f"⚠️ {icon_emoji} {asset_id} Signal Flip — Close Advice — {signal_date}" if close_rec
-                      else f"📈 {icon_emoji} {asset_id} Signal Confirmed — Consider Adding — {signal_date}" if inc_rec
-                      else f"🚀 {icon_emoji} {asset_id} Trade Signal Card — {signal_date}"),
-            "description": (f"**Asset:** {asset_name} | **Module:** evolved strategy (the KNN draws the ranges only)" if evo is not None
-                            else f"**Asset:** {asset_name} | **Status:** `{status}`"),
+            "title": f"{head} {icon_emoji} {asset_id} Evolved Strategy — {act['text']} — {signal_date}",
+            "description": f"**Asset:** {asset_name}",
             "color": color,
             "fields": fields,
-            "footer": {
-                "text": "OmniKNN Trading Prediction Hub • Institutional Quantitative Intelligence",
-            },
-            "timestamp": datetime.now(timezone.utc).isoformat(),   # when the card was made (was a fixed 18:00 UTC: Discord showed 7 PM)
+            "footer": {"text": "Evo Trading Hub • evolved strategy per asset"},
+            "timestamp": datetime.now(timezone.utc).isoformat(),   # when the card was made
         }
 
-        if evo is not None:
-            # The title says what the newest closed bar changed (open / hold / resize / side change / flat), not "Trade Signal Card":
-            # a strategy position is held for many days and must not read like a new trade each morning.
-            act = evo_strategy.action(evo)
-            head = {"open": "🚀", "flip": "⚠️", "close": "⚠️", "resize": "📐", "hold": "⏸️", "flat": "⏸️", "none": "⛔"}[act["code"]]
-            embed["title"] = f"{head} {icon_emoji} {asset_id} Evolved Strategy — {act['text']} — {signal_date}"
-
-        # Locate forecast chart image on disk
-        matlab_dir = Path(__file__).resolve().parent.parent / "matlab_engine"
-        image_candidates = [
-            matlab_dir / "data" / f"{asset_id}_forecast.png",
-            matlab_dir / "data" / f"{asset_id}USDT_forecast.png",
-            matlab_dir / f"{asset_id}_forecast.png",
-            matlab_dir / "future_forecast.png",
-        ]
-        image_path = None
-        for cand in image_candidates:
-            if cand.exists() and cand.stat().st_size > 1000:
-                image_path = cand
-                break
-
-        files = {}
-        if image_path:
-            img_filename = f"{asset_id}_forecast.png"
-            embed["image"] = {"url": f"attachment://{img_filename}"}
-            try:
-                with open(image_path, "rb") as f:
-                    img_bytes = f.read()
-                files = {
-                    "files[0]": (img_filename, img_bytes, "image/png")
-                }
-                logger.info(f"Attaching forecast chart image from {image_path} ({len(img_bytes)} bytes)")
-            except Exception as e:
-                logger.warning(f"Could not read image file {image_path}: {e}")
-        extra_embeds = []
-        if evo is not None:
-            # The strategy's own chart leads; the KNN's forecast chart (its target and stop are NOT this trade's) follows in a second
-            # embed that says so.
-            png = evo_strategy.chart_png(asset_id, evo)
-            if png:
-                knn_file = files.get("files[0]")
-                files = {"files[0]": (f"{asset_id}_strategy.png", png, "image/png")}
-                embed["image"] = {"url": f"attachment://{asset_id}_strategy.png"}
-                if knn_file:
-                    files["files[1]"] = knn_file
-                    extra_embeds.append({"title": f"📐 {asset_id} KNN ranges (not deciding this trade)", "color": COLOR_ABSTAIN,
-                                         "description": "The KNN's forecast range. Any target / stop drawn on it is the KNN's own, not the strategy's.",
-                                         "image": {"url": f"attachment://{knn_file[0]}"}})
-            elif "image" in embed:
-                embed["footer"] = {"text": "Chart: the KNN's forecast range; its target / stop are not this trade's."}
+        files: Dict[str, Any] = {}
+        png = evo_strategy.chart_png(asset_id, evo)
+        if png:
+            files["files[0]"] = (f"{asset_id}_strategy.png", png, "image/png")
+            embed["image"] = {"url": f"attachment://{asset_id}_strategy.png"}
         if card_text.strip():
             # The whole card as saved in the trade journal, as a text attachment: the embed carries the main lines only.
             files[f"files[{len(files)}]"] = (f"{asset_id}_{signal_date}_card.txt", card_text.encode("utf-8"), "text/plain")
+        extra_embeds: List[Dict[str, Any]] = []
 
         payload = {
             "username": self.bot_name,
@@ -585,7 +324,7 @@ class SignalNotifier:
             "avatar_url": self.avatar_url,
             "embeds": [
                 {
-                    "title": "✅ OmniKNN Webhook Connection Verified",
+                    "title": "✅ Evo Trading Hub Webhook Connection Verified",
                     "description": "Your Discord webhook is successfully connected and ready to broadcast signals to your paying members!",
                     "color": COLOR_LONG,
                 }
@@ -604,10 +343,7 @@ class SignalNotifier:
         trade_data: Dict[str, Any],
         webhook_url_override: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """
-        Sends an institutional-grade Discord alert when an active position concludes
-        by hitting Take-Profit, Stop-Loss, or the 21-day holding horizon.
-        """
+        """Discord alert when a trade ends: the strategy went flat / changed side / reduced, its stop was touched, or it was closed by hand."""
         if webhook_url_override:
             urls = [webhook_url_override]
         else:
@@ -621,8 +357,6 @@ class SignalNotifier:
         outcome = str(trade_data.get("outcome", "WIN")).upper().strip()
         entry_price = float(trade_data.get("entry_price", 0.0))
         exit_price = float(trade_data.get("exit_price", 0.0))
-        tp_price = float(trade_data.get("take_profit", 0.0))
-        sl_price = float(trade_data.get("stop_loss", 0.0))
         pnl_pct = float(trade_data.get("pnl_pct", 0.0))
         dollar_pnl = float(trade_data.get("dollar_pnl", 0.0))
         exit_date = trade_data.get("exit_date", "")
@@ -647,18 +381,12 @@ class SignalNotifier:
         elif reason == "manual":
             title = f"✋ CLOSED BY YOU — {direction} {asset_id}"
             desc = f"**{asset_name}** ({asset_id}) was closed by hand before its own exit."
-        elif reason == "stop" and str(trade_data.get("trade_module") or "") == "evo":
+        elif reason == "stop":
             title = f"🛑 STOP TOUCHED — {direction} {asset_id}"
             desc = f"**{asset_name}** ({asset_id}) moved far enough against the position to take the asset's whole share."
-        elif tp_price > 0 and abs(exit_price - tp_price) / tp_price < 0.001:
-            title = f"🎯 TAKE-PROFIT TARGET HIT — {direction} {asset_id}"
-            desc = f"**{asset_name}** ({asset_id}) has reached its quantitative **Take-Profit** target."
-        elif sl_price > 0 and abs(exit_price - sl_price) / sl_price < 0.001:
-            title = f"🛑 STOP-LOSS TRIGGERED — {direction} {asset_id}"
-            desc = f"**{asset_name}** ({asset_id}) touched its adverse tail **Stop-Loss** and was safely closed."
         else:
-            title = f"⏳ 21-BAR HORIZON REACHED — {direction} {asset_id}"
-            desc = f"**{asset_name}** ({asset_id}) reached the maximum holding period (21 daily bars) and was closed at the market price."
+            title = f"🏁 TRADE CLOSED — {direction} {asset_id}"
+            desc = f"**{asset_name}** ({asset_id}) was closed ({reason or 'no reason recorded'})."
 
         pnl_prefix = "+" if pnl_pct >= 0 else ""
         dollar_sign = "+" if dollar_pnl >= 0 else "-"
@@ -679,7 +407,7 @@ class SignalNotifier:
             "color": color,
             "fields": fields,
             "footer": {
-                "text": "OmniKNN™ Automated Trade Lifecycle Monitor",
+                "text": "Evo Trading Hub • trade lifecycle monitor",
                 "icon_url": self.avatar_url,
             },
             "timestamp": datetime.now(timezone.utc).isoformat(),

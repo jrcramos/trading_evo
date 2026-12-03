@@ -109,9 +109,9 @@ def test_closure_alert_sent_once_and_retried_after_failure(tmp_path):
             return True
 
         J.TradeJournal._closure_hooks[:] = [hook]
-        journal.log_signal({"asset_id": "ZZALERT", "date": d0.isoformat(), "direction": "LONG", "entry_price": 100.0,
-                            "take_profit": 105.0, "stop_loss": 95.0, "status": "ACTIVE_TRADE",
-                            "exit_date": (d0 + timedelta(days=21)).isoformat(), "card_text": ""})
+        journal.log_signal({"asset_id": "ZZALERT", "date": d0.isoformat(), "direction": "SHORT", "entry_price": 100.0,
+                            "take_profit": 0.0, "stop_loss": 105.0, "status": "ACTIVE_TRADE", "trade_module": "evo",
+                            "card_text": ""})          # the second bar's high (106) takes the stop
         journal.reconcile_and_persist_trades(live_prices={}); time.sleep(0.5)   # closes + first (failed) send
         assert len(sent) == 1
         journal.reconcile_and_persist_trades(live_prices={}); time.sleep(0.5)   # retry succeeds

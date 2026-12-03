@@ -1,6 +1,6 @@
 # TradingView Studio
 
-The **TradingView Studio** tab is the app's TradingView-style chart: price with the KNN fan and analogs, indicators,
+The **TradingView Studio** tab is the app's TradingView-style chart: price with indicators,
 drawing tools, replay and compare. This page lists what it can do and where the code lives. Everything here is in the
 web front end: no Python change, no trading logic, journal or Discord involved.
 
@@ -14,7 +14,7 @@ web front end: no Python change, no trading logic, journal or Discord involved.
 | **Crosshair readout**: O / H / L / C / volume of the bar under the pointer; values of every indicator pane at that bar | the line above the chart, the label at the top-left of each pane |
 | **Compare**: overlay other assets (% from the first bar) with rolling correlation | `Compare` |
 | **Replay**, journal **Trades** markers, **PNG** snapshot, fullscreen | buttons above the chart |
-| **Full width**: the chart uses the whole tab (the analogs list and the 21-day risk card on the right were removed 2026-11-24; analogs still plot from `𝑓𝑥 Indicators`) | |
+| **Full width**: the chart uses the whole tab | |
 | **Layouts**: save the current indicators (with their settings), chart type, scale and bar interval under a name and load them on any asset; five ready-made layouts (Trend, Momentum, Volatility, Volume, Bill Williams) | `▦ Layouts` next to `𝑓𝑥 Indicators` |
 
 **Scrolling back in time**: dragging or Shift-scrolling past the first loaded bar, or zooming out past it, loads the next
@@ -22,7 +22,7 @@ longer history (7D → … → 1 YEAR → 3 YEARS → ALL) and keeps the view wh
 scroll. The horizon pill follows (it shows what is loaded); the horizon you clicked stays the saved default for the next
 open. Not during replay.
 
-**Price axis**: on Auto the axis fits the highest and lowest bar in view (wicks, the fan and price-scale indicators)
+**Price axis**: on Auto the axis fits the highest and lowest bar in view (wicks and price-scale indicators)
 plus 5% headroom; on Log the 5% is taken on the log scale. Dragging the chart up or down moves the prices (as in
 TradingView), and dragging the price axis or turning the mouse wheel over it stretches or squeezes it; either turns
 Auto off, with no limit, also on Log. Such a range is kept **relative to the auto-fit**: zooming or scrolling in time
@@ -49,7 +49,7 @@ features were already computed on the whole history by the server.
 ## Indicators
 
 `𝑓𝑥 Indicators` opens the searchable picker (search box, categories on the left, ★ favourites). It holds the
-model's own `make_inputs.m` features and forecast layers, the earlier pro overlays (Ichimoku, Supertrend, Parabolic
+model's own `make_inputs.m` features (the strategies' price signals), the earlier pro overlays (Ichimoku, Supertrend, Parabolic
 SAR, Keltner, Donchian, pivots, VPVR) and the **indicator library**: 108 classic indicators in the six
 `Library: …` categories.
 

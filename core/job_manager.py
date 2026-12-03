@@ -1,6 +1,6 @@
 """
-OmniKNN Trading Hub — Server-Side Persistent Job Manager
-Provides asynchronous background job execution for the two pipeline scenarios (1: today's prediction, 2: full reset).
+Evo Trading Hub — Server-Side Persistent Job Manager
+Provides asynchronous background job execution for the two pipeline scenarios (1: today's reading, 2: full reset).
 Maintains job state across browser refreshes, tracks per-step and per-asset progress,
 stores live execution logs, and supports clean process cancellation.
 """
@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-logger = logging.getLogger("OmniKNN-JobManager")
+logger = logging.getLogger("Evo-JobManager")
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 CONFIG_DIR.mkdir(parents=True, exist_ok=True)
@@ -255,7 +255,7 @@ class JobManager:
         dispatch_discord: bool = False,
     ) -> Job:
         if scenario not in (1, 2):
-            raise ValueError(f"Unknown scenario {scenario}: use 1 (today's prediction) or 2 (full reset).")
+            raise ValueError(f"Unknown scenario {scenario}: use 1 (today's reading) or 2 (full reset).")
         with self._lock:
             if self._active_job and self._active_job.status in ("RUNNING", "PENDING"):
                 if self._worker_thread and self._worker_thread.is_alive():

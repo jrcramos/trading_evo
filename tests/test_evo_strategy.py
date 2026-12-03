@@ -65,15 +65,13 @@ def test_sizing_splits_capital_and_sets_the_stop():
     assert evo.sizing(0.0, 100.0, 4, 1000.0)["margin_usd"] == 0.0
 
 
-def test_enabled_needs_module_selection_and_file(tmp_path, monkeypatch):
+def test_every_asset_with_a_strategy_file_is_on_it(tmp_path, monkeypatch):
     monkeypatch.setattr(evo, "STRATEGY_DIR", tmp_path)
     monkeypatch.setattr(evo.app_settings, "asset_ids", lambda path=None: ["GOLD", "BTC", "NVDA"])
     (tmp_path / "GOLD.json").write_text(json.dumps(_strategy(asset="GOLD")), encoding="utf-8")
     (tmp_path / "BTC.json").write_text(json.dumps(_strategy(asset="BTC")), encoding="utf-8")
-    assert evo.enabled_assets({"trade_module": "knn", "evo_assets": ["GOLD"]}) == []
-    assert evo.enabled_assets({"trade_module": "evo", "evo_assets": ["gold", "NVDA"]}) == ["GOLD"]   # NVDA has no strategy file
-    assert evo.is_enabled("gold", {"trade_module": "evo", "evo_assets": ["GOLD"]})
-    assert not evo.is_enabled("BTC", {"trade_module": "evo", "evo_assets": ["GOLD"]})
+    assert evo.enabled_assets({}) == ["GOLD", "BTC"]                       # every asset with a strategy file; NVDA has none
+    assert evo.is_enabled("gold") and evo.is_enabled("BTC") and not evo.is_enabled("NVDA")
 
 
 def test_compute_reads_the_last_closed_bar(tmp_path, monkeypatch):
@@ -93,14 +91,15 @@ def test_card_keeps_one_advice_and_status_label():
     r = {"direction": "LONG", "position": 1.2, "previous_position": 1.0, "score": 0.8, "bar_date": "2026-11-09", "since": "2026-11-03",
          "bars_in_side": 5, "max_leverage": 6.5, "stats": None}
     sz = evo.sizing(1.2, 4000.0, 2, 1000.0)
-    knn = "  TRADE SIGNAL CARD — x\n  ACTIONABLE ADVICE:   SHORT ▼\n  Advice Reason:       gate\n  STATUS:          MARGINAL\n"
-    txt = evo.card_text("GOLD", "2026-11-10", 4000.0, r, sz, None, knn)
+    txt = evo.card_text("GOLD", "2026-11-10", 4000.0, r, sz, None)
     assert txt.count("ACTIONABLE ADVICE:") == 1 and txt.count("Advice Reason:") == 1 and txt.count("\n  STATUS:") == 1
-    assert "ACTIONABLE ADVICE:   LONG" in txt and "KNN's own call:      SHORT" in txt
+    assert "ACTIONABLE ADVICE:   LONG" in txt and "KNN" not in txt
     assert "Take-Profit:     none" in txt and "LONG 60.00% of capital" in txt       # 1.2x of a 50% share
     assert "Leverage to set:   2x, isolated" in txt and "ADD 20.00%" in txt and "50.00%" in txt    # 2x takes 30%, add 20% -> the share
-    stale = evo.card_text("GOLD", "2026-11-10", 4000.0, None, None, "no reading yet (run the asset)", knn)
+    stale = evo.card_text("GOLD", "2026-11-10", 4000.0, None, None, "no reading yet (run the asset)")
     assert "ACTIONABLE ADVICE:   NO TRADE" in stale and "no reading yet" in stale
+    weak = evo.card_text("GOLD", "2026-11-10", 4000.0, r, sz, None, fair=False)
+    assert weak != txt and weak.count("ACTIONABLE ADVICE:") == 1
 
 
 def test_pipeline_module_sets_direction_or_refuses_a_stale_reading(tmp_path, monkeypatch):
@@ -113,7 +112,7 @@ def test_pipeline_module_sets_direction_or_refuses_a_stale_reading(tmp_path, mon
         def get_records(self, limit=None):
             return []
 
-    p = pl.OmniKNNPipeline.__new__(pl.OmniKNNPipeline)
+    p = pl.TradingPipeline.__new__(pl.TradingPipeline)
     p.settings = {"capital": 1000.0, "trade_module": "evo", "evo_assets": ["GOLD"]}
     p.journal = J()
     monkeypatch.setattr(evo, "enabled_assets", lambda settings=None: ["GOLD"])
@@ -124,7 +123,7 @@ def test_pipeline_module_sets_direction_or_refuses_a_stale_reading(tmp_path, mon
     monkeypatch.setattr(evo, "reading", lambda asset: reading)
     sig = dict(base)
     p._apply_evo_module(sig, "GOLD")
-    assert sig["direction"] == "SHORT" and sig["knn_direction"] == "LONG" and sig["status"] == "ACTIVE_TRADE"
+    assert sig["direction"] == "SHORT" and sig["status"] == "ACTIVE_TRADE"
     assert sig["take_profit"] == 0.0 and sig["stop_loss"] == pytest.approx(4000 * (1 + 0.95 / 2), rel=1e-4)
     assert sig["position_size"]["notional_pct"] == 200.0 and sig["position_size"]["leverage"] == 2.0
     # the matrix card's "Today": a 1x -> 2x short adds 100% of the asset's own $100 (capital_per_asset, 2026-11-21)
@@ -376,7 +375,7 @@ def test_card_says_the_strategy_closed_the_trade():
         def find_open_position(self, *a, **k):
             return None
 
-    p = pl.OmniKNNPipeline.__new__(pl.OmniKNNPipeline)
+    p = pl.TradingPipeline.__new__(pl.TradingPipeline)
     p.journal = J()
     card = "  ACTIONABLE ADVICE:   NO TRADE\n  Advice Reason:       flat\n"
     sig = {"card_text": card}
@@ -418,29 +417,12 @@ def test_cluster_limit_is_a_knn_rule_only():
     assert v["code"] == "already_open"                                                            # one position per asset stays
 
 
-def test_open_knn_trade_is_handed_to_the_strategy(tmp_path, monkeypatch):
-    closes = [100.0, 101.0, 102.0, 99.0, 98.0]
-    start = (pd.Timestamp.utcnow().normalize() - pd.offsets.BDay(6)).strftime("%Y-%m-%d")     # its 21 bars are not over yet
-    j, days = _journal_with_trade(tmp_path, monkeypatch, closes, entry_bar=start)
-    with j._get_connection() as conn:                                          # make it a KNN trade with a target and 21 bars
-        conn.execute("UPDATE signals SET take_profit = 150.0, extra_json = json_remove(extra_json, '$.trade_module', '$.evo_strategy') "
-                     "WHERE id = 't1';")
-        conn.commit()
-    monkeypatch.setattr(evo, "reading", lambda a: _reading(days, [1.0, 1.0, 0.0, 0.0, 0.0]))
-    assert j.reconcile_and_persist_trades(live_prices={})["reconciled_count"] == 0     # KNN rules: target far, 21 bars not reached
-    assert j.adopt_into_evo("GOLD", from_bar=days[2]) == ["t1"] and j.adopt_into_evo("GOLD") == []
-    j.reconcile_and_persist_trades(live_prices={})
-    t = j.get_records()[0]
-    # flat since days[2], but bars up to days[2] were the KNN's: the strategy's first say is days[3], so it closes there
-    assert t["trade_module"] == "evo" and t["exit_reason"] == "strategy_flat" and t["exit_date"] == days[3] and t["exit_price"] == 99.0
-
-
 def test_a_reading_a_bar_behind_is_read_again(monkeypatch):
     from core import pipeline as pl
-    p = pl.OmniKNNPipeline.__new__(pl.OmniKNNPipeline)
+    p = pl.TradingPipeline.__new__(pl.TradingPipeline)
     p.settings = {}
     calls = []
-    monkeypatch.setattr(p, "_refresh_evo_reading", lambda a, on: calls.append(a), raising=False)
+    monkeypatch.setattr(p, "_refresh_evo_reading", lambda a: calls.append(a), raising=False)
     monkeypatch.setattr(evo, "is_enabled", lambda a, s=None: True)
     fresh = {"trade_module": "evo", "direction": "SHORT", "evo_strategy": {"problem": None}}
     monkeypatch.setattr(p, "_load_matlab_signal_built", lambda a, df=None, refresh=True: dict(fresh), raising=False)
@@ -452,18 +434,6 @@ def test_a_reading_a_bar_behind_is_read_again(monkeypatch):
     assert p._heal_stale_evo_reading("SP500", ok) is ok and calls == ["SP500"]                    # nothing to heal: untouched
     knn = {"trade_module": None, "direction": "LONG"}
     assert p._heal_stale_evo_reading("NIKKEI", knn) is knn
-
-
-def test_verdict_needs_both_held_out_sets():
-    from core import evo_compare as ec
-    g = lambda v, t: {"validation": {"growth": v}, "test": {"growth": t}}      # noqa: E731
-    assert ec.verdict(g(30, 12), g(20, 7)) == "evo"
-    assert ec.verdict(g(275, 9.7), g(27, 35)) == "mixed"                       # ETH on 2026-11-13
-    assert ec.verdict(g(1, 1), g(5, 5)) == "knn"
-    assert ec.verdict(None, g(1, 1)) == "knn"                                  # no strategy file
-    assert ec.verdict(g(None, 3), g(1, 1)) == "mixed"
-    cmp = {"assets": {"A": {"verdict": "evo"}, "B": {"verdict": "mixed"}, "C": {"verdict": "evo"}}}
-    assert ec.recommended(cmp) == ["A", "C"]
 
 
 def test_members_trade_their_average_position():
@@ -504,8 +474,8 @@ def test_retrain_leaves_out_the_groups_an_asset_does_not_use(tmp_path, monkeypat
     f = tmp_path / "input_groups.json"
     f.write_text(json.dumps({"default": [], "assets": {"GOLD": {"groups": ["ast", "xm"]}}}), encoding="utf-8")
     monkeypatch.setattr(ta, "GROUPS_FILE", f)
-    assert ta.drop_prefixes("GOLD") == ["knn_", "cal_"]
-    assert ta.drop_prefixes("BTC") == ["knn_", "ast_", "cal_", "xm_"]                 # not tested yet: the base inputs
+    assert ta.drop_prefixes("GOLD") == ["cal_"]
+    assert ta.drop_prefixes("BTC") == ["ast_", "cal_", "xm_"]                 # not tested yet: the base inputs
 
 
 def test_closure_alert_names_the_strategy_exit():
@@ -559,7 +529,7 @@ def test_card_says_how_far_to_scale_the_open_order_in_dollars():
          "since": "2026-11-06", "bars_in_side": 7, "stats": None}
     sz = evo.sizing(-2.128, 1.1006, 12, 1000.0, -1.182)
     assert sz["scale_pct"] == pytest.approx(100 * (2.128 / 1.182 - 1)) and sz["prev_exchange_leverage"] == 2.0
-    txt = evo.card_text("EUR_USD", "2026-11-17", 1.1006, r, sz, None, "")
+    txt = evo.card_text("EUR_USD", "2026-11-17", 1.1006, r, sz, None)
     # the dollars are the % as shown x $1,000 (17.73% = $177.30), so before / after / difference add up on the card
     assert ("Today:             ADD 80% to your open SHORT (x1.80): from 9.85% ($98.50) to 17.73% ($177.30) of capital "
             "= $78.80 (7.88%) more") in txt
@@ -569,66 +539,10 @@ def test_card_says_how_far_to_scale_the_open_order_in_dollars():
     assert "capital $1,000.00; 12 asset(s) on the strategy, 8.33% = $83.30 of capital each" in txt
     assert txt.index("- Today:") < txt.index("- Order size:")              # what to do first, then the numbers it ends at
     # a new position: the margin a fresh order takes and what to add, in dollars too
-    new = evo.card_text("EUR_USD", "2026-11-17", 1.1006, {**r, "previous_position": 0.0}, evo.sizing(-2.128, 1.1006, 12, 1000.0, 0.0), None, "")
+    new = evo.card_text("EUR_USD", "2026-11-17", 1.1006, {**r, "previous_position": 0.0}, evo.sizing(-2.128, 1.1006, 12, 1000.0, 0.0), None)
     assert "the 3x order takes 5.91% ($59.10); ADD 2.42% ($24.20) to the position's margin" in new
     assert evo.usd(-8.3) == "-$8.30" and evo.usd(-8.3, 1000) == "-$83.00" and evo.usd(17.733, 1000) == "$177.30" and evo.scale_txt(1.05) == "+5.0%"
 
 
-KNN_SIZED = """========================================================================
-  TRADE SIGNAL CARD — 2026-11-13
-========================================================================
-  ACTIONABLE ADVICE:   LONG ▲
-
-  Entry Price:     $592.940  (current close)
-  Take-Profit:     $675.847  (+14.0% asset, +55.9% leveraged)  [P95 of the 6 slower KNNs at bar 21]
-  Stop-Loss:       $560.280  (-5.5% asset, -22.0% leveraged)
-  Risk:Reward:     1 : 2.54
-
-  FUNDING DISCOUNT ANALYSIS (21-Day Horizon at 0.0200% daily):
-  Accumulated Funding:  -0.42% asset (-1.68% leveraged at 4x)
-  Net Stop-Loss PnL:    -23.7% leveraged (Funding Discounted)
-
-  POSITION SIZE (% of your capital; Settings: 30% per trade, 10% for crypto):
-  - Margin:            45.0% of capital  (notional 180.0% at 4x)
-  KELLY REFERENCE (margin as % of capital | p_win = 61.3% [held-out years long], edge unproven: probe size):
-  - Quarter Kelly 3.2% | Half Kelly 3.2% | Full Kelly 3.2%
-
-  Liquidation:     $446.940  (-24.6% from entry, at 4x leverage with 0.5% MMR)
-
-  Expected Move:   +2.7% asset (+10.9% on a LONG at 4x) over 21 days (fan mean [average of 7 KNNs])
-  Forecast Range:  $562.407 (P5) -> $671.140 (P95) [average of 7 KNNs]
-
-========================================================================
-  LEVERAGE RISK ANALYSIS (Range: 2x - 7x)
-========================================================================
-  Multiplier  Leveraged TP  Leveraged SL  Liquidation Price  Liq Dist  SL Cushion  Risk Assessment
-     4x                +55.9%        -22.0%              $446.940      -24.6%      +19.1%  SAFE (Active)
-========================================================================
-  LEVERAGE & RISK MANAGEMENT ADVISORY:
-     Recommended Leverage:  2x - 5x  (Maintains safe liquidation buffer & capital protection)
-========================================================================
-
-========================================================================
-  TIMESFM & VOLATILITY VALIDATION (70/30 Hybrid)
-========================================================================
-  Weekly KNN:              +5.5% mean
-  STATUS:          STRONG TRADE
-"""
 
 
-def test_strategy_card_drops_the_knns_own_sizing_and_leverage():
-    out = evo.knn_ranges_only(KNN_SIZED)
-    for gone in ("POSITION SIZE", "KELLY", "45.0% of capital", "FUNDING", "Liquidation", "LEVERAGE RISK", "Recommended Leverage",
-                 "at 4x", "leveraged"):
-        assert gone not in out, gone
-    for kept in ("KNN take-profit: $675.847  (+14.0% asset)  [P95", "KNN stop-loss:   $560.280  (-5.5% asset)",
-                 "KNN risk:reward: 1 : 2.54", "Expected Move:   +2.7% asset over 21 days", "Forecast Range:", "TIMESFM",
-                 "Weekly KNN:", "STATUS:          STRONG TRADE"):
-        assert kept in out, kept
-    assert out.count("=" * 72) == 4          # card head (2) + TimesFM head (2): the leverage section's 4 bars are gone
-    r = {"direction": "SHORT", "position": -0.25, "previous_position": -0.18, "score": -0.7, "bar_date": "2026-11-13",
-         "since": "2026-11-10", "bars_in_side": 4, "max_leverage": 5.3, "stats": None}
-    txt = evo.card_text("BRK_B", "2026-11-13", 592.94, r, evo.sizing(-0.25, 592.94, 12, 1000.0, -0.18), None, KNN_SIZED)
-    assert "Order size:        SHORT 2.08% of capital" in txt and "Leverage to set:   2x" in txt
-    assert "2.08% ($20.80) in the position in total" in txt and "the order's whole value, as tested at 1x" in txt
-    assert txt.count("ACTIONABLE ADVICE:") == 1 and "45.0% of capital" not in txt and "Recommended Leverage" not in txt

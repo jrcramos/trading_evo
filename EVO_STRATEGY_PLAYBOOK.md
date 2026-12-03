@@ -1,8 +1,8 @@
 # Evolved strategies: how they are made, repeated, and added for a new asset
 
-The **trade module "evolved strategy per asset"** (README: *Trade module*) lets one evolved strategy per asset decide LONG / SHORT / flat
-and the size, while the KNN keeps drawing the ranges. This file is the recipe for making those strategies again: for an asset that has
-one, for an asset that found none, or for an asset you have just added.
+In this app one evolved strategy per asset decides LONG / SHORT / flat and the size (README: *How a strategy decides*). This file is
+the recipe for making those strategies again: for an asset that has one, for an asset that found none, or for an asset you have just
+added.
 
 Everything needed is in this repository:
 
@@ -13,7 +13,7 @@ Everything needed is in this repository:
 | The inputs | `scripts/research/evo/export_evo_features.m` (MATLAB `make_inputs`) and `prep_evo_data.py` (Fibonacci readings, standardising) |
 | The whole routine in one step | `scripts/research/evo/train_assets.py` |
 | The result the app reads | `models/evo/<ASSET>.json` |
-| The app side | `core/evo_strategy.py`, `core/pipeline.py` (`_apply_evo_module`), `core/notifier.py`, Settings → Trade module |
+| The app side | `core/evo_strategy.py`, `core/evo_explain.py`, `core/pipeline.py` (`_evo_only_signal`, `_apply_evo_module`), `core/notifier.py`, Settings → *Trading* |
 
 Run outputs (logs, every leader of every restart, daily positions, the report) go to `scripts/research/_work/evo/` and are **not** in
 git. Only the strategy files are.
@@ -23,7 +23,7 @@ git. Only the strategy files are.
 ## What a strategy is
 
 One vector per asset: a contribution for each of 230 daily inputs (the 214 price signals of `matlab_engine/make_inputs.m` and 16
-Fibonacci readings; **no KNN reading**, because the KNN's walk-forward files are written at training time and not daily), plus four
+Fibonacci readings), plus four
 settings: lean, dead-band, gain, smoothing.
 
 ```
@@ -65,16 +65,16 @@ python -m scripts.research.evo.train_assets GOLD --seed 7     a chosen seed (def
 What it does, in order (one MATLAB at a time, assets one after another):
 
 1. recomputes the inputs of **every** asset from the current price files (an asset's leverage is set against BTC's risk, so all are prepared);
-2. builds one dataset per asset without KNN readings, standardised on the train years;
+2. builds one dataset per asset, standardised on the train years;
 3. evolves each named asset under the fair bar until a strategy passes or the hours run out;
 4. writes the daily positions and the behaviour report of the run (`scripts/research/_work/evo/runs/live_report.csv`,
    `scripts/research/_work/evo/live_report.png`);
 5. writes `models/evo/<ASSET>.json` **for the named assets only**, and only if the app's Python engine gives the same position as MATLAB
-   on every day of the history. An asset that finds no winner keeps the file it had, or stays without one (it then trades on the KNN).
+   on every day of the history. An asset that finds no winner keeps the file it had (`--export-choice` can export the best one found, flagged as failing the bar).
 
 Rules when repeating:
 
-- **Do not run it while a Full Reset or the MoE retrain is running** (one MATLAB job at a time; the GPU is not used here, the CPU is).
+- **Do not run it while the app is running a scenario** (one MATLAB job at a time; the GPU is not used here, the CPU is).
 - **Read the report before ticking the asset.** Passing the rule is the minimum. Look at the test-year growth against hold, the largest
   fall, the share of days in the market (a strategy in the market on a few percent of the days rests on a handful of trades) and how
   often it changes side.
@@ -124,14 +124,14 @@ with `members` trades the average of its members' positions (`core/evo_strategy.
 ## A new asset
 
 Do the whole of `ASSET_PLAYBOOK.md` first. The strategy needs the asset's price file and its fixed year permutation
-(`matlab_engine/data/<ID>_year_splits.json`), which the first Full Reset writes. Then:
+(`matlab_engine/data/<ID>_year_splits.json`, `python -m core.year_splits <ID>`). Then:
 
 1. `python -m scripts.research.evo.train_assets --groups-test <ID>` (or ask Claude): which extra input groups it uses, and the
    candidates of `evo_choose.m`.
 2. Read `runs/choose_<ID>.csv` and the report. `--export-choice <ID>` writes the pick; or `train_assets <ID>` for the classic search
-   (first passer) with the groups the test chose. No winner: try `--hours 4`, or leave the asset on the KNN.
-3. Settings & Alerts → "Who trades each asset": the asset appears with its strategy vs KNN record. Choose it if you want the strategy
-   to trade it.
+   (first passer) with the groups the test chose. No winner: try `--hours 4`, or export the best one found (flagged *fails the bar*).
+3. Run Scenario 1 for the asset, then Settings → *Trading*: the asset appears with its strategy and test-year record. Tick it if you
+   want to trade it.
 4. Commit `models/evo/<ID>.json` and `models/evo/input_groups.json`.
 
 Nothing else has to be registered: the Settings list, the daily run, the card and the Discord post all follow the files in `models/evo`.
@@ -145,39 +145,37 @@ change (BTC is the leverage reference: if BTC itself is removed, retrain all).
 
 ## What the app does with a strategy every day
 
-For a strategy asset the daily run recomputes the inputs from the fresh prices (about 20 seconds), computes the position after the last
+The daily run recomputes every run asset's inputs from the fresh prices (about 20 seconds), computes the position after the last
 closed bar and writes `matlab_engine/data/<ASSET>_evo_signal.json`. Then:
 
-- **Card:** the strategy's section on top (side, position, since when, size as % of capital, stop), the KNN's card below as ranges only.
+- **Card:** side, position, since when, size as % of capital, stop, the order on the exchange, the record; a *did NOT pass the fair bar* warning where it applies.
 - **Sizing:** every traded asset on its own capital (Settings capital_per_asset, $100; 2026-11-21; before: the capital split evenly
   over the strategy assets); the position is in units of that capital; margin = the asset's WHOLE capital above 1x (2026-11-13, as
   tested), the order's whole value at 1x or less, so the effective leverage is the position. The card's *ON THE EXCHANGE* block
   (2026-11-16) gives the order exactly as placed, in % of the asset's capital: order size, the whole leverage to set (isolated, never
-  under min_exchange_leverage = 2x: Hyperliquid has no 1x), the margin to add and today's change from the bar before; the KNN card below it has its own sizing / leverage table taken out
-  (`evo_strategy.knn_ranges_only`). No take-profit. The only stop is the move that would take the asset's whole share.
-- **Switching an asset's module:** the selector under the asset's name on its Market Matrix card (`switchTradeModule`, with the
-  held-out comparison in the confirmation) or Settings' "Who trades each asset" table; both save `evo_assets`.
-- **Web (2026-11-16):** the Market Matrix card follows the asset's module (`MATRIX_CARD_MODULES` in `web/js/app/03_data_loaders.js`):
-  a strategy asset shows *Order: X% of capital*, ENTRY / SET LEV / MARGIN / STOP, its held-out years against hold and **Today**
-  (`evo_strategy.order_change`, passed as `evo_strategy.today` in the signal), not the KNN's confidence, accuracy, gates or 21-day
-  target. The Forecast tab's strips do the same (`applyModuleExecMeta` in `04_forecast_card.js`). Below the share there is no stop,
+  under min_exchange_leverage = 2x: Hyperliquid has no 1x), the margin to add and today's change from the bar before. No take-profit. The only stop is the move that would take the asset's whole share.
+- **Trading or not:** Settings → *Trading* ticks (`traded_assets`): only ticked assets run in the daily Scenario 1, open journal
+  trades and post. Every asset still gets its card.
+- **Web:** the Market Matrix card (`evoCardBody` in `web/js/app/03_data_loaders.js`) shows *Order: X% of capital*, ENTRY / SET LEV /
+  MARGIN / STOP, its held-out years against hold and **Today** (`evo_strategy.order_change`, passed as `evo_strategy.today` in the
+  signal). The Evolved Strategies tab (`20_evo_strategies.js`, `/api/evo/explain`) draws each strategy. Below the share there is no stop,
   so the "most at risk" is the isolated margin (`position_size.loss_at_stop_pct` = -total margin), not the whole share.
 - **Discord:** the title says what the newest closed bar changed (open, hold, size change, side change, went flat, no reading). The
   first image is the strategy's own chart (2026-11-24: price line coloured green / red / grey by the side held, a thick LONG /
-  SHORT / FLAT ribbon under it, a dashed line with the date at every side change, the order below). The KNN's forecast chart follows in a
-  second block labelled as ranges only. The fields give position, entry, stop, size and the strategy's test-year record; the KNN's
-  target, stop, leverage check and accuracy are left out because they do not belong to this trade.
+  SHORT / FLAT ribbon under it, a dashed line with the date at every side change, the order below). The fields give position, entry,
+  stop, size and the strategy's test-year record, and the fair-bar warning where it applies.
 - **Exits (2026-11-13):** when the strategy reads flat or the other side after a close, the WHOLE position goes at that close, as tested.
   The journal closes the whole trade there (exit reason strategy_flat / strategy_flip), the card says "CLOSE YOUR WHOLE ...", and a
   side change opens the new side in the same run. No 21-bar horizon. Published readings decide first; the recomputed history only
-  fills unpublished bars of the strategy file that opened the trade (see README, Trade module). A retrain changes `strategy_id`.
+  fills unpublished bars of the strategy file that opened the trade (see README, Journal and exits). A retrain changes `strategy_id`.
 - **Size changes (2026-11-24):** a bar whose size differs from the size HELD by 0.05x or more is the card's ADD / REDUCE, done at that
   bar's close (`evo_strategy.size_changes`). The card sizes it from the open trade's held size (`pipeline._evo_from_held_size`), not
   from the recomputed bar before. The journal books it: an ADD is a new lot (average entry and stop move); a REDUCE closes that
   fraction of every lot and is its own closed row (exit reason `strategy_reduce`, id `<trade>__reduce_<bar>`), counted in wins /
   losses and dollars, with a closed-trades alert. Booked changes are kept on the trade (`evo_size_events`); each lot pays its own
-  costs. A KNN trade handed to the strategy keeps the KNN's size (no size changes).
-- **Missing or old reading:** NO TRADE with the reason. It never falls back to the KNN's call silently.
+  costs.
+- **Missing or old reading:** NO TRADE with the reason. It never trades on a guess.
+- **A trade from the KNN app** (no `trade_module` 'evo') has no rule here: it is only marked to the market (*close it by hand*).
 
 ## Log
 
@@ -195,3 +193,4 @@ closed bar and writes `matlab_engine/data/<ASSET>_evo_signal.json`. Then:
 | 2026-11-24 | Resizes recorded; chart fixed | The Discord chart was missing for every asset whose title held two dollar figures (matplotlib read `$...$` as a formula): BTC, GOLD, ETH, NVDA, EUR_USD, NASDAQ, AMD that day. Chart redrawn for dark screens. Partial closes are now journaled and counted; adds move the average entry; the card's "from" size is the trade's held size (GOLD 2026-11-24 said 188.65% from the recomputed history, the trade held 253.63%). Open trades get their past size changes booked on the first reconcile. |
 | 2026-11-30 | Re-optimisation of the 9 traded assets | `train_assets --groups-test AMD BTC ETH GOLD GOOGL INTEL NVDA SP500 WTOIL --seed 26129` (12 restarts x 5 sets, 2 MATLAB processes, ~11.7 h). `evo_choose.m` now scores an averaged live file (`members`) as the average of its members' positions (it crashed on AMD / ETH / INTEL / NVDA). Recomputed on today's prices, the live BTC, GOLD, GOOGL, INTEL, SP500 and WTOIL strategies fail the fair bar. Exported (user's choice): NVDA avg_xm (12 members; growth %/yr train +175 / validation +336 / test +82.9 against live +167 / +312 / +57.8, hold test +1.2; test fall -84% vs hold -90%) and BTC avg_xm (12 members; test +153 vs live +117 and hold +121, test fall -26% = hold's; passes, the live one did not). AMD (single leader) and GOLD (avg_base) picks scored a little better but fail the bar: not exported. ETH, GOOGL, INTEL, SP500, WTOIL: nothing beat the live strategy. BTC needed `--prep-only` + `evo_choose({'BTC'})` first: its price history was re-downloaded after the search. Old files in `_work/evo/strategy_backup_2026-11-29`. |
 | 2026-11-30 | Second search for the six failing traded assets | `train_assets --groups-test AMD GOLD GOOGL INTEL SP500 WTOIL --procs 3 --restarts 16 --seed 26130` (~7.5 h). None passes the fair bar: the leaders fit train and validation far better than the live strategies (GOOGL best leader +279 / +342%/yr) and fall apart on the test years (-69). Exported (user's choice): AMD avg_base (16 members; train +63.5 / validation +117.0 / test +46.9%/yr against live +67.2 / +122.6 / +41.2, hold test +46.3; test fall -55% vs -59%, hold -85%; still fails the bar, it matches hold on test rather than beating it). GOLD avg_cal tied the live strategy and has a deeper fall: not exported. GOOGL, INTEL, SP500, WTOIL keep their strategy. SP500 unticked from Trading (strategy and KNN both lose on its test years). |
+| 2026-12-03 | Split into trading_evo | the KNN was removed: every asset trades on its strategy (the best one found, flagged, where none passes the fair bar); Settings *Trading* ticks decide what is journaled and posted |

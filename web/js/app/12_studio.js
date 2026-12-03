@@ -83,10 +83,10 @@ const StudioState = {
   highlightedAnalogRank: null,
 
   // Dynamic Active Indicators (persisted across sessions, assets, and reloads)
-  activeIndicators: _savedActiveInds !== null ? _savedActiveInds : [
-    { id: 'pred_cone', name: '21-Day Analog Fan (P5-P95)', category: 'OmniKNN Projections', color: '#00E676', type: 'forecast', visible: true, panel: 'overlay' },
-    { id: 'pred_p50', name: 'Median Target Trajectory (P50)', category: 'OmniKNN Projections', color: '#00F0FF', type: 'forecast', visible: true, panel: 'overlay' }
-  ],
+  // the KNN forecast layers (fan, median, analog paths) were removed with the KNN: dropped from a saved list too
+  activeIndicators: _savedActiveInds !== null
+    ? _savedActiveInds.filter(i => i && i.type !== 'forecast' && i.type !== 'projection' && i.category !== 'OmniKNN Projections')
+    : [],
   indicatorScaleMode: localStorage.getItem('studio_ind_scale_mode') || 'norm', // 'norm' [0, 100%] or 'raw'
 
   // Catalog loaded from /api/studio/indicators/catalog
@@ -316,11 +316,8 @@ function initStudio() {
   const btnPresetAll = document.getElementById('btn-studio-preset-all');
   if (btnPresetAll) {
     btnPresetAll.addEventListener('click', () => {
-      applyStudioPreset([
-        'pred_cone', 'pred_p50', 'pred_analogs',
-        'RSI_norm_14', 'Macro_Yearly', 'ema21', 'bb21'
-      ]);
-      showToast('Applied Preset: make_inputs + Analogs');
+      applyStudioPreset(['RSI_norm_14', 'Macro_Yearly', 'ema21', 'bb21']);
+      showToast('Applied Preset: make_inputs indicators');
     });
   }
 

@@ -1,5 +1,5 @@
 """
-OmniKNN API - WebSocket Streaming Router
+Evo Trading Hub API - WebSocket Streaming Router
 Provides low-latency bi-directional streaming for live market quotes and pipeline execution progress.
 """
 
@@ -12,7 +12,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from api.context import pipeline
 from api.websockets import websocket_manager
 
-logger = logging.getLogger("OmniKNN-WebSocketsRouter")
+logger = logging.getLogger("Evo-WebSocketsRouter")
 
 router = APIRouter(tags=["Real-Time WebSockets"])
 

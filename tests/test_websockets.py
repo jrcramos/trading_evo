@@ -1,5 +1,5 @@
 """
-Tests for OmniKNN Real-Time WebSocket Streaming
+Tests for the Evo Trading Hub Real-Time WebSocket Streaming
 Verifies:
   1. /ws/live-quotes connects, streams ticker snapshots with bid/ask/spread, and responds to ping/refresh.
   2. /ws/pipeline connects, streams active job snapshots, and responds to ping.

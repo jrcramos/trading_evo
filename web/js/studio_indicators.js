@@ -1,5 +1,5 @@
 /**
- * OmniKNN Studio — technical indicator library (pure maths, no DOM).
+ * Evo Studio — technical indicator library (pure maths, no DOM).
  *
  * Every indicator here is written from its published formula (Wilder, Appel, Lane, Bollinger, Chande, Ehlers, Kaufman,
  * Tillson, Arnaud Legoux, Pring, Elder, Williams, Chaikin, Granville, Klinger, ...). The selection follows the

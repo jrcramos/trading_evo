@@ -28,8 +28,7 @@ DATA = ROOT / "matlab_engine" / "data"
 SKIP_GREP = ("journal/", "backups/", "scripts/research/_work/", "data_cache/", "matlab_engine/data/", "models/", "config/jobs_state.json")
 SKIP_EXT = (".csv", ".mat", ".png", ".db", ".zip", ".pt", ".npz", ".pyc")
 # Deliberate mentions that must survive a removal (they describe the past, e.g. how to read old saved models).
-KEEP = {"core/moe_train.py": "LEGACY_ASSETS", "README.md": "was removed from the app", "ASSET_OPTIMIZATION_PLAYBOOK.md": "was removed from the app",
-        "ASSET_PLAYBOOK.md": None}
+KEEP = {"README.md": "was removed from the app", "ASSET_PLAYBOOK.md": None}
 
 
 def _py_literal(path: str, name: str):
@@ -71,11 +70,12 @@ def checks(aid: str) -> List[Tuple[str, str, Optional[bool], str]]:
     add = out.append
     add(("REQUIRED", "config/assets.json registry entry", aid in reg, "web app: + Add Asset (POST /api/assets); removal: DELETE /api/assets/<ID>"))
     add(("REQUIRED", "price file matlab_engine/data/<ID>_1d.csv", (DATA / f"{aid}_1d.csv").exists(), "created by the first data refresh / run"))
-    add(("REQUIRED", "KNN model matlab_engine/data/<ID>_knn_model.mat", (DATA / f"{aid}_knn_model.mat").exists(),
-         "web app: run Scenario 2 (full reset) for the asset"))
-    # core/timesfm_backtest.py and core/gate_tuner.py read their ASSETS from the registry (core/app_settings.py) since 2026-10-23
-    add(("INFO", "core/timesfm_backtest.py / core/gate_tuner.py ASSETS (follow the registry entry)", aid in reg,
-         "nothing to edit: they read config/assets.json"))
+    add(("REQUIRED", "evolved strategy models/evo/<ID>.json", (ROOT / "models" / "evo" / f"{aid}.json").exists(),
+         "train one: EVO_STRATEGY_PLAYBOOK.md (scripts/research/evo/train_assets.py)"))
+    add(("REQUIRED", "strategy inputs matlab_engine/data/evo_features/<ID>_features.mat", (DATA / "evo_features" / f"{aid}_features.mat").exists(),
+         "made by the first run of the asset (export_evo_features.m)"))
+    add(("REQUIRED", "fixed year permutation matlab_engine/data/<ID>_year_splits.json", (DATA / f"{aid}_year_splits.json").exists(),
+         "python -m core.year_splits <ID> (drawn once from the asset's fixed seed, never again)"))
     funding = _py_literal("core/trade_costs.py", "NON_CRYPTO_FUNDING_PCT") or {}
     add(("REQUIRED" if not crypto else "INFO", "core/trade_costs.py NON_CRYPTO_FUNDING_PCT (daily funding; crypto uses the settings rate)",
          (aid in funding) if not crypto else None, "add the asset's %/day long funding"))
@@ -85,15 +85,6 @@ def checks(aid: str) -> List[Tuple[str, str, Optional[bool], str]]:
          "put it in the group it moves with (or a new group of its own)"))
     bench = [b.get("id") for b in (_py_literal("core/portfolio_analytics.py", "BENCHMARK_CONFIGS") or [])]
     add(("OPTIONAL", "core/portfolio_analytics.py BENCHMARK_CONFIGS (benchmark chip)", aid in bench, "add an entry with a colour and csv_name"))
-    moe = _py_literal("core/moe_data.py", "ASSETS") or []
-    add(("REQUIRED", "core/moe_data.py ASSETS (mixture-of-experts range; every asset is in it, user rule 2026-10-27)", aid in moe,
-         "append the ID, then ask the user to run python -m core.moe_train (2-3.5 h on the GPU)"))
-    meta = ROOT / "models" / "moe" / "meta.json"
-    if meta.exists():
-        trained = (json.loads(meta.read_text(encoding="utf-8")).get("meta") or {}).get("assets")
-        same = trained is not None and list(trained) == list(moe)
-        add(("REQUIRED", "models/moe trained on the current core/moe_data.py list" + ("" if trained is not None else " (old model: no list saved)"),
-             same, "ask the user to run python -m core.moe_train (until then the app refuses the model and shows the KNN band)"))
     for sel in ("studio-asset-select", "sb-asset-select", "cfg-backup-asset", "perf-asset-filter"):
         add(("OPTIONAL", f'web/index.html static <select id="{sel}"> option', aid in _html_select_values(sel), "add / remove the <option> line"))
     add(("OPTIONAL", "web/js/app/ equityTickers (Equities preset; equities only)", aid in _js_array("const equityTickers"), "add / remove the ID"))
@@ -105,9 +96,6 @@ def checks(aid: str) -> List[Tuple[str, str, Optional[bool], str]]:
     except sqlite3.Error:
         n = None
     add(("INFO", f"journal rows (signals table): {n}", (n or 0) > 0 if n is not None else None, "removal: back up, then delete the rows"))
-    ledger = ROOT / "journal" / "forward_ledger.csv"
-    nl = sum(1 for line in ledger.read_text(encoding="utf-8").splitlines()[1:] if line.split(",")[1:2] == [aid]) if ledger.exists() else 0
-    add(("INFO", f"forward-ledger rows: {nl}", nl > 0, "removal: back up, then delete the rows"))
     files = sorted(p.name for p in DATA.glob(f"{aid}_*")) + sorted("data_cache/" + p.name for p in (ROOT / "data_cache").glob(f"{aid}_*"))
     shown = ", ".join(files[:5]) + (", ..." if len(files) > 5 else "")
     add(("INFO", f"per-asset files: {len(files)}" + (f" ({shown})" if files else ""), bool(files), "removal: zip into backups/, then delete"))
@@ -152,8 +140,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     for level, what, ok, fix in rows:
         print(f"  [{mark[ok]}] {level:<11} {what}")
         if a.removed:
-            problem = bool(ok) and not what.startswith("models/moe")
-            problem = problem or (what.startswith("models/moe") and ok is False)
+            problem = bool(ok)
         else:
             problem = ok is False and level in ("REQUIRED", "RECOMMENDED")
         if problem:

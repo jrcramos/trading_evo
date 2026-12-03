@@ -1,6 +1,5 @@
 """
-OmniKNN API - System, Scheduler & Settings Router
-Provides health checks, system metadata, scheduler telemetry, and settings management.
+API - system status, scheduler, settings, the Evolved Strategies tab data, and the restart after a code update.
 """
 
 import logging
@@ -11,19 +10,15 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Request
 
 from api.context import pipeline
 from api.schemas import SettingsUpdateRequest, WebhookTestRequest
-from core import app_settings
-from core.allocation import build_allocation
-from core.risk_limits import DEFAULT_MAX_PER_CLUSTER, check_new_position
-from core.data_engine import get_asset_by_id, load_assets_registry
-from core.validation import validate_asset
+from core.data_engine import load_assets_registry
 
-logger = logging.getLogger("OmniKNN-SystemRouter")
+logger = logging.getLogger("SystemRouter")
 
 router = APIRouter(prefix="/api", tags=["System & Orchestration"])
 
@@ -49,7 +44,7 @@ def _code_files() -> Dict[str, float]:
                 out[p.relative_to(_ROOT).as_posix()] = p.stat().st_mtime
             except OSError:
                 pass
-    for name in ("run_hub.py", "scripts/research/fib_backtest.py", "scripts/research/failed_break_test.py"):
+    for name in ("run_hub.py",):
         p = _ROOT / name
         if p.exists():
             out[name] = p.stat().st_mtime
@@ -63,74 +58,17 @@ _CODE_AT_START = _code_files()
 def get_status() -> Dict[str, Any]:
     """Returns hub system status, engine version, and cached model counts."""
     assets = load_assets_registry()
-    mat_models = list((MATLAB_DIR / "data").glob("*_knn_model.mat")) + list(MATLAB_DIR.glob("knn_model.mat"))
+    from core import evo_strategy
     sched_status = pipeline.scheduler.get_status() if pipeline.scheduler else {"scheduler_active": False}
     return {
         "status": "ONLINE",
-        "name": "OmniKNN Trading Prediction Hub",
-        "version": "2.0.0",
-        "engine": "MATLAB R2025b (Native Quantitative Core)",
+        "name": "Evo Trading Hub",
+        "version": "3.0.0",
+        "engine": "Evolved strategy per asset (inputs: MATLAB make_inputs)",
         "tracked_assets_count": len(assets),
-        "models_cached": len(mat_models),
+        "strategies": len(evo_strategy.available_assets()),
         "scheduler": sched_status,
     }
-
-
-@router.get("/validation/{asset_id}")
-def get_asset_validation(asset_id: str) -> Dict[str, Any]:
-    """Honest out-of-sample validation: non-overlapping accuracy, fixed blocks, walk-forward re-tune, and `holdout_years` (the picked permutation's validation + test years, optimistic)."""
-    if not get_asset_by_id(asset_id):
-        raise HTTPException(status_code=404, detail=f"Asset '{asset_id.upper()}' is not registered.")
-    return validate_asset(get_asset_by_id(asset_id)["id"])
-
-
-@router.get("/allocation")
-def get_capital_allocation(
-    capital: Optional[float] = Query(None, gt=0, description="Override capital (defaults to saved setting)"),
-    kelly_fraction: float = Query(0.5, gt=0, le=1.0, description="Fraction of full Kelly (0.25 = quarter)"),
-    heat_budget_pct: Optional[float] = Query(None, gt=0, le=50, description="Max % of capital lost if every stop hits"),
-) -> Dict[str, Any]:
-    """Joint, correlation-aware sizing of every active signal (see core/allocation.py)."""
-    s = pipeline.settings
-    cap = float(capital if capital is not None else s.get("capital", 1000.0))
-    lev = float(s.get("default_leverage", app_settings.DEFAULTS["default_leverage"]))
-    signals: Dict[str, Dict[str, Any]] = {}
-    validations: Dict[str, Dict[str, Any]] = {}
-    for asset in load_assets_registry():
-        aid = asset["id"].upper()
-        sig = pipeline.load_matlab_signal(aid, refresh=False)
-        if sig:
-            signals[aid] = sig
-            validations[aid] = validate_asset(aid)
-    # Trades already open: they carry risk the allocator must not hand out again, and a signal that the position limits
-    # would refuse (asset already open, correlated group full) must not be sized as if it could be opened.
-    try:
-        open_now = pipeline.journal.open_positions(reconcile=True)
-        cap_cluster = int(s.get("max_open_per_cluster", DEFAULT_MAX_PER_CLUSTER))
-        for aid, sig in signals.items():
-            if str(sig.get("direction", "")).upper() in ("LONG", "SHORT"):
-                verdict = check_new_position(open_now, aid, sig["direction"], cap_cluster, cluster_cap=sig.get("trade_module") != "evo")
-                if not verdict["allowed"]:
-                    sig["position_blocked"] = True
-                    sig["governance_note"] = verdict["reason"]
-                    if verdict["code"] == "already_open":
-                        sig["already_open"] = True
-    except Exception as e:
-        logger.warning(f"Allocation: open-position context unavailable ({e})")
-        open_now = []
-    alloc_mode = str(s.get("allocation_mode", "risk_parity")).lower()
-    return build_allocation(
-        signals,
-        validations,
-        open_positions=open_now,
-        capital=cap,
-        leverage=lev,
-        max_risk_pct=float(s.get("risk_per_trade_pct", 2.0)),
-        daily_funding_pct=float(s.get("daily_funding", s.get("daily_funding_rate", 0.03))),
-        heat_budget_pct=heat_budget_pct,
-        kelly_fraction=kelly_fraction,
-        allocation_mode=alloc_mode,
-    )
 
 
 @router.get("/scheduler/status")
@@ -162,46 +100,24 @@ def get_settings(request: Request) -> Dict[str, Any]:
     return {"settings": settings_copy}
 
 
-def _evo_rows(cmp: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    from core import app_settings, evo_compare, evo_strategy
-    s = pipeline.settings
-    on = set(evo_strategy.enabled_assets(s))
-    picked = {str(a).upper() for a in (s.get("evo_assets") or [])}
-    have = set(evo_strategy.available_assets())
-    traded = set(app_settings.traded_assets(s))
-    rows = []
-    for a in app_settings.asset_ids():
-        st = evo_strategy.load_strategy(a) or {}
-        r = evo_strategy.reading(a) or {}
-        c = ((cmp or {}).get("assets") or {}).get(a) or {}
-        rows.append({"asset": a, "traded": a in traded, "has_strategy": a in have, "selected": a in picked and a in have, "trading": a in on,
-                     "passes_fair_bar": evo_compare.passes_fair_bar(st or None),
-                     "max_leverage": st.get("max_leverage"), "created": st.get("created"), "stats": st.get("stats"),
-                     "verdict": c.get("verdict"), "evo": c.get("evo"), "knn": c.get("knn"), "hold": c.get("hold"),
-                     "reading": {k: r.get(k) for k in ("bar_date", "direction", "position", "since")} if r else None})
-    return {"trade_module": str(s.get("trade_module", "knn")), "strategies": rows,
-            "compare": {k: (cmp or {}).get(k) for k in ("built_at", "knn_setup", "rule")} if cmp else None,
-            "compare_stale": evo_compare.stale(cmp), "recommended": evo_compare.recommended(cmp)}
+@router.get("/evo/explain")
+def evo_explain_all() -> Dict[str, Any]:
+    """Per asset with an evolved strategy, for the 'Evolved Strategies' tab: what the strategy reads (input families, inputs, members,
+    lean, dead band, gain, smoothing, size limits), its record on the train / validation / test years, today's reading and the exact
+    split of today's score into the inputs that pushed it (core/evo_explain.py). Read-only."""
+    from core import evo_explain
+    return {"assets": evo_explain.explain_all()}
 
 
-@router.get("/evo/strategies")
-def evo_strategies() -> Dict[str, Any]:
-    """Per asset, for the Settings page: which module trades it, and the evolved strategy against the KNN's calls on the validation and
-    the test years (core/evo_compare.py, models/evo/compare.json) with the verdict, plus the strategy's last reading."""
-    from core import evo_compare
-    return _evo_rows(evo_compare.load())
-
-
-@router.post("/evo/compare")
-def evo_compare_rebuild() -> Dict[str, Any]:
-    """Rebuild the evolved strategy vs KNN table with the current Settings (about 25 s for all assets; no MATLAB)."""
-    from core import evo_compare
-    try:
-        cmp = evo_compare.build(settings=pipeline.settings)
-    except Exception as e:
-        logger.error(f"Evolved strategy vs KNN table failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
-    return _evo_rows(cmp)
+@router.get("/evo/{asset_id}/chart.png")
+def evo_chart(asset_id: str):
+    """The strategy's own chart (price coloured by the side held, position below), as sent to Discord."""
+    from fastapi.responses import Response
+    from core import evo_strategy
+    png = evo_strategy.chart_png(asset_id.strip().upper())
+    if not png:
+        raise HTTPException(status_code=404, detail="No strategy reading to draw for this asset.")
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/system/code-status")
@@ -271,7 +187,7 @@ def restart_hub(request: Request) -> Dict[str, Any]:
 
 @router.post("/settings")
 def update_settings(req: SettingsUpdateRequest) -> Dict[str, Any]:
-    """Updates application settings and synchronizes with MATLAB environment."""
+    """Updates application settings."""
     # A cleared number field arrives as null (NaN in the form): ignore it instead of storing None, which broke the
     # MATLAB settings file (capital={None:.2f}) and every later sizing step.
     updates = req.model_dump(exclude_unset=True, exclude_none=True)

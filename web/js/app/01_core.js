@@ -1,5 +1,5 @@
 /**
- * OmniKNN™ Trading Prediction Hub — Master Client Application
+ * Evo Trading Hub — Master Client Application
  * Handles state, API communication, tab switching, and orchestration.
  */
 
@@ -114,13 +114,12 @@ async function bootstrapApp() {
   initTabs();
   initEventListeners();
   initTargetAssetPicker();
-  initHorizonToolbars();
+  initHistoryModalToolbar();
   initLivePriceBoard();
   initJobTracker();
   initReadingsNotice();
   initStudio();
   initPerformanceControls();
-  initPortfolioControls();
 
   // 2. Fetch data in parallel without blocking the UI rendering
   initAuth();
@@ -522,29 +521,24 @@ function switchTab(targetId) {
   });
 
   // Refresh charts if entering tab
-  if (targetId === 'tab-forecast') {
-    loadForecast(HubState.selectedAsset);
-  } else if (targetId === 'tab-studio') {
+  if (targetId === 'tab-studio') {
     if (typeof loadStudioData === 'function') {
       const ast = StudioState ? StudioState.selectedAsset : HubState.selectedAsset;
       const hz = StudioState ? StudioState.horizon : '1y';
       loadStudioData(ast, hz);
     }
-  } else if (targetId === 'tab-backtest') {
-    const selBt = document.getElementById('bt-asset-select');
-    if (selBt) loadCachedBacktest(selBt.value);
   } else if (targetId === 'tab-journal') {
     loadJournal();
   } else if (targetId === 'tab-performance') {
     loadPerformanceDashboard();
-  } else if (targetId === 'tab-portfolio') {
-    loadPortfolioBrain();
+  } else if (targetId === 'tab-evo') {
+    if (typeof loadEvoStrategies === 'function') loadEvoStrategies();
   }
 }
 
 // --- Scenario Synchronization & Target State Coordination ---
 function syncScenarioSelectors(scenario) {
-  const scNum = parseInt(scenario) === 2 ? 2 : 1;   // only two modes: 1 = today's prediction, 2 = full reset
+  const scNum = parseInt(scenario) === 2 ? 2 : 1;   // only two modes: 1 = today's reading, 2 = full reset
   HubState.selectedScenario = scNum;
 
   const globalSel = document.getElementById('global-scenario-select');
@@ -561,11 +555,11 @@ function syncScenarioSelectors(scenario) {
   const refreshBtn = document.getElementById('btn-refresh-forecast');
 
   if (scNum === 1) {
-    if (refreshLabel) refreshLabel.textContent = "Today's Prediction";
-    if (refreshBtn) refreshBtn.title = "Execute Scenario 1: today's prediction with the newest data and the current volatility regime";
+    if (refreshLabel) refreshLabel.textContent = "Today's Reading";
+    if (refreshBtn) refreshBtn.title = "Scenario 1: today's reading of the strategy from the newest prices";
   } else {
     if (refreshLabel) refreshLabel.textContent = 'Full Reset';
-    if (refreshBtn) refreshBtn.title = 'Execute Scenario 2: full reset - rebuild the 63-model ensemble, recalibrate, backtest, then predict';
+    if (refreshBtn) refreshBtn.title = "Scenario 2: full reset - every price bar downloaded again, then today's reading";
   }
 
   updateRunButtonState();
@@ -845,7 +839,7 @@ function updateRunButtonState() {
   }
 
   const scenarioNames = {
-    1: "Today's Prediction",
+    1: "Today's Reading",
     2: 'Full Reset'
   };
 
@@ -1044,83 +1038,6 @@ function initEventListeners() {
     });
   });
 
-  // Forecast Asset Select
-  const fcSelect = document.getElementById('forecast-asset-select');
-  if (fcSelect) {
-    fcSelect.addEventListener('change', (e) => {
-      HubState.selectedAsset = e.target.value;
-      updateActivePresetLabel();
-      loadForecast(e.target.value);
-    });
-  }
-
-  // Analog Overlay Quick Action Buttons
-  const btnOverlayTop1 = document.getElementById('btn-overlay-top1');
-  if (btnOverlayTop1) {
-    btnOverlayTop1.addEventListener('click', () => {
-      const sig = HubState.signalsCache[HubState.selectedAsset];
-      if (!sig || !sig.primary_analogs || sig.primary_analogs.length === 0) return;
-      handleToggleAnalogOverlay(1, sig);
-    });
-  }
-
-  const btnOverlayTop3 = document.getElementById('btn-overlay-top3');
-  if (btnOverlayTop3) {
-    btnOverlayTop3.addEventListener('click', () => {
-      const sig = HubState.signalsCache[HubState.selectedAsset];
-      if (!sig || !sig.primary_analogs) return;
-      if (HubState.activeHorizon !== 'forecast') {
-        const forecastBtn = document.querySelector('.tf-btn[data-tf="forecast"]');
-        if (forecastBtn) forecastBtn.click();
-      }
-      [1, 2, 3].forEach(rank => {
-        if (!HubState.activeOverlays.has(rank)) {
-          HubState.activeOverlays.add(rank);
-          const ana = sig.primary_analogs.find(a => a.rank === rank);
-          if (ana) toggleAnalogOverlayOnChart(ana, sig.entry_price, true);
-        }
-      });
-      updateAnalogTableOverlayStates();
-      updateActiveOverlaysLegend(sig);
-    });
-  }
-
-  const btnClearOverlays = document.getElementById('btn-clear-overlays');
-  if (btnClearOverlays) {
-    btnClearOverlays.addEventListener('click', () => {
-      const sig = HubState.signalsCache[HubState.selectedAsset];
-      HubState.activeOverlays.clear();
-      clearAllAnalogOverlaysFromChart();
-      updateAnalogTableOverlayStates();
-      updateActiveOverlaysLegend(sig);
-    });
-  }
-
-  // Backtest Asset Select
-  const btSelect = document.getElementById('bt-asset-select');
-  if (btSelect) {
-    btSelect.addEventListener('change', (e) => {
-      HubState.selectedAsset = e.target.value;
-      updateActivePresetLabel();
-      const optSel = document.getElementById('cfg-opt-asset-select');
-      if (optSel) optSel.value = e.target.value;
-      updateTuningBadge(e.target.value);
-      loadCachedBacktest(e.target.value);
-    });
-  }
-
-  // Settings Optimization Asset Select
-  const optSelect = document.getElementById('cfg-opt-asset-select');
-  if (optSelect) {
-    optSelect.addEventListener('change', (e) => {
-      HubState.selectedAsset = e.target.value;
-      updateActivePresetLabel();
-      const btSel = document.getElementById('bt-asset-select');
-      if (btSel) btSel.value = e.target.value;
-      updateTuningBadge(e.target.value);
-    });
-  }
-
   // Refresh Forecast Button
   const btnRefreshFc = document.getElementById('btn-refresh-forecast');
   if (btnRefreshFc) {
@@ -1130,55 +1047,11 @@ function initEventListeners() {
     });
   }
 
-  // Copy Trade Card
-  const btnCopyCard = document.getElementById('btn-copy-trade-card');
-  if (btnCopyCard) {
-    btnCopyCard.addEventListener('click', copyTradeCardToClipboard);
-  }
-
   // Dispatch to Discord
   const btnDiscord = document.getElementById('btn-dispatch-discord-active');
   if (btnDiscord) {
     btnDiscord.addEventListener('click', () => {
       dispatchDiscord(HubState.selectedAsset);
-    });
-  }
-
-  // Backtest Run Button
-  const btnBacktest = document.getElementById('btn-run-backtest');
-  if (btnBacktest) {
-    btnBacktest.addEventListener('click', executeBacktest);
-  }
-
-  // Model Optimization Buttons (both Studio and Settings)
-  const btnOptimize = document.getElementById('btn-optimize-model');
-  if (btnOptimize) {
-    btnOptimize.addEventListener('click', () => {
-      const asset = document.getElementById('bt-asset-select')?.value;
-      executeModelOptimization(asset);
-    });
-  }
-
-  const btnSettingsOptimize = document.getElementById('btn-settings-optimize-model');
-  if (btnSettingsOptimize) {
-    btnSettingsOptimize.addEventListener('click', () => {
-      const asset = document.getElementById('cfg-opt-asset-select')?.value;
-      executeModelOptimization(asset);
-    });
-  }
-
-  const btnSettingsGoStudio = document.getElementById('btn-settings-go-studio');
-  if (btnSettingsGoStudio) {
-    btnSettingsGoStudio.addEventListener('click', () => {
-      const asset = document.getElementById('cfg-opt-asset-select')?.value;
-      if (asset) {
-        HubState.selectedAsset = asset;
-        const selBt = document.getElementById('bt-asset-select');
-        if (selBt) selBt.value = asset;
-        updateTuningBadge(asset);
-        loadCachedBacktest(asset);
-      }
-      switchTab('tab-backtest');
     });
   }
 
@@ -1252,9 +1125,8 @@ function initEventListeners() {
       btnJumpForecast.addEventListener('click', () => {
         modalHist.classList.remove('active');
         HubState.selectedAsset = modalActiveAsset;
-        const sel = document.getElementById('forecast-asset-select');
-        if (sel) sel.value = modalActiveAsset;
-        switchTab('tab-forecast');
+        switchTab('tab-evo');
+        if (typeof selectEvoAsset === 'function') selectEvoAsset(modalActiveAsset);
       });
     }
   }
@@ -1313,11 +1185,11 @@ function initEventListeners() {
   // Guide CTA Jump Buttons
   const btnGuideJumpForecast = document.getElementById('btn-guide-jump-forecast');
   if (btnGuideJumpForecast) {
-    btnGuideJumpForecast.addEventListener('click', () => switchTab('tab-forecast'));
+    btnGuideJumpForecast.addEventListener('click', () => switchTab('tab-evo'));
   }
   const btnGuideJumpBacktest = document.getElementById('btn-guide-jump-backtest');
   if (btnGuideJumpBacktest) {
-    btnGuideJumpBacktest.addEventListener('click', () => switchTab('tab-backtest'));
+    btnGuideJumpBacktest.addEventListener('click', () => switchTab('tab-studio'));
   }
   const btnGuideJumpDashboard = document.getElementById('btn-guide-jump-dashboard');
   if (btnGuideJumpDashboard) {
@@ -1325,6 +1197,5 @@ function initEventListeners() {
   }
 
   // --- API Explorer & Live Sandbox Interactions ---
-  initApiExplorer();
 }
 

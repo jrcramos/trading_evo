@@ -363,8 +363,8 @@ chart.options.scales.y.max = 250;
 sandbox.studioFitPriceAxis(chart, 1, 3);
 assert.strictEqual(chart.options.scales.y.min, 50, 'studioFitPriceAxis skips when $manualYScale is set');
 assert.strictEqual(chart.options.scales.y.max, 250);
-sandbox.studioFitPriceAxis(chart, null, null);
-assert.strictEqual(chart.$manualYScale, null, 'studioFitPriceAxis(chart, null, null) resets $manualYScale');
+sandbox.studioFitPriceAxis(chart, null, null, true);
+assert.strictEqual(chart.$manualYScale, null, 'studioFitPriceAxis(chart, null, null, true) resets $manualYScale');
 assert.notStrictEqual(chart.options.scales.y.min, 50, 'studioFitPriceAxis refits Y after reset');
 
 console.log('CHARTS_OK');

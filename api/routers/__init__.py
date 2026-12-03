@@ -1,3 +1,3 @@
 """
-OmniKNN API - Modular Routers Package
+Evo Trading Hub API - Modular Routers Package
 """

@@ -49,9 +49,9 @@ def path_for(asset: str, data_dir: Optional[Path] = None) -> Path:
 
 def asset_years(asset: str, data_dir: Optional[Path] = None) -> Dict[str, List[int]]:
     """Every calendar year with data, and the complete ones (>= 80% of the median bars per year) that may be held out."""
-    from core import gate_tuner as gt
+    from core import evo_inputs
 
-    px = gt._prices(asset.strip().upper(), Path(data_dir or DATA_DIR))
+    px = evo_inputs._prices(asset.strip().upper(), Path(data_dir or DATA_DIR))
     counts = pd.to_datetime(px["d"]).dt.year.value_counts().sort_index()
     full = [int(y) for y, c in counts.items() if c >= 0.8 * counts.median()]
     return {"all": [int(y) for y in counts.index], "complete": full}
@@ -225,8 +225,8 @@ def record_pick(asset: str, results: List[Dict[str, Any]], metric: str, data_dir
 
 if __name__ == "__main__":
     import sys
-    from core import gate_tuner as gt
+    from core.data_engine import load_assets_registry
 
-    for a in [x.upper() for x in sys.argv[1:]] or gt.ASSETS:
+    for a in [x.upper() for x in sys.argv[1:]] or [r["id"].upper() for r in load_assets_registry()]:
         o = ensure(a)   # verifies the file against the asset's fixed seed
         print(f"{a}: seed {o['seed']} verified, {len(o['years'])} years {o['years'][0]}-{o['years'][-1]}, counts {o['counts']}, picked {o['picked']}")

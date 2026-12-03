@@ -1,15 +1,15 @@
 """
-OmniKNN Trading Hub — Master CLI & Server Orchestrator
+Evo Trading Hub — Master CLI & Server Orchestrator
 Provides single-command launching for:
   - Web UI Trading Terminal (FastAPI + Modern Web Dashboard)
-  - CLI Scenario 1: Today's prediction (new data, current volatility regime) for the chosen assets
-  - CLI Scenario 2: Full reset (rebuild the 63-model ensemble, recalibrate, backtest, then predict)
+  - CLI Scenario 1: today's reading of each asset's evolved strategy (new prices), card, journal and Discord
+  - CLI Scenario 2: full reset (every price bar downloaded again, then today's reading)
 
 Usage:
   python run_hub.py               # Launches Web Trading Hub UI (default)
   python run_hub.py --server      # Launches Web Trading Hub UI
-  python run_hub.py --scenario 1  # Today's prediction for all assets
-  python run_hub.py --scenario 2  # Full reset & retraining
+  python run_hub.py --scenario 1  # Today's reading for the traded assets
+  python run_hub.py --scenario 2  # Full price reset, then today's reading
   python run_hub.py --asset BTC   # Target single asset (e.g. BTC, NVDA, SP500, GOLD, JPY_USD)
 """
 
@@ -34,7 +34,7 @@ if sys.stderr and hasattr(sys.stderr, "reconfigure"):
         pass
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-logger = logging.getLogger("OmniKNN-Launcher")
+logger = logging.getLogger("Evo-Launcher")
 
 # Windows CPython asyncio fix: silence harmless WinError 10054 when browser tabs close or refresh
 if sys.platform.startswith("win"):
@@ -66,12 +66,12 @@ if sys.platform.startswith("win"):
 
 
 def run_scenario_1(target_asset: str = "ALL", dispatch_discord: bool = False):
-    """Daily Price & Volume Update + 21-Day Analog Forecasting"""
-    from core.pipeline import OmniKNNPipeline
+    """Daily price update + today's reading of each asset's evolved strategy"""
+    from core.pipeline import TradingPipeline
     from core.data_engine import load_assets_registry
-    pipeline = OmniKNNPipeline()
+    pipeline = TradingPipeline()
     print("========================================================================")
-    print(f"  EXECUTING SCENARIO 1: Today's Prediction ({target_asset})")
+    print(f"  EXECUTING SCENARIO 1: Today's Reading ({target_asset})")
     print("========================================================================")
 
     if target_asset.upper() == "ALL":
@@ -89,31 +89,28 @@ def run_scenario_1(target_asset: str = "ALL", dispatch_discord: bool = False):
             print(f"\nError running Scenario 1 for {tid}: {e}")
 
 
-def run_scenario_2(target_asset: str = "ALL"):
-    """Full reset: rebuild from scratch, recalibrate, backtest, predict"""
-    from core.pipeline import OmniKNNPipeline
+def run_scenario_2(target_asset: str = "ALL", dispatch_discord: bool = False):
+    """Full reset: every price bar downloaded again, then today's reading, card and journal"""
+    from core.pipeline import TradingPipeline
     from core.data_engine import load_assets_registry
-    pipeline = OmniKNNPipeline()
+    pipeline = TradingPipeline()
     print("========================================================================")
-    print(f"  EXECUTING SCENARIO 2: Full Reset (63-Model Ensemble Rebuild) ({target_asset})")
+    print(f"  EXECUTING SCENARIO 2: Full price reset ({target_asset})")
     print("========================================================================")
 
-    assets = load_assets_registry()
     if target_asset.upper() == "ALL":
-        targets = [a["id"] for a in assets if a.get("enabled", True)]
+        targets = [a["id"] for a in load_assets_registry() if a.get("enabled", True)]
     elif "," in target_asset:
         targets = [t.strip().upper() for t in target_asset.split(",") if t.strip()]
     else:
         targets = [target_asset.strip().upper()]
 
     for tid in targets:
-        print(f"\n>>> Rebuilding 63-model ensemble and selective thresholds for {tid}...")
         try:
-            res = pipeline.optimize_asset(tid)
-            acc = res.get("historical_accuracy", {})
-            print(f"  Completed! Out-of-Sample Accuracy: {acc.get('directional_accuracy_pct')}% | PF: {acc.get('profit_factor')} | Trades: {acc.get('active_trades')}")
+            sig = pipeline.run_pipeline(tid, force_refresh=True, dispatch_discord=dispatch_discord, scenario=2)
+            print(f"\n{sig.get('card_text', f'Generated signal for {tid}')}")
         except Exception as e:
-            print(f"  Error optimizing {tid}: {e}")
+            print(f"\nError running Scenario 2 for {tid}: {e}")
 
 
 def launch_web_server(host: str = "127.0.0.1", port: int = 8000, open_browser: bool = True, reload: bool = False):
@@ -124,7 +121,7 @@ def launch_web_server(host: str = "127.0.0.1", port: int = 8000, open_browser: b
     # The hub refreshes the day's readings in the background at startup (the page shows the saved ones meanwhile)
     os.environ["OMNIKNN_READINGS_REFRESH"] = "1"
     print("========================================================================")
-    print("  LAUNCHING OMNIKNN™ TRADING PREDICTION HUB WEB TERMINAL")
+    print("  LAUNCHING EVO TRADING HUB WEB TERMINAL")
     print(f"  Server URL: {url}")
     print("  Press CTRL+C to terminate.")
     print("========================================================================")
@@ -159,7 +156,7 @@ def cli_create_backup(backup_type: str = "essential", asset_id: str = "ALL", not
     """Creates a local system backup snapshot."""
     from core.backup_manager import backup_manager
     print("========================================================================")
-    print(f"  OMNIKNN™ BACKUP MANAGER: Creating [{backup_type.upper()}] Snapshot")
+    print(f"  BACKUP MANAGER: Creating [{backup_type.upper()}] Snapshot")
     print("========================================================================")
     target_asset = None if asset_id.upper() == "ALL" else asset_id
     res = backup_manager.create_backup(backup_type=backup_type, asset_id=target_asset, note=note)
@@ -176,7 +173,7 @@ def cli_list_backups():
     """Lists all local system backup archives."""
     from core.backup_manager import backup_manager
     print("========================================================================")
-    print("  OMNIKNN™ LOCAL SYSTEM SNAPSHOT ARCHIVES")
+    print("  LOCAL SYSTEM SNAPSHOT ARCHIVES")
     print("========================================================================")
     backups = backup_manager.list_backups()
     if not backups:
@@ -196,7 +193,7 @@ def cli_restore_backup(target_file: str):
     """Restores local system state from a backup archive."""
     from core.backup_manager import backup_manager
     print("========================================================================")
-    print(f"  OMNIKNN™ SYSTEM RESTORATION: {target_file}")
+    print(f"  SYSTEM RESTORATION: {target_file}")
     print("========================================================================")
     try:
         res = backup_manager.restore_backup(target_file, safety_snapshot=True)
@@ -212,19 +209,19 @@ def cli_restore_backup(target_file: str):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="OmniKNN Trading Prediction Hub")
+    parser = argparse.ArgumentParser(description="Evo Trading Hub")
     parser.add_argument("--server", action="store_true", help="Launch FastAPI Web Hub UI (default)")
-    parser.add_argument("--scenario", type=int, choices=[1, 2], help="Execute CLI Scenario 1 (today's prediction) or 2 (full reset)")
-    parser.add_argument("--optimize", type=str, metavar="ASSET", help="Run the Scenario 2 full reset for specific asset")
+    parser.add_argument("--scenario", type=int, choices=[1, 2], help="Execute CLI Scenario 1 (today's reading) or 2 (full reset)")
+    parser.add_argument("--optimize", type=str, metavar="ASSET", help="Run the Scenario 2 full price reset for a specific asset")
     parser.add_argument("--asset", type=str, default="ALL", help="Asset ticker (BTC, ETH, NVDA, SP500, GOLD, JPY_USD, or ALL)")
-    parser.add_argument("--discord", action="store_true", help="Broadcast output Trade Cards to Discord webhook")
+    parser.add_argument("--discord", action="store_true", help="Post the trade cards to the Discord webhook")
     parser.add_argument("--port", type=int, default=8000, help="Web server port (default 8000)")
     parser.add_argument("--no-browser", action="store_true", help="Do not automatically launch web browser")
     parser.add_argument("--reload", action="store_true", help="Enable auto-reload for development (restricted to api/ directory)")
 
     # Backup & Snapshot orchestration
     parser.add_argument("--backup", type=str, nargs="?", const="essential", choices=["essential", "full", "models"], help="Create backup snapshot (essential, full, or models)")
-    parser.add_argument("--backup-all", action="store_true", help="Shorthand to create a full backup including all .mat models")
+    parser.add_argument("--backup-all", action="store_true", help="Shorthand to create a full backup (journal, settings and the strategy files)")
     parser.add_argument("--restore", type=str, metavar="BACKUP_FILE", help="Restore system state from a backup ZIP archive")
     parser.add_argument("--list-backups", action="store_true", help="List all available local backup snapshots")
     parser.add_argument("--note", type=str, default="", help="Optional note to attach to the backup archive")
@@ -240,11 +237,11 @@ def main():
     elif args.backup:
         cli_create_backup(backup_type=args.backup, asset_id=args.asset, note=args.note)
     elif args.optimize:
-        run_scenario_2(target_asset=args.optimize)
+        run_scenario_2(target_asset=args.optimize, dispatch_discord=args.discord)
     elif args.scenario == 1:
         run_scenario_1(target_asset=args.asset, dispatch_discord=args.discord)
     elif args.scenario == 2:
-        run_scenario_2(target_asset=args.asset)
+        run_scenario_2(target_asset=args.asset, dispatch_discord=args.discord)
     else:
         # Default action: launch web trading hub server
         launch_web_server(port=args.port, open_browser=not args.no_browser, reload=args.reload)

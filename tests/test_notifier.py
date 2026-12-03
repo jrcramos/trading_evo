@@ -28,7 +28,7 @@ def test_notifier_init_defaults():
     notifier = SignalNotifier()
     assert notifier.webhook_url is None
     assert notifier.active_signals_webhook_url is None
-    assert notifier.bot_name == "OmniKNN Trading Hub"
+    assert notifier.bot_name == "Evo Trading Hub"
     assert "btc.png" in notifier.avatar_url
 
 
@@ -68,6 +68,7 @@ def test_notifier_long_signal_embed_formatting():
         },
         "position_size": {"margin_pct": 10.0, "notional_pct": 40.0, "leverage": 4.0, "loss_at_stop_pct": -3.2,
                           "gain_at_tp_pct": 1.6, "rule": "30% per trade, 10% for crypto"},
+        "evo_strategy": {"problem": None, "position": 0.4, "since": "2026-09-28", "bars_in_side": 3, "bar_date": "2026-09-30"},
     }
 
     with patch("requests.post") as mock_post:
@@ -82,14 +83,14 @@ def test_notifier_long_signal_embed_formatting():
         mock_post.assert_called_once()
         args, kwargs = mock_post.call_args
         payload = _extract_payload(kwargs)
-        assert payload["username"] == "OmniKNN Trading Hub"
+        assert payload["username"] == "Evo Trading Hub"
         embed = payload["embeds"][0]
         assert embed["color"] == COLOR_LONG
         assert "BTC" in embed["title"]
         assert "LONG" in embed["fields"][0]["value"]
-        assert len(embed["fields"]) >= 4  # includes the position size
+        assert len(embed["fields"]) >= 3  # the strategy, the order, the position size
         size = [f for f in embed["fields"] if f["name"].startswith("💼 Position Size")]
-        assert size and "`10%` ($100.00) of capital" in size[0]["value"]           # % of capital with its dollars on $1,000
+        assert size and "`40%` of capital" in size[0]["value"] and "`4x`" in size[0]["value"]
 
 
 def test_notifier_short_signal_color():
@@ -251,28 +252,19 @@ def test_notifier_contrarian_short_blocked_does_not_crosspost():
 
 
 
-def test_abstain_embed_carries_the_cards_reason_details_and_the_whole_card():
-    """2026-10-26: every no-trade embed said "The model abstains." and none had the card's leverage, forecast or agreement lines."""
+def test_flat_embed_carries_the_whole_card():
+    """A flat (no trade) card is posted with the card text attached next to it."""
     notifier = SignalNotifier(webhook_url="https://discord.com/api/webhooks/dummy/general")
-    card = "  TRADE SIGNAL CARD — 2026-10-26\n  ACTIONABLE ADVICE:   ABSTAIN / SKIP ⊘\n  STATUS:          NO TRADE — RISK GATE\n"
-    signal_data = {
-        "direction": "ABSTAIN", "asset_id": "EUR_USD", "date": "2026-10-26", "entry_price": 1.118623, "status": "NO_TRADE",
-        "card_text": card,
-        "actionable_reason": "RISK GATE: Risk:Reward 1:0.36 is below the minimum 1:1.00.",
-        "card_details": {"raw_consensus": "LONG ▲", "expected_move_pct": -0.6, "range_p5": 1.0951, "range_p95": 1.1302,
-                         "timescale_agreement": {"n_up": 1, "n_down": 6, "n_voices": 7, "all_agree": False}, "min_agree": 6,
-                         "analog_n": 154, "analog_n_days": 57, "analog_n_months": 14, "analog_up_weight_pct": 72.0},
-    }
+    card = "  TRADE SIGNAL CARD — 2026-10-26\n  ACTIONABLE ADVICE:   NO TRADE\n  STATUS:          FLAT\n"
+    signal_data = {"direction": "ABSTAIN", "asset_id": "EUR_USD", "date": "2026-10-26", "entry_price": 1.118623, "status": "NO_TRADE",
+                   "card_text": card, "evo_strategy": {"problem": None, "direction": "FLAT", "position": 0.0}}
     with patch("requests.post") as mock_post:
         mock_post.return_value = MagicMock(status_code=204)
         assert notifier.send_discord_signal(signal_data)["success"] is True
         kwargs = mock_post.call_args.kwargs
-        fields = {f["name"]: f["value"] for f in _extract_payload(kwargs)["embeds"][0]["fields"]}
-        assert "RISK GATE: Risk:Reward 1:0.36" in fields["🛡️ Why No Trade"] and "LONG ▲" in fields["🛡️ Why No Trade"]
-        assert "`$1.11862`" in fields["🎯 Execution Levels"]                       # not $1.12
-        fc = fields["🔭 21-Bar Forecast"]
-        assert "`-0.6%`" in fc and "`$1.09510` (P5)" in fc and "`1 up / 6 down` of 7" in fc
-        txt = [f for f in kwargs["files"].values() if f[0].endswith("_card.txt")]   # next to the chart when there is one
+        embed = _extract_payload(kwargs)["embeds"][0]
+        assert "EUR_USD" in embed["title"] and embed["fields"]
+        txt = [f for f in kwargs["files"].values() if f[0].endswith("_card.txt")]
         assert len(txt) == 1
         name, body, mime = txt[0]
         assert name == "EUR_USD_2026-10-26_card.txt" and body.decode("utf-8") == card and mime == "text/plain"

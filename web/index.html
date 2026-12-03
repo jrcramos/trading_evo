@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OmniKNN™ Trading Prediction Hub</title>
+  <title>Evo Trading Hub</title>
   <!-- Google Fonts: Outfit & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
-  <!-- Favicon: Institutional KNN Vector Cluster Icon -->
+  <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=1">
   <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon.png?v=1">
   <link rel="alternate icon" href="/static/favicon.ico?v=1">
   <link rel="apple-touch-icon" href="/static/favicon.png?v=1">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=55">
+  <link rel="stylesheet" href="/static/css/style.css?v=evo1">
   <!-- Immediate Theme Pre-Apply (Prevents Flash) -->
   <script>
     (function preApplyTheme() {
@@ -30,7 +30,7 @@
     <!-- Top Header -->
     <header class="hub-header">
       <div class="header-brand" id="btn-brand-home" role="button" tabindex="0" title="Go to Home / Market Matrix">
-        <div class="logo-badge" title="OmniKNN Multi-Asset Analog Cluster Engine">
+        <div class="logo-badge" title="Evo Trading Hub: one evolved strategy per asset">
           <svg class="knn-logo-svg" viewBox="0 0 48 48" width="34" height="34" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
               <linearGradient id="brandRay1" x1="24" y1="24" x2="35" y2="14" gradientUnits="userSpaceOnUse">
@@ -69,7 +69,7 @@
             <line x1="24" y1="24" x2="34" y2="34" stroke="url(#brandRay2)" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.9" />
             <line x1="24" y1="24" x2="14" y2="32" stroke="url(#brandRay3)" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.9" />
             <line x1="24" y1="24" x2="13" y2="16" stroke="url(#brandRay4)" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.9" />
-            <!-- K Nearest Neighbor Analog Nodes -->
+            <!-- Logo nodes -->
             <circle cx="35" cy="14" r="3.2" fill="#00E676" />
             <circle cx="35" cy="14" r="1.3" fill="#FFFFFF" />
             <circle cx="34" cy="34" r="3.0" fill="#00E676" />
@@ -84,8 +84,8 @@
           </svg>
         </div>
         <div class="brand-text">
-          <h1>OmniKNN<span class="brand-sub">™ HUB</span></h1>
-          <span class="brand-tagline">Multi-Asset Analog Forecasting & Execution Engine</span>
+          <h1>Evo<span class="brand-sub"> TRADING HUB</span></h1>
+          <span class="brand-tagline">One evolved strategy per asset</span>
         </div>
       </div>
 
@@ -124,7 +124,7 @@
         <div class="scenario-selector-wrap" id="headerScenarioWrap">
           <label for="global-scenario-select" class="scenario-label" title="Choose pipeline execution mode">MODE:</label>
           <select id="global-scenario-select" class="select-input scenario-select-input" title="Select Pipeline Execution Scenario">
-            <option value="1" selected>⚡ Scenario 1: Today's Prediction</option>
+            <option value="1" selected>⚡ Scenario 1: Today's Reading</option>
             <option value="2">🚀 Scenario 2: Full Reset</option>
           </select>
         </div>
@@ -160,12 +160,12 @@
           </div>
         </div>
         <button id="btn-run-all" class="btn btn-primary btn-glow" title="Run pipeline across selected assets">
-          <span class="btn-icon">▶</span> <span id="btn-run-all-label">Run All Forecasts</span>
+          <span class="btn-icon">▶</span> <span id="btn-run-all-label">Run All</span>
         </button>
         <button id="btn-add-asset-modal" class="btn btn-outline" title="Add a new ticker">
           <span class="btn-icon">+</span> Add Asset
         </button>
-        <button id="btn-open-guide-header" class="btn btn-outline" title="Learn How the OmniKNN Trading Engine Works">
+        <button id="btn-open-guide-header" class="btn btn-outline" title="How the evolved strategies trade">
           <span class="btn-icon">📖</span> How It Works
         </button>
       </div>
@@ -259,14 +259,8 @@
       <button class="nav-tab active" data-tab="tab-dashboard" id="nav-tab-dashboard">
         <span class="tab-icon">📊</span> Market Matrix
       </button>
-      <button class="nav-tab" data-tab="tab-forecast" id="nav-tab-forecast">
-        <span class="tab-icon">🎯</span> Forecast & Trade Card
-      </button>
       <button class="nav-tab" data-tab="tab-studio" id="nav-tab-studio">
         <span class="tab-icon">📈</span> TradingView Studio
-      </button>
-      <button class="nav-tab" data-tab="tab-backtest" id="nav-tab-backtest">
-        <span class="tab-icon">🧪</span> Backtest & Model Studio
       </button>
       <button class="nav-tab" data-tab="tab-journal" id="nav-tab-journal">
         <span class="tab-icon">📑</span> Trade Journal
@@ -274,8 +268,8 @@
       <button class="nav-tab" data-tab="tab-performance" id="nav-tab-performance">
         <span class="tab-icon">📈</span> Live PnL &amp; Performance
       </button>
-      <button class="nav-tab" data-tab="tab-portfolio" id="nav-tab-portfolio">
-        <span class="tab-icon">💼</span> Risk-Managed Portfolio
+      <button class="nav-tab" data-tab="tab-evo" id="nav-tab-evo">
+        <span class="tab-icon">🧬</span> Evolved Strategies
       </button>
       <button class="nav-tab" data-tab="tab-settings" id="nav-tab-settings">
         <span class="tab-icon">⚙️</span> Settings & Alerts
@@ -299,22 +293,17 @@
           <div class="stat-card">
             <span class="stat-label">ACTIVE SIGNALS</span>
             <span class="stat-value text-emerald" id="stat-active-signals">--</span>
-            <span class="stat-sub">Passing regime selective threshold</span>
+            <span class="stat-sub">Strategies holding a position</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">ABSTAINING (SAFE)</span>
+            <span class="stat-label">FLAT</span>
             <span class="stat-value text-slate" id="stat-abstain-signals">--</span>
-            <span class="stat-sub">Capital preserved during chop</span>
+            <span class="stat-sub">No position today</span>
           </div>
           <div class="stat-card">
-            <span class="stat-label">AVG HELD-OUT ACCURACY</span>
-            <span class="stat-value text-amber" id="stat-avg-accuracy">--%</span>
-            <span class="stat-sub" id="stat-avg-accuracy-sub">Held-out years; compare with always-long</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">KNN MODEL POOL</span>
-            <span class="stat-value text-indigo" id="stat-models-pool">63</span>
-            <span class="stat-sub">21 models / regime (No ties)</span>
+            <span class="stat-label">PASS THE FAIR BAR</span>
+            <span class="stat-value text-amber" id="stat-avg-accuracy">--</span>
+            <span class="stat-sub" id="stat-avg-accuracy-sub">strategies that beat hold on train, validation and test years</span>
           </div>
         </div>
 
@@ -322,8 +311,7 @@
         <div class="section-toolbar">
           <div class="toolbar-title">
             <h2>Multi-Asset Directional Matrix</h2>
-            <p class="section-desc">Each card follows the module that trades the asset: the KNN's 21-day forecast or the evolved strategy's daily order</p>
-            <p class="section-desc matrix-module-summary" id="matrix-module-summary"></p>
+            <p class="section-desc">Each card is the asset's evolved strategy: today's position, the order to place and its record on the held-out years</p>
           </div>
           <div class="toolbar-filters">
             <button class="filter-pill active" data-filter="all">All Assets</button>
@@ -344,310 +332,7 @@
         </div>
       </section>
 
-      <!-- TAB 2: FORECAST & TRADE CARD VIEW -->
-      <section id="tab-forecast" class="tab-pane">
-        <div class="forecast-topbar">
-          <div class="asset-selector-wrap">
-            <label for="forecast-asset-select">Select Asset:</label>
-            <select id="forecast-asset-select" class="select-input">
-              <option value="BTC">BTC • Bitcoin</option>
-              <option value="ETH">ETH • Ethereum</option>
-              <option value="NVDA">NVDA • NVIDIA</option>
-              <option value="SP500">SP500 • S&P 500 Index</option>
-              <option value="GOLD">GOLD • Gold Futures</option>
-              <option value="JPY_USD">JPY_USD • JPY / USD</option>
-              <option value="GOOGL">GOOGL • Alphabet (Google)</option>
-              <option value="BRK_B">BRK_B • Berkshire Hathaway</option>
-            </select>
-          </div>
-
-          <div class="forecast-actions">
-            <div class="scenario-selector-wrap" id="forecastScenarioWrap">
-              <label for="forecast-scenario-select" class="scenario-label" title="Pipeline scenario for this asset">MODE:</label>
-              <select id="forecast-scenario-select" class="select-input scenario-select-input" title="Select Execution Scenario for this Asset">
-                <option value="1" selected>⚡ Scenario 1: Today's Prediction</option>
-                <option value="2">🚀 Scenario 2: Full Reset</option>
-              </select>
-            </div>
-            <button id="btn-refresh-forecast" class="btn btn-secondary" title="Execute selected scenario for this asset">
-              <span class="btn-icon">↻</span> <span id="btn-refresh-forecast-label">Refresh Forecast</span>
-            </button>
-            <button id="btn-copy-trade-card" class="btn btn-outline" title="Copy ASCII card to clipboard">
-              <span class="btn-icon">📋</span> Copy Trade Card
-            </button>
-            <button id="btn-dispatch-discord-active" class="btn btn-discord" title="Post this Trade Card to Discord">
-              <span class="btn-icon">💬</span> Dispatch to Discord
-            </button>
-          </div>
-        </div>
-
-        <!-- Main Forecast Grid (Chart + Card) -->
-        <div class="forecast-workspace">
-          <!-- Left Column: Chart & Sizing -->
-          <div class="forecast-chart-panel">
-            <div class="panel-header">
-              <div class="panel-title-wrap">
-                <h3 id="fc-panel-title">BTC Analog Trajectory Projection</h3>
-                <span class="badge" id="fc-regime-badge">Regime --</span>
-                <span class="signal-timestamp-pill" id="fc-timestamp-pill">📅 Prediction: --</span>
-                <span class="signal-timestamp-pill" id="fc-timesfm-pill" style="display: none; background: rgba(168, 85, 247, 0.18); color: #C084FC; border: 1px solid rgba(168, 85, 247, 0.4); font-weight: 600;">🤖 TimesFM 70/30: --</span>
-                <span class="signal-timestamp-pill pill-accuracy" id="fc-accuracy-pill">🎯 Causal Accuracy: --%</span>
-              </div>
-              <div class="chart-legend-custom">
-                <span class="legend-item"><span class="legend-line line-red-dashed"></span> <span id="legend-range-90">90% Limits (P5 / P95)</span></span>
-                <span class="legend-item"><span class="legend-line line-green-solid"></span> <span id="legend-range-50">50% Core (P25 / P75)</span></span>
-                <span class="legend-item"><span class="legend-line line-median"></span> <span id="legend-median">Median (P50)</span></span>
-                <span class="legend-item" id="legend-moe" style="display: none;"><span style="background-color: #94A3B8; width: 14px; height: 2px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> <span id="legend-moe-label">Previous KNN band (P5 / P95)</span></span>
-                <span class="legend-item" id="legend-ms-weekly" style="display: none;" title="Weekly KNN (weekly closes ending on the forecast day), information only: solid = mean of the analogs, dotted = median"><span style="background-color: #FBBF24; width: 14px; height: 2px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> Weekly KNN (mean / median)</span>
-                <span class="legend-item" id="legend-ms-strides" style="display: none;" title="The 2- to 6-bar KNNs (every 2nd ... 6th daily close): solid = the average of their five means, dotted = of their five medians"><span style="background-color: #F472B6; width: 14px; height: 2px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> 2-6 bar KNNs (avg of mean / median)</span>
-                <span class="legend-item" id="legend-timesfm" style="display: none;"><span class="legend-color fan-timesfm" style="background-color: #C084FC; width: 14px; height: 3px; display: inline-block; vertical-align: middle; margin-right: 6px; border-radius: 2px;"></span> TimesFM 3.0 AI (70/30 Hybrid)</span>
-                <div class="active-overlays-legend" id="active-overlays-legend" style="display: none;"></div>
-              </div>
-            </div>
-
-            <!-- Multi-Timeframe Horizon Selector (1D, 7D, 30D, 1Y, ALL vs 21D FORECAST) -->
-            <div class="horizon-toolbar">
-              <div class="horizon-pills-group" id="forecast-tf-pills">
-                <span class="horizon-label">HORIZON:</span>
-                <button class="tf-btn" data-tf="1d" title="Last 24 hours intraday (15m bars)">24H / 1D</button>
-                <button class="tf-btn" data-tf="7d" title="Last 7 days (1h bars)">7 DAYS</button>
-                <button class="tf-btn" data-tf="30d" title="Last 30 daily bars">30 DAYS</button>
-                <button class="tf-btn" data-tf="1y" title="Last 1 year daily bars">1 YEAR</button>
-                <button class="tf-btn" data-tf="all" title="Full history">ALL DATA</button>
-                <span class="tf-divider"></span>
-                <button class="tf-btn active highlight-forecast" data-tf="forecast" title="Native MATLAB 21-Day Analog Fan Prediction">🎯 21D FORECAST</button>
-              </div>
-            </div>
-
-            <!-- Timeframe Summary Stats Banner (active when viewing 1D, 7D, 30D, 1Y) -->
-            <div class="tf-stats-banner" id="tf-stats-banner" style="display: none;">
-              <div class="tf-stat-cell"><span class="lbl">Range:</span><strong id="tf-stat-horizon">30 Days</strong></div>
-              <div class="tf-stat-cell"><span class="lbl">Period Move:</span><strong id="tf-stat-change" class="text-emerald">+0.00%</strong></div>
-              <div class="tf-stat-cell"><span class="lbl">Period High:</span><strong id="tf-stat-high">$0.00</strong></div>
-              <div class="tf-stat-cell"><span class="lbl">Period Low:</span><strong id="tf-stat-low">$0.00</strong></div>
-              <div class="tf-stat-cell"><span class="lbl">Total Volume:</span><strong id="tf-stat-volume">$0</strong></div>
-            </div>
-
-            <!-- Chart Canvas Container -->
-            <div class="chart-wrapper">
-              <canvas id="forecastChart"></canvas>
-            </div>
-
-            <!-- TimesFM 3.0 Foundation AI Explanatory Bar -->
-            <div class="timesfm-info-bar" id="timesfm-info-bar" style="margin-top: 10px; padding: 10px 14px; background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.25); border-radius: 8px; font-size: 0.82rem; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 1.15rem;">🤖</span>
-                <span style="color: #F1F5F9;">
-                  <strong>Google TimesFM 3.0 (70/30 Hybrid):</strong> 
-                  <span id="timesfm-status-desc" style="color: #CBD5E1;">Zero-shot 200M parameter time-series foundation model running locally on CUDA to compare macro momentum with the KNN forecast and project 21-day realized volatility (information only: it does not veto trades).</span>
-                </span>
-              </div>
-              <a href="#guide-sec-timesfm" onclick="switchTab('tab-guide')" style="color: #C084FC; text-decoration: none; font-weight: 600; white-space: nowrap; font-size: 0.78rem;">How it Works &rarr;</a>
-            </div>
-
-            <!-- Pretrained network (information only) -->
-            <div class="timesfm-info-bar" id="nn-info-bar" style="display: none; margin-top: 8px; padding: 10px 14px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; font-size: 0.82rem; align-items: center; gap: 8px;">
-              <span style="font-size: 1.15rem;">🧠</span>
-              <span style="color: #F1F5F9;"><strong>Pretrained network:</strong> <span id="nn-status-desc" style="color: #CBD5E1;"></span></span>
-            </div>
-
-            <!-- Weekly / monthly KNN (information only) -->
-            <div class="timesfm-info-bar" id="multiscale-info-bar" style="display: none; margin-top: 8px; padding: 10px 14px; background: rgba(251, 191, 36, 0.07); border: 1px solid rgba(251, 191, 36, 0.25); border-radius: 8px; font-size: 0.82rem; align-items: flex-start; justify-content: space-between; gap: 12px;">
-              <div style="display: flex; align-items: flex-start; gap: 8px;">
-                <span style="font-size: 1.15rem;">🗓️</span>
-                <div style="color: #F1F5F9;">
-                  <strong>Timescale KNNs (21 bars): weekly and 2- to 6-bar</strong>
-                  <div id="multiscale-weekly-line" style="color: #CBD5E1; margin-top: 4px;"></div>
-                  <div id="multiscale-strides-line" style="color: #CBD5E1; margin-top: 4px;"></div>
-                  <div id="multiscale-agreement-line" style="color: #CBD5E1; margin-top: 4px;"></div>
-                  <div id="multiscale-evidence-line" style="color: #94A3B8; margin-top: 4px;"></div>
-                </div>
-              </div>
-              <a href="#guide-sec-multiscale" onclick="switchTab('tab-guide')" style="color: #FBBF24; text-decoration: none; font-weight: 600; white-space: nowrap; font-size: 0.78rem;">How it Works &rarr;</a>
-            </div>
-
-            <!-- Mixture-of-experts range (information only) -->
-            <div id="moe-card" style="display: none; margin-top: 8px; padding: 12px 14px; background: rgba(34, 211, 238, 0.07); border: 1px solid rgba(34, 211, 238, 0.28); border-radius: 8px; font-size: 0.82rem;">
-              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
-                <div style="display: flex; align-items: flex-start; gap: 8px;">
-                  <span style="font-size: 1.15rem;">🧭</span>
-                  <div style="color: #F1F5F9;">
-                    <strong>Forecast range (21 days): <span id="moe-source-tag">mixture of experts</span></strong><div id="moe-range-line" style="color: #CBD5E1; margin-top: 4px;"></div>
-                    <div id="moe-vs-knn-line" style="color: #CBD5E1; margin-top: 4px;"></div>
-                    <div id="moe-regime-line" style="color: #CBD5E1; margin-top: 4px;"></div>
-                    <div id="moe-evidence-line" style="color: #94A3B8; margin-top: 4px;"></div>
-                  </div>
-                </div>
-                <a href="#guide-sec-moe" onclick="switchTab('tab-guide')" style="color: #22D3EE; text-decoration: none; font-weight: 600; white-space: nowrap; font-size: 0.78rem;">How it Works &rarr;</a>
-              </div>
-              <details style="margin-top: 8px;">
-                <summary style="cursor: pointer; color: #22D3EE; font-size: 0.78rem;">Analogs the trust network relied on</summary>
-                <div style="overflow-x: auto; margin-top: 6px;">
-                  <table style="width: 100%; border-collapse: collapse; font-size: 0.76rem; color: #CBD5E1;">
-                    <thead><tr style="text-align: left; color: #94A3B8;"><th style="padding: 3px 6px;">Asset</th><th style="padding: 3px 6px;">Date</th><th style="padding: 3px 6px;">Trust</th><th style="padding: 3px 6px;" title="Chart-shape similarity (1 = identical)">Shape</th><th style="padding: 3px 6px;" title="Indicator-window similarity (Spearman)">Indicators</th><th style="padding: 3px 6px;" title="Global-market context similarity">Market</th><th style="padding: 3px 6px;">Next 21 days</th></tr></thead>
-                    <tbody id="moe-analogs-body"></tbody>
-                  </table>
-                </div>
-                <div style="color: #94A3B8; margin-top: 4px; font-size: 0.74rem;">Trust is learned from how an analog MATCHED (volatility regime, asset, age, similarity), never from what it did next.</div>
-              </details>
-            </div>
-
-            <!-- Kelly Sizing & Fakeout Radar Container -->
-            <div class="forecast-widgets-row">
-              <!-- Position Size Widget (Settings: margin per trade / per crypto trade, % of capital) -->
-              <div class="widget-box">
-                <div class="widget-header">
-                  <h4>💼 Position Size (% of your capital)</h4>
-                  <span class="tooltip-icon" title="Margin to put in, as % of your capital: Settings > margin per trade (crypto separately)">ℹ️</span>
-                </div>
-                <div class="widget-body" id="kelly-widget-body">
-                  <div class="kelly-metrics-grid">
-                    <div class="k-metric">
-                      <span class="k-lbl" id="k-pos-lbl">Margin</span>
-                      <span class="k-val text-emerald" id="k-pos-usd">--</span>
-                      <span class="k-sub" id="k-pos-pct">of capital</span>
-                    </div>
-                    <div class="k-metric">
-                      <span class="k-lbl" id="k-risk-lbl">At the Stop-Loss</span>
-                      <span class="k-val text-rose" id="k-risk-usd">--</span>
-                      <span class="k-sub" id="k-risk-pct">of capital</span>
-                    </div>
-                    <div class="k-metric">
-                      <span class="k-lbl">Leverage</span>
-                      <span class="k-val" id="k-leverage">--</span>
-                      <span class="k-sub" id="k-lev-sub">reduced when the stop lies beyond liquidation</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Portfolio Allocation Widget -->
-              <div class="widget-box">
-                <div class="widget-header">
-                  <h4>🧮 Portfolio Capital Allocation</h4>
-                  <span class="tooltip-icon" title="Joint, correlation-aware sizing of all active signals using walk-forward (honest) win probabilities. Unproven edges get probe sizes only.">ℹ️</span>
-                </div>
-                <div class="widget-body" id="alloc-widget-body">
-                  <p class="k-sub" id="alloc-summary">Loading allocation...</p>
-                  <div id="alloc-rows"></div>
-                  <p class="k-sub" id="alloc-notes"></p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Top Analogs Table -->
-            <div class="analogs-section">
-              <div class="analogs-header-row">
-                <div class="analogs-title-box">
-                  <h4>Top Historical Analog Matches (Spearman Rank Correlation)</h4>
-                  <span class="analogs-subtext">Click any analog row or toggle to overlay its 21-day historical trajectory onto the chart above</span>
-                </div>
-                <div class="analogs-quick-actions">
-                  <button id="btn-overlay-top1" class="btn btn-xs btn-outline" title="Overlay #1 most correlated historical analog trajectory">
-                    ⚡ Overlay #1
-                  </button>
-                  <button id="btn-overlay-top3" class="btn btn-xs btn-outline" title="Overlay top 3 correlated analog trajectories simultaneously">
-                    ⚡ Overlay Top 3
-                  </button>
-                  <button id="btn-clear-overlays" class="btn btn-xs btn-ghost text-slate" title="Clear all analog overlays from the chart">
-                    ✕ Clear Overlays
-                  </button>
-                </div>
-              </div>
-              <div class="table-responsive">
-                <table class="data-table analogs-table-enhanced" id="analogs-table">
-                  <thead>
-                    <tr>
-                      <th class="th-overlay-col">Overlay</th>
-                      <th>Rank</th>
-                      <th>Historical Analog Date</th>
-                      <th>Similarity Score</th>
-                      <th>Terminal 21-Day Return</th>
-                      <th>Historical Trajectory</th>
-                    </tr>
-                  </thead>
-                  <tbody id="analogs-table-body">
-                    <tr><td colspan="6" class="text-center">Run forecast to display analog matches</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <!-- Right Column: Institutional Trade Card -->
-          <div class="forecast-card-panel">
-            <div class="trade-card-container">
-              <div class="card-glow-border" id="trade-card-glow">
-                <div class="trade-card-header">
-                  <div class="trade-card-header-left">
-                    <span class="card-kicker">OFFICIAL TRADE SIGNAL</span>
-                    <span class="signal-timestamp-pill" id="card-timestamp-pill">📅 Prediction: --</span>
-                  </div>
-                  <div class="card-direction-badge" id="card-dir-badge">[SIGNAL]</div>
-                </div>
-
-                <!-- Signal Timeline & Execution Meta Strip -->
-                <div class="signal-execution-meta" id="signal-execution-meta">
-                  <div class="exec-cell">
-                    <span class="exec-lbl">Prediction Date</span>
-                    <strong class="exec-val" id="meta-sig-date">--</strong>
-                  </div>
-                  <div class="exec-cell">
-                    <span class="exec-lbl">Forecast Horizon</span>
-                    <strong class="exec-val" id="meta-sig-horizon">21 Days</strong>
-                  </div>
-                  <div class="exec-cell">
-                    <span class="exec-lbl">Target Exit</span>
-                    <strong class="exec-val text-indigo" id="meta-sig-exit">--</strong>
-                  </div>
-                  <div class="exec-cell">
-                    <span class="exec-lbl">Entry Baseline</span>
-                    <strong class="exec-val" id="meta-sig-entry">$0.00</strong>
-                  </div>
-                  <div class="exec-cell">
-                    <span class="exec-lbl">Backtest Accuracy</span>
-                    <strong class="exec-val text-emerald" id="meta-sig-accuracy">--%</strong>
-                  </div>
-                  <div class="exec-cell">
-                    <span class="exec-lbl">Signal Status</span>
-                    <strong class="exec-val text-emerald" id="meta-sig-status">Active</strong>
-                  </div>
-                </div>
-
-                <!-- Honest track record & market context (walk-forward, compared with what drift alone gives) -->
-                <div class="signal-execution-meta" id="trust-strip">
-                  <div class="exec-cell">
-                    <span class="exec-lbl">Edge Status</span>
-                    <strong class="exec-val exec-wrap text-slate" id="meta-edge-status">--</strong>
-                  </div>
-                  <div class="exec-cell">
-                    <span class="exec-lbl">Walk-Forward Accuracy</span>
-                    <strong class="exec-val exec-wrap text-slate" id="meta-wf-accuracy">--</strong>
-                  </div>
-                  <div class="exec-cell">
-                    <span class="exec-lbl">Market Context</span>
-                    <strong class="exec-val exec-wrap text-slate" id="meta-context">--</strong>
-                  </div>
-                  <div class="exec-cell">
-                    <span class="exec-lbl">Track Record When Aligned</span>
-                    <strong class="exec-val exec-wrap text-slate" id="meta-context-record">--</strong>
-                  </div>
-                </div>
-
-                <div class="card-body">
-                  <pre class="ascii-card" id="ascii-card-display">Select an asset and click "Refresh Live Forecast" to generate the Trade Signal Card.</pre>
-                </div>
-
-                <div class="card-footer">
-                  <div class="card-copy-hint">Ready for instant distribution to members</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 2.5: TRADINGVIEW PRO MARKET STUDIO & ANALOG EXPLORER -->
+      <!-- TAB 2: TRADINGVIEW PRO MARKET STUDIO -->
       <section id="tab-studio" class="tab-pane">
         <div class="studio-container">
           <!-- Top Controls Bar -->
@@ -688,7 +373,6 @@
                 <button type="button" class="studio-hz-btn active" data-hz="1y">1 YEAR</button>
                 <button type="button" class="studio-hz-btn" data-hz="3y">3 YEARS</button>
                 <button type="button" class="studio-hz-btn" data-hz="all">ALL</button>
-                <button type="button" class="studio-hz-btn studio-focus-btn" id="studio-focus-forecast-btn" title="Focus view on the recent 35 days + the full 21-day predictive forecast">🎯 Focus 21D</button>
               </div>
 
               <!-- Scale Mode Toggle: Dollar ($) vs Normalized (P / max(P)) -->
@@ -714,10 +398,7 @@
 
             <div class="forecast-actions">
               <button type="button" class="btn btn-secondary btn-sm" id="btn-studio-preset-all">
-                ⚡ make_inputs + Analogs
-              </button>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-studio-preset-analogs">
-                🎯 Analogs Only
+                ⚡ make_inputs Indicators
               </button>
               <button type="button" class="btn btn-outline btn-sm" id="btn-studio-preset-clean">
                 🧹 Clean Price
@@ -753,7 +434,7 @@
             </div>
           </div>
 
-          <!-- Studio Workspace (Main Chart + Subplot + Analogs Sidebar) -->
+          <!-- Studio Workspace (Main Chart + Subplot) -->
           <div class="studio-workspace">
             <div class="studio-main-panel">
               <!-- Main Price & Overlays Chart Card -->
@@ -762,8 +443,6 @@
                   <div class="studio-live-readout">
                     <span class="studio-readout-price" id="studio-readout-price">$0.00</span>
                     <span class="studio-readout-change text-emerald" id="studio-readout-change">+0.00%</span>
-                    <span class="badge badge-indigo" id="studio-regime-badge">Regime --</span>
-                    <span class="badge badge-emerald" id="studio-dir-badge">Forecast: --</span>
                   </div>
                   <div class="studio-ohlc-banner" id="studio-ohlc-banner">
                     <span>O: <strong id="studio-o">$0.00</strong></span>
@@ -1287,141 +966,6 @@
         </div>
       </section>
 
-      <!-- TAB 3: BACKTEST & MODEL STUDIO -->
-      <section id="tab-backtest" class="tab-pane">
-        <!-- Model Studio Top Header & Institutional Architecture Strip -->
-        <div class="model-studio-hero-panel">
-          <div class="studio-hero-content">
-            <div class="studio-title-badge">
-              <span class="badge-icon">🔬</span>
-              <span class="badge-text">INSTITUTIONAL MODEL STUDIO</span>
-            </div>
-            <h2>Native Feature Selection & Ensemble Optimization</h2>
-            <p class="studio-subtitle">
-              Calibrate multi-asset 63-model KNN ensembles with 21-day invariant forecast horizons and Spearman rank correlation. Screen 196 technical, momentum, and volatility indicators natively via Information Coefficient (IC).
-            </p>
-          </div>
-
-          <div class="studio-specs-strip">
-            <div class="spec-pill">
-              <span class="spec-label">FORECAST HORIZON</span>
-              <strong class="spec-value text-indigo">21 Days (Fixed Invariant)</strong>
-            </div>
-            <div class="spec-pill">
-              <span class="spec-label">DISTANCE METRIC</span>
-              <strong class="spec-value text-emerald">Spearman Rank Correlation</strong>
-            </div>
-            <div class="spec-pill">
-              <span class="spec-label">ENSEMBLE CAPACITY</span>
-              <strong class="spec-value text-amber">63 KNN Models (3 Vol Regimes)</strong>
-            </div>
-            <div class="spec-pill">
-              <span class="spec-label">FEATURE SELECTION</span>
-              <strong class="spec-value text-cyan">Native Information Coeff (IC)</strong>
-            </div>
-          </div>
-        </div>
-
-        <!-- Master Control Toolbar (Asset Selector & Actions) -->
-        <div class="model-studio-controls-bar">
-          <div class="studio-selector-group">
-            <label for="bt-asset-select" class="selector-label">
-              <span class="label-icon">🎯</span> Select Target Asset:
-            </label>
-            <select id="bt-asset-select" class="select-input select-lg">
-              <option value="BTC">BTC • Bitcoin</option>
-              <option value="ETH">ETH • Ethereum</option>
-              <option value="NVDA">NVDA • NVIDIA</option>
-              <option value="SP500">SP500 • S&P 500</option>
-              <option value="GOLD">GOLD • Gold Futures</option>
-              <option value="JPY_USD">JPY_USD • JPY / USD</option>
-              <option value="GOOGL">GOOGL • Alphabet (Google)</option>
-              <option value="BRK_B">BRK_B • Berkshire Hathaway</option>
-            </select>
-            <span class="asset-tuning-badge" id="asset-tuning-status-badge">Model: Ready</span>
-          </div>
-
-          <div class="studio-param-group">
-            <label for="bt-fraction-select">Validation Split:</label>
-            <select id="bt-fraction-select" class="select-input">
-              <option value="0.15">Last 15% (Held-Out)</option>
-              <option value="0.20" selected>Last 20% (Default)</option>
-              <option value="0.30">Last 30%</option>
-            </select>
-          </div>
-
-          <div class="studio-buttons-group">
-            <button id="btn-optimize-model" class="btn btn-primary btn-glow" title="Screen 196 features via Spearman IC, optimize 63-model ensemble and 3D thresholds">
-              <span class="btn-icon">🔬</span> Optimize Native Features
-            </button>
-            <button id="btn-run-backtest" class="btn btn-secondary" title="Execute causal walk-forward backtest">
-              <span class="btn-icon">⚡</span> Run Causal Backtest
-            </button>
-          </div>
-        </div>
-
-
-        <!-- Backtest Metrics Row -->
-        <div class="truth-banner" id="bt-honesty-note" style="display: none;"></div>
-        <div class="stats-row" id="bt-metrics-row">
-          <div class="stat-card">
-            <span class="stat-label">ACTIVE WIN RATE</span>
-            <span class="stat-value text-emerald" id="bt-win-rate">--%</span>
-            <span class="stat-sub" id="bt-win-counts">0 Wins / 0 Trades</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">PROFIT FACTOR</span>
-            <span class="stat-value text-indigo" id="bt-profit-factor">--</span>
-            <span class="stat-sub">Gross Gains / Gross Losses</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">MAX DRAWDOWN</span>
-            <span class="stat-value text-rose" id="bt-max-dd">--%</span>
-            <span class="stat-sub">Peak to trough decline</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">MARKET COVERAGE</span>
-            <span class="stat-value text-amber" id="bt-coverage">--%</span>
-            <span class="stat-sub" id="bt-abstain-counts">0 Abstentions</span>
-          </div>
-        </div>
-
-        <!-- Equity Curve Chart Panel -->
-        <div class="panel-box">
-          <div class="panel-header">
-            <h3>Cumulative Equity Growth (Strategy vs Buy & Hold)</h3>
-          </div>
-          <div class="chart-wrapper chart-lg">
-            <canvas id="backtestChart"></canvas>
-          </div>
-        </div>
-
-        <!-- Recent Backtest Trades Table -->
-        <div class="panel-box">
-          <div class="panel-header">
-            <h3>Sample Out-of-Sample Executions</h3>
-          </div>
-          <div class="table-responsive">
-            <table class="data-table" id="bt-trades-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Regime</th>
-                  <th>Direction</th>
-                  <th>Confidence</th>
-                  <th>Selective Threshold</th>
-                  <th>PnL %</th>
-                  <th>Outcome</th>
-                </tr>
-              </thead>
-              <tbody id="bt-trades-tbody">
-                <tr><td colspan="7" class="text-center">Run a backtest above to view simulated trade logs</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
       <!-- TAB 4: TRADE JOURNAL -->
       <section id="tab-journal" class="tab-pane">
         <div class="section-toolbar">
@@ -1466,7 +1010,7 @@
             <button type="button" class="preset-pill active" data-journal-filter="closed">Closed Trades (Realized PnL)</button>
             <button type="button" class="preset-pill" data-journal-filter="all">All Records</button>
             <button type="button" class="preset-pill" data-journal-filter="active">Active Trades</button>
-            <button type="button" class="preset-pill" data-journal-filter="abstain">Abstain / Guarded</button>
+            <button type="button" class="preset-pill" data-journal-filter="abstain">No Trade / Flat</button>
           </div>
           <div class="journal-filter-selects">
             <div class="control-group">
@@ -1525,36 +1069,6 @@
           <div class="toolbar-actions">
             <button id="btn-refresh-performance" class="btn btn-secondary">↻ Refresh Metrics</button>
           </div>
-        </div>
-
-        <!-- Honest live scoreboard: real forward trades vs the same-window market -->
-        <div class="panel-box scoreboard-panel" id="perf-scoreboard" style="margin-bottom: 24px;">
-          <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
-            <div>
-              <h3 style="margin: 0;">Live Scoreboard &mdash; real forward trades only</h3>
-              <p class="section-desc" style="margin: 4px 0 0 0;">What the live trades actually did next to what the same markets did on their own. Every number on this page comes from real forward trades; the system has no simulated or replayed trades.</p>
-            </div>
-            <span class="badge badge-neutral" id="sb-verdict-badge">Loading...</span>
-          </div>
-          <div class="scoreboard-grid">
-            <div class="sb-cell"><span class="sb-label">Closed real trades</span><strong id="sb-closed">--</strong><small id="sb-closed-sub">-- independent</small></div>
-            <div class="sb-cell"><span class="sb-label">Win rate (95% CI)</span><strong id="sb-winrate">--</strong><small id="sb-winrate-sub">&nbsp;</small></div>
-            <div class="sb-cell"><span class="sb-label">Always long, same windows</span><strong id="sb-always-long">--</strong><small>share of windows the market rose</small></div>
-            <div class="sb-cell"><span class="sb-label">Blind caller, same long/short mix</span><strong id="sb-blind">--</strong><small id="sb-bar-sub">the bar is the best of this, always-long and 50%</small></div>
-            <div class="sb-cell"><span class="sb-label">Mean return per trade</span><strong id="sb-mean">--</strong><small id="sb-mean-sub">&nbsp;</small></div>
-            <div class="sb-cell"><span class="sb-label">Open exposure</span><strong id="sb-open">--</strong><small id="sb-open-sub">&nbsp;</small></div>
-          </div>
-          <p class="sb-verdict-text" id="sb-verdict-text"></p>
-          <p class="sb-ledger" id="sb-ledger"></p>
-          <details class="sb-trades">
-            <summary>Closed trades vs the market over the same window</summary>
-            <div class="table-responsive">
-              <table class="data-table" id="sb-trades-table">
-                <thead><tr><th>Asset</th><th>Direction</th><th>Entry</th><th>Exit</th><th>Trade return</th><th>Market over window</th><th>Trade minus always-long</th></tr></thead>
-                <tbody id="sb-trades-tbody"><tr><td colspan="7" class="text-center">No closed real trades yet.</td></tr></tbody>
-              </table>
-            </div>
-          </details>
         </div>
 
         <div class="truth-banner" id="perf-kpi-note">Loading...</div>
@@ -1640,7 +1154,7 @@
           <div class="panel-header" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
             <div>
               <h3 style="margin: 0;">Cumulative Portfolio Equity &amp; Benchmark Comparison</h3>
-              <p class="section-desc" style="margin: 4px 0 0 0;">Compounded OmniKNN Strategy Alpha vs. Multi-Asset Monitored Benchmarks</p>
+              <p class="section-desc" style="margin: 4px 0 0 0;">Compounded strategy trades vs. multi-asset monitored benchmarks</p>
             </div>
             <div class="perf-controls-row" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
               <!-- Asset filter selector -->
@@ -1786,107 +1300,37 @@
         </div>
       </section>
 
-      <!-- TAB 6: SETTINGS & ALERTS -->
-      <!-- ============ RISK-MANAGED PORTFOLIO (TRADE BRAIN) ============ -->
-      <section id="tab-portfolio" class="tab-pane">
+      <section id="tab-evo" class="tab-pane">
         <div class="section-toolbar">
           <div class="toolbar-title">
-            <h2>Risk-Managed Portfolio &mdash; the Trade Brain</h2>
-            <p class="section-desc">A long-only portfolio of the hub's assets that forecasts nothing: it holds them with a volatility budget and de-risks when markets get wild. It is separate from the signal trades in the journal.</p>
+            <h2>Evolved Strategies &mdash; how each asset decides LONG, SHORT or flat</h2>
+            <p class="section-desc">One strategy per asset, found by evolution (REvo) on the train years, picked on the validation years, checked on test years it never saw. After every daily close it reads the asset's inputs and gives one number: the position.</p>
           </div>
-          <div class="toolbar-actions" style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.82rem;">Capital $
-              <input id="pb-capital" type="number" min="1" step="100" class="input-field" style="width: 110px;">
-            </label>
-            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.82rem;">Risk target
-              <select id="pb-target-vol" class="select-input">
-                <option value="0.06">6% / yr</option>
-                <option value="0.08">8% / yr</option>
-                <option value="0.10" selected>10% / yr</option>
-                <option value="0.12">12% / yr</option>
-                <option value="0.15">15% / yr</option>
-              </select>
-            </label>
-            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.82rem;" title="Hold an asset only while it is above its 200-day average and up over 12 months; otherwise it sits in cash. Better crash record than the standard mode on 99 years of US data and on 31 world indices (tables below); about the same on this hub's own assets.">
-              <input type="checkbox" id="pb-trend"> Defensive mode (trend filter)
-            </label>
-            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.82rem;" title="Gold is a continuous futures series whose roll cost is not in the price, so it is left out by default">
-              <input type="checkbox" id="pb-gold"> Include gold futures
-            </label>
-            <button id="btn-refresh-portfolio" class="btn btn-secondary">↻ Refresh</button>
+          <div class="toolbar-actions"><button class="btn btn-secondary" onclick="loadEvoStrategies(true)">Reload</button></div>
+        </div>
+        <div class="panel-box" style="margin-bottom: 18px;">
+          <h3 class="evo-h3">How a strategy decides <span class="evo-sub">the same steps every day, for every asset</span></h3>
+          <div class="evo-flow">
+            <div class="evo-step"><div class="evo-step-n">1</div><strong>Daily close</strong><span>the bar closes; a still-forming bar is never used</span></div>
+            <div class="evo-arrow">&rarr;</div>
+            <div class="evo-step"><div class="evo-step-n">2</div><strong>~230-340 inputs</strong><span>trend, momentum, volatility, volume, cycles, macro, Fibonacci (+ other markets, calendar, astrology where the asset uses them)</span></div>
+            <div class="evo-arrow">&rarr;</div>
+            <div class="evo-step"><div class="evo-step-n">3</div><strong>Standardise</strong><span>z = (input &minus; train-year mean) / train-year spread, cut at &plusmn;5: "how unusual is it today"</span></div>
+            <div class="evo-arrow">&rarr;</div>
+            <div class="evo-step"><div class="evo-step-n">4</div><strong>Score</strong><span>sum of z &times; weight (weights &minus;1..+1) / &radic;inputs + lean, then smoothed with yesterday's score</span></div>
+            <div class="evo-arrow">&rarr;</div>
+            <div class="evo-step"><div class="evo-step-n">5</div><strong>Position</strong><span>side = sign of the score; size = gain &times; (|score| &minus; dead band), capped; inside the dead band = flat</span></div>
+            <div class="evo-arrow">&rarr;</div>
+            <div class="evo-step"><div class="evo-step-n">6</div><strong>Average the members</strong><span>most assets have several evolved members: the trade is the average of their positions</span></div>
+          </div>
+          <div class="evo-outcomes">
+            <div style="border-color:#10B981;"><strong style="color:#10B981;">Position &gt; 0 &rarr; LONG</strong><span>size = position &times; the asset's capital (2.0x = twice it, set 2x leverage)</span></div>
+            <div style="border-color:#F43F5E;"><strong style="color:#F43F5E;">Position &lt; 0 &rarr; SHORT</strong><span>same sizing, the other side</span></div>
+            <div style="border-color:#94A3B8;"><strong style="color:#CBD5E1;">Position = 0 &rarr; FLAT</strong><span>no position</span></div>
+            <div style="border-color:#6366F1;"><strong style="color:#A5B4FC;">Exit</strong><span>no take-profit, no target date: the WHOLE position closes at the first close where the strategy is flat or on the other side; it resizes when the size changes</span></div>
           </div>
         </div>
-
-        <div class="panel-box" style="margin-bottom: 24px; border-left: 3px solid #38BDF8;">
-          <h3 style="margin: 0 0 6px 0;">What this is, and is not</h3>
-          <p class="section-desc" id="pb-honesty" style="margin: 0;">Loading...</p>
-        </div>
-
-        <div class="panel-box" style="margin-bottom: 24px;">
-          <div class="scoreboard-grid">
-            <div class="sb-cell"><span class="sb-label">As of (last closed bar)</span><strong id="pb-asof">--</strong><small id="pb-asof-sub">&nbsp;</small></div>
-            <div class="sb-cell"><span class="sb-label">Invested</span><strong id="pb-invested">--</strong><small id="pb-invested-sub">of the capital</small></div>
-            <div class="sb-cell"><span class="sb-label">Cash</span><strong id="pb-cash">--</strong><small>the book is de-risked when markets are wild</small></div>
-            <div class="sb-cell"><span class="sb-label">Risk target</span><strong id="pb-target-show">--</strong><small>annualised volatility of the whole book</small></div>
-            <div class="sb-cell"><span class="sb-label">Positions</span><strong id="pb-npos">--</strong><small id="pb-excluded-sub">&nbsp;</small></div>
-            <div class="sb-cell"><span class="sb-label">Rebalance</span><strong id="pb-rebalance">--</strong><small id="pb-rebalance-sub">weekly, on the last trading day</small></div>
-          </div>
-        </div>
-
-        <div class="panel-box" style="margin-bottom: 24px;">
-          <div class="panel-header"><h3 style="margin: 0;">Holdings</h3></div>
-          <div style="overflow-x: auto;">
-            <table class="data-table" id="pb-holdings-table">
-              <thead>
-                <tr><th>Asset</th><th>Class</th><th>Holding</th><th>Dollars</th><th>Target if rebalanced today</th><th>Change</th><th>63-day vol</th><th>12-month return</th><th>KNN signal today</th></tr>
-              </thead>
-              <tbody id="pb-holdings-tbody"><tr><td colspan="9" class="text-center">Loading...</td></tr></tbody>
-            </table>
-          </div>
-          <p class="section-desc" id="pb-excluded" style="margin: 10px 0 0 0;"></p>
-        </div>
-
-        <div class="panel-box" style="margin-bottom: 24px;">
-          <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-            <div>
-              <h3 style="margin: 0;">Growth of 1 (log scale)</h3>
-              <p class="section-desc" style="margin: 4px 0 0 0;" id="pb-chart-sub">&nbsp;</p>
-            </div>
-          </div>
-          <div style="height: 340px; position: relative;"><canvas id="pbEquityChart"></canvas></div>
-          <h4 style="margin: 18px 0 6px 0;">Drawdown from the previous peak</h4>
-          <div style="height: 170px; position: relative;"><canvas id="pbDrawdownChart"></canvas></div>
-        </div>
-
-        <div class="panel-box" style="margin-bottom: 24px;">
-          <div class="panel-header"><h3 style="margin: 0;">Backtest on the hub's assets, after costs</h3>
-            <p class="section-desc" style="margin: 4px 0 0 0;">Flattered by hindsight: these assets are in the hub because they did well. Compare the Trade Brain with <em>same assets, no risk control</em> (same hindsight), not with the market.</p></div>
-          <div style="overflow-x: auto;">
-            <table class="data-table" id="pb-stats-table">
-              <thead><tr><th>Period</th><th>Strategy</th><th>CAGR</th><th>Volatility</th><th>Sharpe</th><th>Max drawdown</th></tr></thead>
-              <tbody id="pb-stats-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="panel-box" style="margin-bottom: 24px;">
-          <div class="panel-header"><h3 style="margin: 0;">Does the method work? Survivor-free check, 1927&ndash;2026</h3>
-            <p class="section-desc" style="margin: 4px 0 0 0;" id="pb-method-sub">&nbsp;</p></div>
-          <div style="overflow-x: auto;">
-            <table class="data-table" id="pb-method-table">
-              <thead><tr><th>Period</th><th>Strategy</th><th>CAGR</th><th>Volatility</th><th>Sharpe (excess of cash)</th><th>Max drawdown</th></tr></thead>
-              <tbody id="pb-method-tbody"><tr><td colspan="6" class="text-center">No method check on file.</td></tr></tbody>
-            </table>
-          </div>
-          <h4 style="margin: 18px 0 6px 0;">Worst episodes</h4>
-          <div style="overflow-x: auto;">
-            <table class="data-table" id="pb-stress-table">
-              <thead><tr><th>Episode</th><th>Trade Brain</th><th>Trade Brain, defensive</th><th>No risk control</th><th>Market</th></tr></thead>
-              <tbody id="pb-stress-tbody"></tbody>
-            </table>
-          </div>
-          <ul class="section-desc" id="pb-caveats" style="margin: 14px 0 0 18px;"></ul>
-        </div>
+        <div id="evo-tab-body"></div>
       </section>
 
       <section id="tab-settings" class="tab-pane">
@@ -1900,7 +1344,7 @@
               <div class="form-group">
                 <label for="cfg-capital">Base Trading Capital (USD):</label>
                 <input type="number" id="cfg-capital" class="text-input" min="100" step="50" value="1000">
-                <small class="form-help">Your whole account: the Portfolio tab and the allocation use it. The trade cards do not: they size every asset on its own capital below.</small>
+                <small class="form-help">Your whole account (the Performance tab). The trade cards do not use it: they size every asset on its own capital below.</small>
               </div>
 
               <div class="form-group">
@@ -1915,99 +1359,23 @@
                 <small class="form-help">Hyperliquid: 2x. An evolved-strategy position of 1x or less is placed at this leverage and the card tells you to add margin up to the order's whole value, so it is backed exactly as the tested 1x position (a long cannot be liquidated).</small>
               </div>
 
-              <div class="form-group">
-                <label for="cfg-margin-pct">Margin per Trade (% of capital):</label>
-                <input type="number" id="cfg-margin-pct" class="text-input" min="1" max="100" step="1" value="30" style="max-width: 160px;">
-                <label for="cfg-crypto-margin-pct" style="margin-top: 8px;">Margin per Crypto Trade (% of capital):</label>
-                <input type="number" id="cfg-crypto-margin-pct" class="text-input" min="1" max="100" step="1" value="10" style="max-width: 160px;">
-                <small class="form-help">Every card says how much of your capital to put in as margin (crypto = BTC / ETH). Backtest, one account from $1,000 in 2020 with the app's own calls: 30% / 10% had a -52% max drawdown, 50% / 50% had -78%.</small>
-              </div>
-
-              <div class="form-group">
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;">
-                  <input type="checkbox" id="cfg-trend-sizing" checked style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
-                  Size by the 200-day trend
-                </label>
-                <label for="cfg-trend-up" style="margin-top: 8px;">Margin multiplier WITH the trend (LONG above / SHORT below the 200-day average):</label>
-                <input type="number" id="cfg-trend-up" class="text-input" min="0.1" max="3" step="0.05" value="1.5" style="max-width: 160px;">
-                <label for="cfg-trend-down" style="margin-top: 8px;">Margin multiplier AGAINST the trend:</label>
-                <input type="number" id="cfg-trend-down" class="text-input" min="0.1" max="3" step="0.05" value="0.5" style="max-width: 160px;">
-                <small class="form-help">On (since 2026-10-12): the margin above is multiplied by the first number when the call goes with the 200-day trend and by the second when it goes against it (so 30% becomes 45% or 15%; crypto 10% becomes 15% or 5%). The calls, stops and take-profits do not change, only the size, and every card says which case it is. It does NOT raise accuracy. Its 2026-10-12 evidence was deleted at the 2026-10-19 research reset (made on year blocks, not on the year permutations). Applies from the next run.</small>
-              </div>
-
               <div class="form-group" id="cfg-trade-module-group">
-                <label style="font-weight: 600;">Who trades each asset: the KNN or the asset's evolved strategy</label>
-                <small class="form-help" id="cfg-evo-compare-note" style="display: block; margin-bottom: 8px;"></small>
-                <div class="btn-row" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
-                  <button type="button" class="btn btn-secondary btn-sm" id="cfg-evo-use-better">Pick the better one on every asset</button>
-                  <button type="button" class="btn btn-outline btn-sm" id="cfg-evo-rebuild">Recompute the comparison</button>
-                </div>
+                <label style="font-weight: 600;">Trading: the assets you trade</label>
+                <small class="form-help" style="display: block; margin-bottom: 8px;">Every asset is traded by its evolved strategy. Only the ticked assets run in the daily Scenario 1 (the scheduled run and "run all"), open journal trades and post to Discord; an unticked asset can still be run by hand for its card. A strategy marked "fails the bar" is the best one found so far, but it did not beat holding the asset and its own constant average size on the train, validation AND test years. Save, then run the assets.</small>
                 <div style="overflow-x: auto;">
                   <table class="data-table" id="cfg-evo-table" style="font-size: 0.85em;">
-                    <thead>
-                      <tr>
-                        <th>Asset</th>
-                        <th title="Only the ticked assets run in the daily Scenario 1, open journal trades and post to Discord">Trading<br><small>daily run</small></th>
-                        <th>Traded by</th>
-                        <th>Validation years<br><small>% a year</small></th>
-                        <th>Test years<br><small>% a year</small></th>
-                        <th>Better on both</th>
-                        <th>Strategy now</th>
-                      </tr>
-                    </thead>
+                    <thead><tr><th>Asset</th><th>Trading</th><th>Strategy</th><th>Test years (a year)</th><th>Now</th></tr></thead>
                     <tbody id="cfg-evo-assets"></tbody>
                   </table>
                 </div>
-                <small class="form-help">Growth a year of the money given to the asset, on the asset's own validation and test years. Strategy: its saved record (costs and funding, its own size). KNN: the app's own calls replayed with your setup (leverage, margin, trend sizing, costs; longs only while shorts are off). "Better on both" = more growth than the other on the validation AND the test years. Test years are the cleanest check: the strategy never saw them, while its validation years were part of its search and the KNN's year split was picked on validation + test error. On a strategy asset the strategy decides LONG / SHORT / flat and the size after each daily close, opens whenever it holds a position (the KNN's cluster limit does not apply), and the whole position is closed at the close where it goes flat or changes side. Any KNN trade still open on it is handed to the strategy. Every traded asset is sized on its own capital (above). Trading: only the ticked assets run in the daily Scenario 1 (scheduled run and "run all"), open journal trades and post to Discord; an unticked asset can still be run by hand for its card. The KNN keeps drawing its ranges for every asset. Save, then run the assets.</small>
-              </div>
-
-              <div class="form-group">
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;">
-                  <input type="checkbox" id="cfg-trend-filter" style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
-                  Block LONGs below the 200-day average
-                </label>
-                <small class="form-help">When on, a LONG whose last closed daily close is below its 200-day average is not traded (the card says "ABSTAIN (Below 200d SMA)" and why). It was a hidden setting, on since 2026-10-04; switched off on 2026-10-26. Replayed on the held-out years (long only, your sizing): validation $180.0 -> $180.8 and test $115.0 -> $116.0 per $100 per asset, but NIKKEI's prices were dated one day early in that replay; without NIKKEI validation $186.6 -> $183.9 and test $111.1 -> $113.2, so no clear gain. Re-run after the NIKKEI fix with NASDAQ added (14 assets): validation $167.4 -> $157.8, test $107.2 -> $108.0, so it fails. Applies from the next run.</small>
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-leverage">Default Max Leverage:</label>
-                <input type="number" id="cfg-leverage" class="text-input" min="1" max="50" step="1" value="3">
-                <small class="form-help">Upper safety ceiling for suggested leverage.</small>
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-risk-pct">Max Account Risk per Trade (%):</label>
-                <input type="number" id="cfg-risk-pct" class="text-input" min="0.5" max="10" step="0.5" value="2.0">
-                <small class="form-help">Maximum fractional equity risked on adverse tail stops.</small>
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-max-open-cluster">Max Open Trades per Correlated Group:</label>
-                <input type="number" id="cfg-max-open-cluster" class="text-input" min="1" max="10" step="1" value="2" style="max-width: 160px;">
-                <small class="form-help">BTC/ETH, the US equities, etc. move together. A further signal in the same direction inside a full group is not opened. Each asset also holds one open trade at a time.</small>
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-shorts-mode">Short-Side Policy:</label>
-                <select id="cfg-shorts-mode" class="select-sm" style="max-width: 260px;">
-                  <option value="probe">Probe size until proven (default)</option>
-                  <option value="off">Shorts off (abstain)</option>
-                  <option value="normal">Normal size</option>
-                </select>
-                <small class="form-help">No asset's short calls have beaten the market's own drift in walk-forward testing. Probe size cuts an unproven short to the fraction below of its normal size.</small>
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-short-probe-scale">Probe Size (% of normal):</label>
-                <input type="number" id="cfg-short-probe-scale" class="text-input" min="5" max="100" step="5" value="50" style="max-width: 160px;">
               </div>
 
               <div class="form-group" style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-subtle);">
                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;">
                   <input type="checkbox" id="cfg-auto-run-enabled" style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
-                  Enable Daily Automated Execution (Scenario 1: today's prediction)
+                  Enable Daily Automated Execution (Scenario 1: today's reading)
                 </label>
-                <small class="form-help">Automatically updates market data, generates 21-day analog forecasts, and dispatches to Discord.</small>
+                <small class="form-help">Automatically updates the prices, reads each traded asset's strategy, books the journal and posts to Discord.</small>
               </div>
 
               <div class="form-group" id="cfg-auto-run-time-group">
@@ -2019,7 +1387,7 @@
               <div class="form-group" style="margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border-subtle);">
                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;">
                   <input type="checkbox" id="cfg-trade-monitor-enabled" checked style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
-                  Enable Automated Trade Lifecycle Monitor (TP / SL / 21d Expiration)
+                  Enable Automated Trade Lifecycle Monitor (strategy flat / flip and stop)
                 </label>
                 <small class="form-help">Continuously monitors all active trades against live prices, automatically reconciling closures and triggering Discord alerts.</small>
               </div>
@@ -2028,42 +1396,6 @@
                 <label for="cfg-trade-monitor-interval">Check Frequency (Minutes):</label>
                 <input type="number" id="cfg-trade-monitor-interval" class="text-input" min="5" max="360" step="5" value="30" style="max-width: 160px;">
                 <small class="form-help">Interval in minutes between automated trade reconciliation cycles (default: 30 min).</small>
-              </div>
-
-              <div class="form-group" style="margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border-subtle);">
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;">
-                  <input type="checkbox" id="cfg-timescale-fan" checked style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
-                  Forecast fan = average of the 7 KNNs (daily, weekly, 2- to 6-bar)
-                </label>
-                <small class="form-help">On: the fan's mean, median and P5 to P95 are the average of the seven KNNs' own lines; the take-profit is the P95 (P5 for a short) and the stop the P5 (P95) of the 6 slower KNNs at bar 21 (the rule the gate backtest replays), minimum risk:reward 1:1.0. Off: the previous fan (daily KNN median and mean, mixture-of-experts band). Applies from the next run.</small>
-              </div>
-
-              <div class="form-group">
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;">
-                  <input type="checkbox" id="cfg-timescale-gate" checked style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
-                  Trade only when all 7 KNNs agree on the direction
-                </label>
-                <small class="form-help">On: a LONG / SHORT is taken only when the daily vote, the weekly and the 2- to 6-bar KNNs all point the same way; otherwise the card abstains and says why. Fewer trades. Applies from the next run.</small>
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-fan-min-rr">Minimum Risk:Reward (take-profit P95 / stop P5 of the 6 slower KNNs):</label>
-                <input type="number" id="cfg-fan-min-rr" class="text-input" min="0.1" max="5" step="0.05" value="1" style="max-width: 160px;">
-                <small class="form-help">A LONG / SHORT is skipped when its reward:risk is below this (e.g. 0.75 means the take-profit may be 75% of the stop distance). Default 1.0. When the stop lies beyond the liquidation price at your default leverage, the card now uses the highest safe leverage instead of skipping. Applies from the next run.</small>
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-tp-cap">Take-Profit Cap (% from entry, 0 = off):</label>
-                <input type="number" id="cfg-tp-cap" class="text-input" min="0" max="100" step="0.5" value="0" style="max-width: 160px;">
-                <small class="form-help">A LONG closes at the fan's P95 (a SHORT at its P5) but never further than this from the entry; the minimum risk:reward above is still judged on the fan's own levels. Default 0 (off): a +5% cap won most trades but lost money on the held-out years (2026-10-23 test). Applies from the next run.</small>
-              </div>
-
-              <div class="form-group">
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;">
-                  <input type="checkbox" id="cfg-tuned-gates" checked style="accent-color: var(--color-cyan); width: 16px; height: 16px;">
-                  Use per-asset tuned direction (picked by every Scenario 2)
-                </label>
-                <small class="form-help">On: each asset trades LONG and SHORT, LONG only or SHORT only, whichever made the most money on its own walk-forward history (every other gate stays at the settings above). Tuning more settings per asset was tested and did worse on unseen years; tuning the direction alone did better than not tuning. The card's "Tuned" line shows the choice, its backtest and the unseen-half check. Off: every asset trades both directions. Applies from the next run.</small>
               </div>
 
               <button type="submit" class="btn btn-primary">Save System &amp; Risk Settings</button>
@@ -2097,7 +1429,7 @@
 
               <div class="form-group">
                 <label for="cfg-bot-name">Bot Display Name:</label>
-                <input type="text" id="cfg-bot-name" class="text-input" value="OmniKNN Trading Hub">
+                <input type="text" id="cfg-bot-name" class="text-input" value="Evo Trading Hub">
               </div>
 
               <div class="form-group">
@@ -2122,7 +1454,7 @@
               <div class="form-group">
                 <label for="cfg-api-key">Active API Key:</label>
                 <div style="display: flex; gap: 8px; align-items: center;">
-                  <input type="password" id="cfg-api-key" class="text-input" placeholder="omniknn_..." style="font-family: monospace; letter-spacing: 1px;">
+                  <input type="password" id="cfg-api-key" class="text-input" placeholder="API key" style="font-family: monospace; letter-spacing: 1px;">
                   <button type="button" id="btn-toggle-key-visibility" class="btn btn-secondary" title="Show/Hide API Key" style="padding: 6px 12px;">👁️</button>
                   <button type="button" id="btn-copy-api-key" class="btn btn-secondary" title="Copy to clipboard" style="padding: 6px 12px;">📋 Copy</button>
                 </div>
@@ -2137,41 +1469,6 @@
                 <button type="button" id="btn-regenerate-api-key" class="btn btn-outline" style="border-color: #f59e0b; color: #f59e0b;">🔄 Regenerate Key</button>
               </div>
               <div id="api-key-feedback" class="test-feedback" style="margin-top: 8px;"></div>
-            </div>
-          </div>
-
-          <!-- Institutional Model Optimization & Feature Tuning Panel -->
-          <div class="panel-box" id="settings-model-optimization-panel">
-            <div class="panel-header">
-              <h3>Institutional Model Studio & Feature Tuning</h3>
-            </div>
-            <div class="settings-form">
-              <p class="section-desc" style="margin-bottom: 14px; line-height: 1.5;">
-                Re-screen all 196 candidate indicators via Information Coefficient (IC) and rebuild the 63-model ensemble natively in MATLAB R2025b.
-                Horizon (<strong>21 days</strong>) and Distance Metric (<strong>Spearman Rank Correlation</strong>) remain fixed invariants.
-              </p>
-              <div class="form-group">
-                <label for="cfg-opt-asset-select">Select Asset to Tune & Optimize:</label>
-                <select id="cfg-opt-asset-select" class="select-input select-lg">
-                  <option value="BTC">BTC • Bitcoin</option>
-                  <option value="ETH">ETH • Ethereum</option>
-                  <option value="NVDA">NVDA • NVIDIA</option>
-                  <option value="SP500">SP500 • S&P 500</option>
-                  <option value="GOLD">GOLD • Gold Futures</option>
-                  <option value="JPY_USD">JPY_USD • JPY / USD</option>
-                  <option value="GOOGL">GOOGL • Alphabet (Google)</option>
-                  <option value="BRK_B">BRK_B • Berkshire Hathaway</option>
-                </select>
-                <small class="form-help">Optimizes feature selection, regime volatility boundaries, and 3D selective thresholds.</small>
-              </div>
-              <div class="btn-row" style="margin-top: 16px;">
-                <button type="button" id="btn-settings-optimize-model" class="btn btn-primary btn-glow">
-                  <span class="btn-icon">🔬</span> Optimize Native Features
-                </button>
-                <button type="button" id="btn-settings-go-studio" class="btn btn-secondary">
-                  <span class="btn-icon">🧪</span> Open Backtest & Model Studio
-                </button>
-              </div>
             </div>
           </div>
 
@@ -2308,7 +1605,7 @@
         </div>
       </section>
 
-      <!-- TAB 6: HOW IT WORKS / BOT ARCHITECTURE & QUANTITATIVE GUIDE -->
+      <!-- TAB 6: HOW IT WORKS -->
       <section id="tab-guide" class="tab-pane">
         <div class="guide-container">
           <!-- Hero Banner -->
@@ -2316,22 +1613,19 @@
             <div class="guide-hero-content">
               <div class="guide-hero-title-row">
                 <h2 class="guide-hero-title">
-                  <span>OmniKNN™</span> Quantitative Architecture & Strategy Guide
+                  <span>Evo</span> Trading Hub: How It Works
                 </h2>
               </div>
               <p class="guide-hero-desc">
-                Each asset is traded by one of two <strong>trade modules</strong>: the <strong>MATLAB R2025b</strong> KNN (63-model volatility-regime ensembles,
-                Spearman tied-rank analogs, a 21-day call with take-profit and stop) or the asset's <strong>evolved strategy</strong> (a daily position and size).
-                The KNN draws the 21-day ranges for every asset either way.
+                Every asset is traded by its own <strong>evolved strategy</strong>: a fixed formula over about 230 daily inputs, read after every closed
+                daily bar. It answers with a position every day: long, short or flat, and how large. The hub never places orders: it gives a card,
+                records it in the journal and tells you when a trade closes.
               </p>
               <div class="guide-hero-badges">
-                <span class="guide-hero-badge badge-matlab">⚙️ MATLAB R2025b KNN Engine</span>
-                <span class="guide-hero-badge badge-ensemble">🧬 63-Model Regime Ensemble (No Ties)</span>
-                <span class="guide-hero-badge badge-spearman">📐 Tied-Rank Spearman Distance</span>
-                <span class="guide-hero-badge badge-causal">🛡️ Causal Walk-Forward Validation</span>
-                <span class="guide-hero-badge">🎯 21-Day Monte Carlo Cone (P5-P95)</span>
-                <span class="guide-hero-badge">💰 Dynamic Kelly Position Sizing</span>
-                <span class="guide-hero-badge">⇄ Two Trade Modules (KNN / Evolved Strategy)</span>
+                <span class="guide-hero-badge badge-ensemble">🧬 One evolved strategy per asset</span>
+                <span class="guide-hero-badge badge-causal">🛡️ Fixed train / validation / test years</span>
+                <span class="guide-hero-badge">📏 Fair bar: beat hold and its own average size</span>
+                <span class="guide-hero-badge">💰 Costs, funding and liquidation in every number</span>
               </div>
             </div>
           </div>
@@ -2339,16 +1633,11 @@
           <!-- Sticky Quick-Jump Navigation -->
           <div class="guide-quicknav" id="guide-quicknav">
             <button type="button" class="guide-quicknav-btn active" data-target="guide-sec-routine">▶ Daily Routine</button>
-            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-evo">⇄ Trade Modules</button>
-            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-brain">🧠 Quantitative Brain</button>
-            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-pillars">⚡ 5-Pillar Screener</button>
-            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-analogs">🎯 21-Day Analog Fan</button>
-            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-moe">🧭 Mixture-of-Experts Range</button>
-            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-abstention">🛡️ Selective Abstention</button>
-            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-execution">💰 Kelly Sizing & Cards</button>
-            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-scenarios">🔬 2 Pipeline Modes</button>
-            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-portfolio">💼 Risk-Managed Portfolio</button>
-            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-api">🌐 API & Discord</button>
+            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-evo">🧬 How a Strategy Decides</button>
+            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-card">🃏 Reading a Card</button>
+            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-fair">📏 The Fair Bar</button>
+            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-journal">📑 Journal &amp; Discord</button>
+            <button type="button" class="guide-quicknav-btn" data-target="guide-sec-scenarios">🔬 2 Run Modes</button>
           </div>
 
           <!-- SECTION 0: Daily routine -->
@@ -2356,15 +1645,14 @@
             <div class="guide-card-header">
               <div class="guide-card-title-group">
                 <span class="guide-step-number">▶</span>
-                <h3 class="guide-card-title">Daily Routine: How to Run It for Advice</h3>
+                <h3 class="guide-card-title">Daily Routine</h3>
               </div>
               <span class="guide-card-tag">Start Here</span>
             </div>
 
             <p class="guide-text">
-              Both trade modules read only <strong>closed</strong> daily bars, so one run per day is all they can use. Run it once, after 00:00 UTC (that is when
-              yesterday's close is final for every asset). The hub never places orders: it gives a card, records it in the journal and tells you when a tracked trade closes.
-              What a card asks of you depends on the module that trades the asset (the selector under the asset's name; see <em>Trade Modules</em> below).
+              A strategy reads only <strong>closed</strong> daily bars, so one run per day is all it can use. Run it once, after 00:00 UTC (that is when
+              yesterday's close is final for every asset).
             </p>
 
             <div class="guide-table-wrap">
@@ -2374,38 +1662,30 @@
                 </thead>
                 <tbody>
                   <tr>
-                    <td><strong>Every day</strong><br>2 min of clicks, 15 - 20 min of waiting</td>
-                    <td>Choose <strong>MODE: Scenario 1</strong> and <strong>TARGET: All Assets</strong>, press <strong>Run All (Today's Prediction)</strong> and wait for the banner to finish (or switch on <em>Daily Automated Execution</em> at about 00:30 UTC and just read the result). Then read the Market Matrix. On a <strong>KNN</strong> asset ABSTAIN means do nothing; only a new LONG or SHORT card needs a look. On a <strong>strategy</strong> asset read the card's <em>Today</em> line every day.</td>
+                    <td><strong>Every day</strong></td>
+                    <td>Choose <strong>MODE: Scenario 1</strong> and <strong>TARGET: All Assets</strong>, press <strong>Run All</strong> and wait for the
+                      banner to finish (or switch on <em>Daily Auto-Run</em> in Settings). Only the assets ticked in Settings &rarr; <em>Trading</em> run.</td>
                     <td>Header, then Market Matrix</td>
                   </tr>
                   <tr>
-                    <td><strong>A strategy asset</strong> (every day)</td>
-                    <td>Do what <em>Today</em> says on the exchange: open, add X%, reduce by X%, flip (close the whole old side, open the new one), keep, close or stay out.
-                      <em>Add / reduce X%</em> is a % of your <strong>open position</strong>: <em>ADD 80%</em> = make it 1.8 times as large, <em>REDUCE 33%</em> = close 33% of it.
-                      The card gives the order in % of the asset's capital and in dollars on its $100 (Settings: Capital per Traded Asset; e.g. 52.19% = $52.19), the leverage to set (isolated margin, never under 2x) and the margin; add margin only when it says so.
-                      There is no take-profit and no exit date: the position ends when the strategy goes flat or changes side, and the card then says CLOSE YOUR WHOLE LONG / SHORT.</td>
-                    <td>Market Matrix, Forecast &amp; Trade Card</td>
-                  </tr>
-                  <tr>
-                    <td><strong>A KNN card says LONG or SHORT</strong></td>
-                    <td>Read the <em>Advice Reason</em>, entry / take-profit / stop-loss and risk:reward, the suggested size (Half Kelly; unproven edges and shorts are probe-sized), the <em>Edge status</em> (No edge / Unproven / Edge supported) and the <em>Market context</em> line. The edge is unproven for every asset, so treat it as a small, risk-limited tilt, not a forecast. The journal tracks the card's prices; your own fills are yours to record.</td>
-                    <td>Forecast &amp; Trade Card</td>
+                    <td><strong>Each traded asset</strong></td>
+                    <td>Do what the card's <em>Today</em> line says on the exchange: open, add X%, reduce by X%, flip (close the whole old side, open the new
+                      one), keep, close or stay out. <em>Add / reduce X%</em> is a % of your <strong>open position</strong>: <em>ADD 80%</em> = make it 1.8
+                      times as large, <em>REDUCE 33%</em> = close 33% of it. The card gives the order in % of the asset's capital and in dollars on its $100
+                      (Settings: Capital per Traded Asset), the leverage to set (isolated margin, never under 2x) and the margin.</td>
+                    <td>Market Matrix</td>
                   </tr>
                   <tr>
                     <td><strong>While trades are open</strong></td>
-                    <td>KNN trades: nothing to do, the monitor checks take-profit, stop-loss and the 21st bar on its schedule (every 30 minutes by default; Settings) and posts a closure alert to Discord.
-                      Strategy trades: the journal closes them at the close where the strategy goes flat or changes side (the run books it right after reading the strategy; the monitor checks the same rule and the stop) and posts a <em>strategy went flat / changed side</em> alert. Look at live P&amp;L, the scoreboard and the forward test when you like.</td>
-                    <td>Live PnL &amp; Performance</td>
+                    <td>Nothing to do. A trade ends at the close where the strategy goes flat or changes side (the run books it; the monitor checks the
+                      same rule and the stop) and Discord gets a <em>strategy went flat / changed side</em> alert.</td>
+                    <td>Live PnL &amp; Performance, Trade Journal</td>
                   </tr>
                   <tr>
-                    <td><strong>Weekly</strong><br>after the last trading day's close</td>
-                    <td>Open the portfolio page and compare <em>Holding</em> with <em>Target if rebalanced today</em>; move toward the target at the next close.</td>
-                    <td>Risk-Managed Portfolio</td>
-                  </tr>
-                  <tr>
-                    <td><strong>About once a quarter</strong>, or when you add an asset</td>
-                    <td>Choose <strong>MODE: Scenario 2 (Full Reset)</strong> and run it (roughly 1 hour for nine assets, one asset at a time; SP500, with history back to 1927, takes the longest), then create a backup snapshot.</td>
-                    <td>Header; Settings &rarr; Backups</td>
+                    <td><strong>Now and then</strong></td>
+                    <td>Look at <strong>Evolved Strategies</strong>: what each strategy listens to, which inputs pushed today's reading and its record.
+                      Make a backup snapshot in Settings &rarr; Backups.</td>
+                    <td>Evolved Strategies; Settings</td>
                   </tr>
                 </tbody>
               </table>
@@ -2414,851 +1694,127 @@
             <div class="guide-grid-2">
               <div class="guide-feature-box box-amber">
                 <h4 class="guide-feature-title">What to expect</h4>
-                <p class="guide-feature-desc">KNN assets: most days most say ABSTAIN, and in the honest walk-forward test only WTOIL and ETH beat simply holding, by margins within noise (2026-10-14), so a LONG or SHORT card is a low-conviction tilt with a hard stop. Strategy assets: a position most days, resized often; each beat holding on its test years, which it never saw, but its falls can be as deep as holding's. Neither is a certainty.</p>
+                <p class="guide-feature-desc">A strategy changes its size often and its side a few times a year. Losing trades are normal; judge a
+                  strategy on many closed trades and against simply holding the asset, never on one week.</p>
               </div>
               <div class="guide-feature-box box-emerald">
                 <h4 class="guide-feature-title">What not to do</h4>
-                <p class="guide-feature-desc">Do not run a Full Reset daily, do not judge the model by the tuned backtest numbers, and do not size up shorts or stack the same bet in correlated assets (the limits will block it, and the card says why).</p>
+                <p class="guide-feature-desc">Do not trade a strategy marked <em>fails the bar</em> unless you accept that, do not skip a flip (the
+                  whole old side must go) and do not run a Full Reset daily.</p>
               </div>
             </div>
           </div>
 
-          <!-- Card: Trade modules (who trades each asset) -->
+          <!-- SECTION 1: How a strategy decides -->
           <div class="guide-card" id="guide-sec-evo">
             <div class="guide-card-header">
               <div class="guide-card-title-group">
-                <span class="guide-step-number">⇄</span>
-                <h3 class="guide-card-title">Trade Modules: Who Trades Each Asset?</h3>
-              </div>
-              <span class="guide-card-tag">Per asset &middot; Market Matrix or Settings</span>
-            </div>
-
-            <p class="guide-text">
-              Every asset is traded by exactly one <strong>trade module</strong>. There are two today: the <strong>KNN</strong> (everything from section 01 on) and the asset's
-              <strong>evolved strategy</strong>. The line under the Market Matrix title says which module trades how many assets. To change one, use the selector under the
-              asset's name on its card (or the table <em>Who trades each asset</em> in <strong>Settings &amp; Alerts</strong>, which also shows both modules' record and has
-              <em>Pick the better one on every asset</em>). The card switches at once; trades follow from the next run. An asset without a strategy file (NIKKEI) can only be on the KNN.
-            </p>
-
-            <div class="guide-table-wrap">
-              <table class="guide-table">
-                <thead>
-                  <tr><th></th><th>KNN</th><th>Evolved strategy</th></tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><strong>What decides</strong></td>
-                    <td>The 63-model analog vote, gated by confidence, the 7-KNN agreement and the risk:reward</td>
-                    <td>A fixed formula per asset over 230 daily inputs (the price signals the KNN also uses and Fibonacci readings; no KNN reading), read after every closed bar</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Answer</strong></td>
-                    <td>LONG, SHORT or ABSTAIN for the next 21 bars</td>
-                    <td>A position every day: its side (long, short or flat) and its size</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Size</strong></td>
-                    <td>Settings margin (30%, crypto 10%) &times; the trend multiplier, at the Settings leverage</td>
-                    <td>The asset's own capital ($100, Settings) &times; the position. The card gives the <em>order</em> in % of that capital, the <em>leverage to set</em> (isolated, never under 2x) and the <em>margin</em>: at 1x or less set 2x and add margin up to the order's whole value (backed as at 1x); above it, add margin up to the asset's whole capital</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Exit</strong></td>
-                    <td>Take-profit, stop-loss or the 21st bar (the monitor closes it)</td>
-                    <td>No take-profit, no horizon: the whole position goes at the close where the strategy reads flat or the other side. The stop is the move that would take the asset's whole share (none when the position is smaller than the share)</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Every day</strong></td>
-                    <td>Act only on a new LONG / SHORT card</td>
-                    <td>Read the card's <em>Today</em> line: open, add X%, reduce by X% (a % of the open position, with the size before and after in % of the asset's capital and dollars on its $100), flip, keep, close or stay out, and adjust the position on the exchange</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Its record on the card</strong></td>
-                    <td>Held-out accuracy against a blind guess, the per-asset gates</td>
-                    <td>Growth a year on the test and validation years against holding the asset, the largest fall</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <p class="guide-text">
-              On a strategy asset the KNN still draws the ranges (the fan, the chart, the forecast lines and the KNN card below the strategy's section, labelled as ranges
-              only); its confidence, accuracy, gates, take-profit and sizing are left off the strategy's cards and Discord posts because they rate a trade the strategy does not make.
-            </p>
-            <p class="guide-text">
-              <strong>How a strategy was made.</strong> Per asset, an evolutionary search restarts until a strategy beats both the asset's own 1x buy-and-hold and a constant
-              position of the strategy's own average size, with a largest fall no deeper than buy-and-hold's, on the train, the validation and the test years. The search sees
-              train and validation years only; the test years are only checked. Costs, funding on longs and liquidation are in every number. An asset where no strategy passes
-              has no file and stays on the KNN.
-            </p>
-            <p class="guide-text">
-              <strong>Switching.</strong> To the strategy: an open KNN trade on the asset is handed to the strategy at the next run, and until the asset is run its card may say
-              NO TRADE (the strategy must have read the last closed bar). To the KNN: an open strategy trade is still closed by the strategy's own rule (flat or flip).
-              The journal holds a strategy trade whenever the strategy holds a position (the KNN's correlated-group limit does not apply to it); the journal books it at the size it
-              was opened at, and the card shows today's size.
-            </p>
-            <p class="guide-text">
-              Making a strategy again, or for a new asset, is a long job outside this interface: see <code>EVO_STRATEGY_PLAYBOOK.md</code> in the project folder.
-            </p>
-          </div>
-
-          <!-- SECTION 1: Quantitative Brain & System Architecture -->
-          <div class="guide-card" id="guide-sec-brain">
-            <div class="guide-card-header">
-              <div class="guide-card-title-group">
                 <span class="guide-step-number">01</span>
-                <h3 class="guide-card-title">The MATLAB Quantitative Brain & System Architecture</h3>
+                <h3 class="guide-card-title">How a Strategy Decides</h3>
               </div>
-              <span class="guide-card-tag">Core Engine</span>
+              <span class="guide-card-tag">models/evo/&lt;ASSET&gt;.json</span>
             </div>
 
             <p class="guide-text">
-              The forecast comes from a KNN analog engine written in MATLAB. All analog searching, feature engineering, 
-              volatility regime partitioning, and 21-day forward forecasting are executed natively in <strong>MATLAB R2025b</strong> 
-              via batch workers. The Python layer runs the web terminal, the data feeds, the trade journal and the risk limits, and adds the extra voices shown next to the KNN call (a market-context model, TimesFM, a pretrained network). Python can only add limits (position limits, the short-side policy, per-asset policies); the reason is always printed on the card.
+              After every closed bar the app recomputes the strategy's inputs from the price files: the make_inputs price signals (trend, momentum,
+              volatility, volume, cycles, macro), 16 Fibonacci readings and, per asset, extra groups (other markets, calendar, astrology). Each input is
+              standardised with the mean and spread of the asset's <strong>train</strong> years only. Then:
             </p>
-
-            <div class="guide-ascii-box">
-========================================================================================================
-                                     OMNIKNN™ SYSTEM ARCHITECTURE
-========================================================================================================
-
- [ FASTAPI SERVICE LAYER ] ────────► [ DATA ENGINE & LIVE WEBSOCKETS ] ──► Yahoo Finance / Binance
-          │                                           │
-          ▼                                           ▼ (Syncs sanitized OHLCV CSVs)
- ┌────────────────────────────────────────────────────────────────────────────────────────────────────┐
- │                                   MATLAB R2025b KNN ENGINE                                         │
- │                                                                                                    │
- │  1. get_historical_data.m  ──► Multi-asset price ingestion & technical feature compilation        │
- │  2. train_knn.m            ──► Screens 196 indicators; builds 63-Model Ensemble (21/regime)       │
- │  3. future_forecast_knn.m  ──► Computes tiedrank Spearman correlation; builds 21-Day Fan           │
- │  4. trade_signal.m         ──► 4-Pillar Decision Engine, Funding Drag, & Kelly Position Sizing     │
- │  5. send_discord_signal.m  ──► Generates High-Res Chart PNGs & Rich Embed Trade Cards              │
- └────────────────────────────────────────────────────────────────────────────────────────────────────┘
-          │                                           │
-          ▼                                           ▼
- [ WEB TRADING TERMINAL ]                     [ DISCORD WEBHOOK ALERTS ]
- (Obsidian Glass UI + REST API)               (Automated Signal Dispatch)
-========================================================================================================
-            </div>
-
-            <div class="guide-grid-2">
-              <div class="guide-feature-box box-indigo">
-                <h4 class="guide-feature-title">🧬 63-Model Ensemble (21 Models / Regime)</h4>
-                <p class="guide-feature-desc">
-                  To eliminate 50/50 vote ties, the quantitative index structures <strong>21 odd-numbered base models</strong> per volatility regime (Low, Medium, High Volatility). 
-                  Each model examines an orthogonal subset of high-IC technical and macro features across tailored Lookback windows ($L \in [30, 240]$) and adaptive $K$ neighbor ratios.
-                </p>
-              </div>
-
-              <div class="guide-feature-box box-emerald">
-                <h4 class="guide-feature-title">📐 Exact Tied-Rank Spearman Distance</h4>
-                <p class="guide-feature-desc">
-                  Instead of fragile Euclidean distance (which collapses on non-stationary price data), OmniKNN uses non-parametric <strong>Spearman Rank Correlation ($\rho$)</strong> with native MATLAB <code class="guide-formula-code">tiedrank</code> adjustments:
-                </p>
-                <div class="guide-formula-box" style="margin-top: 8px;">
-                  <span class="guide-formula-label">Spearman Rank Distance Metric:</span>
-                  <code>&rho; = 1 - (6 &Sigma; d_i&sup2;) / (n(n&sup2; - 1))</code><br>
-                  <code>Distance(x_0, x_t) = 1.0 - &rho;(tiedrank(x_0), tiedrank(x_t))</code>
-                </div>
-              </div>
-            </div>
+            <pre class="guide-code">score(t)    = EMA_smoothing( z(t) &middot; w / &radic;F + bias )
+position(t) = sign(score) &times; min(emax, gain &times; max(0, |score| &minus; dead_band)) &times; lev</pre>
+            <p class="guide-text">
+              <strong>w</strong> is one weight per input (+ pushes long, &minus; pushes short), the <strong>dead band</strong> keeps the strategy flat on a
+              weak score and <strong>gain / emax / lev</strong> turn the rest into a size. A strategy is the average of several members' positions, so the
+              trade is the average of their positions, not the sign of their average score. The <strong>Evolved Strategies</strong> tab shows all of
+              it per asset, with the exact split of today's score into the inputs that pushed it.
+            </p>
           </div>
 
-          <!-- SECTION 2: 5 Pillars of Feature Optimization -->
-          <div class="guide-card" id="guide-sec-pillars">
+          <!-- SECTION 2: Reading a card -->
+          <div class="guide-card" id="guide-sec-card">
             <div class="guide-card-header">
               <div class="guide-card-title-group">
                 <span class="guide-step-number">02</span>
-                <h3 class="guide-card-title">The 5 Pillars of Institutional Feature Optimization</h3>
+                <h3 class="guide-card-title">Reading a Card</h3>
               </div>
-              <span class="guide-card-tag">Feature Engineering</span>
+              <span class="guide-card-tag">Market Matrix</span>
             </div>
-
-            <p class="guide-text">
-              Typical machine learning models suffer from the <strong>"Curse of Symmetry"</strong>: symmetric volatility indicators 
-              (such as Normalized ATR, Ulcer Index, Choppiness Index, and Kurtosis) look statistically correlated to price swings but 
-              cannot distinguish between massive bull rallies and brutal bear crashes. OmniKNN solves this with a 5-pillar quantitative screener:
-            </p>
-
-            <div class="guide-grid-3">
-              <div class="guide-feature-box box-emerald">
-                <h4 class="guide-feature-title">1. Directional Spearman IC</h4>
-                <p class="guide-feature-desc">
-                  Features are ranked strictly by rank correlation with the <strong>sign of 21-day forward returns</strong>:
-                  <code class="guide-formula-code">IC = corr(feature, sign(Y_21), 'type', 'Spearman')</code>. 
-                  26 symmetric volatility and dispersion traps are disqualified.
-                </p>
-              </div>
-
-              <div class="guide-feature-box box-cyan">
-                <h4 class="guide-feature-title">2. Dynamic Volume Gatekeeper</h4>
-                <p class="guide-feature-desc">
-                  Distinguishes real centralized orderbook volume (Crypto, Equities) from synthetic tick volume (Forex, Cash Indices). 
-                  Non-volume assets automatically bypass volume indicators (CMF, OBV, PVT), preventing phantom signals.
-                </p>
-              </div>
-
-              <div class="guide-feature-box box-indigo">
-                <h4 class="guide-feature-title">3. Asset-Tailored Seeding</h4>
-                <p class="guide-feature-desc">
-                  Every asset, Bitcoin included, seeds its 3 regimes from its own top orthogonal directional indicators, screened on its training years only. 
-                  (Bitcoin's former fixed 10-feature set was removed on 2026-10-13: it had been chosen on its whole history.)
-                </p>
-              </div>
-
-              <div class="guide-feature-box box-amber">
-                <h4 class="guide-feature-title">4. 3D Multi-Confidence Calibration</h4>
-                <p class="guide-feature-desc">
-                  Simultaneously sweeps <strong>Type 1 (VoteMagnitude)</strong>, <strong>Type 2 (ConsensusAgreement)</strong>, and <strong>Type 3 (Combined)</strong> 
-                  thresholds across each regime to maximize out-of-sample win rate while safeguarding trade coverage.
-                </p>
-              </div>
-
-              <div class="guide-feature-box box-crimson">
-                <h4 class="guide-feature-title">5. Macro Pool Gatekeeper</h4>
-                <p class="guide-feature-desc">
-                  Synchronizes 10+ years of 10Y Yields (<code class="guide-formula-code">^TNX</code>), Dollar Index (<code class="guide-formula-code">DXY</code>), 
-                  TIPS Inflation (<code class="guide-formula-code">TIP</code>), and Oil (<code class="guide-formula-code">CL=F</code>). 
-                  Macro features are promoted only where they lift the score on the tuning block; the later walk-forward test found no reliable gain from them, so treat them as candidates, not as proven edge.
-                </p>
-              </div>
-
-              <div class="guide-feature-box box-emerald">
-                <h4 class="guide-feature-title">🛡️ Strict Causal Walk-Forward</h4>
-                <p class="guide-feature-desc">
-                  Every feature, regime label and analog is built only from bars up to its own date (checked numerically). The honest score is the <strong>walk-forward</strong> one: thresholds are re-tuned on past data only and scored on the block after it. Each model is also trained the user's way: all of the asset's history, split into train / validation / test years by its picked year permutation (the first Full Reset tries ten and keeps the best); held-out years are never neighbours. 
-                  The "tuned backtest" figures in the Backtest tab are shown as optimistic: they come from the block used to choose the thresholds.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- SECTION 3: 21-Day Analog Matching & Monte Carlo Cone -->
-          <div class="guide-card" id="guide-sec-analogs">
-            <div class="guide-card-header">
-              <div class="guide-card-title-group">
-                <span class="guide-step-number">03</span>
-                <h3 class="guide-card-title">21-Day Analog Matching & Monte Carlo Trajectory Fan</h3>
-              </div>
-              <span class="guide-card-tag">Prediction Engine</span>
-            </div>
-
-            <p class="guide-text">
-              Each time you run Today's Prediction, the system extracts the latest closed-bar market state vector $\mathbf{x}_0$ across active indicators. 
-              The engine queries the historical multi-year database, identifying the $K$ closest historical matches in identical volatility regimes.
-            </p>
-
-            <div class="guide-grid-2">
-              <div class="guide-feature-box box-indigo">
-                <h4 class="guide-feature-title">🎯 The 21-Day Monte Carlo Fan Structure</h4>
-                <p class="guide-feature-desc">
-                  By projecting the historical 21-day forward paths of all top analogs, OmniKNN constructs a multi-layer probability cone:
-                </p>
-                <ul class="guide-text" style="margin-left: 18px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
-                  <li><strong>Median (P50)</strong>: The middle of the fan. With the fan as the average of the 7 KNNs, the take-profit is an outer line instead: the 6 slower KNNs' average P95 at bar 21 for a LONG, P5 for a SHORT (the card labels it TP (P95) / TP (P5); with the optional Take-Profit Cap in Settings, off by default, TP (+N% cap)).</li>
-                  <li><strong>Core Corridor (P25 to P75)</strong>: The 50% interquartile probability zone where consensus analogs concentrated.</li>
-                  <li><strong>Confidence Envelope (P5 to P95)</strong>: The 90% boundary capturing tail volatility and defining structural Stop-Loss points.</li>
-                </ul>
-              </div>
-
-              <div class="guide-feature-box box-emerald">
-                <h4 class="guide-feature-title">📈 Interactive Analog Trajectory Overlay</h4>
-                <p class="guide-feature-desc">
-                  In the <strong>Forecast & Trade Card</strong> tab, click <strong>"Show Analog Trajectories"</strong> to render the actual historical 21-day paths 
-                  of the top matching market conditions over the forward cone. Hovering any trajectory displays its historical date and realized return.
-                </p>
-                <div class="guide-formula-box" style="margin-top: 8px;">
-                  <span class="guide-formula-label">Confidence Weighting Formula:</span>
-                  <code>Weight_k = exp(-Distance_k / &sigma;) / &Sigma; exp(-Distance_j / &sigma;)</code><br>
-                  <code>VoteMagnitude = | &Sigma; (Weight_k &times; Sign(Return_21k)) |</code>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- SECTION 4: Selective Thresholding & Capital Preservation -->
-          <!-- Card: Google TimesFM 3.0 Foundation AI -->
-          <div class="guide-card" id="guide-sec-timesfm">
-            <div class="guide-card-header">
-              <div class="guide-card-title-group">
-                <span class="guide-step-number" style="background: rgba(168, 85, 247, 0.2); color: #C084FC; border-color: rgba(168, 85, 247, 0.4);">AI</span>
-                <h3 class="guide-card-title">Google TimesFM 3.0 Foundation AI & 70/30 Hybridization</h3>
-              </div>
-              <span class="guide-card-tag" style="background: rgba(168, 85, 247, 0.15); color: #C084FC; border: 1px solid rgba(168, 85, 247, 0.3);">Foundation Model</span>
-            </div>
-
-            <p class="guide-text">
-              OmniKNN integrates <strong>Google Research's TimesFM 3.0</strong> (Time-series Foundation Model) directly in-process via local PyTorch CUDA acceleration. 
-              TimesFM is a 200M parameter zero-shot transformer pre-trained on hundreds of billions of time-series steps across multi-asset financial, macroeconomic, and physical domains.
-            </p>
-
-            <div class="guide-callout info" style="background: rgba(168, 85, 247, 0.08); border-left-color: #A855F7;">
-              <span class="guide-callout-icon">🤖</span>
-              <div>
-                <strong>70/30 Blended Expected Move (display only):</strong>
-                <p>
-                  The card shows a blended expected move: the KNN analog consensus (70%) plus TimesFM's forecast (30%). It is a display figure; it does not decide, size or filter a trade:
-                  <br>
-                  <code>Blended Return = (0.70 × OmniKNN Return) + (0.30 × TimesFM Return)</code>
-                </p>
-              </div>
-            </div>
-
-            <div class="guide-features-grid">
-              <div class="guide-feature-box">
-                <div class="guide-feature-header">
-                  <span class="guide-feature-icon">🛡️</span>
-                  <h4 class="guide-feature-name">Contrarian Short Flag (information only)</h4>
-                </div>
-                <p class="guide-feature-desc">
-                  The flag is set when KNN says SHORT while TimesFM forecasts a rise. It is shown on the card as a
-                  warning only and <strong>never overrides a signal</strong>.
-                </p>
-              </div>
-
-              <div class="guide-feature-box">
-                <div class="guide-feature-header">
-                  <span class="guide-feature-icon">📊</span>
-                  <h4 class="guide-feature-name">Volume-Conditioned 21D Volatility</h4>
-                </div>
-                <p class="guide-feature-desc">
-                  TimesFM ingests 14-day rolling realized volatility and volume z-scores to forecast future 21-day realized volatility and classify impending regime shifts (LOW, MEDIUM, HIGH) before price confirms them.
-                </p>
-              </div>
-
-              <div class="guide-feature-box">
-                <div class="guide-feature-header">
-                  <span class="guide-feature-icon">⚡</span>
-                  <h4 class="guide-feature-name">100% In-Process Local Execution</h4>
-                </div>
-                <p class="guide-feature-desc">
-                  Runs directly on local GPU tensor cores in ~250ms–470ms with zero external network calls or cloud latency. If GPU memory is occupied, the engine safely and silently falls back to pure OmniKNN.
-                </p>
-              </div>
-
-              <div class="guide-feature-box">
-                <div class="guide-feature-header">
-                  <span class="guide-feature-icon">🎯</span>
-                  <h4 class="guide-feature-name">Agreement Labels (information only)</h4>
-                </div>
-                <p class="guide-feature-desc">
-                  AGREE_BULLISH / AGREE_BEARISH / CONTRARIAN and the card's "Conviction Multiplier" line only describe whether TimesFM and the KNN point the same way; they never change the position size. The one place TimesFM matters is the per-asset policy: where the policy lab confirmed it on unseen data (currently SP500, GOOGL and BRK_B) a LONG is issued only when TimesFM also leans up, and the card prints the reason when it blocks.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Card: Mixture-of-experts range -->
-          <div class="guide-card" id="guide-sec-moe">
-            <div class="guide-card-header">
-              <div class="guide-card-title-group">
-                <span class="guide-step-number">3b</span>
-                <h3 class="guide-card-title">Mixture-of-Experts Range: How Far Could the Next 21 Days Go?</h3>
-              </div>
-              <span class="guide-card-tag">Forecast Range &middot; Drives the Stop-Loss</span>
-            </div>
-
-            <p class="guide-text">
-              The KNN fan's outer lines (P5 / P95) are what many traders find most useful in a forecast. This engine asks whether that range can be made better by
-              <strong>experts that are called according to volatility</strong>. Each expert gives a curve of 19 quantiles (5% ... 95%) of the 21-day return, measured in units of the asset's own volatility;
-              a gate mixes the curves. <strong>Since 2026-10-02 it is the range of the forecast fan</strong> (P5 / P25 / P75 / P95), and therefore of the card's stop-loss and the
-              <em>Forecast Range</em> line; the previous KNN band stays on the chart as two thin grey dotted lines and in the card below it. The KNN still makes the LONG / SHORT call and sets the take-profit (its median).
-            </p>
-
-            <div class="guide-grid-2">
-              <div class="guide-feature-box box-cyan">
-                <h4 class="guide-feature-title">🧭 The experts</h4>
-                <ul class="guide-text" style="margin-left: 18px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
-                  <li><strong>Analogs</strong>: what happened after the best matches in three views (chart shape, the app's indicator windows, the global market: VIX, curve, credit, dollar). The library is pooled: an analog may come from any of the app's markets (every asset is in it).</li>
-                  <li><strong>Trust-weighted analogs</strong>: a small network that <em>learns which analogs to trust</em>. It only sees how an analog matched (similarity, age, same asset, volatility regime), never what it did next.</li>
-                  <li><strong>Neural expert</strong>: may only shift, rescale and skew the shape of past outcomes.</li>
-                  <li><strong>Volatility model</strong> and <strong>empirical shape</strong>: predicts next month's volatility from the volatility state and the market's; the distribution of past outcomes.</li>
-                  <li>Each exists for <strong>low / medium / high volatility</strong> (the app's regime rule). The gate listens to the asset's and the market's volatility percentile.</li>
-                </ul>
-              </div>
-
-            </div>
-
-            <div class="guide-feature-box box-emerald" style="margin-top: 12px;">
-              <h4 class="guide-feature-title">How to use it</h4>
-              <p class="guide-feature-desc">
-                Read it as <strong>how much could go against me</strong>, not as a call. If a trade's stop sits inside the 25% to 75% band it is likely to be touched by ordinary movement; a position sized so that the
-                P5 loss costs 1-2% of your capital loses more than that only when the P5 is breached. When the card says the KNN fan is
-                much narrower or wider than the grey KNN band, or lies wholly above today's price, trust the volatility-based range, which is the one the card uses. It supplies the stop-loss (so wider stops mean fewer trades pass the minimum risk:reward and smaller sizes, by design); it does not decide direction. Its coverage is scored on the forward ledger
-                (the card shows the live count; <code>GET /api/forward-ledger</code>, field <em>range_scorecard</em>) next to the KNN fan's own, and judged after 100 independent windows.
-              </p>
-              <div class="guide-formula-box" style="margin-top: 8px;">
-                <span class="guide-formula-label">Retrain (when an asset is added, or about once a year; 2-3.5 hours on a GPU):</span>
-                <code>python -m core.moe_train</code>
-              </div>
-            </div>
-          </div>
-
-          <div class="guide-card" id="guide-sec-multiscale">
-            <div class="guide-card-header">
-              <div class="guide-card-title-group">
-                <span class="guide-step-number">3c</span>
-                <h3 class="guide-card-title">Seven KNNs, One Fan: Daily, Weekly and 2- to 6-Bar Analogs</h3>
-              </div>
-              <span class="guide-card-tag">Forecast Fan &middot; Take-Profit &middot; Stop-Loss</span>
-            </div>
-
-            <p class="guide-text">
-              Next to the daily 63-model ensemble, six more analog searches run on every forecast, all over the asset's <em>full</em> history, like the daily engine (since 2026-10-13 nothing is capped).
-              The <strong>weekly KNN</strong> looks only at one close per week (weeks end on the weekday of the last closed bar, so its last weekly close is today's starting price), matches the last 13 weekly closes and joins the next weekly closes of its 20 analogs
-              to today's price with a smooth curve (a shape-preserving spline; the dots on its line are the predicted weekly closes). The <strong>2-, 3-, 4-, 5- and 6-bar KNNs</strong> look at every
-              2nd ... 6th daily close counting back from the last closed bar, match the last 14 such closes and take what the 20 nearest analogs (at least 21 bars apart) did over the next 21 daily bars.
-              Each KNN computes its <strong>own</strong> mean, median and P5 / P25 / P75 / P95 from its own analogs only.
-            </p>
-            <p class="guide-text">
-              <strong>The forecast fan is the average of the seven KNNs</strong>: on every forecast bar the fan's mean is the average of the seven means, its median
-              the average of the seven medians, and each of P5 / P25 / P75 / P95 the average of that line across the seven. The <strong>take-profit is the P95</strong> (P5 for a short) and the <strong>stop-loss the P5</strong> (P95) of the 6 slower KNNs (weekly, 2- to 6-bar) at bar 21, averaged:
-              exactly the bracket the gate backtest replays (since 2026-11-09; before, the card used the 7-KNN fan with the stop at the lowest point of its P5 path, a rule that was never replayed).
-              An optional cap in % from the entry exists (Settings: Take-Profit Cap, off by default). The minimum risk:reward (Settings, default 1:1.0) is judged on those uncapped P95 / P5 levels. The wide stops mean small position sizes, and for crypto often a lower leverage: when the
-              stop lies beyond the liquidation price at your default leverage, the card uses the highest safe leverage instead and says so.
-              The daily KNN takes part with its own analog band, so the mixture-of-experts range is now shown for comparison only. The grey lines on the chart are the daily KNN alone.
-            </p>
-            <p class="guide-text">
-              <strong>The agreement gate</strong>: the LONG / SHORT direction still comes from the daily vote, but it becomes a trade only when <strong>all seven KNNs point the same way</strong>;
-              otherwise the card says <em>ABSTAIN</em> and names how many agreed. Both are switches on the <strong>Settings</strong> page (<em>Forecast fan = average of the 7 KNNs</em>, <em>Trade only when all 7 KNNs agree</em>); turning the fan off brings
-              back the previous fan (mixture-of-experts band, daily median and mean).
-            </p>
-
-            <div class="guide-grid-2">
-              <div class="guide-feature-box box-cyan">
-                <h4 class="guide-feature-title">🧭 How to read it</h4>
-                <ul class="guide-text" style="margin-left: 18px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
-                  <li>The info bar under the chart lists each KNN's 21-bar mean, median and 90% band, how many of the seven point up and how many down, and each one's walk-forward record for the asset you are viewing.</li>
-                  <li>The amber line is the weekly KNN, the pink line the average of the five 2- to 6-bar KNNs (solid = mean, dotted = median); the main fan is the average of all seven.</li>
-                  <li>The forward ledger logs every KNN's reading and the averaged fan's band each day and scores the band live against the mixture-of-experts and the daily KNN band (verdict after 100 independent windows).</li>
-                  <li>A Full Reset (Scenario 2) re-scores the walk-forward files for that asset (the 2- to 6-bar file only adds the new days).</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          <div class="guide-card" id="guide-sec-abstention">
-            <div class="guide-card-header">
-              <div class="guide-card-title-group">
-                <span class="guide-step-number">04</span>
-                <h3 class="guide-card-title">Selective Thresholding & Capital Preservation (Why Abstain?)</h3>
-              </div>
-              <span class="guide-card-tag">KNN Assets &middot; Risk Management</span>
-            </div>
-
-            <p class="guide-text">
-              The primary differentiator of institutional quantitative models from amateur bots is <strong>selective abstention</strong>. 
-              Markets spend 50-65% of their time in low-conviction, noisy, choppy consolidation. Forcing a trade every day in chop destroys capital through whipsaws and trading fees.
-            </p>
-
-            <div class="guide-grid-2">
-              <div class="guide-feature-box box-amber">
-                <h4 class="guide-feature-title">🛡️ SAFE / ABSTAIN Signal State</h4>
-                <p class="guide-feature-desc">
-                  When model consensus or vote magnitude falls below the asset's regime-calibrated threshold (e.g. VoteMagnitude &lt; 0.60), 
-                  OmniKNN issues a <strong>"HOLD CASH / ABSTAIN"</strong> signal. Capital is kept 100% safe in cash.
-                </p>
-              </div>
-
-              <div class="guide-feature-box box-emerald">
-                <h4 class="guide-feature-title">📊 Selective Calls: the Honest Numbers</h4>
-                <p class="guide-feature-desc">
-                  Abstaining removes the noisy days, but the honest walk-forward test (thresholds tuned on past data only; recomputed 2026-10-14 for the models trained on each asset's picked years) found selective calls right 49.5-58.5% of the time against 47.8-65.5% for always-long on the same days; only WTOIL and ETH were ahead, by margins within their 95% ranges. 
-                  Win rates quoted from the tuned backtest are optimistic and a win rate means little without the reward:risk it was bought with. The Backtest tab shows both numbers: trust the walk-forward one.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- SECTION 5: Institutional Trade Cards & Kelly Sizing Math -->
-          <div class="guide-card" id="guide-sec-execution">
-            <div class="guide-card-header">
-              <div class="guide-card-title-group">
-                <span class="guide-step-number">05</span>
-                <h3 class="guide-card-title">Institutional Trade Cards, Funding Drag, & Kelly Position Sizing</h3>
-              </div>
-              <span class="guide-card-tag">KNN Assets &middot; Execution Math</span>
-            </div>
-
-            <p class="guide-text">
-              Every KNN signal is synthesized into an actionable institutional Trade Card (a strategy asset's card gives its own order, leverage and margin instead: see Trade Modules) featuring exact entry, take-profit, stop-loss, 
-              21-day funding drag calculations, and mathematically optimal position sizing.
-            </p>
-
-            <div class="guide-formula-box">
-              <span class="guide-formula-label">The Continuous Kelly Criterion for Leveraged Trading:</span>
-              <code>f* = (p &times; (b + 1) - 1) / b</code><br>
-              <span class="guide-formula-note">Where: <strong>p</strong> = Out-of-Sample Historical Win Probability, <strong>b</strong> = Expected Reward-to-Risk Ratio (TP% / SL%).</span>
-            </div>
-
-            <div class="guide-grid-3">
-              <div class="guide-feature-box box-cyan">
-                <h4 class="guide-feature-title">Quarter Kelly (25%)</h4>
-                <p class="guide-feature-desc">
-                  <strong>Conservative institutional tier.</strong> Minimizes portfolio volatility and drawdown variance while capturing ~75% of maximum geometric compounding.
-                </p>
-              </div>
-
-              <div class="guide-feature-box box-emerald">
-                <h4 class="guide-feature-title">Half Kelly (50% — Recommended)</h4>
-                <p class="guide-feature-desc">
-                  <strong>Standard quantitative benchmark.</strong> Provides 75% of full Kelly growth rate with only 50% of the volatility and significantly reduced drawdown tail-risk.
-                </p>
-              </div>
-
-              <div class="guide-feature-box box-indigo">
-                <h4 class="guide-feature-title">Full Kelly (100%)</h4>
-                <p class="guide-feature-desc">
-                  <strong>Maximum theoretical geometric compounding.</strong> Maximizes expected log utility of capital under the strict assumption of zero parameter uncertainty.
-                </p>
-              </div>
-            </div>
-
-            <div class="guide-feature-box box-amber" style="margin-top: 6px;">
-              <h4 class="guide-feature-title">📉 21-Day Perpetual Funding Discount Analysis</h4>
-              <p class="guide-feature-desc">
-                When trading leveraged perpetual futures (e.g. 3x on BTC or ETH), holding positions for 21 days accumulates funding costs (typically 0.01% - 0.03% every 8 hours). 
-                OmniKNN automatically computes <strong>Accumulated Funding Drag</strong> and adjusts Take-Profit and Stop-Loss net PnL targets so you never get surprised by carry costs.
-              </p>
-            </div>
-          </div>
-
-          <!-- SECTION 6: The 2 Pipeline Execution Scenarios -->
-          <div class="guide-card" id="guide-sec-scenarios">
-            <div class="guide-card-header">
-              <div class="guide-card-title-group">
-                <span class="guide-step-number">06</span>
-                <h3 class="guide-card-title">The 2 Pipeline Execution Scenarios (Modes)</h3>
-              </div>
-              <span class="guide-card-tag">Pipeline Modes</span>
-            </div>
-
-            <p class="guide-text">
-              The engine operates under 2 distinct operational modes, selectable from the top header or the forecast panel:
-            </p>
-
             <div class="guide-table-wrap">
               <table class="guide-table">
-                <thead>
-                  <tr>
-                    <th>Scenario</th>
-                    <th>Name</th>
-                    <th>Execution Scope</th>
-                    <th>Typical Runtime</th>
-                    <th>When to Use</th>
-                  </tr>
-                </thead>
                 <tbody>
-                  <tr>
-                    <td><strong>Scenario 1</strong></td>
-                    <td><span class="badge badge-emerald">⚡ Today's Prediction</span></td>
-                    <td>Takes the newest data, classifies the current volatility regime (the tercile of its 21-day volatility within the asset's trailing 756 bars), and lets that regime's own 21 models and confidence thresholds produce today's 21-day forecast and trade card.</td>
-                    <td><strong>about 1.5 - 2 min</strong> / asset (all nine: 15 - 20 min)</td>
-                    <td>Once a day, after 00:00 UTC: the signal uses the last closed daily bar, so running it again the same day changes nothing but the live price.</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Scenario 2</strong></td>
-                    <td><span class="badge badge-amber">🚀 Full Reset</span></td>
-                    <td>Rebuilds everything from scratch: re-screens the candidate indicators, rebuilds the 63 models (21 per regime), recalibrates the per-regime thresholds, runs the causal walk-forward backtest, refreshes the research files (walk-forward scores, TimesFM check, market-context model, per-asset policies), then predicts today. An asset's first Full Reset first runs its 10-permutation year search (ten trainings, the best validation + test split is kept for good); every later one trains once, on the picked years.</td>
-                    <td><strong>a few minutes</strong> / asset, SP500 15-30 min (all nine: roughly 1 h); an asset's first one trains ten times</td>
-                    <td>When adding a new asset, after a data repair, or about once a quarter to refresh the thresholds and the walk-forward evidence. Not daily.</td>
-                  </tr>
+                  <tr><td><strong>Badge</strong></td><td>LONG / SHORT (today's side), FLAT (no position), HOLD (a trade is already open), CLOSE (close the whole position), NOT TRADED (not ticked in Settings).</td></tr>
+                  <tr><td><strong>Order</strong></td><td>The position's value in % of the asset's capital and in dollars: the size you type on the exchange.</td></tr>
+                  <tr><td><strong>Set lev / Margin</strong></td><td>The leverage to set (isolated, never under the exchange's minimum) and the margin to hold. At 1x or less the card says to add margin up to the order's whole value, so it is backed as the tested 1x position.</td></tr>
+                  <tr><td><strong>Stop</strong></td><td>The move that would take the asset's whole share; none when the position is smaller than the share. There is no take-profit and no exit date.</td></tr>
+                  <tr><td><strong>Held-out years</strong></td><td>Growth a year on the test years (never used in the fit) and the validation years, against holding the asset, and the largest fall.</td></tr>
+                  <tr><td><strong>Today</strong></td><td>OPEN, ADD X%, REDUCE X%, FLIP, KEEP, CLOSE or STAY OUT, with how long the strategy has held this side.</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
 
-          <!-- SECTION 6b: Risk-Managed Portfolio -->
-          <div class="guide-card" id="guide-sec-portfolio">
+          <!-- SECTION 3: The fair bar -->
+          <div class="guide-card" id="guide-sec-fair">
             <div class="guide-card-header">
               <div class="guide-card-title-group">
-                <span class="guide-step-number">💼</span>
-                <h3 class="guide-card-title">Risk-Managed Portfolio (the Trade Brain)</h3>
+                <span class="guide-step-number">03</span>
+                <h3 class="guide-card-title">How a Strategy Was Made: the Fair Bar</h3>
               </div>
-              <span class="guide-card-tag">Allocation</span>
+              <span class="guide-card-tag">EVO_STRATEGY_PLAYBOOK.md</span>
             </div>
-
             <p class="guide-text">
-              This page does not forecast. It holds the hub's stocks, indices and crypto
-              long-only, gives each a weight of 1 / its 63-day volatility, scales the whole book to a 10% annual volatility target (never above 100% invested, the rest is cash)
-              and rebalances once a week. <strong>Defensive mode</strong> (the default) also holds an asset only while it is above its 200-day average and up over 12 months; otherwise its share sits in cash. FX and continuous futures series such as gold (GC=F) are left out by default.
+              Per asset, an evolutionary search restarts until a strategy beats both the asset's own 1x buy-and-hold and a constant position of the
+              strategy's own average size, with a largest fall no deeper than buy-and-hold's, on the <strong>train</strong>, the
+              <strong>validation</strong> and the <strong>test</strong> years (a fixed permutation of whole years per asset, drawn once). The search
+              sees train and validation years only; the test years are only checked. Costs, funding and liquidation are in every number.
             </p>
-
-            <div class="guide-grid-2">
-              <div class="guide-feature-box box-amber">
-                <h4 class="guide-feature-title">How to read the page</h4>
-                <p class="guide-feature-desc">The hub's own assets are survivors (they are here because they did well), so compare the backtest with "same assets, no risk control", not with the market. Performance since go-live (2026-10-01) is the one true forward test. It never touches the trade journal and ignores the KNN, TimesFM and the pretrained network.</p>
-              </div>
-            </div>
+            <p class="guide-text">
+              Where no strategy passed, the best one found is used and flagged <em>fails the bar</em> on its card, in Discord and in Settings. It is
+              traded only if you tick it in Settings &rarr; <em>Trading</em>.
+            </p>
           </div>
 
-          <!-- SECTION 7: External REST API & Discord Alerts -->
-          <div class="guide-card" id="guide-sec-api">
+          <!-- SECTION 4: Journal & Discord -->
+          <div class="guide-card" id="guide-sec-journal">
             <div class="guide-card-header">
               <div class="guide-card-title-group">
-                <span class="guide-step-number">07</span>
-                <h3 class="guide-card-title">External REST API, Swagger UI & Automated Discord Broadcasting</h3>
+                <span class="guide-step-number">04</span>
+                <h3 class="guide-card-title">Journal &amp; Discord</h3>
               </div>
-              <span class="guide-card-tag">Developer Portal</span>
+              <span class="guide-card-tag">Trade Journal &middot; Settings</span>
             </div>
-
             <p class="guide-text">
-              OmniKNN exposes institutional-grade REST APIs enabling external algorithmic trading bots, Python ML pipelines, 
-              TradingView webhooks, and backtesters to query walk-forward analog predictions for <strong>any registered asset on any date in history</strong>.
+              A traded asset's run books the journal: a new trade when the strategy takes a side, a resize when it changes the size (a reduction is
+              its own closed row, an addition a new lot), and the close of the whole position when it goes flat or flips, or when the stop is hit.
+              One position per asset: an opposite reading while a trade is open becomes <em>close advice</em>. Discord gets the card (with the
+              strategy's chart and the card as a .txt) and a closure alert; Settings sets the webhooks and what each one receives.
             </p>
-
-            <!-- Swagger / OpenAPI Direct Links Banner -->
-            <div class="api-portal-banner">
-              <div>
-                <h4 style="font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 4px;">🚀 Interactive API Documentation & OpenAPI Spec</h4>
-                <p style="font-size: 13px; color: #cbd5e1; margin: 0;">Explore schemas, test parameters, and inspect response models via FastAPI's interactive Swagger UI.</p>
-              </div>
-              <div class="api-portal-links">
-                <a href="/docs" target="_blank" class="api-swagger-btn" title="Open Interactive Swagger UI in new tab">
-                  <span>⚡</span> Open Swagger UI (/docs) ↗
-                </a>
-                <a href="/redoc" target="_blank" class="api-doc-link-btn" title="Open ReDoc Documentation in new tab">
-                  <span>📄</span> ReDoc (/redoc) ↗
-                </a>
-                <a href="/openapi.json" target="_blank" class="api-doc-link-btn" title="View OpenAPI 3.0 JSON Schema">
-                  <span>📦</span> OpenAPI JSON ↗
-                </a>
-              </div>
-            </div>
-
-            <!-- Endpoint Selector Tabs -->
-            <div style="margin-top: 6px;">
-              <div class="api-endpoints-nav" id="api-endpoints-nav">
-                <button type="button" class="api-endpoint-pill active" data-ep="predict-single">
-                  <span class="api-method get">GET</span> /api/v1/predict/{asset_id}
-                </button>
-                <button type="button" class="api-endpoint-pill" data-ep="predict-latest">
-                  <span class="api-method get">GET</span> /api/v1/predict/{asset_id}/latest
-                </button>
-                <button type="button" class="api-endpoint-pill" data-ep="predict-range">
-                  <span class="api-method get">GET</span> /api/v1/predict/{asset_id}/range
-                </button>
-                <button type="button" class="api-endpoint-pill" data-ep="assets-catalog">
-                  <span class="api-method get">GET</span> /api/v1/assets
-                </button>
-                <button type="button" class="api-endpoint-pill" data-ep="live-prices">
-                  <span class="api-method get">GET</span> /api/live-prices
-                </button>
-              </div>
-            </div>
-
-            <!-- Dynamic Endpoint Description & Params -->
-            <div id="api-endpoint-details-box">
-              <div class="guide-feature-box box-cyan" style="margin-bottom: 14px;">
-                <h4 class="guide-feature-title" id="api-ep-title">GET /api/v1/predict/{asset_id} — Single-Date Analog Prediction</h4>
-                <p class="guide-feature-desc" id="api-ep-desc">
-                  Query walk-forward safe KNN analog predictions for any historical or current date. Uses only historical data available up to the requested date (zero look-ahead bias).
-                </p>
-              </div>
-
-              <!-- Endpoint Query Parameters Table -->
-              <div class="guide-table-wrap" style="margin-bottom: 16px;">
-                <table class="guide-table" id="api-ep-params-table">
-                  <thead>
-                    <tr>
-                      <th>Parameter</th>
-                      <th>Location</th>
-                      <th>Type</th>
-                      <th>Required</th>
-                      <th>Default</th>
-                      <th>Description</th>
-                    </tr>
-                  </thead>
-                  <tbody id="api-ep-params-body">
-                    <tr>
-                      <td><code>asset_id</code></td>
-                      <td>Path</td>
-                      <td><code>string</code></td>
-                      <td><span class="badge badge-rose">Required</span></td>
-                      <td>—</td>
-                      <td>Asset ticker symbol (e.g. <code>BTC</code>, <code>ETH</code>, <code>NVDA</code>, <code>GOLD</code>)</td>
-                    </tr>
-                    <tr>
-                      <td><code>date</code></td>
-                      <td>Query</td>
-                      <td><code>string</code></td>
-                      <td><span class="badge badge-emerald" style="opacity:0.9">Optional</span></td>
-                      <td><code>Latest Day</code></td>
-                      <td>Target query date in <code>YYYY-MM-DD</code> format (if omitted, automatically defaults to latest available trading day)</td>
-                    </tr>
-                    <tr>
-                      <td><code>lookback</code></td>
-                      <td>Query</td>
-                      <td><code>integer</code></td>
-                      <td>Optional</td>
-                      <td><code>28</code></td>
-                      <td>Query feature pattern window length (7 to 120 bars)</td>
-                    </tr>
-                    <tr>
-                      <td><code>forecast_len</code></td>
-                      <td>Query</td>
-                      <td><code>integer</code></td>
-                      <td>Optional</td>
-                      <td><code>21</code></td>
-                      <td>Forward forecasting horizon (5 to 60 days)</td>
-                    </tr>
-                    <tr>
-                      <td><code>n_top</code></td>
-                      <td>Query</td>
-                      <td><code>integer</code></td>
-                      <td>Optional</td>
-                      <td><code>10</code></td>
-                      <td>Number of top closest historical analogs to return (3 to 50)</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- Multi-Language Code Snippets -->
-            <div class="api-code-wrapper">
-              <div class="api-code-header">
-                <div class="api-lang-tabs" id="api-lang-tabs">
-                  <button type="button" class="api-lang-tab active" data-lang="python">Python (requests)</button>
-                  <button type="button" class="api-lang-tab" data-lang="pandas">Pandas (Batch ML)</button>
-                  <button type="button" class="api-lang-tab" data-lang="js">JavaScript (fetch)</button>
-                  <button type="button" class="api-lang-tab" data-lang="curl">cURL (CLI)</button>
-                </div>
-                <button type="button" class="btn btn-xs btn-outline" id="btn-copy-api-code" title="Copy code snippet">
-                  📋 Copy Snippet
-                </button>
-              </div>
-              <pre class="api-code-pre" id="api-code-content">import requests
-
-# Query walk-forward analog prediction for Bitcoin
-url = "http://localhost:8000/api/v1/predict/BTC"
-params = {
-    "date": "2024-03-15",
-    "lookback": 28,
-    "forecast_len": 21,
-    "n_top": 10
-}
-
-response = requests.get(url, params=params)
-data = response.json()
-
-print(f"Direction: {data['predicted_direction']}")
-print(f"Median Return: {data['predicted_median_return']}%")
-print(f"Bullish Analog Ratio: {data['analog_bullish_pct']}%")
-print(f"Regime: {data['regime_name']}")
-
-# Access top historical analogs
-for analog in data.get('analogs', [])[:3]:
-    print(f"Analog Date: {analog['date']} | Similarity: {analog['similarity']:.3f} | Realized Return: {analog['terminal_return_pct']}%")</pre>
-            </div>
-
-            <!-- Interactive Live API Sandbox Console -->
-            <div class="api-sandbox">
-              <div class="api-sandbox-header">
-                <div>
-                  <h4 style="font-size: 15px; font-weight: 700; color: #00E676; display: flex; align-items: center; gap: 6px;">
-                    <span>⚡</span> Live In-Browser API Test Console (Sandbox)
-                  </h4>
-                  <p style="font-size: 12.5px; color: #94a3b8; margin: 0;">Execute real HTTP requests against the backend server right now and inspect the live JSON response.</p>
-                </div>
-                <button type="button" class="btn btn-primary btn-sm btn-glow" id="btn-run-sandbox">
-                  <span class="btn-icon">▶</span> Send Test Request
-                </button>
-              </div>
-
-              <div class="api-sandbox-form">
-                <div class="form-group" style="margin: 0;">
-                  <label for="sb-asset-select" style="font-size: 12px;">Asset Ticker:</label>
-                  <select id="sb-asset-select" class="select-input" style="padding: 7px 10px; font-size: 13px;">
-                    <option value="BTC" selected>BTC (Bitcoin)</option>
-                    <option value="ETH">ETH (Ethereum)</option>
-                    <option value="NVDA">NVDA (NVIDIA)</option>
-                    <option value="SP500">SP500 (S&P 500)</option>
-                    <option value="GOLD">GOLD (Gold Futures)</option>
-                    <option value="JPY_USD">JPY_USD (JPY/USD)</option>
-                    <option value="GOOGL">GOOGL (Alphabet / Google)</option>
-                    <option value="BRK_B">BRK_B (Berkshire Hathaway)</option>
-                    <option value="WTOIL">WTOIL (WTI Crude)</option>
-                    <option value="US10Y">US10Y (10-Year T-Note)</option>
-                    <option value="EUR_USD">EUR_USD (EUR/USD)</option>
-                    <option value="COPPER">COPPER (Copper Futures)</option>
-                    <option value="NIKKEI">NIKKEI (JP/Nikkei 225)</option>
-                    <option value="NASDAQ">NASDAQ (Nasdaq-100)</option>
-                    <option value="INTEL">INTEL (Intel)</option>
-                    <option value="KR200">KR200 (KOSPI 200)</option>
-                    <option value="AAPL">AAPL (Apple)</option>
-                    <option value="AMD">AMD (AMD)</option>
-                    <option value="META">META (Meta)</option>
-                    <option value="SAMSUNG">SAMSUNG (Samsung)</option>
-                    <option value="XMR">XMR (Monero)</option>
-                  </select>
-                </div>
-
-                <div class="form-group" style="margin: 0;">
-                  <label for="sb-endpoint-select" style="font-size: 12px;">Endpoint:</label>
-                  <select id="sb-endpoint-select" class="select-input" style="padding: 7px 10px; font-size: 13px;">
-                    <option value="direct" selected>/api/v1/predict/{asset} (Latest Live Market — Direct)</option>
-                    <option value="single">/api/v1/predict/{asset}?date=... (Historical Date)</option>
-                    <option value="latest">/api/v1/predict/{asset}/latest (Today's Live Shorthand)</option>
-                    <option value="hybrid">/api/v1/predict/{asset}/hybrid (Consensus + TimesFM)</option>
-                    <option value="catalog">/api/v1/assets (Catalog)</option>
-                    <option value="schema">/api/v1/schema (Schema)</option>
-                    <option value="live">/api/live-prices (Live Tickers)</option>
-                  </select>
-                </div>
-
-                <div class="form-group" style="margin: 0; display: none;" id="sb-date-group">
-                  <label for="sb-date-input" style="font-size: 12px;">Historical Date:</label>
-                  <input type="date" id="sb-date-input" class="text-input" value="2024-03-15" style="padding: 7px 10px; font-size: 13px;">
-                </div>
-              </div>
-
-              <!-- Request URL Live Preview -->
-              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; padding: 6px 12px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px;">
-                <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;">
-                  <span style="color: #94a3b8; font-weight: 600;">Request URL:</span>
-                  <a id="sb-request-url" href="http://localhost:8000/api/v1/predict/BTC" target="_blank" style="color: #38bdf8; text-decoration: underline; font-family: var(--font-mono); font-size: 12px;">http://localhost:8000/api/v1/predict/BTC</a>
-                </div>
-                <span style="font-size: 11px; color: #64748b;">(Click link to test directly in a new browser tab)</span>
-              </div>
-
-              <div>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                  <span style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px;">
-                    Live Response Payload <span id="sb-status-badge" class="badge badge-emerald" style="margin-left: 6px; display: none;">200 OK</span>
-                  </span>
-                  <span id="sb-time-label" style="font-size: 11px; color: #64748b; font-family: var(--font-mono);">-- ms</span>
-                </div>
-                <pre class="api-response-box" id="sb-response-pre">// Click 'Send Test Request' above to execute live API call against the server...</pre>
-              </div>
-            </div>
-
-            <!-- Discord Alerts Callout -->
-            <div class="guide-feature-box box-indigo" style="margin-top: 6px;">
-              <h4 class="guide-feature-title">💬 Discord Webhook Integration</h4>
-              <p class="guide-feature-desc">
-                Post formatted rich embed Trade Cards with attached 21-day Monte Carlo chart PNGs directly to your trading group. 
-                Configure your Webhook URL in <strong>⚙️ Settings & Alerts</strong> and use the <strong>"Dispatch to Discord"</strong> button on any asset.
-              </p>
-            </div>
           </div>
 
-          <!-- SECTION 8: Interactive CTA Action Box -->
-          <div class="guide-cta-card">
-            <div>
-              <h3 style="font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 4px;">Ready to Explore Live Market Predictions?</h3>
-              <p style="font-size: 13.5px; color: #94a3b8;">Jump straight to the live forecast charts, inspect multi-asset matrices, or run backtests.</p>
+          <!-- SECTION 5: Run modes -->
+          <div class="guide-card" id="guide-sec-scenarios">
+            <div class="guide-card-header">
+              <div class="guide-card-title-group">
+                <span class="guide-step-number">05</span>
+                <h3 class="guide-card-title">Two Run Modes</h3>
+              </div>
+              <span class="guide-card-tag">Header &rarr; MODE</span>
             </div>
-            <div class="guide-cta-actions">
-              <button type="button" class="btn btn-primary btn-glow" id="btn-guide-jump-forecast">
-                <span class="btn-icon">🎯</span> View Forecast & Trade Cards
-              </button>
-              <button type="button" class="btn btn-secondary" id="btn-guide-jump-backtest">
-                <span class="btn-icon">🧪</span> Open Backtest Studio
-              </button>
-              <button type="button" class="btn btn-outline" id="btn-guide-jump-dashboard">
-                <span class="btn-icon">📊</span> Market Matrix
-              </button>
+            <div class="guide-table-wrap">
+              <table class="guide-table">
+                <tbody>
+                  <tr><td><strong>Scenario 1: Today's Reading</strong></td><td>Fetches the newest bars, recomputes the inputs (MATLAB make_inputs, a few seconds an asset), reads the strategy, builds the card, books the journal and posts.</td></tr>
+                  <tr><td><strong>Scenario 2: Full Reset</strong></td><td>Downloads every price bar again, then the same as Scenario 1. Use it when the price history looks wrong, not daily.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="guide-text">
+              Training a new strategy is research, not a button: see <code>EVO_STRATEGY_PLAYBOOK.md</code> (scripts/research/evo/train_assets.py).
+            </p>
+            <div class="btn-row" style="margin-top: 12px;">
+              <button type="button" class="btn btn-secondary" id="btn-guide-jump-dashboard">📊 Market Matrix</button>
+              <button type="button" class="btn btn-secondary" id="btn-guide-jump-forecast">🧬 Evolved Strategies</button>
+              <button type="button" class="btn btn-secondary" id="btn-guide-jump-backtest">📈 TradingView Studio</button>
             </div>
           </div>
         </div>
@@ -3382,7 +1938,7 @@ for analog in data.get('analogs', [])[:3]:
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-primary" id="btn-jump-to-forecast">🎯 View 21-Day Forecast</button>
+          <button class="btn btn-primary" id="btn-jump-to-forecast">🧬 View the Strategy</button>
           <button class="btn btn-outline" id="btn-close-hist-modal-btn">Close</button>
         </div>
       </div>
@@ -3450,28 +2006,25 @@ for analog in data.get('analogs', [])[:3]:
   </div>
 
   <!-- Scripts -->
-  <script src="/static/js/charts.js?v=59"></script>
+  <script src="/static/js/charts.js?v=evo1"></script>
   <script src="/static/js/drawings.js?v=60"></script>
   <script src="/static/js/studio_indicators.js?v=1"></script>
   <!-- The client app: plain scripts sharing globals, loaded in this order (split from js/app.js on 2026-10-23; see js/app/README.md) -->
-  <script src="/static/js/app/01_core.js?v=63"></script>
-  <script src="/static/js/app/02_api_explorer.js?v=61"></script>
-  <script src="/static/js/app/03_data_loaders.js?v=65"></script>
-  <script src="/static/js/app/04_forecast_card.js?v=66"></script>
-  <script src="/static/js/app/05_live_board.js?v=63"></script>
-  <script src="/static/js/app/06_horizons.js?v=61"></script>
-  <script src="/static/js/app/07_jobs.js?v=61"></script>
-  <script src="/static/js/app/08_backtest.js?v=61"></script>
-  <script src="/static/js/app/09_journal.js?v=64"></script>
-  <script src="/static/js/app/10_performance.js?v=61"></script>
-  <script src="/static/js/app/11_settings.js?v=64"></script>
-  <script src="/static/js/app/12_studio.js?v=69"></script>
-  <script src="/static/js/app/13_portfolio.js?v=62"></script>
-  <script src="/static/js/app/14_studio_scales_types.js?v=6"></script>
-  <script src="/static/js/app/15_studio_vpvr_overlays.js?v=2"></script>
-  <script src="/static/js/app/16_studio_replay_compare.js?v=1"></script>
-  <script src="/static/js/app/17_hub_pro_tools.js?v=1"></script>
-  <script src="/static/js/app/18_studio_indicator_library.js?v=3"></script>
-  <script src="/static/js/app/19_studio_layouts.js?v=1"></script>
+  <script src="/static/js/app/01_core.js?v=evo1"></script>
+  <script src="/static/js/app/03_data_loaders.js?v=evo1"></script>
+  <script src="/static/js/app/05_live_board.js?v=evo1"></script>
+  <script src="/static/js/app/06_horizons.js?v=evo1"></script>
+  <script src="/static/js/app/07_jobs.js?v=evo1"></script>
+  <script src="/static/js/app/09_journal.js?v=evo1"></script>
+  <script src="/static/js/app/10_performance.js?v=evo1"></script>
+  <script src="/static/js/app/11_settings.js?v=evo1"></script>
+  <script src="/static/js/app/12_studio.js?v=evo1"></script>
+  <script src="/static/js/app/14_studio_scales_types.js?v=evo1"></script>
+  <script src="/static/js/app/15_studio_vpvr_overlays.js?v=evo1"></script>
+  <script src="/static/js/app/16_studio_replay_compare.js?v=evo1"></script>
+  <script src="/static/js/app/17_hub_pro_tools.js?v=evo1"></script>
+  <script src="/static/js/app/18_studio_indicator_library.js?v=evo1"></script>
+  <script src="/static/js/app/19_studio_layouts.js?v=evo1"></script>
+  <script src="/static/js/app/20_evo_strategies.js?v=evo1"></script>
 </body>
 </html>

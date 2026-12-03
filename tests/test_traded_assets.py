@@ -1,8 +1,6 @@
 """Settings 'Currently trading' (2026-11-21): only the ticked assets run in the daily Scenario 1, journal and post; every traded asset
 is sized on its own capital ($100); the exchange takes no leverage under 2x."""
 
-import pytest
-
 from core import app_settings
 
 
@@ -31,7 +29,7 @@ def test_scenario_1_run_all_skips_untraded_assets_but_full_reset_does_not(monkey
     reg = [{"id": a, "name": a, "symbol": a} for a in app_settings.asset_ids()[:3]]
     assert len(reg) == 3
     monkeypatch.setattr(pl, "load_assets_registry", lambda: reg)
-    p = pl.OmniKNNPipeline.__new__(pl.OmniKNNPipeline)
+    p = pl.TradingPipeline.__new__(pl.TradingPipeline)
     p.settings = {**app_settings.DEFAULTS, "traded_assets": [reg[1]["id"]]}
     ran = []
     monkeypatch.setattr(p, "run_pipeline", lambda asset_id, **k: ran.append((asset_id, k["scenario"])) or {"asset_id": asset_id})
@@ -40,15 +38,6 @@ def test_scenario_1_run_all_skips_untraded_assets_but_full_reset_does_not(monkey
     ran.clear()
     p.run_all_pipelines(scenario=2)
     assert [a for a, _ in ran] == [a["id"] for a in reg]
-
-
-def test_knn_card_size_is_on_the_assets_own_capital():
-    from core import pipeline as pl
-
-    p = pl.OmniKNNPipeline.__new__(pl.OmniKNNPipeline)
-    p.settings = {**app_settings.DEFAULTS, "capital": 1000.0, "trend_sizing_enabled": False}
-    ps = p._position_size("GOLD", {"position_margin_pct": 30.0}, "LONG", 4, 10.0, 5.0)
-    assert ps["capital"] == 100.0 and ps["margin_usd"] == pytest.approx(30.0)     # 30% of the asset's $100, not of $1,000
 
 
 def test_untraded_asset_gets_its_card_but_is_not_journaled_or_posted(monkeypatch):

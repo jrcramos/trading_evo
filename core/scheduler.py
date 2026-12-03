@@ -1,7 +1,7 @@
 """
-OmniKNN Trading Hub — Daily Automated Background Scheduler
+Evo Trading Hub — Daily Automated Background Scheduler
 Monitors configured auto-run time and triggers Scenario 1
-(Daily Multi-Asset Ingestion, 21-Day Analog Forecasts, and Discord Dispatch)
+(daily prices, each traded asset's strategy reading, journal and Discord)
 at the user-specified UTC time (e.g. 18:00 UTC).
 """
 
@@ -33,12 +33,12 @@ def _minutes_of_day(hhmm: str) -> Optional[int]:
         return None
     return h * 60 + m
 
-logger = logging.getLogger("OmniKNN-Scheduler")
+logger = logging.getLogger("Evo-Scheduler")
 
 
 class DailyAutoRunScheduler:
     """
-    Thread-safe background daemon scheduler for OmniKNN Trading Hub.
+    Thread-safe background daemon scheduler for Evo Trading Hub.
     Periodically checks settings and triggers:
     1. Daily automated pipeline execution (Scenario 1) at user-specified UTC time (e.g. 18:00 UTC).
     2. Continuous automated active trade lifecycle monitoring (TP / SL / 21d Expiration)
@@ -89,7 +89,7 @@ class DailyAutoRunScheduler:
             self._stop_event.clear()
             self._thread = threading.Thread(
                 target=self._run_loop,
-                name="OmniKNN-DailyScheduler",
+                name="Evo-DailyScheduler",
                 daemon=True,
             )
             self._thread.start()
@@ -152,7 +152,7 @@ class DailyAutoRunScheduler:
 
     def _run_loop(self) -> None:
         """Main evaluation loop, wakes up every 15 seconds."""
-        logger.info("OmniKNN background daemon scheduler monitor loop initialized.")
+        logger.info("Background daemon scheduler monitor loop initialized.")
         while not self._stop_event.is_set():
             try:
                 # 1. Daily Scenario 1 Auto-Run (18:00 UTC)

@@ -1,10 +1,5 @@
 """Cancel in the web front stops every scenario run in flight: nothing is journaled or posted after it."""
 
-import subprocess
-import sys
-import threading
-import time
-
 import pandas as pd
 import pytest
 
@@ -33,8 +28,9 @@ class _Recorder:
 
 
 def _bare_pipeline(monkeypatch, matlab):
-    """A pipeline whose data, MATLAB, journal and Discord are all stand-ins (no real file, process or post)."""
-    p = pl.OmniKNNPipeline.__new__(pl.OmniKNNPipeline)
+    """A pipeline whose data, strategy reading, journal and Discord are all stand-ins (no real file, process or post).
+    matlab(asset_id) stands in for the strategy reading and returns the card."""
+    p = pl.TradingPipeline.__new__(pl.TradingPipeline)
     rec = _Recorder()
     p.journal = rec
     p.notifier = rec
@@ -50,8 +46,12 @@ def _bare_pipeline(monkeypatch, matlab):
             pass
 
     p.data_engine = _Data()
-    p._refresh_validation = lambda aid: None
-    p.run_matlab_pipeline = matlab
+    out = {}
+    p._refresh_evo_reading = lambda aid: out.__setitem__("sig", matlab(aid))
+    p._evo_only_signal = lambda aid, df=None: out["sig"]
+    p._heal_stale_evo_reading = lambda aid, sig, epoch=None: sig
+    p._flag_if_already_open = lambda sig: False
+    monkeypatch.setattr(pl.evo_strategy, "load_strategy", lambda aid: {"members": []})
     monkeypatch.setattr(pl, "get_asset_by_id", lambda aid: {"id": aid})
     monkeypatch.setattr(pl, "data_is_current", lambda df, aid: (True, ""))
     return p, rec
@@ -67,9 +67,9 @@ def test_uncancelled_run_journals_and_posts(monkeypatch):
     assert len(rec.logged) == 1 and len(rec.posted) == 1
 
 
-def test_cancel_during_matlab_run_neither_journals_nor_posts(monkeypatch):
+def test_cancel_during_the_reading_neither_journals_nor_posts(monkeypatch):
     def matlab(aid, **k):
-        pl.cancel_all_runs()  # Cancel pressed while MATLAB was running
+        pl.cancel_all_runs()  # Cancel pressed while the strategy reading was running
         return _long(aid)
 
     p, rec = _bare_pipeline(monkeypatch, matlab)
@@ -78,7 +78,7 @@ def test_cancel_during_matlab_run_neither_journals_nor_posts(monkeypatch):
     assert rec.logged == [] and rec.posted == []
 
 
-def test_run_from_before_cancel_stops_before_matlab(monkeypatch):
+def test_run_from_before_cancel_stops_before_the_reading(monkeypatch):
     calls = []
     p, rec = _bare_pipeline(monkeypatch, lambda aid, **k: calls.append(aid) or _long(aid))
     epoch = pl.current_run_epoch()
@@ -86,69 +86,6 @@ def test_run_from_before_cancel_stops_before_matlab(monkeypatch):
     with pytest.raises(pl.RunCancelled):
         p.run_pipeline("zzcancel", force_refresh=True, dispatch_discord=True, epoch=epoch)
     assert calls == [] and rec.logged == [] and rec.posted == []
-
-
-def test_run_queued_behind_matlab_lock_is_dropped_on_cancel():
-    p = pl.OmniKNNPipeline.__new__(pl.OmniKNNPipeline)
-    ran, raised = [], []
-    p._run_matlab_pipeline_locked = lambda *a, **k: ran.append(a) or {"asset_id": "BTC"}
-
-    def _queued():
-        try:
-            p.run_matlab_pipeline("btc", scenario=1)
-        except pl.RunCancelled:
-            raised.append(True)
-
-    pl._MATLAB_RUN_LOCK.acquire()  # another asset's MATLAB run holds the lock
-    try:
-        t = threading.Thread(target=_queued)
-        t.start()
-        time.sleep(0.3)
-        pl.cancel_all_runs()
-    finally:
-        pl._MATLAB_RUN_LOCK.release()
-    t.join(5)
-    assert raised == [True] and ran == []
-    assert not pl._MATLAB_RUN_LOCK.locked()
-
-
-def test_cancel_kills_the_live_matlab_process(monkeypatch):
-    real_popen = subprocess.Popen
-    started = []
-
-    def fake_popen(args, *a, **k):
-        if args and args[0] == "matlab":  # a long sleeper stands in for MATLAB
-            proc = real_popen([sys.executable, "-c", "import time; time.sleep(120)"], *a, **k)
-            started.append(proc)
-            return proc
-        return real_popen(args, *a, **k)
-
-    monkeypatch.setattr(pl.subprocess, "Popen", fake_popen)
-    p = pl.OmniKNNPipeline.__new__(pl.OmniKNNPipeline)
-    p._write_daily_funding = lambda aid: None
-    p._prepare_range_override = lambda aid, cb=None: None
-    raised = []
-
-    def _run():
-        try:
-            p._run_matlab_pipeline_locked("ZZCANCEL", scenario=1)
-        except pl.RunCancelled:
-            raised.append(True)
-
-    t = threading.Thread(target=_run)
-    t.start()
-    for _ in range(100):
-        if started:
-            break
-        time.sleep(0.05)
-    time.sleep(0.3)
-    t0 = time.time()
-    pl.cancel_all_runs()
-    t.join(30)
-    assert raised == [True]
-    assert time.time() - t0 < 30
-    assert started[0].poll() is not None  # the process is gone
-    assert started[0].pid not in pl._live_children
 
 
 def _job_manager(tmp_path, monkeypatch, run_pipeline):

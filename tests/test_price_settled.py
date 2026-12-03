@@ -42,36 +42,6 @@ def _journal(tmp_path, monkeypatch, df):
     return TradeJournal(db_path=tmp_path / "j.db", txt_path=tmp_path / "j.txt")
 
 
-def test_knn_horizon_close_waits_for_the_download(tmp_path, monkeypatch):
-    df, days = _prices(25, last=103.0)
-    j = _journal(tmp_path, monkeypatch, df)
-    # 21 bars after the entry bar = yesterday (days[-2]); the price file was last downloaded yesterday afternoon
-    j.log_signal({"id": "k1", "asset_id": "BTC", "date": days[-23], "direction": "LONG", "entry_price": 100.0,
-                  "take_profit": 150.0, "stop_loss": 50.0, "exit_date": days[-2], "status": "ACTIVE_TRADE",
-                  "position_size": {"margin_usd": 50.0, "leverage": 2.0, "notional_pct": 10.0}})
-    price_settled.record_download("BTC", tmp_path, datetime.now(UTC) - timedelta(days=1))
-    assert j.reconcile_and_persist_trades(live_prices={})["reconciled_count"] == 0
-    assert j.get_records()[0]["outcome"] is None
-
-    df.loc[len(df) - 2, "Close"] = 101.0                             # the download brings the final close
-    price_settled.record_download("BTC", tmp_path, datetime.now(UTC) - timedelta(minutes=31))
-    if price_settled.settled_before("BTC", tmp_path) <= days[-2]:
-        pytest.skip("within 31 minutes of midnight UTC: yesterday cannot be settled yet")
-    assert j.reconcile_and_persist_trades(live_prices={})["reconciled_count"] == 1
-    t = j.get_records()[0]
-    assert t["exit_date"] == days[-2] and t["exit_price"] == 101.0
-
-
-def test_knn_crypto_exit_date_today_never_closes_on_the_forming_bar(tmp_path, monkeypatch):
-    df, days = _prices(10)
-    j = _journal(tmp_path, monkeypatch, df)
-    j.log_signal({"id": "k2", "asset_id": "BTC", "date": days[-8], "direction": "LONG", "entry_price": 100.0,
-                  "take_profit": 150.0, "stop_loss": 50.0, "exit_date": days[-1], "status": "ACTIVE_TRADE",
-                  "position_size": {"margin_usd": 50.0, "leverage": 2.0, "notional_pct": 10.0}})
-    price_settled.record_download("BTC", tmp_path)                    # downloaded now: today's bar is still forming
-    assert j.reconcile_and_persist_trades(live_prices={})["reconciled_count"] == 0
-
-
 def test_evo_flip_close_waits_for_the_download(tmp_path, monkeypatch):
     df, days = _prices(6, last=95.0)
     j = _journal(tmp_path, monkeypatch, df)

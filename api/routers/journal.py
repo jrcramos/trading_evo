@@ -1,6 +1,5 @@
 """
-OmniKNN API - Trade Journal & Performance Analytics Router
-Handles SQLite audit logging, automated reconciliation, and live mark-to-market performance analytics.
+API - trade journal (records, reconcile, manual close) and the live P&L / performance dashboard.
 """
 
 import logging
@@ -11,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Query
 from api.context import pipeline
 from core.portfolio_analytics import get_full_performance_dashboard_data
 
-logger = logging.getLogger("OmniKNN-JournalRouter")
+logger = logging.getLogger("JournalRouter")
 
 router = APIRouter(prefix="/api", tags=["Trade Journal & Performance Analytics"])
 
@@ -36,8 +35,7 @@ def get_journal(
 @router.post("/journal/reconcile")
 def reconcile_journal_trades() -> Dict[str, Any]:
     """
-    Evaluates active forward trades against historical bars and marks
-    concluded trades (21-day horizon or TP/SL hit) as officially CLOSED.
+    Evaluates open strategy trades against the price bars and books the ones their strategy ended (flat, other side, stop).
     """
     try:
         res = pipeline.journal.reconcile_and_persist_trades()
@@ -52,7 +50,7 @@ def close_journal_trade(
     trade_id: str,
     exit_price: Optional[float] = Query(None, gt=0, description="Exit price; defaults to the current mark"),
 ) -> Dict[str, Any]:
-    """Manually closes one open trade (otherwise it stays open until its target, stop or 21-bar horizon)."""
+    """Manually closes one open trade (a strategy trade otherwise stays open until its strategy ends it)."""
     try:
         closed = pipeline.journal.close_trade_manually(trade_id, exit_price=exit_price, live_prices=_live_prices())
         return {"success": True, "trade": closed}
@@ -61,40 +59,6 @@ def close_journal_trade(
     except Exception as e:
         logger.error(f"Manual close failed for {trade_id}: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.get("/forward-ledger")
-def get_forward_ledger() -> Dict[str, Any]:
-    """
-    Live out-of-sample test of the market-context filter: every reading logged once per asset and bar, resolved 21 bars
-    later (direction and two fixed take-profit / stop brackets). The verdict is withheld until enough independent trades
-    have resolved, so an early lucky streak cannot be mistaken for skill.
-    """
-    from core import forward_ledger
-
-    try:
-        resolved_now = forward_ledger.resolve()
-        return {"success": True, "resolved_now": resolved_now, **forward_ledger.report()}
-    except Exception as e:
-        logger.error(f"Forward ledger report failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-def _ledger_snapshot() -> Optional[Dict[str, Any]]:
-    """Resolve what can be resolved and return the small progress summary the dashboard shows (None if unavailable)."""
-    try:
-        from core import forward_ledger
-
-        forward_ledger.resolve()
-        rep = forward_ledger.report()
-        snap = {k: rep.get(k) for k in (
-            "logged_rows", "resolved_rows", "first_logged", "first_resolved_expected", "min_independent_favorable", "status")}
-        fav = rep.get("favorable") or {}
-        snap["favorable_independent"] = fav.get("independent_trades", 0)
-        return snap
-    except Exception as e:
-        logger.warning(f"Forward ledger snapshot unavailable: {e}")
-        return None
 
 
 def _live_prices() -> Dict[str, float]:
@@ -119,9 +83,8 @@ def get_performance_dashboard(
 ) -> Dict[str, Any]:
     """
     Real forward-trade performance (synthetic replay cards are never included):
-    - Live scoreboard: results against the same-window market, always-long, a direction-blind caller and a coin flip
     - Institutional risk metrics (Sharpe, Sortino, Profit Factor, Drawdown, Expectancy) over closed real trades
-    - Active open positions with live prices, TP/SL progress and R-multiples
+    - Active open positions with live prices
     - Cumulative equity curves and benchmark overlays (S&P 500 & BTC)
     - Asset-by-asset profit attribution
     """
@@ -138,25 +101,7 @@ def get_performance_dashboard(
             initial_capital=capital,
             timeframe=timeframe,
             asset_id=asset_id,
-            ledger=_ledger_snapshot(),
         )
     except Exception as e:
         logger.error(f"Error computing performance dashboard: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.get("/live-scoreboard")
-def get_live_scoreboard() -> Dict[str, Any]:
-    """The honest live scoreboard alone (see core/live_scoreboard.py)."""
-    try:
-        live_prices = _live_prices()
-        data = pipeline.journal.get_enriched_records(limit=None, live_prices=live_prices)
-        dash = get_full_performance_dashboard_data(
-            journal_records=data.get("records", []),
-            live_prices=live_prices,
-            ledger=_ledger_snapshot(),
-        )
-        return dash["scoreboard"]
-    except Exception as e:
-        logger.error(f"Error computing live scoreboard: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))

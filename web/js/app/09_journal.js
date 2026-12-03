@@ -113,7 +113,7 @@ async function downloadJournalExport(format) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `omniknn_journal_${_journalFilterType || 'all'}.${fmt}`;
+    a.download = `evo_journal_${_journalFilterType || 'all'}.${fmt}`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -525,7 +525,7 @@ async function loadJournal() {
     const banner = document.getElementById('journal-truth-banner');
     if (banner) {
       banner.innerHTML = `<strong>Real forward trades only.</strong> ${summary.realized_count_all ?? 0} closed and ${summary.active_count_all ?? 0} open trades are counted`
-        + `. Judging the model needs about ${MIN_JUDGE} independent closed trades &mdash; see the Live Scoreboard in the Performance tab.`;
+        + `. Judging the model needs about ${MIN_JUDGE} independent closed trades.`;
     }
     const countNote = document.getElementById('journal-count-note');
     if (countNote) countNote.textContent = (data.count ?? records.length) > records.length ? `Showing the newest ${records.length} of ${data.count} records.` : '';

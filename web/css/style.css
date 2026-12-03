@@ -1,5 +1,5 @@
 /* =========================================================================
-   OmniKNN™ Trading Prediction Hub — Master Styling
+   Evo Trading Hub — Master Styling
    Theme: Obsidian Glass / Institutional Bloomberg-TradingView Fusion
    ========================================================================= */
 
@@ -3677,7 +3677,7 @@ html[data-theme="studio-white"] .modal-close:hover {
 }
 
 /* =========================================================================
-   OmniKNN™ Interactive Guide / "How It Works" Styling
+   Evo Trading Hub Interactive Guide / "How It Works" Styling
    ========================================================================= */
 
 .guide-container {
@@ -4082,7 +4082,7 @@ html[data-theme="studio-white"] .modal-close:hover {
 }
 
 /* =========================================================================
-   OmniKNN™ Interactive API Reference & Swagger Portal Styling
+   Interactive API Reference & Swagger Portal Styling
    ========================================================================= */
 
 .api-portal-banner {
@@ -7662,3 +7662,40 @@ html[data-theme="studio-white"] .layouts-load { background: #F8FAFC; border-colo
 html[data-theme="studio-white"] .direction-badge.badge-untraded {
   color: #334155;
 }
+
+/* ===== Evolved Strategies tab (web/js/app/20_evo_strategies.js) ===== */
+.evo-h3 { margin: 0 0 10px; font-size: 1rem; color: #F1F5F9; }
+.evo-h4 { margin: 14px 0 6px; font-size: 0.85rem; color: #CBD5E1; }
+.evo-sub { font-weight: 400; font-size: 0.78rem; color: #94A3B8; margin-left: 6px; }
+.evo-note { color: #94A3B8; font-size: 0.78rem; margin: 8px 0 0; line-height: 1.45; }
+.evo-why { color: #94A3B8; font-size: 0.76rem; }
+.evo-flow { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; }
+.evo-step { flex: 1 1 140px; position: relative; background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.3); border-radius: 8px; padding: 10px 10px 10px 34px; display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: #F1F5F9; }
+.evo-step span { color: #CBD5E1; font-size: 0.74rem; line-height: 1.35; }
+.evo-step-n { position: absolute; left: 8px; top: 9px; width: 18px; height: 18px; border-radius: 50%; background: #6366F1; color: #fff; font-size: 0.7rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.evo-arrow { align-self: center; color: #6366F1; font-size: 1.2rem; }
+.evo-outcomes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 12px; }
+.evo-outcomes > div { border-left: 3px solid; background: rgba(255, 255, 255, 0.03); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; font-size: 0.82rem; }
+.evo-outcomes span { color: #CBD5E1; font-size: 0.75rem; }
+.evo-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; color: #E2E8F0; }
+.evo-table th { text-align: left; color: #94A3B8; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); white-space: nowrap; }
+.evo-table td { padding: 6px 8px; border-top: 1px solid rgba(255, 255, 255, 0.05); vertical-align: middle; }
+.evo-table-tight td { padding: 4px 6px; }
+.evo-row { cursor: pointer; }
+.evo-row:hover { background: rgba(99, 102, 241, 0.08); }
+.evo-row-active { background: rgba(99, 102, 241, 0.16); }
+.evo-chip { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 0.7rem; background: rgba(148, 163, 184, 0.15); color: #CBD5E1; }
+.evo-chip-on { background: rgba(16, 185, 129, 0.18); color: #34D399; }
+.evo-chip-weak { background: rgba(245, 158, 11, 0.18); color: #FBBF24; }
+.evo-weak-strip { border-color: rgba(245, 158, 11, 0.45); }
+.evo-decision { border-left: 4px solid; background: rgba(255, 255, 255, 0.03); border-radius: 8px; padding: 14px 16px; margin-bottom: 18px; }
+.evo-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; margin-bottom: 18px; }
+#evo-detail > .panel-box { margin-bottom: 18px; }
+.evo-bar-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 0.78rem; }
+.evo-bar-label { width: 130px; color: #CBD5E1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.evo-bar-label:empty { display: none; }
+.evo-bar-track { flex: 1; position: relative; height: 16px; background: rgba(255, 255, 255, 0.04); border-radius: 3px; min-width: 60px; }
+.evo-bar-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, 0.25); }
+.evo-bar-val { width: 58px; text-align: right; font-variant-numeric: tabular-nums; }
+
+.guide-code { background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px 14px; font-family: var(--font-mono); font-size: 0.85rem; color: #E2E8F0; overflow-x: auto; margin: 10px 0 14px; }

@@ -196,9 +196,8 @@ function createTickerItemNode(item, flashClass = '') {
 
   tickerDiv.addEventListener('click', () => {
     HubState.selectedAsset = item.id;
-    const sel = document.getElementById('forecast-asset-select');
-    if (sel) sel.value = item.id;
-    switchTab('tab-forecast');
+    switchTab('tab-evo');
+    if (typeof selectEvoAsset === 'function') selectEvoAsset(item.id);
   });
 
   return tickerDiv;

@@ -49,15 +49,12 @@ def _real_journal_must_not_change():
 
 
 ROOT = JOURNAL_DIR.parent
-# Real files that tests were found writing on 2026-10-23 (the API, websocket, journal, TimesFM, security and settings tests go through
-# the live pipeline and data engine): price files refreshed from the network, signal / card / gate / validation files, the forward
-# ledger, the saved settings, the year split. They are snapshotted before the session and put back after it.
+# Real files that tests may write (the API, websocket, journal, security and settings tests go through the live pipeline and data
+# engine): price files refreshed from the network, the strategy readings, the saved settings, the year splits. They are snapshotted
+# before the session and put back after it.
 PROTECTED = {
     ROOT / "data_cache": ["*_1d.csv"],
-    ROOT / "matlab_engine" / "data": ["*_1d.csv", "*_last_signal.json", "*_last_card_text.txt", "*_backtest.json", "*_gate_params.json",
-                                      "*_honest_validation.json", "*_policy.json", "*_analog_history*.json", "app_settings.txt",
-                                      "yearsplit.txt", "fan_settings.json", "last_signal.json", "last_card_text.txt"],
-    ROOT / "journal": ["forward_ledger.csv"],
+    ROOT / "matlab_engine" / "data": ["*_1d.csv", "*_evo_signal.json", "*_year_splits.json"],
     ROOT / "config": ["app_settings.json", "jobs_state.json"],
 }
 

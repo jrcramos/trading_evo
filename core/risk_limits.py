@@ -1,19 +1,7 @@
 """
-Position-stacking limits.
-
-The per-signal sizing and the joint allocation in core/allocation.py both treat every signal as a fresh bet, so the
-same idea could be opened again on the next run (three GOOGL longs within four days, three GOLD shorts, three crypto
-shorts). Those are one bet each, held at three times the size. Two rules stop that at the source, before a signal is
-logged or posted:
-
-  1. One open position per asset. A second signal in the same direction is a HOLD; one in the opposite direction is
-     refused as a conflict (the running trade decides, not the newest reading).
-  2. Correlated assets share a cluster (BTC/ETH, the US equities, ...). At most `max_per_cluster` positions may be
-     open in the same direction inside one cluster.
-
-Rule 2 is a rule of the KNN's calls. It does not apply to an asset traded by its evolved strategy (core/evo_strategy.py, 2026-11-13):
-each strategy was tested alone on its own share of the capital, so it opens whenever it holds a position, and its trades do not use up
-the KNN's cluster places either.
+Position-stacking limits: one open position per asset. A second signal in the same direction is a HOLD (the strategy's size change is
+advised on the card); one in the opposite direction is refused as a conflict until the open trade is closed. Each evolved strategy was
+tested alone on its own share of the capital, so there is no cluster limit between assets (the cluster code is kept, switched off).
 """
 
 from __future__ import annotations

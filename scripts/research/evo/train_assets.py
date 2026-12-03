@@ -18,9 +18,9 @@ pass all three wins (ties: more test growth, then fewer inputs) and is written t
 Steps (one MATLAB at a time, assets one after another):
   1. MATLAB export_evo_features: make_inputs' features of EVERY asset from the current price files (the leverage of an asset is set
      against BTC's daily risk, so all assets are prepared, not only the ones being trained).
-  2. prep_evo_data --no-knn: one dataset per asset, 214 price signals + 16 Fibonacci readings, standardised on the asset's train
+  2. prep_evo_data: one dataset per asset, 214 price signals + 16 Fibonacci readings, standardised on the asset's train
      years (core.year_splits.split_years: the fixed per-asset year permutation).
-  3. MATLAB run_evo_assets, fair bar (mode 3), no knn_ inputs: REvo restarts until a strategy beats the asset's 1x hold and a constant
+  3. MATLAB run_evo_assets, fair bar (mode 3): REvo restarts until a strategy beats the asset's 1x hold and a constant
      position of its own average size, with no deeper fall than hold, on train, validation and test years; or the hours run out.
   4. MATLAB evo_asset_export, report_evo_assets.py: daily positions and the behaviour report of the run.
   5. export_strategies: models/evo/<ASSET>.json for the trained assets only, written only when the app's Python engine gives the same
@@ -61,10 +61,10 @@ def input_groups() -> dict:
 
 
 def drop_prefixes(asset: str) -> list:
-    """Inputs a run of this asset leaves out: the KNN readings always, and the extra groups the asset does not use."""
+    """Inputs a run of this asset leaves out: the extra groups the asset does not use."""
     cfg = input_groups()
     use = cfg.get("assets", {}).get(asset.upper(), {}).get("groups", cfg.get("default", []))
-    return ["knn_"] + [f"{g}_" for g in EXTRA if g not in use]
+    return [f"{g}_" for g in EXTRA if g not in use]
 
 
 def matlab_parallel(cmds: list, timeout_sec: float) -> None:
@@ -143,7 +143,7 @@ def main() -> None:
     if args.prep_only:
         cell0 = lambda xs: "{" + ",".join(f"'{x}'" for x in xs) + "}"      # noqa: E731
         matlab(f"export_evo_features({cell0(known)}, '{prep.FEAT.as_posix()}');", 1800)
-        prep.main(with_knn=False)
+        prep.main()
         return
     if not assets:
         ap.error("name at least one asset, or --all")
@@ -152,11 +152,6 @@ def main() -> None:
         subprocess.run([sys.executable, str(HERE / "report_evo_assets.py"), "choose"], cwd=str(ROOT), check=True,
                        stdout=subprocess.DEVNULL)
         export_strategies.main("choose", assets)
-        try:
-            from core import evo_compare
-            evo_compare.build()
-        except Exception as e:
-            print(f"Strategy vs KNN table not rebuilt ({e})")
         return
     bad = [a for a in assets if a not in known]
     if bad:
@@ -166,7 +161,7 @@ def main() -> None:
     (prep.WORK / "runs").mkdir(parents=True, exist_ok=True)
     cell = lambda xs: "{" + ",".join(f"'{x}'" for x in xs) + "}"          # noqa: E731
     matlab(f"export_evo_features({cell(known)}, '{prep.FEAT.as_posix()}');", 1800)
-    prep.main(with_knn=False)
+    prep.main()
     if args.groups_test:
         n = max(1, min(args.procs, len(assets)))
         parts = [assets[i::n] for i in range(n)]
@@ -209,14 +204,8 @@ def main() -> None:
         elif won:
             print(f"  {a}: a winner was found but its file was NOT written (see the lines above)")
         else:
-            print(f"  {a}: no strategy passed in {args.hours:g} h; " + ("the earlier file is kept" if evo_strategy.load_strategy(a) else "it stays on the KNN"))
+            print(f"  {a}: no strategy passed in {args.hours:g} h; " + ("the earlier file is kept" if evo_strategy.load_strategy(a) else "it has no strategy yet"))
     print(f"Report: {prep.WORK / 'runs' / (PREFIX + '_report.csv')} and {prep.WORK / (PREFIX + '_report.png')}")
-    try:                                    # the Settings table "Who trades each asset" (strategy vs KNN on held-out years)
-        from core import evo_compare
-        cmp = evo_compare.build()
-        print(f"Strategy vs KNN table rebuilt: the strategy is better on both held-out sets for {', '.join(evo_compare.recommended(cmp)) or 'none'}")
-    except Exception as e:
-        print(f"Strategy vs KNN table not rebuilt ({e}); use 'Recompute the comparison' in Settings")
 
 
 if __name__ == "__main__":

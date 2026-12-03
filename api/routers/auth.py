@@ -1,5 +1,5 @@
 """
-OmniKNN API - Authentication & Security Router
+Evo Trading Hub API - Authentication & Security Router
 Provides loopback key auto-discovery, verification, and key regeneration.
 """
 

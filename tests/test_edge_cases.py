@@ -1,5 +1,5 @@
 """
-Edge-case, boundary condition, and error handling tests for OmniKNN Hub.
+Edge-case, boundary condition, and error handling tests for the Evo Trading Hub.
 Tests invalid asset IDs, malformed query params, concurrency, and sanitization boundaries.
 """
 
@@ -23,11 +23,6 @@ def test_invalid_asset_history():
     res = client.get("/api/assets/UNKNOWN_COIN_999/history")
     assert res.status_code == 404
     assert "not found" in res.json()["detail"].lower()
-
-
-def test_invalid_asset_backtest():
-    res = client.get("/api/backtest/UNKNOWN_COIN_999")
-    assert res.status_code == 404
 
 
 def test_empty_asset_add_rejected():

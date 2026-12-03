@@ -1383,8 +1383,6 @@ class DataEngine:
         1. Full historical OHLCV data.
         2. Computed technical overlays: SMA (20, 50, 200), EMA (12, 26), Bollinger Bands (20, 2), ATR (14).
         3. Oscillators: RSI (14), MACD (12, 26, 9), Volume & Volume SMA.
-        4. Forward 21-day Monte Carlo predictive cone (P5-P95, P25-P75, P50).
-        5. Top historical analogs projected forward across the next 21 days.
         """
         h = horizon.lower().strip()
         daily_df, asset_info = self.get_asset_data(asset_id)
@@ -1493,99 +1491,7 @@ class DataEngine:
                 ind_dict[f"Drawdown_{w}"] = dd_list
                 ind_dict[f"drawdown_{w}"] = dd_list
 
-        # Load latest forward signal & analogs
-        from core.pipeline import get_pipeline
-        pipeline = get_pipeline()
-        sig = pipeline.load_matlab_signal(asset_id, refresh=False)
-
-        forecast_payload = None
-        if sig and sig.get("forecast_prices") and sig["forecast_prices"].get("p50"):
-            entry_p = sig.get("entry_price") or float(sub_df["Close"].iloc[-1])
-            last_dt = sub_df.index[-1]
-            # The fan has one point per BAR: weekends and exchange holidays are skipped for every asset but crypto (the
-            # Studio used to label the 21 bars with calendar days, so a stock's "+21D" landed ~9 days early).
-            from core.horizon import forecast_dates
-            fwd_dates = forecast_dates(asset_id, last_dt) or [(last_dt + timedelta(days=i+1)).strftime("%Y-%m-%d") for i in range(21)]
-            
-            fp = sig["forecast_prices"]
-            p5 = [round(float(x), 4) for x in fp.get("p5", [])]
-            p25 = [round(float(x), 4) for x in fp.get("p25", [])]
-            p50 = [round(float(x), 4) for x in fp.get("p50", [])]
-            p75 = [round(float(x), 4) for x in fp.get("p75", [])]
-            p95 = [round(float(x), 4) for x in fp.get("p95", [])]
-
-            analogs_list = []
-            raw_analogs = sig.get("primary_analogs") or sig.get("analogs") or []
-            for idx, an in enumerate(raw_analogs):
-                rank = an.get("rank") or an.get("id") or (idx + 1)
-                match_dt = an.get("date") or an.get("match_date") or "Historical"
-                sim = round(float(an.get("similarity", 0.0)), 3)
-                term_ret = round(float(an.get("terminal_return_pct", 0.0)), 2)
-                
-                # Compute 21-day forward projected price path starting from current entry_p
-                traj_raw = []
-                if an.get("trajectory") and len(an["trajectory"]) >= 21:
-                    traj_raw = [float(x) for x in an["trajectory"][:21]]
-                elif an.get("trajectory_returns") and len(an["trajectory_returns"]) > 1:
-                    # Index 0 is Day 0 anchor (0.0%), indices 1..21 are 21 forward days percentage returns
-                    traj_raw = [round(entry_p * (1.0 + float(r) / 100.0), 4) for r in an["trajectory_returns"][1:22]]
-                elif an.get("historical_prices") and len(an["historical_prices"]) > 1:
-                    base_p = float(an["historical_prices"][0]) or 1.0
-                    traj_raw = [round(entry_p * (float(p) / base_p), 4) for p in an["historical_prices"][1:22]]
-                else:
-                    traj_raw = [round(entry_p * (1.0 + (term_ret * (d / 21.0)) / 100.0), 4) for d in range(1, 22)]
-                
-                while len(traj_raw) < 21:
-                    traj_raw.append(traj_raw[-1] if traj_raw else entry_p)
-                traj_raw = traj_raw[:21]
-                
-                traj_norm = [round(float(x) / max_price, 5) for x in traj_raw]
-                
-                analogs_list.append({
-                    "id": rank,
-                    "rank": rank,
-                    "match_date": match_dt,
-                    "date": match_dt,
-                    "similarity": sim,
-                    "terminal_return_pct": term_ret,
-                    "direction": an.get("direction", "UP ↗" if term_ret >= 0 else "DOWN ↘"),
-                    "trajectory": [round(float(x), 4) for x in traj_raw],
-                    "trajectory_norm": traj_norm,
-                    "trajectory_returns": an.get("trajectory_returns", []),
-                    "historical_prices": an.get("historical_prices", []),
-                })
-
-            forecast_payload = {
-                "entry_price": round(entry_p, 4),
-                "entry_price_norm": round(entry_p / max_price, 5),
-                "max_price": round(max_price, 4),
-                "forward_dates": fwd_dates,
-                "p5": p5,
-                "p25": p25,
-                "p50": p50,
-                "p75": p75,
-                "p95": p95,
-                "p5_norm": [round(x / max_price, 5) for x in p5],
-                "p25_norm": [round(x / max_price, 5) for x in p25],
-                "p50_norm": [round(x / max_price, 5) for x in p50],
-                "p75_norm": [round(x / max_price, 5) for x in p75],
-                "p95_norm": [round(x / max_price, 5) for x in p95],
-                "direction": sig.get("direction", "NEUTRAL"),
-                "status_badge": sig.get("status_badge", "SAFE"),
-                "regime_name": sig.get("regime_name", "Regime 2"),
-                "take_profit": sig.get("take_profit"),
-                "stop_loss": sig.get("stop_loss"),
-                "tp_pct": sig.get("tp_pct"),
-                "sl_pct": sig.get("sl_pct"),
-                "risk_reward": sig.get("risk_reward"),
-                "signal_entry_price": sig.get("entry_price"),
-                "signal_date": sig.get("date"),
-                "exit_date": sig.get("exit_date"),
-                # load_matlab_signal() reports confidence in percent under "confidence" (there is no "confidence_pct")
-                "confidence_pct": sig.get("confidence_pct", sig.get("confidence")),
-                "agreement_models": sig.get("agreement_models"),
-                "analogs": analogs_list,
-            }
+        forecast_payload = None   # no forecast fan in this app (the KNN was removed 2026-12-03)
 
         return {
             "success": True,

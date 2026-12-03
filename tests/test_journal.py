@@ -193,69 +193,14 @@ def test_journal_concurrent_writes():
         assert len(records) == 100, f"Expected 100 records from 5 workers x 20 writes, got {len(records)}"
 
 
-def test_journal_evaluate_tp_sl_and_expiry_logic(tmp_path):
+
+
+def test_a_trade_from_before_the_strategies_is_only_marked(tmp_path):
+    """A trade without trade_module 'evo' (the old KNN's) has no rule here: it is marked to the market and closed by hand,
+    never on its old take-profit, stop or 21-bar date."""
     journal = TradeJournal(db_path=tmp_path / "eval.db", txt_path=tmp_path / "eval.txt")
-
-    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    active_short = {
-        "asset_id": "BTC",
-        "date": today_str,
-        "exit_date": "2099-01-01",
-        "direction": "SHORT",
-        "entry_price": 85728.81,
-        "take_profit": 78338.64,
-        "stop_loss": 95506.27,
-        "status": "ACTIVE_TRADE"
-    }
-    eval_short = journal._evaluate_live_signal(dict(active_short), live_prices={"BTC": 83500.0})
-    assert eval_short["outcome"] == "ACTIVE"
-    assert "ACTIVE" in eval_short["status"]
-    assert eval_short["pnl_pct"] > 0  # In profit since BTC fell below entry
-
-    # 2. Trade that expired because exit_date has passed (e.g. historical date)
-    expired_trade = {
-        "asset_id": "BTC",
-        "date": "2026-01-01",
-        "exit_date": "2026-01-22",
-        "direction": "LONG",
-        "entry_price": 70000.0,
-        "take_profit": 999999.0,  # Unreachable TP
-        "stop_loss": 1.0,         # Unreachable SL
-        "status": "ACTIVE_TRADE"
-    }
-    eval_expired = journal._evaluate_live_signal(dict(expired_trade))
-    assert eval_expired["outcome"] in ("WIN", "LOSS")
-    assert eval_expired["exit_date"] == "2026-01-22"
-
-    # 3. Active trade hitting live Take-Profit price
-    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    tp_live_trade = {
-        "asset_id": "BTC",
-        "date": today_str,
-        "exit_date": "2099-01-01",
-        "direction": "LONG",
-        "entry_price": 60000.0,
-        "take_profit": 66000.0,
-        "stop_loss": 57000.0,
-        "status": "ACTIVE_TRADE",
-    }
-    eval_tp = journal._evaluate_live_signal(dict(tp_live_trade), live_prices={"BTC": 66500.0})
-    assert eval_tp["outcome"] == "WIN"
-    assert eval_tp["exit_price"] == 66000.0
-
-    # 4. Active trade hitting live Stop-Loss price
-    sl_live_trade = {
-        "asset_id": "BTC",
-        "date": today_str,
-        "exit_date": "2099-01-01",
-        "direction": "LONG",
-        "entry_price": 60000.0,
-        "take_profit": 66000.0,
-        "stop_loss": 57000.0,
-        "status": "ACTIVE_TRADE",
-    }
-    eval_sl = journal._evaluate_live_signal(dict(sl_live_trade), live_prices={"BTC": 56000.0})
-    assert eval_sl["outcome"] == "LOSS"
-    assert eval_sl["exit_price"] == 56000.0   # the live price had already gapped past the 57000 stop: it fills there, not at the stop
-
-
+    old = {"asset_id": "BTC", "date": "2026-01-01", "exit_date": "2026-01-22", "direction": "LONG", "entry_price": 60000.0,
+           "take_profit": 66000.0, "stop_loss": 57000.0, "status": "ACTIVE_TRADE"}
+    for price in (66500.0, 56000.0, 61000.0):                     # past the take-profit, past the stop, in between
+        ev = journal._evaluate_live_signal(dict(old), live_prices={"BTC": price})
+        assert ev["outcome"] == "ACTIVE" and "close it by hand" in ev["status"] and ev["exit_price"] == price

@@ -67,3 +67,12 @@ def settled_before(asset_id: str, price_dir: Path, now: Optional[datetime] = Non
     if got is None:
         return today
     return min(today, (got - SETTLE_MARGIN).strftime("%Y-%m-%d"))
+
+
+def parse_dates(col):
+    """Dates from the price CSVs: '2024-01-31 00:00:00+00:00' (yfinance) or '31-Jan-2024' (exchange files)."""
+    import pandas as pd
+    s = col.astype(str).str.strip()
+    iso = pd.to_datetime(s.str[:10], format="%Y-%m-%d", errors="coerce")
+    dmy = pd.to_datetime(s, format="%d-%b-%Y", errors="coerce")
+    return iso.fillna(dmy)

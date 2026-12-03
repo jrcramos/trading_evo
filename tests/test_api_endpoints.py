@@ -22,9 +22,9 @@ def test_api_status():
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "ONLINE"
-    assert "MATLAB R2025b" in data["engine"]
+    assert "Evolved strategy" in data["engine"]
     assert data["tracked_assets_count"] >= 7
-    assert data["models_cached"] > 0
+    assert data["strategies"] > 0
 
 
 def test_api_assets_list():
@@ -75,29 +75,6 @@ def test_api_asset_history_timeframes():
     assert res1.status_code == 200
     d1 = res1.json()["history"]
     assert len(d1["close"]) > 0
-
-
-def test_api_backtest_btc():
-    response = client.post("/api/backtest/BTC?force_rerun=false")
-    assert response.status_code == 200
-    data = response.json()
-    assert data["success"] is True
-    assert "backtest" in data
-    bt = data["backtest"]
-    assert bt["asset_id"] == "BTC"
-    assert bt["win_rate_pct"] > 50.0
-    assert bt["profit_factor"] > 1.0
-    assert "equity_curve" in bt
-    assert len(bt["equity_curve"]) > 0
-
-    # Test GET cached backtest for BTC and NVDA
-    for a in ["BTC", "NVDA"]:
-        get_res = client.get(f"/api/backtest/{a}")
-        assert get_res.status_code == 200
-        get_data = get_res.json()
-        assert get_data["success"] is True
-        assert get_data["backtest"]["asset_id"] == a
-        assert len(get_data["backtest"]["equity_curve"]) > 0
 
 
 def test_api_settings_lifecycle():
@@ -155,7 +132,7 @@ def test_api_journal():
 def test_api_serve_ui():
     response = client.get("/")
     assert response.status_code == 200
-    assert "OmniKNN" in response.text
+    assert "Evo Trading Hub" in response.text
     assert "<!DOCTYPE html>" in response.text
 
 

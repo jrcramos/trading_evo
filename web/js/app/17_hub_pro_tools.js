@@ -1,5 +1,5 @@
 // =========================================================================
-// OmniKNN Hub Pro Tools:
+// Hub Pro Tools:
 // 1. Position, Margin & Liquidation Calculator (#modal-pos-calculator)
 // 2. Custom Price Alerts Manager & Live 30s Monitor (#modal-price-alerts)
 // 3. Cross-Asset Correlation & Regime Heatmap (#pb-correlation-card)

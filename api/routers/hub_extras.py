@@ -1,5 +1,5 @@
 """
-OmniKNN API - Hub Pro Tools Router
+Evo Trading Hub API - Hub Pro Tools Router
 Provides Custom Price Alerts, Cross-Asset Correlation & Regime Matrix,
 and Trade Journal CSV/JSON Export & Custom Execution Fill Recording.
 """
@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field, field_validator
 from api.context import pipeline
 from core.data_engine import get_asset_by_id, is_24x7_asset, load_assets_registry
 
-logger = logging.getLogger("OmniKNN-HubExtrasRouter")
+logger = logging.getLogger("Evo-HubExtrasRouter")
 
 router = APIRouter(prefix="/api", tags=["Hub Pro Tools & Analytics"])
 
@@ -576,7 +576,7 @@ def export_journal(
         return Response(
             content=json.dumps(payload, indent=2, default=str),
             media_type="application/json",
-            headers={"Content-Disposition": f'attachment; filename="omniknn_journal_{clean_filter}.json"'},
+            headers={"Content-Disposition": f'attachment; filename="evo_journal_{clean_filter}.json"'},
         )
 
     output = io.StringIO()
@@ -588,7 +588,7 @@ def export_journal(
     return Response(
         content=output.getvalue(),
         media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="omniknn_journal_{clean_filter}.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="evo_journal_{clean_filter}.csv"'},
     )
 
 

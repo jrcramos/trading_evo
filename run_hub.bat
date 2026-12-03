@@ -3,8 +3,8 @@ title Evo Trading Hub
 color 0A
 
 echo ========================================================================
-echo                 OMNIKNN(TM) TRADING PREDICTION HUB
-echo         Multi-Asset Analog Forecasting ^& Execution Engine
+echo                        EVO TRADING HUB
+echo          Evolved Strategy Signals ^& Trade Journal per Asset
 echo ========================================================================
 echo.
 echo Initializing environment and launching Trading Terminal...

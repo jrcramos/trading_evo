@@ -7,6 +7,8 @@ function evo_choose(assets, which)
 %   avg_set   the average position of the leaders of the asset's chosen set (models/evo/input_groups.json) that pass train and
 %             validation
 %   avg_all   the average position of every set's leaders that pass train and validation
+% Since 2026-12-04 the sets include fam_base .. fam_all (one weight per input family, evo_families.m); their leaders are turned into
+% the same strategies on the inputs (evo_family_to_inputs.m), so every candidate is a strategy on the inputs, as the app trades.
 % A candidate is eligible only if it passes the fair bar itself: score > 0 on train, validation AND test and a largest fall no
 % deeper than 1x hold's by more than cfg.dd_tol on each (what a strategy must pass to exist). The pick is the eligible candidate with
 % the best WORST score of the three year sets; a passing 'live' stays unless an eligible candidate beats it. When nothing passes,
@@ -17,7 +19,7 @@ function evo_choose(assets, which)
 if nargin < 2 || isempty(which), which = 'groups'; end
 root = fileparts(mfilename('fullpath')); addpath(root);
 work = fullfile(root, '..', '_work', 'evo'); runs = fullfile(work, 'runs');
-[sets, ~, data_dir, tag] = evo_inputs_plan(which);
+[sets, ~, data_dir, tag] = evo_inputs_plan(which);       % data_dir: the input dataset (family sets have their own)
 [Dall, names_all] = evo_load(fullfile(work, data_dir), {'knn_'});
 order = {Dall.asset};
 if nargin < 1 || isempty(assets), assets = order; end
@@ -40,18 +42,32 @@ for a = 1:numel(assets)
         if ~isfile(f), continue, end
         S = load(f);
         cfg0 = S.cfg;
-        [Ds, names_s] = evo_load(fullfile(work, data_dir), sets{s, 2});
+        [Ds, names_s] = evo_load(fullfile(work, sets{s, 3}), sets{s, 2});
         Ds = evo_prepare(Ds, S.cfg); d = Ds(ia);
+        if ~strcmp(d.asset, asset), error('evo_choose: %s is not at place %d of %s', asset, ia, sets{s, 3}); end
         Fs = numel(names_s);
         [~, loc] = ismember(names_s, names_all);
+        fam_set = strcmp(sets{s, 3}, 'data_fam');
+        if fam_set
+            % one weight per input family (evo_families.m): the strategy is turned into the same strategy on the inputs, and its
+            % positions are taken from that form on the input dataset, which is what the app will trade
+            FM = load(fullfile(work, 'data_fam', [asset '_evo.mat']), 'fam_A', 'fam_c', 'fam_src_names', 'feature_names');
+            Dp = evo_prepare(Dall, S.cfg); dfull = Dp(ia);
+        end
         for k = unique(S.T.restart)'
             j = find(S.T.restart == k, 1, 'last');
             x = S.X(:, j);
-            [~, P] = evo_returns(d, x, S.cfg);
-            sc = evo_fair_scores_pos(d, P, S.cfg);
-            xu = zeros(Fall + 4, 1);
-            xu(loc) = x(1:Fs) * sqrt(Fall / Fs);                % same score on the union of inputs (score = Z w / sqrt(F) + b)
-            xu(Fall + 1:end) = x(Fs + 1:end);
+            if fam_set
+                xu = evo_family_to_inputs(x, FM, names_s, names_all);
+                [~, P] = evo_returns(dfull, xu, S.cfg);
+                sc = evo_fair_scores_pos(dfull, P, S.cfg);
+            else
+                [~, P] = evo_returns(d, x, S.cfg);
+                sc = evo_fair_scores_pos(d, P, S.cfg);
+                xu = zeros(Fall + 4, 1);
+                xu(loc) = x(1:Fs) * sqrt(Fall / Fs);            % same score on the union of inputs (score = Z w / sqrt(F) + b)
+                xu(Fall + 1:end) = x(Fs + 1:end);
+            end
             if sc(1) > 0 && sc(2) > 0
                 Pm_all(:, end + 1) = P; Xm_all(:, end + 1) = xu; %#ok<AGROW>
                 if strcmp(sets{s, 1}, chosen), Pm_set(:, end + 1) = P; Xm_set(:, end + 1) = xu; end %#ok<AGROW>

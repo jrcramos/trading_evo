@@ -13,15 +13,20 @@ for a = 1:numel(assets)
     f = fullfile(runs, [prefix '_' assets{a} '_leaders.mat']);
     if ~isfile(f), continue, end
     % each asset's own run settings: since 2026-11-13 assets may use different extra input groups (models/evo/input_groups.json)
-    drop = {};
+    drop = {}; data_dir = 'data';
     cf = fullfile(runs, [prefix '_' assets{a} '_cfg.mat']);
-    if isfile(cf), K = load(cf); drop = K.drop_prefixes; end
+    if isfile(cf), K = load(cf); drop = K.drop_prefixes; if isfield(K, 'data_dir'), data_dir = K.data_dir; end, end
     [D, names] = evo_load(fullfile(work, 'data'), drop);
     F = numel(names);
     S = load(f);
     if isempty(S.winner), fprintf('%s: no winner\n', D(a).asset); continue, end
     Dp = evo_prepare(D, S.cfg); d = Dp(a);
     x = S.winner;
+    if strcmp(data_dir, 'data_fam')                % one weight per input family (2026-12-04): the same strategy on the inputs
+        [~, fam_names] = evo_load(fullfile(work, 'data_fam'), drop);
+        FM = load(fullfile(work, 'data_fam', [d.asset '_evo.mat']), 'fam_A', 'fam_c', 'fam_src_names', 'feature_names');
+        x = evo_family_to_inputs(x, FM, fam_names, names);
+    end
     [G, P] = evo_returns(d, x, S.cfg);
     T = table(string(d.dates), d.role, d.r, P, G, d.dd, repmat(d.fund, numel(d.r), 1), 'VariableNames', {'date', 'role', 'asset_return', 'position', 'log_growth', 'calendar_days', 'funding'});
     writetable(T, fullfile(runs, [prefix '_' d.asset '_daily.csv']));

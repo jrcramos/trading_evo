@@ -15,11 +15,19 @@ every restart's final leader scored on train, validation and test years (evo_inp
 pass all three wins (ties: more test growth, then fewer inputs) and is written to input_groups.json. An asset not in the file uses
 "default" (the base 230 inputs).
 
+Family weights (2026-12-04, user: "each asset tests both family and non family weights"): every input set of --groups-test also runs
+with ONE WEIGHT PER INPUT FAMILY (fam_base .. fam_all: about 17-34 families instead of 230-339 inputs, evo_families.m; on BTC 7 and
+9 of 12 restarts passed against 1 and 0). The family datasets (_work/evo/data_fam) are built from the input datasets after step 2.
+The set that wins may be a family set: input_groups.json then says "families": true and a retrain of the asset searches on the
+families. A family strategy is written exactly as a strategy on the inputs (evo_family_to_inputs.m), so the app trades it as any
+other and the strategy file looks the same.
+
 Steps (one MATLAB at a time, assets one after another):
   1. MATLAB export_evo_features: make_inputs' features of EVERY asset from the current price files (the leverage of an asset is set
      against BTC's daily risk, so all assets are prepared, not only the ones being trained).
   2. prep_evo_data: one dataset per asset, 214 price signals + 16 Fibonacci readings, standardised on the asset's train
-     years (core.year_splits.split_years: the fixed per-asset year permutation).
+     years (core.year_splits.split_years: the fixed per-asset year permutation); then MATLAB evo_build_families: the same
+     datasets with one column per input family.
   3. MATLAB run_evo_assets, fair bar (mode 3): REvo restarts until a strategy beats the asset's 1x hold and a constant
      position of its own average size, with no deeper fall than hold, on train, validation and test years; or the hours run out.
   4. MATLAB evo_asset_export, report_evo_assets.py: daily positions and the behaviour report of the run.
@@ -50,6 +58,7 @@ PREFIX = "live"
 GROUPS_FILE = evo_strategy.STRATEGY_DIR / "input_groups.json"
 EXTRA = ("ast", "cal", "xm")
 SET_GROUPS = {"base": [], "ast": ["ast"], "cal": ["cal"], "xm": ["xm"], "all": ["ast", "cal", "xm"]}
+SET_GROUPS.update({f"fam_{k}": v for k, v in list(SET_GROUPS.items())})      # the same sets, one weight per input family
 
 
 def input_groups() -> dict:
@@ -65,6 +74,18 @@ def drop_prefixes(asset: str) -> list:
     cfg = input_groups()
     use = cfg.get("assets", {}).get(asset.upper(), {}).get("groups", cfg.get("default", []))
     return [f"{g}_" for g in EXTRA if g not in use]
+
+
+def data_dir(asset: str) -> str:
+    """Dataset folder a retrain of this asset searches on: 'data_fam' (one weight per input family) when its group test chose a
+    family set, else 'data' (one weight per input)."""
+    a = input_groups().get("assets", {}).get(asset.upper(), {})
+    return "data_fam" if a.get("families") else "data"
+
+
+def build_families() -> None:
+    """The family datasets from the input datasets (run after prep_evo_data)."""
+    matlab("evo_build_families('data', 'data_fam');", 1800)
 
 
 def matlab_parallel(cmds: list, timeout_sec: float) -> None:
@@ -107,6 +128,7 @@ def decide_groups(assets: list, run: dict | None = None) -> dict:
         r["mt"] = r["median_test_growth"].fillna(-1e9)
         best = r.sort_values(["pass_all", "mt", "rank_inputs"], ascending=[False, False, True]).iloc[0]
         cfg["assets"][a] = {"groups": SET_GROUPS.get(best["set"], []), "set": best["set"],
+                            "families": str(best["set"]).startswith("fam_"),
                             "decided": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "run": run or {},
                             "table": r.drop(columns=["mt", "rank_inputs"]).to_dict(orient="records")}
         print(f"  {a}: {best['set']} ({int(best['pass_all'])} of {int(best['restarts'])} leaders pass train, validation and test) | "
@@ -144,6 +166,7 @@ def main() -> None:
         cell0 = lambda xs: "{" + ",".join(f"'{x}'" for x in xs) + "}"      # noqa: E731
         matlab(f"export_evo_features({cell0(known)}, '{prep.FEAT.as_posix()}');", 1800)
         prep.main()
+        build_families()
         return
     if not assets:
         ap.error("name at least one asset, or --all")
@@ -162,6 +185,7 @@ def main() -> None:
     cell = lambda xs: "{" + ",".join(f"'{x}'" for x in xs) + "}"          # noqa: E731
     matlab(f"export_evo_features({cell(known)}, '{prep.FEAT.as_posix()}');", 1800)
     prep.main()
+    build_families()
     if args.groups_test:
         n = max(1, min(args.procs, len(assets)))
         parts = [assets[i::n] for i in range(n)]
@@ -183,12 +207,12 @@ def main() -> None:
     for a in assets:                                                     # a winner of an earlier run must not be exported as this run's
         for f in (prep.WORK / "runs").glob(f"{PREFIX}_{a}_*"):
             f.unlink()
-    by_drop: dict = {}                                                   # one MATLAB run per set of left-out inputs (input_groups.json)
+    by_drop: dict = {}                                    # one MATLAB run per set of left-out inputs and dataset (input_groups.json)
     for a in assets:
-        by_drop.setdefault(tuple(drop_prefixes(a)), []).append(a)
-    for drop, group in by_drop.items():
-        matlab(f"run_evo_assets({args.seed}, {args.per_restart}, {args.hours:g}, 3, '{PREFIX}', {cell(list(drop))}, {cell(group)});",
-               len(group) * (args.hours * 3600 + 1800))
+        by_drop.setdefault((tuple(drop_prefixes(a)), data_dir(a)), []).append(a)
+    for (drop, ddir), group in by_drop.items():
+        matlab(f"run_evo_assets({args.seed}, {args.per_restart}, {args.hours:g}, 3, '{PREFIX}', {cell(list(drop))}, {cell(group)}, "
+               f"'{ddir}');", len(group) * (args.hours * 3600 + 1800))
     matlab(f"evo_asset_export('{PREFIX}');", 3600)
     subprocess.run([sys.executable, str(HERE / "report_evo_assets.py"), PREFIX], cwd=str(ROOT), check=True)
     export_strategies.main(PREFIX, assets)

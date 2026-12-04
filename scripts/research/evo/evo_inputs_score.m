@@ -7,7 +7,7 @@ function evo_inputs_score(which)
 root = fileparts(mfilename('fullpath')); addpath(root);
 work = fullfile(root, '..', '_work', 'evo');
 if nargin < 1 || isempty(which), which = 'crypto'; end
-[sets, assets, data_dir, tag0] = evo_inputs_plan(which);
+[sets, assets, ~, tag0] = evo_inputs_plan(which);
 rows = {}; yrows = {};
 for a = 1:numel(assets)
     for s = 1:size(sets, 1)
@@ -15,7 +15,7 @@ for a = 1:numel(assets)
         f = fullfile(work, 'runs', [tag '_leaders.mat']);
         if ~isfile(f), continue; end
         S = load(f);
-        [D, names] = evo_load(fullfile(work, data_dir), sets{s, 2});
+        [D, names] = evo_load(fullfile(work, sets{s, 3}), sets{s, 2});
         D = evo_prepare(D, S.cfg);
         d = D(strcmp({D.asset}, assets{a}));
         F = numel(names);

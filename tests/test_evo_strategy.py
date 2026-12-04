@@ -478,6 +478,28 @@ def test_retrain_leaves_out_the_groups_an_asset_does_not_use(tmp_path, monkeypat
     assert ta.drop_prefixes("BTC") == ["ast_", "cal_", "xm_"]                 # not tested yet: the base inputs
 
 
+def test_group_test_picks_family_sets_and_retrains_on_families(tmp_path, monkeypatch):
+    from scripts.research.evo import train_assets as ta
+    f = tmp_path / "input_groups.json"
+    monkeypatch.setattr(ta, "GROUPS_FILE", f)
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    monkeypatch.setattr(ta.prep, "WORK", tmp_path)
+    rows = []
+    for name, passes in (("base", 1), ("xm", 2), ("fam_xm", 7), ("fam_base", 3)):
+        for k in range(12):
+            ok = k < passes
+            rows.append({"asset": "BTC", "inputs": name, "restart": k + 1, "score_train": 1.0, "score_validation": 1.0,
+                         "score_test": 0.2 if ok else -0.2, "growth_test": 150.0})
+    pd.DataFrame(rows).to_csv(runs / "x_inputs_scores_groups.csv", index=False)
+    assert set(ta.SET_GROUPS) >= {"fam_base", "fam_ast", "fam_cal", "fam_xm", "fam_all"}
+    cfg = ta.decide_groups(["BTC"])
+    assert cfg["assets"]["BTC"]["set"] == "fam_xm" and cfg["assets"]["BTC"]["families"] is True
+    assert ta.drop_prefixes("BTC") == ["ast_", "cal_"]
+    assert ta.data_dir("BTC") == "data_fam"
+    assert ta.data_dir("GOLD") == "data"                                       # not in the file: one weight per input
+
+
 def test_closure_alert_names_the_strategy_exit():
     from unittest.mock import MagicMock, patch
     from core.notifier import SignalNotifier

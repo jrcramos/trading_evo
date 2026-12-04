@@ -4,6 +4,7 @@ function run_evo_inputs_test(seed0, restarts, per_restart, which, only)
 %   'crypto' (default, 2026-11-11): BTC, ETH; base | mkt (market stress) | pos (crypto positioning) | all. Runs x_<set>_<ASSET>.
 %   'stocks' (2026-11-12):          NVDA, GOOGL, SP500; base | mkt (stress one business day behind).
 %   'groups' (2026-11-13):          every asset; base | ast (astral) | cal (calendar) | xm (other markets) | all. Runs g_<set>_<ASSET>.
+%                                   Since 2026-12-04 also fam_base .. fam_all: the same sets with one weight per input family.
 % only (optional): asset names to run in this process (to split the assets over several MATLAB processes).
 % No run stops on a pass (opt.restarts), so the test years take no part in which strategies are kept: every restart's final
 % leader is the best on train and validation years only. evo_inputs_score.m then scores those leaders on all three year sets.
@@ -19,6 +20,9 @@ root = fileparts(mfilename('fullpath'));
 files = dir(fullfile(root, '..', '_work', 'evo', data_dir, '*_evo.mat'));
 order = erase({files.name}, '_evo.mat');
 opt = struct('data_dir', data_dir, 'restarts', restarts);
+if any(strcmp(sets(:, 3), 'data_fam')) && ~isfolder(fullfile(root, '..', '_work', 'evo', 'data_fam'))
+    evo_build_families('data', 'data_fam');
+end
 for a = 1:numel(assets)
     ia = find(strcmp(order, assets{a}), 1);
     for s = 1:size(sets, 1)
@@ -27,6 +31,7 @@ for a = 1:numel(assets)
             fprintf('[%s] already done, skipped\n', run_tag);
             continue
         end
+        opt.data_dir = sets{s, 3};
         try
             % 'groups': the seed depends on the asset's place in the folder, not on this process's share of the assets, so a rerun
             % gives the same strategies; the older tests keep their own seeding (the asset's place in their list)

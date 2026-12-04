@@ -1,4 +1,4 @@
-function run_evo_assets(seed0, per_restart, hours_each, mode, prefix, drop_prefixes, only)
+function run_evo_assets(seed0, per_restart, hours_each, mode, prefix, drop_prefixes, only, data_dir)
 % RUN_EVO_ASSETS  One strategy PER ASSET (2026-11-10, user: "us10y yield be wildly different than btc"): for each asset in turn,
 % run_evo_until on that asset alone with the harder bar (fit_val 2): fitness = the worse of train and validation growth minus the
 % asset's own 1x spot hold, minus 0.03 log a year; the asset's run stops when a leader beats its own hold by that margin on
@@ -19,9 +19,10 @@ if iscell(only)                                              % asset names inste
     if ~all(found), error('run_evo_assets: no data file for %s', strjoin(only(~found), ', ')); end
     only = idx(:)';
 end
+if nargin < 8 || isempty(data_dir), data_dir = 'data'; end      % 'data_fam': one weight per input family (evo_families.m)
 for a = only
     try
-        run_evo_until([prefix '_' names{a}], drop_prefixes, seed0 + 1000 * a, per_restart, hours_each, mode, a);
+        run_evo_until([prefix '_' names{a}], drop_prefixes, seed0 + 1000 * a, per_restart, hours_each, mode, a, struct('data_dir', data_dir));
     catch err
         fprintf('[%s_%s] FAILED: %s\n', prefix, names{a}, err.message);
     end

@@ -93,7 +93,9 @@ position(t) = sign(score) × min(emax, gain × max(0, |score| − dead_band)) ×
 
 `w` is one weight per input (+ pushes long, − pushes short), the dead band keeps the strategy flat on a weak score, and gain / emax / lev
 turn the rest into a size in units of the asset's capital (1.5 = a position worth 1.5 times it). A strategy may be the average of several
-members: the trade is the **average of their positions**, not the sign of their average score. The **Evolved Strategies** tab draws this
+members: the trade is the **average of their positions**, not the sign of their average score. Training tests each asset both ways: one weight
+per input, and one weight per input **family** (trend, oscillators, volatility, volume, each macro series, each other market, ...;
+17 to 34 families). A family strategy is saved as the same strategy on the inputs, so it is traded and explained like any other. The **Evolved Strategies** tab draws this
 per asset and splits today's score into the inputs that pushed it.
 
 ---

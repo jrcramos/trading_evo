@@ -31,7 +31,8 @@ cfg.fit_val = fit_val > 0;
 cfg.hard = fit_val == 2; cfg.fair = fit_val == 3; cfg.dd_cost = 0.25; cfg.dd_tol = 0.05;   % 3 = fair bar (evo_fair_scores.m)
  cfg.no_stop = opt.restarts > 0;
  cfg.margin = 0.03; cfg.min_assets = ceil(9 / 14 * numel(D));   % fit_val 2 = the harder bar (evo_objective_watch.m)
-save(fullfile(work, 'runs', [tag '_cfg.mat']), 'cfg', 'drop_prefixes', 'x0');
+data_dir = opt.data_dir;                                        % 'data_fam' = one weight per input family
+save(fullfile(work, 'runs', [tag '_cfg.mat']), 'cfg', 'drop_prefixes', 'x0', 'data_dir');
 lb = [-ones(F, 1); -1; 0; 0; 0];
 ub = [ones(F, 1); 1; 2; 4; 0.97];
 if isfield(opt, 'x0') && ~isempty(opt.x0), x0 = opt.x0(:); end

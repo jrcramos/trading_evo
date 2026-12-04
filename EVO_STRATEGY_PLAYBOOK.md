@@ -113,6 +113,18 @@ base (the 230), +ast, +cal, +xm, +all. Every restart's final leader is scored on
 test growth, then fewer inputs) and goes into `input_groups.json` with the seed, restarts and the whole table. An asset not in the
 file uses `default` (the base 230). Every later retrain (`train_assets <ASSET>`) leaves out the groups the asset does not use.
 
+**Family weights (2026-12-04).** Each of the five sets also runs with **one weight per input family** instead of one per input:
+`fam_base`, `fam_ast`, `fam_cal`, `fam_xm`, `fam_all`, so every asset tests both kinds of strategy with the same seeds and
+restarts (10 sets per asset). `evo_families.m` puts the inputs into families by name (trend distance, trend slope, oscillators,
+volatility, volume flow, macro yields, ..., one family per other market, six astral and five calendar families: 17 to 34 families).
+Inside a family every input is turned to point the same way as the family's first principal component on train years (returns are
+not used), the inputs are averaged and the average is standardised on train years. `evo_build_families.m` writes these datasets to
+`_work/evo/data_fam` after `prep_evo_data` (`train_assets` does it every time). Why: on BTC, 12 restarts passed the fair bar 7 and 9
+times with families on two seeds, against 1 and 0 with one weight per input (fewer weights, less overfitting); on META neither passed.
+The winning set may be a family set: `input_groups.json` then has `"families": true` and `train_assets <ASSET>` searches on the
+families. A family strategy is linear in the inputs, so `evo_family_to_inputs.m` writes it exactly as a strategy on the inputs
+(positions equal to about 1e-14): the strategy file, the app and the Python = MATLAB check are unchanged.
+
 **Averaged strategies.** The group test leaves up to 60 leaders per asset. `evo_choose.m` (run at the end of the group test) scores,
 with the fair bar on all three year sets: the strategy the app trades now, the best single leader (by its worse of train and
 validation), the average position of the chosen set's leaders that pass train and validation, and the average of every set's

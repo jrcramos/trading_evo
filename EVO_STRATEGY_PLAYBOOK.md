@@ -133,6 +133,17 @@ a live strategy that passes stays if nothing beats it. When nothing passes, the 
 `python -m scripts.research.evo.train_assets --export-choice <ASSETS>` (written only if Python = MATLAB on every day). A strategy file
 with `members` trades the average of its members' positions (`core/evo_strategy.positions`).
 
+## Retrain from the app (2026-12-04)
+
+Evolved Strategies tab -> **Retrain**: tick assets, Start. It runs `scripts/research/evo/retrain_pick.py` as its own process
+(a hub restart does not stop it; Cancel kills it and its MATLAB processes and puts `input_groups.json` back):
+`train_assets --groups-test` (10 input sets x restarts x 40,000) and the chooser, then per asset the chooser's pick is exported
+(`--export-choice`, after a "models" backup) only when it is not the live strategy and passes the fair bar (or the asset has no
+strategy yet). Otherwise the live strategy stays and the asset's `input_groups.json` entry goes back to the live one's inputs, with
+the new test table under `last_test`. Status: `_work/evo/retrain_status.json`, log: `_work/evo/retrain.log`. The app reads strategy
+files fresh, so a new one is used from the next run without a restart. Same by hand:
+`python -m scripts.research.evo.retrain_pick AMD BTC --restarts 12 --procs 1`.
+
 ## A new asset
 
 Do the whole of `ASSET_PLAYBOOK.md` first. The strategy needs the asset's price file and its fixed year permutation

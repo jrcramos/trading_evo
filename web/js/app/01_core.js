@@ -533,6 +533,7 @@ function switchTab(targetId) {
     loadPerformanceDashboard();
   } else if (targetId === 'tab-evo') {
     if (typeof loadEvoStrategies === 'function') loadEvoStrategies();
+    if (typeof loadEvoRetrain === 'function') loadEvoRetrain();
   }
 }
 

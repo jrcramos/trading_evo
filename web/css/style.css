@@ -7699,3 +7699,10 @@ html[data-theme="studio-white"] .direction-badge.badge-untraded {
 .evo-bar-val { width: 58px; text-align: right; font-variant-numeric: tabular-nums; }
 
 .guide-code { background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px 14px; font-family: var(--font-mono); font-size: 0.85rem; color: #E2E8F0; overflow-x: auto; margin: 10px 0 14px; }
+
+/* Evolved Strategies tab: Retrain panel (21_evo_retrain.js) */
+.er-assets { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.er-asset { color: #CBD5E1; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.er-traded { color: #34D399; }
+.er-log { max-height: 260px; overflow: auto; background: rgba(0, 0, 0, 0.3); color: #CBD5E1; font-size: 0.72rem; padding: 8px; border-radius: 6px; white-space: pre-wrap; }
+.btn-danger { background: rgba(244, 63, 94, 0.18); color: #FB7185; border: 1px solid rgba(244, 63, 94, 0.5); }

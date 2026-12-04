@@ -109,6 +109,34 @@ def evo_explain_all() -> Dict[str, Any]:
     return {"assets": evo_explain.explain_all()}
 
 
+@router.get("/evo/retrain/status")
+def evo_retrain_status() -> Dict[str, Any]:
+    """The Evolved Strategies tab's retrain: state, step, per-asset outcome and the log's last lines (core/evo_retrain.py)."""
+    from core import evo_retrain
+    return evo_retrain.status()
+
+
+@router.post("/evo/retrain")
+def evo_retrain_start(assets: str, restarts: int = 12, procs: int = 1) -> Dict[str, Any]:
+    """Retrain the named assets (comma-separated) and replace a strategy only when the new one passes the fair bar and beats it."""
+    from core import evo_retrain
+    try:
+        return evo_retrain.start(assets.split(","), restarts=restarts, procs=procs)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.post("/evo/retrain/cancel")
+def evo_retrain_cancel() -> Dict[str, Any]:
+    from core import evo_retrain
+    try:
+        return evo_retrain.cancel()
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
 @router.get("/evo/{asset_id}/chart.png")
 def evo_chart(asset_id: str):
     """The strategy's own chart (price coloured by the side held, position below), as sent to Discord."""

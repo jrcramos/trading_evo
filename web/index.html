@@ -1330,6 +1330,7 @@
             <div style="border-color:#6366F1;"><strong style="color:#A5B4FC;">Exit</strong><span>no take-profit, no target date: the WHOLE position closes at the first close where the strategy is flat or on the other side; it resizes when the size changes</span></div>
           </div>
         </div>
+        <div id="evo-retrain"></div>
         <div id="evo-tab-body"></div>
       </section>
 
@@ -1809,7 +1810,7 @@ position(t) = sign(score) &times; min(emax, gain &times; max(0, |score| &minus; 
               </table>
             </div>
             <p class="guide-text">
-              Training a new strategy is research, not a button: see <code>EVO_STRATEGY_PLAYBOOK.md</code> (scripts/research/evo/train_assets.py).
+              To train new strategies: Evolved Strategies tab &rarr; <strong>Retrain</strong>. It runs the group test and the chooser for the ticked assets (about 1.5-2 hours an asset) and replaces a strategy only when the new one passes the fair bar and beats the old one (<code>EVO_STRATEGY_PLAYBOOK.md</code>).
             </p>
             <div class="btn-row" style="margin-top: 12px;">
               <button type="button" class="btn btn-secondary" id="btn-guide-jump-dashboard">📊 Market Matrix</button>
@@ -2026,5 +2027,6 @@ position(t) = sign(score) &times; min(emax, gain &times; max(0, |score| &minus; 
   <script src="/static/js/app/18_studio_indicator_library.js?v=evo1"></script>
   <script src="/static/js/app/19_studio_layouts.js?v=evo1"></script>
   <script src="/static/js/app/20_evo_strategies.js?v=evo1"></script>
+  <script src="/static/js/app/21_evo_retrain.js?v=evo1"></script>
 </body>
 </html>

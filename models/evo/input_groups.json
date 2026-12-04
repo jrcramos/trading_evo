@@ -829,49 +829,87 @@
    ]
   },
   "AMD": {
-   "groups": [],
-   "set": "base",
-   "decided": "2026-11-30",
+   "groups": [
+    "xm"
+   ],
+   "set": "fam_xm",
+   "families": true,
+   "decided": "2026-12-04",
    "run": {
-    "seed": 26130,
-    "restarts": 16,
+    "seed": 26204,
+    "restarts": 12,
     "per_restart": 40000
    },
    "table": [
     {
      "set": "all",
-     "restarts": 16,
-     "pass_all": 2,
-     "pass_train_val": 16,
-     "median_test_growth": 57.73815712669105
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
     },
     {
      "set": "ast",
-     "restarts": 16,
-     "pass_all": 2,
-     "pass_train_val": 16,
-     "median_test_growth": 63.129856316886254
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 65.7442336172835
     },
     {
      "set": "base",
-     "restarts": 16,
-     "pass_all": 4,
-     "pass_train_val": 16,
-     "median_test_growth": 74.5540923146354
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 57.7753954025001
     },
     {
      "set": "cal",
-     "restarts": 16,
-     "pass_all": 3,
-     "pass_train_val": 16,
-     "median_test_growth": 57.2915785849969
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 80.5138908881009
+    },
+    {
+     "set": "fam_all",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_ast",
+     "restarts": 12,
+     "pass_all": 2,
+     "pass_train_val": 12,
+     "median_test_growth": 74.78748447879286
+    },
+    {
+     "set": "fam_base",
+     "restarts": 12,
+     "pass_all": 8,
+     "pass_train_val": 12,
+     "median_test_growth": 66.3693344188182
+    },
+    {
+     "set": "fam_cal",
+     "restarts": 12,
+     "pass_all": 7,
+     "pass_train_val": 12,
+     "median_test_growth": 68.0350873339365
+    },
+    {
+     "set": "fam_xm",
+     "restarts": 12,
+     "pass_all": 11,
+     "pass_train_val": 12,
+     "median_test_growth": 61.9383053629565
     },
     {
      "set": "xm",
-     "restarts": 16,
-     "pass_all": 4,
-     "pass_train_val": 16,
-     "median_test_growth": 55.6747447310154
+     "restarts": 12,
+     "pass_all": 2,
+     "pass_train_val": 12,
+     "median_test_growth": 57.8819491621132
     }
    ]
   },

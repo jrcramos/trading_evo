@@ -49,7 +49,9 @@ function renderTradingTable(list) {
       tr.appendChild(c);
       return c;
     };
-    td(r.asset);
+    // how the strategy was trained: evolved (REvo) or a network (Adam); the Retrain keeps the best of both
+    const net = ((r.structure || {}).kind) === 'network';
+    td(`${r.asset} · ${net ? 'network' : 'evolved'}`, net ? 'Network strategy, trained by Adam' : 'Evolved strategy (REvo)');
     const trCell = document.createElement('td');
     trCell.style.textAlign = 'center';
     const box = document.createElement('input');

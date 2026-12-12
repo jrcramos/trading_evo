@@ -82,6 +82,14 @@ for a = 1:numel(assets)
     if isfile(live)
         J = jsondecode(fileread(live));
         [tf, loc] = ismember(J.feature_names, names_all);
+        % a network strategy (2026-12-11, scripts/research/nn/retrain_nn.py) has no weight per input: the Retrain scores it in Python
+        % (retrain_nn.py), with the same scorer, and compares it there with these candidates and the networks
+        is_net = isfield(J, 'members') && ((isstruct(J.members) && isfield(J.members, 'net')) || ...
+            (iscell(J.members) && any(cellfun(@(m) isfield(m, 'net'), J.members))));
+        if is_net
+            fprintf('[choose] %s: the live strategy is a network; scored in Python (retrain_nn.py)\n', asset);
+            tf = false;
+        end
         if all(tf)
             % a live file is one strategy (w, bias, ...) or an average of members (2026-11-14; core/evo_strategy.positions trades
             % the average of the members' positions), so score it the same way

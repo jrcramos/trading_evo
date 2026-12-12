@@ -8,10 +8,15 @@ Strategies tab starts it (core/evo_retrain.py); it also runs by hand:
 Steps, the same as by hand (EVO_STRATEGY_PLAYBOOK.md):
   1. train_assets --groups-test: the 10 input sets (per input and per family) x restarts x 40,000 evaluations, then the chooser
      (evo_choose.m) compares the live strategy, the best restart and the averages, all on the fair bar.
-  2. Per asset: when the chooser picked a new strategy (not 'live') that passes the fair bar on train, validation AND test (or
-     the asset has no strategy yet), it is exported (train_assets --export-choice: Python = MATLAB check) after a backup of the
-     strategy files. Otherwise the live strategy stays and the asset's entry in models/evo/input_groups.json goes back to what it
-     was, so a later retrain searches on the inputs the live strategy uses; the new test table is kept there as 'last_test'.
+  2. Networks (2026-12-11, user: "When an asset is trained then it should train network and evolved and pick the best"):
+     scripts/research/nn/retrain_nn.py trains the network forms on the same data (Adam, the evolution's own rule and objective)
+     and ONE chooser, evo_choose.m's rule, takes the best of the live strategy, the evolution's candidates and the networks'
+     (runs/choose_<ASSET>_combined.json). If the network step fails, the evolution's chooser decides alone, as before.
+  3. Per asset: when the chooser picked a new strategy (not 'live') that passes the fair bar on train, validation AND test (or
+     the asset has no strategy yet), it is exported after a backup of the strategy files: an evolved pick by train_assets
+     --export-choice (Python = MATLAB check), a network by retrain_nn --export (app engine = training check). Otherwise the live
+     strategy stays and the asset's entry in models/evo/input_groups.json goes back to what it was, so a later retrain searches on
+     the inputs the live strategy uses; the new test table is kept there as 'last_test'.
 Progress goes to _work/evo/retrain_status.json and the log to _work/evo/retrain.log (read by the app).
 """
 from __future__ import annotations
@@ -91,6 +96,27 @@ def chooser_result(asset: str) -> dict:
     return res
 
 
+def combined_result(asset: str) -> dict | None:
+    """The joint chooser's decision (scripts/research/nn/retrain_nn.py) in chooser_result's layout, plus the pick's kind and the
+    best candidate of each kind; None when the network step left no decision for the asset."""
+    f = RUNS / f"choose_{asset}_combined.json"
+    if not f.exists():
+        return None
+    try:
+        c = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    brief = lambda r: None if not r else {"candidate": r["candidate"], "passes": r["passes"], "worst": r["worst"],  # noqa: E731
+                                          "growth_test": r.get("growth_test"), "kind": r["kind"]}
+    return {"candidates": [{"candidate": r["candidate"], "kind": r["kind"], "passes": r["passes"], "worst": r["worst"]}
+                           for r in c.get("candidates", [])],
+            "live_worst": c.get("live_worst"), "live_passes": c.get("live_passes"), "live_kind": c.get("live_kind"),
+            "pick": "live" if c.get("pick_kind") == "live" else c.get("pick"), "pick_kind": c.get("pick_kind"),
+            "pick_passes": c.get("pick_passes"), "pick_worst": c.get("pick_worst"),
+            "best_evolved": brief(c.get("best_evolved")), "best_network": brief(c.get("best_network")),
+            "network_file": c.get("network_file")}
+
+
 def app_job_running() -> bool:
     try:
         j = json.loads(JOBS_STATE.read_text(encoding="utf-8")).get("active_job") or {}
@@ -132,9 +158,29 @@ def main() -> int:
         if rc != 0:
             raise RuntimeError(f"training failed (exit {rc}): see the log")
 
+        st["step"] = "Training networks (Adam) on the same data"
+        write_status(st)
+        for x in assets:                                         # never the decision of an earlier retrain
+            for f in (RUNS / f"choose_{x}_combined.json", RUNS / f"choose_{x}_network.json", RUNS / f"choose_{x}_network_daily.csv"):
+                f.unlink(missing_ok=True)
+        rc = run_logged([sys.executable, "-u", "-m", "scripts.research.nn.retrain_nn", *assets, "--seed", str(a.seed)])
+        if rc != 0:
+            log(f"Network training failed (exit {rc}): the evolution's chooser decides alone")
+
         st["step"] = "Comparing with the live strategies"
         write_status(st)
-        decided = {x: chooser_result(x) for x in assets}
+        decided = {}
+        for x in assets:
+            evo_r = chooser_result(x)
+            r = combined_result(x)
+            if r is None:
+                r = {**evo_r, "pick_kind": "evolved" if evo_r["pick"] not in (None, "live") else ("live" if evo_r["pick"] else None)}
+            elif r["pick_kind"] == "evolved" and r["pick"] != evo_r["pick"]:
+                # an evolved pick is exported from evo_choose.m's own files, so it must be evo_choose.m's pick
+                log(f"{x}: the joint chooser picked {r['pick']} but evo_choose.m picked {evo_r['pick']}; the live strategy stays")
+                r = {**r, "pick": "live", "pick_kind": "live", "pick_passes": r["live_passes"], "pick_worst": r["live_worst"],
+                     "mismatch": True}
+            decided[x] = r
         new_ok = [x for x, r in decided.items()
                   if r["pick"] not in (None, "live") and (r["pick_passes"] or r["live_worst"] is None)]
 
@@ -156,11 +202,15 @@ def main() -> int:
             r = decided[x]
             out = {**r}
             if x in new_ok:
-                rc = run_logged([sys.executable, "-u", "-m", "scripts.research.evo.train_assets", "--export-choice", x])
+                if r.get("pick_kind") == "network":
+                    rc = run_logged([sys.executable, "-u", "-m", "scripts.research.nn.retrain_nn", "--export", x])
+                else:
+                    rc = run_logged([sys.executable, "-u", "-m", "scripts.research.evo.train_assets", "--export-choice", x])
                 if rc == 0:
                     out["outcome"] = "replaced"
-                    out["set"] = cur_groups.get("assets", {}).get(x, {}).get("set")
-                    log(f"{x}: NEW strategy {r['pick']} (worst {r['pick_worst']:+.3f}) replaces the live one "
+                    out["set"] = cur_groups.get("assets", {}).get(x, {}).get("set") if r.get("pick_kind") != "network" else None
+                    log(f"{x}: NEW {'network' if r.get('pick_kind') == 'network' else 'evolved'} strategy {r['pick']} "
+                        f"(worst {r['pick_worst']:+.3f}) replaces the live one "
                         f"({'none' if r['live_worst'] is None else format(r['live_worst'], '+.3f')})")
                 else:
                     out["outcome"] = "export_failed"

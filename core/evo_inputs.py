@@ -1,5 +1,5 @@
 """
-The inputs of the evolved strategies, without the KNN (trading_evo, 2026-12-03: the KNN was stripped from this app).
+The inputs of the strategies, evolved and network alike (both read the same inputs), without the KNN (trading_evo, 2026-12-03: the KNN was stripped from this app).
 
     feature_frame(asset)  one row per price date: the make_inputs.m features (MATLAB export, FEATURE files), the 16 Fibonacci readings
                           and the extra groups of core/evo_extra_inputs.py (astral, calendar, other markets)

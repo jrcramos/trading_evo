@@ -1,7 +1,7 @@
 # Adding or removing an asset
 
 The web app's **+ Add Asset** button (and `DELETE /api/assets/<ID>`) only edits `config/assets.json`. Most of the app reads that registry,
-but a handful of places list assets by hand, and an asset trades only once it has an evolved strategy. This page is the complete
+but a handful of places list assets by hand, and an asset trades only once it has a strategy (evolved or network: the Retrain trains both and keeps the best). This page is the complete
 checklist; `scripts/asset_check.py` checks every item of it for you.
 
 ```
@@ -15,7 +15,7 @@ to Discord.
 ## What follows the registry by itself
 
 No edit needed: the daily pipeline and the scheduler (every `enabled` asset), the data refresh, the Market Matrix, the Settings
-*Trading* table, the Evolved Strategies tab, the journal filter, the backup manager.
+*Trading* table, the Strategies tab, the journal filter, the backup manager.
 
 ## Hand-maintained places (what the checker looks at)
 
@@ -23,7 +23,7 @@ No edit needed: the daily pipeline and the scheduler (every `enabled` asset), th
 |---|---|---|
 | `config/assets.json` | the registry (ID, Yahoo symbol, category, default leverage) | required |
 | `matlab_engine/data/<ID>_1d.csv` | price history (written by the first data refresh) | required |
-| `models/evo/<ID>.json` | the asset's evolved strategy ([EVO_STRATEGY_PLAYBOOK.md](EVO_STRATEGY_PLAYBOOK.md), "A new asset") | required |
+| `models/evo/<ID>.json` | the asset's strategy, evolved or network ([EVO_STRATEGY_PLAYBOOK.md](EVO_STRATEGY_PLAYBOOK.md), "A new asset") | required |
 | `matlab_engine/data/evo_features/<ID>_features.mat` | the strategy's inputs (git-ignored; rewritten by every run of the asset) | required |
 | `matlab_engine/data/<ID>_year_splits.json` | the asset's fixed train / validation / test years | required |
 | `core/trade_costs.py` `NON_CRYPTO_FUNDING_PCT` | daily funding for a held LONG (crypto uses the settings rate instead) | required unless crypto |
@@ -43,8 +43,10 @@ No edit needed: the daily pipeline and the scheduler (every `enabled` asset), th
    (`core/year_splits.py`, `python -m core.year_splits <ID>`) and written to `matlab_engine/data/<ID>_year_splits.json`. They are FIXED
    FOREVER (verified on every load, `SplitMismatch` if the file changed); years after the file are train years. Commit the file and add
    the asset's pick to `PICKED` in `tests/test_year_splits_fixed.py`.
-4. **Strategy:** `python -m scripts.research.evo.train_assets --groups-test <ID>` (which extra input groups it uses, then the
-   candidates), then `--export-choice <ID>` ([EVO_STRATEGY_PLAYBOOK.md](EVO_STRATEGY_PLAYBOOK.md), "A new asset"). Commit
+4. **Strategy:** Strategies tab -> Retrain, or `python -m scripts.research.evo.retrain_pick <ID>`: the evolution and the
+   networks, and the best of both is written (an asset with no strategy gets its best even if it fails the bar). By hand, evolution
+   only: `python -m scripts.research.evo.train_assets --groups-test <ID>`, then `--export-choice <ID>`
+   ([EVO_STRATEGY_PLAYBOOK.md](EVO_STRATEGY_PLAYBOOK.md), "A new asset"). Commit
    `models/evo/<ID>.json` and `models/evo/input_groups.json`. A strategy that does not pass the fair bar is exported flagged.
 5. **Web app → run Scenario 1 for the asset.** It writes the inputs file and the first reading; the card appears on the Market Matrix.
    Tick the asset under Settings → *Trading* when you want to trade it.

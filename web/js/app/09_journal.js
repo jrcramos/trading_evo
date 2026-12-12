@@ -603,7 +603,7 @@ async function loadJournal() {
         exitFillHtml = `<div class="journal-fill-meta">Fill: <strong>${fmtPrice(fill.user_exit_fill_price)}</strong>${exitSlipBadge}</div>`;
       }
 
-      // Evolved-strategy size changes (2026-11-24): a REDUCE is its own closed row; an open trade that changed size shows its
+      // Strategy size changes (evolved or network, 2026-11-24): a REDUCE is its own closed row; an open trade that changed size shows its
       // average entry and the size it holds now
       let sizeHtml = '';
       let partialBadge = '';

@@ -22,7 +22,8 @@ variables, because `index.html` calls many of them from `onclick` attributes. `i
 | `17_hub_pro_tools.js` | Position calculator, price alerts, correlation heatmap |
 | `18_studio_indicator_library.js` | Studio indicator library (maths in `js/studio_indicators.js`): picker entries, overlays, stacked panes |
 | `19_studio_layouts.js` | Studio saved and ready-made chart layouts |
-| `20_evo_strategies.js` | Evolved Strategies tab: each asset's strategy as a scheme, today's push by input, the record |
+| `20_evo_strategies.js` | Strategies tab: each asset's strategy (evolved or network) as a scheme, today's push by input, the record |
+| `21_evo_retrain.js` | Strategies tab: Retrain (evolution, then networks by Adam; one chooser keeps the best of old and new) |
 
 Rules that keep the split safe:
 

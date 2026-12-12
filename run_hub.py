@@ -2,7 +2,7 @@
 Evo Trading Hub — Master CLI & Server Orchestrator
 Provides single-command launching for:
   - Web UI Trading Terminal (FastAPI + Modern Web Dashboard)
-  - CLI Scenario 1: today's reading of each asset's evolved strategy (new prices), card, journal and Discord
+  - CLI Scenario 1: today's reading of each asset's strategy (evolved or network; new prices), card, journal and Discord
   - CLI Scenario 2: full reset (every price bar downloaded again, then today's reading)
 
 Usage:
@@ -66,7 +66,7 @@ if sys.platform.startswith("win"):
 
 
 def run_scenario_1(target_asset: str = "ALL", dispatch_discord: bool = False):
-    """Daily price update + today's reading of each asset's evolved strategy"""
+    """Daily price update + today's reading of each asset's strategy (evolved or network)"""
     from core.pipeline import TradingPipeline
     from core.data_engine import load_assets_registry
     pipeline = TradingPipeline()

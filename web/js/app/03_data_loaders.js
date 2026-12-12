@@ -271,6 +271,10 @@ function evoCardBody(asset, sig, c) {
   const usd = (v) => capUsd(v, ps.capital);
   const yr = (v) => (v == null ? '--' : `${Number(v) >= 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
   const color = matrixSideColor(dir, isBlocked);
+  // how the asset's strategy was trained (2026-12-11: the Retrain trains both and keeps the best); cards made before carry no kind
+  const isNet = e.strategy_kind === 'network';
+  const kindName = isNet ? 'Network' : 'Evolved';
+  const kindHow = isNet ? 'a network trained by Adam' : 'an evolved strategy (REvo)';
 
   // LONG / SHORT / HOLD / CLOSE ADVICE come from the shared badge rules; the strategy's own no-position states are named here.
   let badge = null;
@@ -310,10 +314,10 @@ function evoCardBody(asset, sig, c) {
     const beats = (x) => x.growth != null && x.hold != null && x.growth > x.hold;
     const recColor = beats(t) && beats(v) ? 'text-emerald' : (t.growth > 0 ? 'text-amber' : 'text-rose');
     strips += `
-      <div class="asset-accuracy-strip" title="Yearly growth with trading costs and funding, against holding the asset. The strategy was fitted on the train years and picked on the validation years; the test years were never used.">
+      <div class="asset-accuracy-strip" title="Yearly growth with trading costs and funding, against holding the asset. This asset trades ${kindHow}; it was fitted on the train years and picked on the validation years; the test years were never used in the fit.">
         <div class="acc-badge">
           <span class="acc-icon">🧬</span>
-          <span class="acc-title">Held-out years</span>
+          <span class="acc-title">${kindName} · held-out years</span>
           <strong class="acc-value ${recColor}">test ${yr(t.growth)}/yr</strong>
         </div>
         <div class="acc-meta">
@@ -349,7 +353,7 @@ function evoCardBody(asset, sig, c) {
   const share = Number(ps.share_pct || (e.sizing || {}).share_pct || 0);
   const largest = (e.max_leverage != null && share > 0) ? `largest order ${(Number(e.max_leverage) * share).toFixed(0)}% of capital` : '';
   const extra = [held, largest, flips].filter(Boolean);
-  const todayText = problem ? (e.problem ? `Evolved strategy: ${e.problem}` : 'No strategy reading yet: run the asset') : (today.text || reason);
+  const todayText = problem ? (e.problem ? `Strategy: ${e.problem}` : 'No strategy reading yet: run the asset') : (today.text || reason);
   strips += `
     <div class="asset-tuned-strip" title="${escapeHtml(reason)}">
       <div class="acc-badge">
@@ -470,7 +474,7 @@ function renderAssetsGrid() {
         : (rule ? `ABSTAIN (${rule[1].toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())})` : 'ABSTAIN');
     }
 
-    // The card's body: the asset's evolved strategy
+    // The card's body: the asset's strategy (evolved or network)
     const body = evoCardBody(asset, sig, { dir, isBlocked, blockCode, isRiskGate, mkt, badgeTitle });
     if (body.badge) ({ sigClass, badgeClass, dirIcon, badgeLabel, badgeTitle } = body.badge);
     const sigDate = sig && sig.date ? sig.date : 'Recent';
@@ -539,7 +543,7 @@ function renderAssetsGrid() {
       </div>
 
       <div class="asset-card-actions">
-        <button class="btn btn-secondary btn-sm btn-view-fc" data-asset="${asset.id}" title="How this asset's evolved strategy decides">🧬 Strategy</button>
+        <button class="btn btn-secondary btn-sm btn-view-fc" data-asset="${asset.id}" title="How this asset's strategy (evolved or network) decides">🧬 Strategy</button>
         <button class="btn btn-history btn-sm btn-view-hist" data-asset="${asset.id}">📈 History</button>
         <button class="btn btn-discord btn-sm btn-dispatch-card" data-asset="${asset.id}" title="Send signal card to Discord">💬 Post</button>
       </div>

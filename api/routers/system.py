@@ -1,5 +1,5 @@
 """
-API - system status, scheduler, settings, the Evolved Strategies tab data, and the restart after a code update.
+API - system status, scheduler, settings, the Strategies tab data (evolved and network), and the restart after a code update.
 """
 
 import logging
@@ -64,7 +64,7 @@ def get_status() -> Dict[str, Any]:
         "status": "ONLINE",
         "name": "Evo Trading Hub",
         "version": "3.0.0",
-        "engine": "Evolved strategy per asset (inputs: MATLAB make_inputs)",
+        "engine": "Evolved strategy or network per asset, whichever its Retrain picked (inputs: MATLAB make_inputs)",
         "tracked_assets_count": len(assets),
         "strategies": len(evo_strategy.available_assets()),
         "scheduler": sched_status,
@@ -102,7 +102,7 @@ def get_settings(request: Request) -> Dict[str, Any]:
 
 @router.get("/evo/explain")
 def evo_explain_all() -> Dict[str, Any]:
-    """Per asset with an evolved strategy, for the 'Evolved Strategies' tab: what the strategy reads (input families, inputs, members,
+    """Per asset with a strategy (evolved or network), for the Strategies tab: what the strategy reads (input families, inputs, members,
     lean, dead band, gain, smoothing, size limits), its record on the train / validation / test years, today's reading and the exact
     split of today's score into the inputs that pushed it (core/evo_explain.py). Read-only."""
     from core import evo_explain
@@ -111,7 +111,7 @@ def evo_explain_all() -> Dict[str, Any]:
 
 @router.get("/evo/retrain/status")
 def evo_retrain_status() -> Dict[str, Any]:
-    """The Evolved Strategies tab's retrain: state, step, per-asset outcome and the log's last lines (core/evo_retrain.py)."""
+    """The Strategies tab's Retrain (evolution and networks, the best kept): state, step, per-asset outcome and the log's last lines (core/evo_retrain.py)."""
     from core import evo_retrain
     return evo_retrain.status()
 

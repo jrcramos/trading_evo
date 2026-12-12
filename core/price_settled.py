@@ -5,7 +5,7 @@ updates").
 The live board writes the forming bar of today into the price files every minute, and that row stays in the file as it was last
 written until the next real download replaces it (core/data_engine.py _merge_recent replaces the newest bars). So right after
 midnight UTC, or after the app was off at the end of a day, yesterday's row can still carry an intraday price. The journal must
-not close a trade at such a row's close (the 21-bar horizon, the evolved strategy's flat / flip, a strategy resize): it waits
+not close a trade at such a row's close (the 21-bar horizon, the strategy's flat / flip, a strategy resize): it waits
 until the asset has been downloaded again.
 
 Every real download (Binance, Yahoo, incremental or whole history) stamps the asset in <price dir>/_price_downloads.json. A bar

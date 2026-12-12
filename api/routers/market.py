@@ -73,7 +73,7 @@ def readings_refresh_status() -> Dict[str, Any]:
 
 @router.post("/assets")
 def add_asset(asset_req: AssetCreateRequest) -> Dict[str, Any]:
-    """Adds a new asset ticker to the registry. It trades only once it has an evolved strategy (EVO_STRATEGY_PLAYBOOK.md)."""
+    """Adds a new asset ticker to the registry. It trades only once it has a strategy: Strategies tab -> Retrain trains an evolved one and networks and keeps the best (EVO_STRATEGY_PLAYBOOK.md)."""
     assets = load_assets_registry()
     clean_id = asset_req.id.strip().upper()
 

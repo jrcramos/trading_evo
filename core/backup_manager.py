@@ -58,7 +58,7 @@ class BackupManager:
         """
         Gathers list of existing relative paths based on the requested backup profile:
           - 'essential': Journal SQLite database, text logs, configs, strategies and each asset's latest reading (< 5MB)
-          - 'models': the evolved strategies (models/evo)
+          - 'models': the strategies, evolved and network (models/evo)
           - 'full': Everything included in 'essential' + 'models'
         """
         files: List[Path] = []
@@ -77,7 +77,7 @@ class BackupManager:
                 if p.exists() and p.is_file():
                     files.append(p)
 
-            # Evolved strategies (models/evo/*.json): the trading strategies
+            # Strategies (models/evo/*.json, evolved or network): the trading strategies
             evo_dir = self.project_root / "models" / "evo"
             if evo_dir.exists():
                 for p in evo_dir.glob("*.json"):
@@ -115,7 +115,7 @@ class BackupManager:
                         else:
                             files.append(p)
 
-        # 2. The evolved strategies
+        # 2. The strategies (evolved or network)
         if backup_type in ("models", "full"):
             evo_dir = self.project_root / "models" / "evo"
             if evo_dir.exists():

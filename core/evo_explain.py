@@ -58,11 +58,20 @@ def _members(strategy: Dict[str, Any]) -> List[Dict[str, Any]]:
     return strategy.get("members") or [strategy]
 
 
+def _weights(m: Dict[str, Any]) -> np.ndarray:
+    """One number per input: an evolved member's weight; a network member's average effect, the mean slope of its raw score on each
+    input over the train years (stored with it by scripts/research/nn/retrain_nn.py), scaled like a weight (x sqrt(inputs))."""
+    if "net" in m:
+        e = np.asarray(m.get("effect") or np.zeros(len(m["net"]["W1"])), float)
+        return e * np.sqrt(len(e))
+    return np.asarray(m["w"], float)
+
+
 def structure(strategy: Dict[str, Any], top: int = 12) -> Dict[str, Any]:
     """What the strategy looks at and how hard it reacts, from its numbers alone (no prices needed)."""
     names = list(strategy["feature_names"])
     good = np.asarray(strategy["good"], bool)
-    W = np.array([np.asarray(m["w"], float) for m in _members(strategy)])
+    W = np.array([_weights(m) for m in _members(strategy)])
     w = W.mean(axis=0)                     # the members' average weight per input (the strategy trades their average)
     tot = float(np.abs(w).sum()) or 1.0
     order = np.argsort(-np.abs(w))
@@ -74,13 +83,18 @@ def structure(strategy: Dict[str, Any], top: int = 12) -> Dict[str, Any]:
     ms = _members(strategy)
     rng = lambda k: [round(float(min(m[k] for m in ms)), 4), round(float(max(m[k] for m in ms)), 4)]  # noqa: E731
     smooth = [float(m["smoothing"]) for m in ms]
+    from core.evo_strategy import is_network, member_baseline
+    net = is_network(strategy)
+    lean = [member_baseline(m) for m in ms]
+    hidden = sorted({len(m["net"]["b1"]) for m in ms if "net" in m})
     half_life = [round(float(np.log(0.5) / np.log(a)), 1) if 0 < a < 1 else 0.0 for a in smooth]
     return {
         "n_inputs": len(names), "n_used": int(good.sum()), "n_members": len(ms),
         "emax": float(strategy["emax"]), "lev": float(strategy["lev"]),
         "max_position": round(float(strategy["emax"]) * float(strategy["lev"]), 3),
         "max_leverage": float(strategy.get("max_leverage") or 0.0),
-        "bias": rng("bias"), "dead_band": rng("dead_band"), "gain": rng("gain"), "smoothing": rng("smoothing"),
+        "kind": strategy.get("kind") or ("network" if net else "evolved"), "hidden_units": hidden, "candidate": strategy.get("candidate"),
+        "bias": [round(min(lean), 4), round(max(lean), 4)], "dead_band": rng("dead_band"), "gain": rng("gain"), "smoothing": rng("smoothing"),
         "half_life_bars": [min(half_life), max(half_life)],
         "families": [{"family": f, "share_pct": round(fam.get(f, 0.0), 1)} for f in FAMILIES if fam.get(f, 0.0) > 0.05],
         "top_inputs": [{"input": names[i], "family": family_of(names[i]), "what": describe(names[i]),

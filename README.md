@@ -1,13 +1,14 @@
 # Evo Trading Hub
 
-[![Strategies](https://img.shields.io/badge/Engine-Evolved%20strategy%20per%20asset-6366F1?style=flat-square)]()
+[![Strategies](https://img.shields.io/badge/Engine-Evolved%20or%20network%20strategy%20per%20asset-6366F1?style=flat-square)]()
 [![Inputs](https://img.shields.io/badge/Inputs-MATLAB%20make__inputs-ED6B23?style=flat-square&logo=mathworks)]()
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20FastAPI%20Web%20Terminal-38BDF8?style=flat-square)]()
 [![Alerts](https://img.shields.io/badge/Broadcast-Discord%20Rich%20Embeds-5865F2?style=flat-square&logo=discord)]()
 
 A local web app that watches **twenty-one markets** and, once a day after the close, tells you what to do in each of them. Every asset
-is traded by **its own evolved strategy**: a fixed formula over about 230 daily inputs that gives a **position every day** (long, short
-or flat, and its size). The card gives the order in % of the asset's capital and in dollars, the leverage to set, the margin, the stop and
+is traded by **its own strategy**, of one of two kinds: **evolved** (found by evolution, REvo) or a **network** (one hidden layer, trained
+by Adam on the same rule). Each asset's Retrain trains both and keeps the best. Either way it is a fixed formula over about 230 daily inputs
+that gives a **position every day** (long, short or flat, and its size). The card gives the order in % of the asset's capital and in dollars, the leverage to set, the margin, the stop and
 what to change today. There is no take-profit and no exit date: a trade ends when the strategy goes flat or changes side.
 
 Every trade is tracked in a cost-aware journal as a forward trade. The hub places no orders and nothing here is financial advice.
@@ -43,7 +44,7 @@ under **Settings → Trading**. Adding an asset: [`ASSET_PLAYBOOK.md`](ASSET_PLA
 | 📈 **TradingView Studio** | Price charts: 9 chart types, log / % scales, 1D / 1W / 1M bars, 100+ indicators, 65+ drawing tools, layouts, compare, replay ([docs/STUDIO.md](docs/STUDIO.md)) |
 | 📑 **Trade Journal** | Every card the hub logged and every tracked trade: open, closed, resized |
 | 📈 **Live PnL & Performance** | Open trades marked to the market, realized results, the equity curve |
-| 🧬 **Evolved Strategies** | Per asset: the formula as a scheme, what each input does, which inputs pushed today's reading, the record on train / validation / test years |
+| 🧬 **Strategies** | Per asset: whether it is evolved or a network, the formula as a scheme, what each input does, which inputs pushed today's reading, the record on train / validation / test years |
 | ⚙️ **Settings** | Capital, the *Trading* table, schedule, Discord, API key, backups |
 | 📖 **How It Works** | The in-app guide, starting with the daily routine |
 
@@ -56,7 +57,7 @@ under **Settings → Trading**. Adding an asset: [`ASSET_PLAYBOOK.md`](ASSET_PLA
 | **Once a day, after 00:00 UTC** | **MODE: Scenario 1 · Today's Reading**, **TARGET: All Assets**, press **Run All** and wait for the banner to finish (or switch on the daily auto-run). Only the assets ticked under Settings → *Trading* run. | Header |
 | After the run | Do what each traded card's **Today** line says on the exchange: *OPEN*, *ADD X%*, *REDUCE X%*, *FLIP* (close the whole old side, then open the new one), *KEEP*, *CLOSE* or *STAY OUT*. | Market Matrix |
 | While trades are open | Nothing. The journal closes a trade at the close where the strategy goes flat or changes side, or at its stop, and Discord gets an alert. | Performance, Trade Journal |
-| Now and then | Read the **Evolved Strategies** tab; take a backup snapshot. | Evolved Strategies; Settings |
+| Now and then | Read the **Strategies** tab; Retrain an asset there (evolution and networks, the best kept); take a backup snapshot. | Strategies; Settings |
 
 **Why after 00:00 UTC.** A strategy reads only **closed** daily bars. After 00:00 UTC the previous session is final for every asset, so
 that is the earliest moment a run has all of yesterday. A second run on the same day reads the same bar.
@@ -95,20 +96,31 @@ position(t) = sign(score) × min(emax, gain × max(0, |score| − dead_band)) ×
 turn the rest into a size in units of the asset's capital (1.5 = a position worth 1.5 times it). A strategy may be the average of several
 members: the trade is the **average of their positions**, not the sign of their average score. Training tests each asset both ways: one weight
 per input, and one weight per input **family** (trend, oscillators, volatility, volume, each macro series, each other market, ...;
-17 to 34 families). A family strategy is saved as the same strategy on the inputs, so it is traded and explained like any other. The **Evolved Strategies** tab draws this
+17 to 34 families). A family strategy is saved as the same strategy on the inputs, so it is traded and explained like any other. The **Strategies** tab draws this
 per asset and splits today's score into the inputs that pushed it.
+
+A **network** strategy (since 2026-12-11) uses the same inputs, standardising, smoothing, dead band and sizing; only the score differs:
+
+```
+raw(t) = GELU( z(t) · W1 + b1 ) · W2 + b        (one hidden layer, trained by Adam; then the same smoothing and sizing)
+```
+
+Its card, Discord post and journal rows say *network strategy*; it opens, adds, reduces (a REDUCE books a partial close) and closes
+exactly like an evolved one. Today's split of the score into inputs is exact for both (integrated gradients for a network).
 
 ---
 
 ## 📏 The fair bar
 
-Per asset, an evolutionary search (REvo, `scripts/research/evo`) restarts until a strategy beats **both** the asset's own 1x buy-and-hold
+Per asset, an evolutionary search (REvo, `scripts/research/evo`) and networks trained by Adam (`scripts/research/nn/retrain_nn.py`) look
+for a strategy that beats **both** the asset's own 1x buy-and-hold
 and a constant position of the strategy's own average size, with a largest fall no deeper than buy-and-hold's, on the **train**, the
 **validation** and the **test** years. The years are a fixed permutation of whole years per asset, drawn once (`<ASSET>_year_splits.json`).
-The search sees train and validation years only; the test years are only checked. Costs, funding and liquidation are in every number.
+The search and the networks' training see train and validation years only; the test years are only checked. One chooser takes the best
+of the old strategy, the evolution's and the networks' (`scripts/research/evo/retrain_pick.py`). Costs, funding and liquidation are in every number.
 
 Where no strategy passed, the best one found is exported anyway and **flagged**: *fails the bar* on its card, in Discord, in the
-Evolved Strategies tab and in Settings. It is traded only if you tick it under *Trading*.
+Strategies tab and in Settings. It is traded only if you tick it under *Trading*.
 
 ---
 
@@ -121,6 +133,7 @@ Evolved Strategies tab and in Settings. It is traded only if you tick it under *
 | **Order** | The position's value in % of the asset's capital and in dollars on it (Settings *Capital per Traded Asset*, $100): the size you type in |
 | **Set lev / Margin** | The leverage to set (isolated, never under Settings *Lowest Leverage the Exchange Accepts*, 2x) and the margin to hold. Above 1x the asset's whole capital backs the position, as it was tested. At 1x or less the card says set 2x and add margin up to the order's whole value, which is the tested 1x backing. When an open position only changes size the card gives the margin it should hold in total |
 | **Stop** | The move that would take the asset's whole share; *none* when the position is 1x or less |
+| **Kind** | *Evolved* or *Network* on the held-out-years line, and in the card's header, the Discord post and the journal: how the asset's strategy was trained |
 | **Held-out years** | Growth a year on the test years (never used in the fit) and the validation years, against holding the asset, and the largest fall |
 
 Scale the % to the money you really put on the asset. A card whose reading is missing or a bar behind says so and takes no trade; it never
@@ -231,7 +244,8 @@ trading_evo/
 │   └── notifier.py, scheduler.py, job_manager.py, backup_manager.py, portfolio_analytics.py
 ├── api/                            # FastAPI app and routers
 ├── web/                            # index.html, css/, js/ (app/: the client in plain scripts, see web/js/app/README.md)
-├── scripts/research/evo/           # How strategies are made (REvo, fair bar, group test, export)
+├── scripts/research/evo/           # How strategies are made (REvo, fair bar, group test, export, the Retrain's chooser)
+├── scripts/research/nn/            # Networks trained by Adam on the same rule (retrain_nn.py: the Retrain's network step)
 ├── config/                         # assets.json (registry), app_settings.json (git-ignored)
 ├── journal/                        # trade_journal.db (SQLite), trade_journal.txt
 ├── data_cache/, backups/           # Cached prices; zip snapshots

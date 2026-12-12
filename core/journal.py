@@ -51,7 +51,7 @@ def _safe_int(val: Any) -> Optional[int]:
 
 
 def evo_share_liq(share_usd: float) -> float:
-    """Loss ($) that takes an evolved-strategy trade's share: LIQ_SHARE of it (core/evo_strategy.py; the research run's liquidation)."""
+    """Loss ($) that takes a strategy trade's share: LIQ_SHARE of it (core/evo_strategy.py; the research run's liquidation)."""
     return 0.95 * float(share_usd)
 
 
@@ -650,7 +650,8 @@ class TradeJournal:
 
     def _evaluate_evo_trade(self, signal: Dict[str, Any], live_prices: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
         """
-        A trade of the evolved-strategy module (trade_module 'evo'). The rule the strategy was tested on (evo_returns.m): the
+        A trade of the strategy module (trade_module 'evo': the asset's evolved or network strategy, the same rule for both). The
+        rule the strategy was tested on (evo_returns.m): the
         position read after the close of bar t is held to the close of t + 1, and a flat reading is position 0. So the WHOLE trade
         ends at the close of the first bar after its entry bar where the strategy reads flat or the other side (exit_reason
         strategy_flat / strategy_flip), or earlier if a bar touches the stop (the move that takes the asset's whole share; the
@@ -684,7 +685,7 @@ class TradeJournal:
                 reading = evo_strategy.reading(asset_id)
                 ex = evo_strategy.exit_signal(reading, direction, entry_bar, snap)
             except Exception as e:
-                logger.warning(f"Evolved strategy reading for the {asset_id} trade not usable ({e}); the trade stays open")
+                logger.warning(f"Strategy reading for the {asset_id} trade not usable ({e}); the trade stays open")
                 ex = None
 
             settled = price_settled.settled_before(asset_id, DATA_DIR)   # see core/price_settled.py
@@ -767,11 +768,14 @@ class TradeJournal:
             signal["exit_price"] = round(exit_price, 4)
             signal["exit_date"] = exit_date
             signal["exit_reason"] = outcome_reason
+            if outcome_reason in ("strategy_flat", "strategy_flip"):
+                # which strategy ended it (the asset's strategy may have been retrained into the other kind since the trade opened)
+                signal["exit_strategy"] = evo_strategy.strategy_label(reading)
             signal["pnl_pct"] = round(pnl, 2)
             signal["dollar_pnl"] = round(gross_usd - cost_usd, 2)
             signal["status"] = f"{outcome} ({'+' if pnl >= 0 else ''}{pnl:.2f}%)"
         except Exception as e:
-            logger.warning(f"Error evaluating evolved-strategy trade: {e}")
+            logger.warning(f"Error evaluating strategy trade: {e}")
         return signal
 
     def _evo_size_events(self, signal: Dict[str, Any], snap: Dict[str, Any], entry_bar: str, direction: str,
@@ -870,6 +874,11 @@ class TradeJournal:
         direction = str(rec.get("direction") or "").upper()
         aid = str(rec.get("asset_id") or "").upper()
         added = 0
+        try:                                     # which strategy cut it: the asset's strategy now (evolved or network)
+            from core import evo_strategy
+            label = evo_strategy.strategy_label(evo_strategy.reading(aid) or rec.get("evo_strategy"))
+        except Exception:
+            label = "strategy"
         try:
             with self._get_connection() as conn:
                 for e in events:
@@ -884,17 +893,17 @@ class TradeJournal:
                     usd = p["gross_usd"] - p["cost_usd"]
                     outcome = "WIN" if pnl > 0 else "LOSS"
                     frac = 100.0 * float(p["closed_fraction"])
-                    text = (f"PARTIAL CLOSE — {aid} {direction}: the evolved strategy cut the position from {float(e['from_x']):.4f}x to "
+                    text = (f"PARTIAL CLOSE — {aid} {direction}: the {label} cut the position from {float(e['from_x']):.4f}x to "
                             f"{float(e['to_x']):.4f}x of the share after the close of {e['bar_date']}, so {frac:.1f}% of it was closed "
                             f"at that close (average entry {p['avg_entry']:.6g} -> {float(e['price']):.6g}: {pnl:+.2f}% after costs, "
                             f"{'+' if usd >= 0 else '-'}${abs(usd):,.2f} on ${basis:,.2f}). Trade {rec.get('id')}, opened {rec.get('date')}.")
-                    extra = {"trade_module": "evo", "exit_reason": "strategy_reduce", "partial_close": True,
+                    extra = {"trade_module": "evo", "exit_reason": "strategy_reduce", "partial_close": True, "exit_strategy": label,
                              "parent_trade_id": rec.get("id"), "closed_fraction_pct": round(frac, 2), "from_x": e["from_x"],
                              "to_x": e["to_x"], "gross_pnl_pct": round(gross, 2), "cost_pct": round(cost, 2),
                              "feature_date": rec.get("feature_date"),
                              # dollars = this row's notional x its P&L (margin_usd x leverage = the closed notional)
                              "position_size": {"margin_usd": round(basis, 2), "leverage": 1.0, "notional_usd": round(basis, 2),
-                                               "rule": "part of an evolved-strategy trade closed by a REDUCE"}}
+                                               "rule": f"part of a {label} trade closed by a REDUCE"}}
                     cur = conn.execute(
                         """
                         INSERT OR IGNORE INTO signals (
@@ -999,7 +1008,7 @@ class TradeJournal:
 
     def update_open_evo_trade(self, trade_id: str, sig: Dict[str, Any]) -> None:
         """
-        Notes today's strategy position on an open evolved-strategy trade (extra field `evo_latest`), for display only. The trade's
+        Notes today's strategy position on an open strategy trade (evolved or network) (extra field `evo_latest`), for display only. The trade's
         own size, stop and entry snapshot stay as they were when it opened: its P&L is booked at the size it was opened at, and a
         stop recomputed from today's close must not be tested against the bars before today.
         """
@@ -1068,6 +1077,7 @@ class TradeJournal:
                     evaluated.get("gross_pnl_pct"),
                     evaluated.get("cost_pct"),
                     evaluated.get("exit_reason"),
+                    evaluated.get("exit_strategy"),       # 'evolved strategy' / 'network strategy' that ended it (None: stop)
                     r["id"]
                 ))
                 reconciled += 1
@@ -1088,7 +1098,7 @@ class TradeJournal:
                             dollar_pnl = ?,
                             status = ?,
                             extra_json = json_set(COALESCE(NULLIF(extra_json, ''), '{}'), '$.gross_pnl_pct', ?, '$.cost_pct', ?,
-                                                  '$.exit_reason', ?)
+                                                  '$.exit_reason', ?, '$.exit_strategy', ?)
                         WHERE id = ?;
                         """,
                         updates_to_persist

@@ -70,7 +70,7 @@ def checks(aid: str) -> List[Tuple[str, str, Optional[bool], str]]:
     add = out.append
     add(("REQUIRED", "config/assets.json registry entry", aid in reg, "web app: + Add Asset (POST /api/assets); removal: DELETE /api/assets/<ID>"))
     add(("REQUIRED", "price file matlab_engine/data/<ID>_1d.csv", (DATA / f"{aid}_1d.csv").exists(), "created by the first data refresh / run"))
-    add(("REQUIRED", "evolved strategy models/evo/<ID>.json", (ROOT / "models" / "evo" / f"{aid}.json").exists(),
+    add(("REQUIRED", "strategy (evolved or network) models/evo/<ID>.json", (ROOT / "models" / "evo" / f"{aid}.json").exists(),
          "train one: EVO_STRATEGY_PLAYBOOK.md (scripts/research/evo/train_assets.py)"))
     add(("REQUIRED", "strategy inputs matlab_engine/data/evo_features/<ID>_features.mat", (DATA / "evo_features" / f"{aid}_features.mat").exists(),
          "made by the first run of the asset (export_evo_features.m)"))

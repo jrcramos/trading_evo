@@ -175,11 +175,12 @@ class SignalNotifier:
         else:
             color, icon_emoji, direction_label = COLOR_ABSTAIN, "⚪", "FLAT ⊘"
 
-        # The asset's evolved strategy (core/evo_strategy.py) decides direction and size.
+        # The asset's strategy (core/evo_strategy.py; evolved or network, named in the post) decides direction and size.
         evo = signal_data.get("evo_strategy") or {"problem": "no strategy reading"}
         fields: List[Dict[str, Any]] = [{}, {}, {}]
         ps_e = signal_data.get("position_size") or {}
         from core import evo_strategy
+        kind_title = evo_strategy.strategy_label(None if evo.get("problem") else evo).title()    # Evolved / Network Strategy
         if evo.get("problem"):
             what = f"**NO TRADE ⊘**\nReading unavailable: {evo['problem']}"
         else:
@@ -222,7 +223,7 @@ class SignalNotifier:
                 size = (f"**Notional:** `{ps_e.get('notional_pct', 0):g}%` of capital\n**Margin:** `{ps_e.get('margin_pct', 0):g}%` at "
                         f"`{ps_e.get('leverage', 1):g}x`\n*{ps_e.get('rule', '')}*")
         fields[:3] = [
-            {"name": "🧬 Evolved Strategy", "value": what[:1024], "inline": True},
+            {"name": f"🧬 {kind_title}", "value": what[:1024], "inline": True},
             {"name": "🎯 Execution", "value": levels[:1024], "inline": True},
             {"name": "💼 Position Size", "value": size[:1024], "inline": True},
         ]
@@ -254,11 +255,11 @@ class SignalNotifier:
         act = evo_strategy.action(evo)
         head = {"open": "🚀", "flip": "⚠️", "close": "⚠️", "resize": "📐", "hold": "⏸️", "flat": "⏸️", "none": "⛔"}[act["code"]]
         embed = {
-            "title": f"{head} {icon_emoji} {asset_id} Evolved Strategy — {act['text']} — {signal_date}",
+            "title": f"{head} {icon_emoji} {asset_id} {kind_title} — {act['text']} — {signal_date}",
             "description": f"**Asset:** {asset_name}",
             "color": color,
             "fields": fields,
-            "footer": {"text": "Evo Trading Hub • evolved strategy per asset"},
+            "footer": {"text": "Evo Trading Hub • one strategy per asset, evolved or network"},
             "timestamp": datetime.now(timezone.utc).isoformat(),   # when the card was made
         }
 
@@ -364,17 +365,20 @@ class SignalNotifier:
         is_win = outcome == "WIN" or pnl_pct >= 0
         color = COLOR_LONG if is_win else COLOR_SHORT
 
-        # Determine trigger reason (exit_reason is set by the journal for evolved-strategy and manual closes)
+        # Determine trigger reason (exit_reason is set by the journal for strategy and manual closes); exit_strategy names the kind of
+        # strategy that ended it (evolved / network), else the one that opened it
         reason = str(trade_data.get("exit_reason") or "")
+        from core import evo_strategy
+        label = trade_data.get("exit_strategy") or evo_strategy.strategy_label(trade_data.get("evo_strategy"))
         if reason in ("strategy_flat", "strategy_flip"):
             what = "went flat" if reason == "strategy_flat" else "changed side"
             title = f"🧬 STRATEGY {'WENT FLAT' if reason == 'strategy_flat' else 'CHANGED SIDE'} — CLOSE THE WHOLE {direction} {asset_id}"
-            desc = (f"The evolved strategy for **{asset_name}** ({asset_id}) {what} after the close of `{exit_date}`. The journal "
+            desc = (f"The {label} for **{asset_name}** ({asset_id}) {what} after the close of `{exit_date}`. The journal "
                     f"closed the whole {direction} at that close, as the strategy was tested. Close your whole position.")
         elif reason == "strategy_reduce":
             frac = float(trade_data.get("closed_fraction_pct") or 0.0)
             title = f"🧬 STRATEGY REDUCED — {frac:.0f}% OF THE {direction} {asset_id} CLOSED"
-            desc = (f"The evolved strategy for **{asset_name}** ({asset_id}) cut the position from "
+            desc = (f"The {label} for **{asset_name}** ({asset_id}) cut the position from "
                     f"`{float(trade_data.get('from_x') or 0):.2f}x` to `{float(trade_data.get('to_x') or 0):.2f}x` of the share after the "
                     f"close of `{exit_date}`. The journal booked the {frac:.1f}% closed at that close as its own result (entry = the "
                     f"average entry of the position); the rest of the {direction} stays open.")

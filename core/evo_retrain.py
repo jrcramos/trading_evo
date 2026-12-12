@@ -1,8 +1,9 @@
 """
 The Evolved Strategies tab's "Retrain" (2026-12-04): starts scripts/research/evo/retrain_pick.py for the chosen assets as its own
 process, reads its progress and log, and cancels it. The process is detached from the hub, so a hub restart does not stop a
-retrain (each one takes about 1.5-2 hours per asset); the new strategy replaces the old one only when it passes the fair bar and
-beats it (retrain_pick.py), and the app reads strategy files fresh, so no restart is needed after an export.
+retrain (each one takes about 2-4.5 hours per asset, AAPL's 45 years 4.2 h, then 5-15 minutes of networks: scripts/research/nn/retrain_nn.py); the best new
+strategy, evolved or network, replaces the old one only when it passes the fair bar and beats it (retrain_pick.py), and the app
+reads strategy files fresh, so no restart is needed after an export.
 """
 from __future__ import annotations
 

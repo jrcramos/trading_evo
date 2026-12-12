@@ -1,14 +1,19 @@
 // ============================================================================================================
-// Evolved Strategies tab: Retrain (user 2026-12-04: "there is no option in the app to manually re run evo training and picking new
+// Strategies tab: Retrain (user 2026-12-04: "there is no option in the app to manually re run evo training and picking new
 // strategy if it beats the old"). Starts scripts/research/evo/retrain_pick.py through /api/evo/retrain (core/evo_retrain.py): the
 // group test (10 input sets, per input and per family) and the chooser; a new strategy replaces the old one only when it passes the
 // fair bar and beats it. Runs as its own process (a hub restart does not stop it); this panel polls its status.
+// Since 2026-12-11 (user: "When an asset is trained then it should train network and evolved and pick the best") it also trains
+// networks on the same rule (scripts/research/nn/retrain_nn.py) and one chooser takes the best of the old strategy, the evolution's
+// candidates and the networks'.
 // ============================================================================================================
 
 const EvoRetrain = { st: null, timer: null, picked: null, logOpen: false };
 
 const erEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const erScore = (x) => (x == null || !isFinite(x) ? '--' : `${x >= 0 ? '+' : ''}${Number(x).toFixed(3)}`);
+const erKind = (k) => (k === 'network' ? 'network' : k === 'evolved' ? 'evolved' : 'old');
+const erBest = (c) => (c ? `${erEsc(c.candidate)} worst ${erScore(c.worst)} ${c.passes ? '<span style="color:#10B981;">passes</span>' : '<span style="color:#F59E0B;">fails the bar</span>'}` : 'none');
 
 function erElapsed(st) {
   if (!st || !st.started_at) return '';
@@ -50,10 +55,12 @@ function renderEvoRetrain() {
     const results = Object.entries(st.results || {}).map(([a, r]) => {
       const rep = r.outcome === 'replaced';
       const txt = rep
-        ? `NEW strategy <strong>${erEsc(r.pick)}</strong>${r.set ? ` (inputs ${erEsc(r.set)})` : ''}: worst score ${erScore(r.pick_worst)} vs the old ${erScore(r.live_worst)}. The app uses it from the next run.`
-        : r.outcome === 'export_failed' ? 'the new strategy did not pass the Python = MATLAB check: the old one stays (see the log)'
-          : `old strategy kept: ${erEsc(r.reason || '')}${r.live_worst != null ? ` (old worst ${erScore(r.live_worst)})` : ''}`;
-      return `<tr><td><strong>${erEsc(a)}</strong></td><td style="color:${rep ? '#10B981' : '#CBD5E1'};">${txt}</td></tr>`;
+        ? `NEW ${erKind(r.pick_kind)} strategy <strong>${erEsc(r.pick)}</strong>${r.set ? ` (inputs ${erEsc(r.set)})` : ''}: worst score ${erScore(r.pick_worst)} vs the old ${erScore(r.live_worst)}. The app uses it from the next run.`
+        : r.outcome === 'export_failed' ? 'the new strategy did not pass the check that the app trades it exactly as it was trained: the old one stays (see the log)'
+          : `old ${r.live_kind === 'network' ? 'network ' : ''}strategy kept: ${erEsc(r.reason || '')}${r.live_worst != null ? ` (old worst ${erScore(r.live_worst)})` : ''}`;
+      const both = (r.best_evolved || r.best_network)
+        ? `<div style="color:#94A3B8; font-size:0.78rem; margin-top:2px;">Best evolved: ${erBest(r.best_evolved)} &middot; best network: ${erBest(r.best_network)}</div>` : '';
+      return `<tr><td><strong>${erEsc(a)}</strong></td><td style="color:${rep ? '#10B981' : '#CBD5E1'};">${txt}${both}</td></tr>`;
     }).join('');
     state = `<div style="margin-top: 12px; border-left: 3px solid ${col}; padding: 6px 10px; background: rgba(255,255,255,0.03); border-radius: 6px;">
       <div><strong style="color:${col};">${erEsc(st.state)}</strong> &middot; ${erEsc((st.assets || []).join(', '))} &middot; ${erEsc(st.step || '')}
@@ -66,7 +73,7 @@ function renderEvoRetrain() {
   }
   const n = EvoRetrain.picked.size;
   host.innerHTML = `<div class="panel-box" style="margin-bottom: 18px;">
-    <h3 class="evo-h3">Retrain <span class="evo-sub">new evolution for the ticked assets; a strategy is replaced only if the new one passes the fair bar and beats it</span></h3>
+    <h3 class="evo-h3">Retrain <span class="evo-sub">new evolution and networks for the ticked assets; a strategy is replaced only if the best new one passes the fair bar and beats it</span></h3>
     <div class="er-assets">${boxes}</div>
     <div class="btn-row" style="margin-top: 10px; align-items: center; gap: 10px; flex-wrap: wrap;">
       <button type="button" class="btn btn-secondary" onclick="erPickTraded()" ${running ? 'disabled' : ''}>Tick the traded assets</button>
@@ -77,7 +84,7 @@ function renderEvoRetrain() {
         ? '<button type="button" class="btn btn-danger" onclick="erCancel()">Cancel retrain</button>'
         : `<button type="button" class="btn btn-primary" onclick="erStart()" ${n ? '' : 'disabled'}>Retrain ${n || ''} asset${n === 1 ? '' : 's'}</button>`}
     </div>
-    <p class="evo-note">About 1.5-2 hours per asset with 12 restarts and one MATLAB process (two processes: about half, with 2 GB more RAM). Each asset runs 10 input sets (a weight per input, or per family of inputs) and the chooser compares the live strategy, the best restart and the averages on train, validation and test years; the old file is backed up before a new one is written. Closing the page or restarting the app does not stop it.</p>
+    <p class="evo-note">About 2-4.5 hours per asset with 12 restarts and one MATLAB process; a longer history takes longer (AAPL's 45 years: 4.2 hours). Two processes take about half, with 2 GB more RAM, then about 5-15 minutes per asset for the networks. Each asset runs 10 input sets of the evolution (a weight per input, or per family of inputs) and 9 network forms (12 networks each, trained by Adam on the same rule: the score is FLAT inside the dead band, LONG or SHORT outside it). One chooser compares the live strategy with the evolution's best restart and averages and each network form's best network and averages, on train, validation and test years; the old file is backed up before a new one is written. Closing the page or restarting the app does not stop it.</p>
     ${state}
   </div>`;
 }
@@ -94,8 +101,8 @@ async function erStart() {
   if (!assets.length) return;
   const restarts = Number((document.getElementById('er-restarts') || {}).value || 12);
   const procs = Number((document.getElementById('er-procs') || {}).value || 1);
-  const hours = (assets.length * 1.75 * (restarts / 12) / Math.min(procs, assets.length)).toFixed(1);
-  if (!confirm(`Retrain ${assets.join(', ')}? About ${hours} hours. A strategy is replaced only if the new one passes the fair bar and beats it.`)) return;
+  const hours = (assets.length * 3 * (restarts / 12) / Math.min(procs, assets.length) + assets.length * 0.2).toFixed(1);
+  if (!confirm(`Retrain ${assets.join(', ')}? About ${hours} hours (evolution, then networks). A strategy is replaced only if the best new one, evolved or network, passes the fair bar and beats it.`)) return;
   try {
     const res = await fetch(`/api/evo/retrain?assets=${encodeURIComponent(assets.join(','))}&restarts=${restarts}&procs=${procs}`, { method: 'POST' });
     const body = await res.json().catch(() => ({}));

@@ -1,7 +1,7 @@
 """
 Position-stacking limits: one open position per asset. A second signal in the same direction is a HOLD (the strategy's size change is
-advised on the card); one in the opposite direction is refused as a conflict until the open trade is closed. Each evolved strategy was
-tested alone on its own share of the capital, so there is no cluster limit between assets (the cluster code is kept, switched off).
+advised on the card); one in the opposite direction is refused as a conflict until the open trade is closed. Each strategy (evolved or
+network) was tested alone on its own share of the capital, so there is no cluster limit between assets (the cluster code is kept, switched off).
 """
 
 from __future__ import annotations
@@ -81,7 +81,7 @@ def check_new_position(
                 "reason": f"{rd} already open since {r.get('date')}; the opposite {d} reading is not opened while it "
                           f"runs (no hedging the model against itself)."}
 
-    if not cluster_cap:                     # an evolved-strategy signal: rule 1 only
+    if not cluster_cap:                     # a strategy signal (evolved or network): rule 1 only
         return {"allowed": True, "code": None, "reason": "", "existing": None, "cluster": cluster, "cluster_open": None}
     same_side = [r for r in open_list
                  if str(r.get("direction") or "").strip().upper() == d and _rec_cluster(r) == cluster

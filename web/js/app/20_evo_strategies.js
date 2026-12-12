@@ -1,7 +1,9 @@
 // ============================================================================================================
-// Evolved Strategies tab (user 2026-12-03: "a tab that clearly shows each evolutionary algo trained for each asset and what it does
+// Strategies tab, evolved and network (user 2026-12-03: "a tab that clearly shows each evolutionary algo trained for each asset and what it does
 // and how it works ... i have no clue how long short are decided").
 // Data: GET /api/evo/explain (core/evo_explain.py), chart: GET /api/evo/{asset}/chart.png. Read-only.
+// Since 2026-12-11 an asset's strategy may be a network (the Retrain trains both and keeps the best): same rule, a network in place
+// of the weight per input; structure.kind says which, and the texts below follow it.
 // ============================================================================================================
 
 const EvoTab = { data: null, selected: null };
@@ -11,6 +13,11 @@ function evoEsc(s) {
 }
 const evoPct = (x, d = 1) => (x == null || !isFinite(x) ? '--' : `${x >= 0 ? '+' : ''}${Number(x).toFixed(d)}%`);
 const evoSideColor = (d) => (d === 'LONG' ? '#10B981' : d === 'SHORT' ? '#F43F5E' : '#94A3B8');
+const evoIsNet = (a) => ((a && a.structure) || {}).kind === 'network';
+const evoNetForm = (s) => {
+  const h = (s.hidden_units || [])[0];
+  return h ? `one hidden layer of ${h} units` : 'linear (one weight per input)';
+};
 
 async function loadEvoStrategies(force = false) {
   const root = document.getElementById('evo-tab-body');
@@ -28,7 +35,7 @@ async function loadEvoStrategies(force = false) {
   }
   const list = EvoTab.data;
   if (!list.length) {
-    root.innerHTML = '<div style="padding: 24px; color: #94A3B8;">No asset has an evolved strategy file (models/evo).</div>';
+    root.innerHTML = '<div style="padding: 24px; color: #94A3B8;">No asset has a strategy file yet (models/evo). Train one: tick the asset and press Retrain (evolution and networks).</div>';
     return;
   }
   if (!EvoTab.selected || !list.find((a) => a.asset === EvoTab.selected)) {
@@ -55,7 +62,7 @@ function evoOverviewHtml(list) {
     const pos = r.position == null ? '--' : `${r.position >= 0 ? '+' : ''}${Number(r.position).toFixed(2)}x`;
     return `<tr class="evo-row${a.asset === EvoTab.selected ? ' evo-row-active' : ''}" data-asset="${evoEsc(a.asset)}" onclick="selectEvoAsset('${evoEsc(a.asset)}')">
       <td><strong>${evoEsc(a.asset)}</strong></td>
-      <td>${a.traded ? '<span class="evo-chip evo-chip-on">Traded</span>' : '<span class="evo-chip">not traded</span>'}${a.passes_fair_bar ? '' : ' <span class="evo-chip evo-chip-weak">fails the bar</span>'}</td>
+      <td>${a.traded ? '<span class="evo-chip evo-chip-on">Traded</span>' : '<span class="evo-chip">not traded</span>'}${evoIsNet(a) ? ' <span class="evo-chip" title="trained by Adam on the same rule">network</span>' : ''}${a.passes_fair_bar ? '' : ' <span class="evo-chip evo-chip-weak">fails the bar</span>'}</td>
       <td style="color: ${evoSideColor(r.direction)}; font-weight: 700;">${evoEsc(r.direction || '--')}</td>
       <td>${pos}</td>
       <td>${evoEsc(r.since || '--')}${r.bars_in_side ? ` <span style="color:#64748B;">(${r.bars_in_side} bars)</span>` : ''}</td>
@@ -102,7 +109,7 @@ function renderEvoDetail() {
     <div style="font-size: 1.5rem; font-weight: 800; color:${evoSideColor(side)};">${evoEsc(a.asset)}: ${evoEsc(side)} ${posTxt}</div>
     <div style="color:#CBD5E1; margin-top: 4px;">After the close of <strong>${evoEsc(r.bar_date || '--')}</strong>; ${evoEsc(side)} since ${evoEsc(r.since || '--')} (${r.bars_in_side || 0} bars); the bar before ${r.previous_position == null ? '--' : (r.previous_position >= 0 ? '+' : '') + Number(r.previous_position).toFixed(2) + 'x'}.</div>
     ${members.length > 1 ? `<div style="color:#CBD5E1; margin-top: 4px;">The ${members.length} members vote: <span style="color:#10B981;">${nL} long</span>, <span style="color:#F43F5E;">${nS} short</span>${nF ? `, ${nF} flat` : ''}. The trade is the <em>average of their positions</em>, so a few large votes can outweigh many small ones.</div>` : ''}
-    <div style="color:#94A3B8; margin-top: 4px; font-size: 0.8rem;">Strategy ${evoEsc(a.strategy_id)} made ${evoEsc(a.created || '--')} &middot; ${a.traded ? 'traded (Settings: Trading)' : 'not traded (tick it in Settings: Trading)'} &middot; ${a.passes_fair_bar ? 'passed the fair bar on train, validation and test' : '<span style="color:#F59E0B;">did NOT pass the fair bar (exported as the best found)</span>'}</div>
+    <div style="color:#94A3B8; margin-top: 4px; font-size: 0.8rem;">${evoIsNet(a) ? `Network strategy (${evoEsc(s.candidate || '')}, trained by Adam)` : 'Evolved strategy'} ${evoEsc(a.strategy_id)} made ${evoEsc(a.created || '--')} &middot; ${a.traded ? 'traded (Settings: Trading)' : 'not traded (tick it in Settings: Trading)'} &middot; ${a.passes_fair_bar ? 'passed the fair bar on train, validation and test' : '<span style="color:#F59E0B;">did NOT pass the fair bar (exported as the best found)</span>'}</div>
   </div>`;
 
   // 2. why: members, families, inputs
@@ -115,7 +122,9 @@ function renderEvoDetail() {
     why = `<div class="evo-grid2">
       <div class="panel-box">
         <h3 class="evo-h3">Score ${d.score >= 0 ? '+' : ''}${Number(d.score).toFixed(3)} <span class="evo-sub">= the inputs' pushes + lean ${d.lean >= 0 ? '+' : ''}${Number(d.lean).toFixed(3)}</span></h3>
-        <p class="evo-note">Each input's push = how unusual it is today (z, in train-year standard deviations) &times; its weight, smoothed. Green pushes LONG, red pushes SHORT. These add up exactly to the score.</p>
+        ${d.network
+          ? `<p class="evo-note">A network has no fixed weight per input: each input's push is its share of the network's score today, measured from a day with every input at its train-year average (whose score is the lean), smoothed the same way (integrated gradients). Green pushes LONG, red pushes SHORT. They add up to the score to within ${Math.abs(Number(d.residual || 0)).toExponential(0)}.</p>`
+          : `<p class="evo-note">Each input's push = how unusual it is today (z, in train-year standard deviations) &times; its weight, smoothed. Green pushes LONG, red pushes SHORT. These add up exactly to the score.</p>`}
         <h4 class="evo-h4">By family of inputs</h4>
         ${famEntries.map(([f, v]) => evoBar(v, famMax, evoEsc(f))).join('')}
         ${members.length > 1 ? `<h4 class="evo-h4">Members' positions (the trade = their average, ${posTxt})</h4>
@@ -150,19 +159,24 @@ function renderEvoDetail() {
   const famShare = (s.families || []);
   const famShareMax = Math.max(1e-9, ...famShare.map((f) => f.share_pct));
   const made = `<div class="evo-grid2">
-    <div class="panel-box"><h3 class="evo-h3">Its settings <span class="evo-sub">found by the evolution, fixed in models/evo/${evoEsc(a.asset)}.json</span></h3>
+    <div class="panel-box"><h3 class="evo-h3">Its settings <span class="evo-sub">${evoIsNet(a) ? 'trained by Adam' : 'found by the evolution'}, fixed in models/evo/${evoEsc(a.asset)}.json</span></h3>
       <table class="evo-table evo-table-tight"><tbody>
         <tr><td>Inputs</td><td>${s.n_inputs} (${s.n_used} with a usable spread)${(a.input_groups || []).length ? `; extra groups: ${evoEsc(a.input_groups.join(', '))}` : ''}</td><td class="evo-why">price signals, Fibonacci readings${(a.input_groups || []).length ? ' and the extra groups' : ''}</td></tr>
-        <tr><td>Members</td><td>${s.n_members}</td><td class="evo-why">${s.n_members > 1 ? 'separately evolved strategies; the trade is their average position (steadier than any one)' : 'a single evolved strategy'}</td></tr>
-        <tr><td>Lean (bias)</td><td>${rng(s.bias)}</td><td class="evo-why">added to the score every day: above 0 tilts it towards LONG</td></tr>
+        ${evoIsNet(a)
+          ? `<tr><td>Members</td><td>${s.n_members}</td><td class="evo-why">${s.n_members > 1 ? 'networks' : 'one network'} (${evoNetForm(s)}) trained separately by Adam to beat holding on the train and validation years${s.n_members > 1 ? '; the trade is their average position' : ''}</td></tr>
+        <tr><td>Lean</td><td>${rng(s.bias)}</td><td class="evo-why">the score of a day with every input at its train-year average: above 0 tilts it towards LONG</td></tr>`
+          : `<tr><td>Members</td><td>${s.n_members}</td><td class="evo-why">${s.n_members > 1 ? 'separately evolved strategies; the trade is their average position (steadier than any one)' : 'a single evolved strategy'}</td></tr>
+        <tr><td>Lean (bias)</td><td>${rng(s.bias)}</td><td class="evo-why">added to the score every day: above 0 tilts it towards LONG</td></tr>`}
         <tr><td>Smoothing</td><td>${rng(s.smoothing)} (half-life ${hl[0] === hl[1] ? hl[0] : hl[0] + ' to ' + hl[1]} bars)</td><td class="evo-why">how much yesterday's score carries over; 0 = reacts fully to each day</td></tr>
         <tr><td>Dead band</td><td>${rng(s.dead_band, 4)}</td><td class="evo-why">a score closer to 0 than this means FLAT (no position)</td></tr>
         <tr><td>Gain</td><td>${rng(s.gain, 2)}</td><td class="evo-why">position grows by this much per unit of score past the dead band</td></tr>
         <tr><td>Size limit</td><td>${Number(s.emax).toFixed(1)} &times; ${Number(s.lev).toFixed(3)} = ${Number(s.max_position).toFixed(2)}x</td><td class="evo-why">the largest position, in units of the asset's capital (leverage factor sets every asset to the same daily risk as BTC at 2x)</td></tr>
       </tbody></table></div>
-    <div class="panel-box"><h3 class="evo-h3">What it listens to <span class="evo-sub">share of all weight, by family</span></h3>
+    <div class="panel-box"><h3 class="evo-h3">What it listens to <span class="evo-sub">${evoIsNet(a) ? "share of the inputs' average effect on the score (train years), by family" : 'share of all weight, by family'}</span></h3>
       ${famShare.map((f) => `<div class="evo-bar-row"><div class="evo-bar-label">${evoEsc(f.family)}</div><div class="evo-bar-track"><div style="position:absolute; left:0; width:${f.share_pct / famShareMax * 100}%; top:3px; bottom:3px; background:#6366F1; border-radius:3px;"></div></div><div class="evo-bar-val">${f.share_pct.toFixed(1)}%</div></div>`).join('')}
-      <p class="evo-note">Most weights sit at the box edge (+1 or &minus;1): the strategy is close to a vote of all its inputs, each saying "high value = long" or "high value = short". What decides a day is which inputs are unusual that day (table above).</p>
+      ${evoIsNet(a)
+        ? '<p class="evo-note">A network can weigh an input differently on different days (its effect depends on the other inputs); this is the average over the train years. What decided today is in the table above.</p>'
+        : '<p class="evo-note">Most weights sit at the box edge (+1 or &minus;1): the strategy is close to a vote of all its inputs, each saying "high value = long" or "high value = short". What decides a day is which inputs are unusual that day (table above).</p>'}
     </div></div>`;
 
   const chart = `<div class="panel-box"><h3 class="evo-h3">Its last 120 bars <span class="evo-sub">price coloured by the side held, position below</span></h3>

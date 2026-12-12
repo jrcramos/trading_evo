@@ -30,7 +30,7 @@
     <!-- Top Header -->
     <header class="hub-header">
       <div class="header-brand" id="btn-brand-home" role="button" tabindex="0" title="Go to Home / Market Matrix">
-        <div class="logo-badge" title="Evo Trading Hub: one evolved strategy per asset">
+        <div class="logo-badge" title="Evo Trading Hub: one strategy per asset, evolved or a network, the best of both">
           <svg class="knn-logo-svg" viewBox="0 0 48 48" width="34" height="34" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
               <linearGradient id="brandRay1" x1="24" y1="24" x2="35" y2="14" gradientUnits="userSpaceOnUse">
@@ -85,7 +85,7 @@
         </div>
         <div class="brand-text">
           <h1>Evo<span class="brand-sub"> TRADING HUB</span></h1>
-          <span class="brand-tagline">One evolved strategy per asset</span>
+          <span class="brand-tagline">One strategy per asset: evolved or network</span>
         </div>
       </div>
 
@@ -165,7 +165,7 @@
         <button id="btn-add-asset-modal" class="btn btn-outline" title="Add a new ticker">
           <span class="btn-icon">+</span> Add Asset
         </button>
-        <button id="btn-open-guide-header" class="btn btn-outline" title="How the evolved strategies trade">
+        <button id="btn-open-guide-header" class="btn btn-outline" title="How the strategies (evolved and network) trade">
           <span class="btn-icon">📖</span> How It Works
         </button>
       </div>
@@ -269,7 +269,7 @@
         <span class="tab-icon">📈</span> Live PnL &amp; Performance
       </button>
       <button class="nav-tab" data-tab="tab-evo" id="nav-tab-evo">
-        <span class="tab-icon">🧬</span> Evolved Strategies
+        <span class="tab-icon">🧬</span> Strategies
       </button>
       <button class="nav-tab" data-tab="tab-settings" id="nav-tab-settings">
         <span class="tab-icon">⚙️</span> Settings & Alerts
@@ -311,7 +311,7 @@
         <div class="section-toolbar">
           <div class="toolbar-title">
             <h2>Multi-Asset Directional Matrix</h2>
-            <p class="section-desc">Each card is the asset's evolved strategy: today's position, the order to place and its record on the held-out years</p>
+            <p class="section-desc">Each card is the asset's strategy (evolved or network, the card says which): today's position, the order to place and its record on the held-out years</p>
           </div>
           <div class="toolbar-filters">
             <button class="filter-pill active" data-filter="all">All Assets</button>
@@ -1303,8 +1303,8 @@
       <section id="tab-evo" class="tab-pane">
         <div class="section-toolbar">
           <div class="toolbar-title">
-            <h2>Evolved Strategies &mdash; how each asset decides LONG, SHORT or flat</h2>
-            <p class="section-desc">One strategy per asset, found by evolution (REvo) on the train years, picked on the validation years, checked on test years it never saw. After every daily close it reads the asset's inputs and gives one number: the position.</p>
+            <h2>Strategies &mdash; how each asset decides LONG, SHORT or flat</h2>
+            <p class="section-desc">One strategy per asset, of one of two kinds: <strong>evolved</strong> (found by evolution, REvo) or a <strong>network</strong> (trained by Adam on the same rule). Both are fitted on the train years, picked on the validation years and checked on test years they never saw; the Retrain trains both kinds and keeps the best. After every daily close the strategy reads the asset's inputs and gives one number: the position.</p>
           </div>
           <div class="toolbar-actions"><button class="btn btn-secondary" onclick="loadEvoStrategies(true)">Reload</button></div>
         </div>
@@ -1317,11 +1317,11 @@
             <div class="evo-arrow">&rarr;</div>
             <div class="evo-step"><div class="evo-step-n">3</div><strong>Standardise</strong><span>z = (input &minus; train-year mean) / train-year spread, cut at &plusmn;5: "how unusual is it today"</span></div>
             <div class="evo-arrow">&rarr;</div>
-            <div class="evo-step"><div class="evo-step-n">4</div><strong>Score</strong><span>sum of z &times; weight (weights &minus;1..+1) / &radic;inputs + lean, then smoothed with yesterday's score</span></div>
+            <div class="evo-step"><div class="evo-step-n">4</div><strong>Score</strong><span>evolved: sum of z &times; weight (weights &minus;1..+1) / &radic;inputs + lean; network: the same inputs through one hidden layer (GELU); then smoothed with yesterday's score</span></div>
             <div class="evo-arrow">&rarr;</div>
             <div class="evo-step"><div class="evo-step-n">5</div><strong>Position</strong><span>side = sign of the score; size = gain &times; (|score| &minus; dead band), capped; inside the dead band = flat</span></div>
             <div class="evo-arrow">&rarr;</div>
-            <div class="evo-step"><div class="evo-step-n">6</div><strong>Average the members</strong><span>most assets have several evolved members: the trade is the average of their positions</span></div>
+            <div class="evo-step"><div class="evo-step-n">6</div><strong>Average the members</strong><span>most assets have several members (evolved or network): the trade is the average of their positions</span></div>
           </div>
           <div class="evo-outcomes">
             <div style="border-color:#10B981;"><strong style="color:#10B981;">Position &gt; 0 &rarr; LONG</strong><span>size = position &times; the asset's capital (2.0x = twice it, set 2x leverage)</span></div>
@@ -1357,15 +1357,15 @@
               <div class="form-group">
                 <label for="cfg-min-exchange-leverage">Lowest Leverage the Exchange Accepts:</label>
                 <input type="number" id="cfg-min-exchange-leverage" class="text-input" min="1" max="10" step="1" value="2" style="max-width: 160px;">
-                <small class="form-help">Hyperliquid: 2x. An evolved-strategy position of 1x or less is placed at this leverage and the card tells you to add margin up to the order's whole value, so it is backed exactly as the tested 1x position (a long cannot be liquidated).</small>
+                <small class="form-help">Hyperliquid: 2x. A strategy position of 1x or less is placed at this leverage and the card tells you to add margin up to the order's whole value, so it is backed exactly as the tested 1x position (a long cannot be liquidated).</small>
               </div>
 
               <div class="form-group" id="cfg-trade-module-group">
                 <label style="font-weight: 600;">Trading: the assets you trade</label>
-                <small class="form-help" style="display: block; margin-bottom: 8px;">Every asset is traded by its evolved strategy. Only the ticked assets run in the daily Scenario 1 (the scheduled run and "run all"), open journal trades and post to Discord; an unticked asset can still be run by hand for its card. A strategy marked "fails the bar" is the best one found so far, but it did not beat holding the asset and its own constant average size on the train, validation AND test years. Save, then run the assets.</small>
+                <small class="form-help" style="display: block; margin-bottom: 8px;">Every asset is traded by its strategy (evolved or network, whichever its last Retrain picked). Only the ticked assets run in the daily Scenario 1 (the scheduled run and "run all"), open journal trades and post to Discord; an unticked asset can still be run by hand for its card. A strategy marked "fails the bar" is the best one found so far, but it did not beat holding the asset and its own constant average size on the train, validation AND test years. Save, then run the assets.</small>
                 <div style="overflow-x: auto;">
                   <table class="data-table" id="cfg-evo-table" style="font-size: 0.85em;">
-                    <thead><tr><th>Asset</th><th>Trading</th><th>Strategy</th><th>Test years (a year)</th><th>Now</th></tr></thead>
+                    <thead><tr><th>Asset · kind</th><th>Trading</th><th>Fair bar</th><th>Test years (a year)</th><th>Now</th></tr></thead>
                     <tbody id="cfg-evo-assets"></tbody>
                   </table>
                 </div>
@@ -1479,7 +1479,7 @@
               <div>
                 <h3>💾 Automated Backups &amp; System Snapshots</h3>
                 <p class="section-desc" style="margin-top: 4px; font-size: 0.85rem; color: var(--text-muted);">
-                  Transactional snapshots of SQLite trade journal, forward ledger, evolved strategies, configuration registries, signal states, and trained MATLAB model weights.
+                  Transactional snapshots of SQLite trade journal, forward ledger, strategies (evolved and network), configuration registries, signal states, and trained MATLAB model weights.
                 </p>
               </div>
               <div style="display: flex; gap: 8px; align-items: center;">
@@ -1618,12 +1618,12 @@
                 </h2>
               </div>
               <p class="guide-hero-desc">
-                Every asset is traded by its own <strong>evolved strategy</strong>: a fixed formula over about 230 daily inputs, read after every closed
+                Every asset is traded by its own strategy, <strong>evolved</strong> (REvo) or a <strong>network</strong> (Adam), whichever its training picked: a fixed formula over about 230 daily inputs, read after every closed
                 daily bar. It answers with a position every day: long, short or flat, and how large. The hub never places orders: it gives a card,
                 records it in the journal and tells you when a trade closes.
               </p>
               <div class="guide-hero-badges">
-                <span class="guide-hero-badge badge-ensemble">🧬 One evolved strategy per asset</span>
+                <span class="guide-hero-badge badge-ensemble">🧬 One strategy per asset: evolved or network</span>
                 <span class="guide-hero-badge badge-causal">🛡️ Fixed train / validation / test years</span>
                 <span class="guide-hero-badge">📏 Fair bar: beat hold and its own average size</span>
                 <span class="guide-hero-badge">💰 Costs, funding and liquidation in every number</span>
@@ -1684,9 +1684,9 @@
                   </tr>
                   <tr>
                     <td><strong>Now and then</strong></td>
-                    <td>Look at <strong>Evolved Strategies</strong>: what each strategy listens to, which inputs pushed today's reading and its record.
+                    <td>Look at <strong>Strategies</strong>: what each strategy (evolved or network) listens to, which inputs pushed today's reading and its record.
                       Make a backup snapshot in Settings &rarr; Backups.</td>
-                    <td>Evolved Strategies; Settings</td>
+                    <td>Strategies; Settings</td>
                   </tr>
                 </tbody>
               </table>
@@ -1726,8 +1726,14 @@ position(t) = sign(score) &times; min(emax, gain &times; max(0, |score| &minus; 
             <p class="guide-text">
               <strong>w</strong> is one weight per input (+ pushes long, &minus; pushes short), the <strong>dead band</strong> keeps the strategy flat on a
               weak score and <strong>gain / emax / lev</strong> turn the rest into a size. A strategy is the average of several members' positions, so the
-              trade is the average of their positions, not the sign of their average score. The <strong>Evolved Strategies</strong> tab shows all of
+              trade is the average of their positions, not the sign of their average score. The <strong>Strategies</strong> tab shows all of
               it per asset, with the exact split of today's score into the inputs that pushed it.
+            </p>
+            <p class="guide-text">
+              A <strong>network</strong> strategy uses the very same inputs, standardising, smoothing, dead band and sizing; only the score differs:
+              <code>z &middot; W1 + b1</code> through GELU, times <code>W2</code>, plus <code>b</code> (one hidden layer, trained by Adam). Its card,
+              Discord post and journal rows say <em>network strategy</em>; it opens, adds, reduces (a partial close) and closes exactly like an
+              evolved one. The split of today's score into inputs is exact for both (integrated gradients for a network).
             </p>
           </div>
 
@@ -1764,7 +1770,7 @@ position(t) = sign(score) &times; min(emax, gain &times; max(0, |score| &minus; 
               <span class="guide-card-tag">EVO_STRATEGY_PLAYBOOK.md</span>
             </div>
             <p class="guide-text">
-              Per asset, an evolutionary search restarts until a strategy beats both the asset's own 1x buy-and-hold and a constant position of the
+              Per asset, an evolutionary search (and, in the Retrain, networks trained by Adam on the same data) looks for a strategy that beats both the asset's own 1x buy-and-hold and a constant position of the
               strategy's own average size, with a largest fall no deeper than buy-and-hold's, on the <strong>train</strong>, the
               <strong>validation</strong> and the <strong>test</strong> years (a fixed permutation of whole years per asset, drawn once). The search
               sees train and validation years only; the test years are only checked. Costs, funding and liquidation are in every number.
@@ -1810,11 +1816,11 @@ position(t) = sign(score) &times; min(emax, gain &times; max(0, |score| &minus; 
               </table>
             </div>
             <p class="guide-text">
-              To train new strategies: Evolved Strategies tab &rarr; <strong>Retrain</strong>. It runs the group test and the chooser for the ticked assets (about 1.5-2 hours an asset) and replaces a strategy only when the new one passes the fair bar and beats the old one (<code>EVO_STRATEGY_PLAYBOOK.md</code>).
+              To train new strategies: Strategies tab &rarr; <strong>Retrain</strong>. For the ticked assets it runs the evolution (group test, about 2-4.5 hours an asset, longer for a longer history), then trains networks with Adam on the same data (5-15 minutes), and one chooser keeps the best of both: a strategy is replaced only when the new one, evolved or network, passes the fair bar and beats the old one (<code>EVO_STRATEGY_PLAYBOOK.md</code>).
             </p>
             <div class="btn-row" style="margin-top: 12px;">
               <button type="button" class="btn btn-secondary" id="btn-guide-jump-dashboard">📊 Market Matrix</button>
-              <button type="button" class="btn btn-secondary" id="btn-guide-jump-forecast">🧬 Evolved Strategies</button>
+              <button type="button" class="btn btn-secondary" id="btn-guide-jump-forecast">🧬 Strategies</button>
               <button type="button" class="btn btn-secondary" id="btn-guide-jump-backtest">📈 TradingView Studio</button>
             </div>
           </div>

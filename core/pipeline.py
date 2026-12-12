@@ -1,7 +1,8 @@
 """
-Trading hub pipeline (trading_evo: evolved strategies only; the KNN was stripped from this app on 2026-12-03).
+Trading hub pipeline (trading_evo: one strategy per asset, evolved or a network, whichever its last training picked; the KNN was
+stripped from this app on 2026-12-03).
 
-One asset's run: fresh prices -> the asset's evolved strategy reads the last closed bar (MATLAB make_inputs, ~20 s; core/evo_strategy.py)
+One asset's run: fresh prices -> the asset's strategy reads the last closed bar (MATLAB make_inputs, ~20 s; core/evo_strategy.py)
 -> the journal books what the reading ends -> the card (direction, size, leverage, stop) -> journal + Discord for the assets ticked under
 Settings 'Trading'. Page loads build the card from the saved reading (load_matlab_signal: the name is kept for the API).
 """
@@ -126,7 +127,7 @@ def round_price(x: Any) -> float:
 
 
 class TradingPipeline:
-    """Runs each asset's evolved strategy, builds its card, journals and posts it."""
+    """Runs each asset's strategy (evolved or network), builds its card, journals and posts it."""
 
     # A built card is reused while no input file changed and for at most _SIGNAL_CACHE_TTL seconds (one folder scan per request,
     # _STAMP_MEMO_S); the hub's background warmer rebuilds the cards once the files settle, so a page load finds them ready.
@@ -375,7 +376,8 @@ class TradingPipeline:
 
     def _apply_evo_module(self, signal: Dict[str, Any], asset_id: str) -> None:
         """
-        The asset's evolved strategy (core/evo_strategy.py) sets the card's direction and size from its reading of the last closed bar.
+        The asset's strategy (core/evo_strategy.py; evolved or network, the card names which) sets the card's direction and size from
+        its reading of the last closed bar.
         No take-profit; the stop is the move that takes the asset's whole share. A missing or out-of-date reading is NO TRADE with the
         reason. A strategy that failed the fair bar still makes the card, flagged.
         """
@@ -399,15 +401,16 @@ class TradingPipeline:
         signal["trade_module"] = "evo"
         signal["direction"] = d
         signal["status"] = "ACTIVE_TRADE" if trade else "NO_TRADE"
-        signal["status_badge"] = d if trade else ("NO TRADE (strategy reading missing)" if problem else "FLAT (evolved strategy)")
-        signal["engine"] = "Evolved strategy (per asset)"
+        label = evo_strategy.strategy_label(r)              # 'evolved strategy' / 'network strategy'
+        signal["status_badge"] = d if trade else ("NO TRADE (strategy reading missing)" if problem else f"FLAT ({label})")
+        signal["engine"] = f"{label.capitalize()} (per asset)"
         signal["take_profit"], signal["tp_pct"], signal["risk_reward"] = 0.0, 0.0, 0.0
         signal["stop_loss"] = round_price(sz["stop_price"]) if trade and sz.get("stop_price") else 0.0
         signal["sl_pct"] = round(float(sz["liq_move_pct"]), 2) if signal["stop_loss"] else 0.0
         if problem:
-            reason = f"Evolved strategy: {problem}."
+            reason = f"{label.capitalize()}: {problem}."
         else:
-            reason = (f"Evolved strategy reads {r['direction']} after the close of {r['bar_date']} "
+            reason = (f"{label.capitalize()} reads {r['direction']} after the close of {r['bar_date']} "
                       f"(position {float(r['position']):+.2f}x of the asset's share).")
         signal["actionable_reason"] = reason
         signal["governance_note"] = reason
@@ -430,14 +433,14 @@ class TradingPipeline:
                 # the open order of the bar before (same side) and how far it changes in % of itself (+80 = add 80% to it)
                 "prev_exchange_leverage": sz["prev_exchange_leverage"], "prev_total_margin_pct": round(sz["prev_total_margin_pct"], 2),
                 "scale_pct": None if sz["scale_pct"] is None else round(sz["scale_pct"], 1),
-                "rule": f"evolved strategy: sized on this asset's own {evo_strategy.usd(100, capital)}"}
+                "rule": f"{label}: sized on this asset's own {evo_strategy.usd(100, capital)}"}
         else:
             signal["position_size"] = None
         if r is None:
             signal["evo_strategy"] = {"problem": problem}
         else:
             keep = ("bar_date", "direction", "position", "previous_position", "score", "since", "bars_in_side", "max_leverage",
-                    "strategy_created", "strategy_id", "stats", "history")
+                    "strategy_created", "strategy_id", "strategy_kind", "strategy_candidate", "stats", "history")
             # today: what to trade on the exchange after this bar (open / add / reduce / flip / keep), for the matrix card
             signal["evo_strategy"] = {**{k: r.get(k) for k in keep}, "problem": problem, "sizing": sz,
                                       "today": None if problem else evo_strategy.order_change(r, sz)}
@@ -495,7 +498,7 @@ class TradingPipeline:
             old = str(closed.get("direction") or "").upper()
             pnl, usd = float(closed.get("pnl_pct") or 0.0), float(closed.get("dollar_pnl") or 0.0)
             ended = "went flat" if closed.get("exit_reason") == "strategy_flat" else "changed side"
-            msg = (f"The evolved strategy for {clean} {ended} after the close of {str(closed.get('exit_date'))[:10]}: CLOSE YOUR WHOLE "
+            msg = (f"The {evo_strategy.strategy_label(r)} for {clean} {ended} after the close of {str(closed.get('exit_date'))[:10]}: CLOSE YOUR WHOLE "
                    f"{old} (opened {closed.get('date')}, "
                    f"entry {evo_strategy.fmt_price(closed.get('entry_price'))}). The journal closed all of it at that close, "
                    f"{evo_strategy.fmt_price(closed.get('exit_price'))} ({pnl:+.2f}% after costs, {'+' if usd >= 0 else '-'}${abs(usd):,.2f}).")
@@ -508,7 +511,7 @@ class TradingPipeline:
             if not ends:
                 return
             # Not booked yet (the run books the close before the card; this is a card built before that run): the advice is the same.
-            msg = (f"The evolved strategy for {clean} {what} after the close of {bar}: CLOSE YOUR WHOLE {old} (opened "
+            msg = (f"The {evo_strategy.strategy_label(r)} for {clean} {what} after the close of {bar}: CLOSE YOUR WHOLE {old} (opened "
                    f"{existing.get('date')}, entry {evo_strategy.fmt_price(existing.get('entry_price'))}). The journal closes all of "
                    f"it at that close when the asset is run.")
         if not msg:
@@ -558,7 +561,7 @@ class TradingPipeline:
             # closed or opened here and no trade is journaled for the new reading.
             old_dir = str(existing.get("direction") or "").upper()
             new_dir = str(sig.get("direction") or "").upper()
-            msg = (f"The evolved strategy now reads {new_dir} on {sig.get('asset_id')} and recommends closing the open {old_dir} "
+            msg = (f"The {evo_strategy.strategy_label(sig.get('evo_strategy'))} now reads {new_dir} on {sig.get('asset_id')} and recommends closing the open {old_dir} "
                    f"(opened {existing.get('date')}, entry {existing.get('entry_price')}). Closing is your decision; "
                    f"the {new_dir} below is NOT opened as a trade while the {old_dir} is still open.")
             sig["close_recommendation"] = msg
@@ -569,7 +572,7 @@ class TradingPipeline:
         elif verdict["code"] == "already_open":
             # Same reading as the open trade: the model still agrees, so say it may be worth adding. Never opened here.
             d = str(sig.get("direction") or "").upper()
-            msg = (f"The evolved strategy still reads {d} on {sig.get('asset_id')}, in line with your open {d} "
+            msg = (f"The {evo_strategy.strategy_label(sig.get('evo_strategy'))} still reads {d} on {sig.get('asset_id')}, in line with your open {d} "
                    f"(opened {existing.get('date')}, entry {existing.get('entry_price')}). No new trade is journaled.")
             if sig.get("position_size"):
                 ps = sig.get("position_size") or {}
@@ -577,7 +580,7 @@ class TradingPipeline:
                 order = float(ps.get("order_pct", ps.get("notional_pct", 0)) or 0)
                 total = float(ps.get("total_margin_pct", ps.get("margin_pct", 0)) or 0)
                 today = ((sig.get("evo_strategy") or {}).get("today") or {}).get("text")
-                msg = (f"The evolved strategy still reads {d} on {sig.get('asset_id')}, in line with your open {d} "
+                msg = (f"The {evo_strategy.strategy_label(sig.get('evo_strategy'))} still reads {d} on {sig.get('asset_id')}, in line with your open {d} "
                        f"(opened {existing.get('date')}, entry {existing.get('entry_price')}). "
                        + (f"Today: {today}. " if today else "")
                        + f"The position after it: {d} {order:.2f}% ({evo_strategy.usd(order, cap)}) of capital at "
@@ -665,7 +668,8 @@ class TradingPipeline:
         if not get_asset_by_id(clean_id):
             raise ValueError(f"Asset '{clean_id}' not found in registry.")
         if evo_strategy.load_strategy(clean_id) is None:
-            raise RuntimeError(f"{clean_id} has no evolved strategy (models/evo/{clean_id}.json). Train one first (EVO_STRATEGY_PLAYBOOK.md).")
+            raise RuntimeError(f"{clean_id} has no strategy (models/evo/{clean_id}.json). Train one first: Strategies tab -> Retrain "
+                               "(evolution and networks, EVO_STRATEGY_PLAYBOOK.md).")
 
         if step_callback:
             step_callback("Step 1/4: Prices", 0.15, f"Fetching prices for {clean_id}...")
@@ -684,7 +688,7 @@ class TradingPipeline:
         # Today's reading of the strategy from the fresh prices (MATLAB make_inputs, ~20 s), then the journal books what it ends.
         # A failure leaves the old reading in place; the card then says the reading is out of date and takes no trade.
         if step_callback:
-            step_callback("Step 2/4: Evolved strategy", 0.4, f"Reading the evolved strategy for {clean_id}...")
+            step_callback("Step 2/4: Strategy", 0.4, f"Reading the {evo_strategy.strategy_label(evo_strategy.load_strategy(clean_id))} for {clean_id}...")
         self._refresh_evo_reading(clean_id)
         _check_not_cancelled(epoch, clean_id)
 
@@ -739,9 +743,9 @@ class TradingPipeline:
             with _MATLAB_RUN_LOCK:
                 res = evo_strategy.refresh([clean_id], self.settings)
             if res.get(clean_id, {}).get("error"):
-                logger.warning(f"Evolved strategy reading for {clean_id}: {res[clean_id]['error']}")
+                logger.warning(f"Strategy reading for {clean_id}: {res[clean_id]['error']}")
         except Exception as e:
-            logger.warning(f"Evolved strategy reading for {clean_id} failed: {e}")
+            logger.warning(f"Strategy reading for {clean_id} failed: {e}")
         try:
             self.journal.reconcile_and_persist_trades()
         except Exception as e:

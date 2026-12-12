@@ -1,15 +1,26 @@
 """
-Evolved strategy per asset (trading_evo: the only trading model of this app; the KNN was stripped on 2026-12-03).
+One strategy per asset, evolved or a network (trading_evo: the only trading model of this app; the KNN was stripped on 2026-12-03).
 
-One evolved strategy per asset (scripts/research/evo: REvo over the make_inputs signals, the 16 Fibonacci readings and, per asset, the
-extra groups; picked per asset on train + validation years against the asset's own buy-and-hold with drawdown in the score, test years
-never in the fit). A strategy is a file models/evo/<ASSET>.json:
+Each asset trades the strategy its last training picked: an EVOLVED strategy (scripts/research/evo: REvo over the make_inputs signals,
+the 16 Fibonacci readings and, per asset, the extra groups) or, since 2026-12-11, a NETWORK trained by Adam on the same rule
+(scripts/research/nn/retrain_nn.py). Both are fitted on train years against the asset's own buy-and-hold with drawdown in the score,
+picked on train + validation (+ test, by the chooser) and never fitted on test years; the Retrain trains both and keeps the best. A
+strategy is a file models/evo/<ASSET>.json:
 
     score(t)    = EMA_smoothing( z(t) . w / sqrt(F) + bias ),   z = (input - train mean) / train sd, clipped to +/-5, missing = 0
     position(t) = sign(score) * min(emax, gain * max(0, |score| - dead_band)) * lev
 
 (a strategy with "members" trades the average of its members' positions). position is in units of the capital given to the asset
 (2 = a long worth twice it), decided at the close of bar t and held to the close of bar t+1.
+
+Network strategies (2026-12-11, user: "When an asset is trained then it should train network and evolved and pick the best"): the
+Retrain also trains networks with Adam (scripts/research/nn/retrain_nn.py) on the same rule, and the chooser takes the best of both. A
+network file has "kind": "network" and members with "net" in place of "w" / "bias":
+
+    raw(t) = W2 . GELU(z(t) W1 + b1) + b          (one hidden layer; dead-band, gain and smoothing as above)
+
+or ordinary "w" / "bias" members when the winning network was linear (then it IS an evolved strategy). member_raw() is the one place
+that turns a member and the standardised inputs into its raw score.
 
 Daily use: refresh(assets) recomputes the inputs from the price files (MATLAB make_inputs through
 scripts/research/evo/export_evo_features.m, about 5 s an asset, then core/evo_inputs.py) and writes
@@ -52,12 +63,12 @@ def load_strategy(asset: str) -> Optional[Dict[str, Any]]:
     try:
         return json.loads(p.read_text(encoding="utf-8"))
     except Exception as e:
-        logger.warning(f"Cannot read the evolved strategy of {asset} ({e})")
+        logger.warning(f"Cannot read the strategy of {asset} ({e})")
         return None
 
 
 def available_assets() -> List[str]:
-    """Assets that have an evolved strategy file."""
+    """Assets that have a strategy file (evolved or network)."""
     if not STRATEGY_DIR.exists():
         return []
     have = {p.stem.upper() for p in STRATEGY_DIR.glob("*.json")}
@@ -73,9 +84,69 @@ def is_enabled(asset: str, settings: Optional[Dict[str, Any]] = None) -> bool:
     return asset.strip().upper() in enabled_assets(settings)
 
 
-def positions(strategy: Dict[str, Any], frame: pd.DataFrame) -> pd.DataFrame:
-    """Score and position of the strategy on every row of `frame` (one row per bar, columns = raw inputs by name). A strategy with
-    "members" (scripts/research/evo/evo_choose.m) trades the AVERAGE of its members' positions; its score is their average score."""
+def _gelu(x: np.ndarray) -> np.ndarray:
+    """GELU, the exact (erf) form torch uses by default."""
+    from scipy.special import erf
+    return 0.5 * x * (1.0 + erf(x / np.sqrt(2.0)))
+
+
+def _gelu_slope(x: np.ndarray) -> np.ndarray:
+    from scipy.special import erf
+    return 0.5 * (1.0 + erf(x / np.sqrt(2.0))) + x * np.exp(-0.5 * x * x) / np.sqrt(2.0 * np.pi)
+
+
+def is_network(strategy: Dict[str, Any]) -> bool:
+    """Does the strategy have network members (a hidden layer)? A linear network has ordinary w / bias members: see kind_of."""
+    return any("net" in m for m in (strategy.get("members") or [strategy]))
+
+
+def kind_of(strategy: Optional[Dict[str, Any]]) -> str:
+    """How the strategy was trained: 'network' (Adam, scripts/research/nn/retrain_nn.py; also a linear one) or 'evolved' (REvo).
+    Files written before the networks have no 'kind': they are evolved."""
+    st = strategy or {}
+    return "network" if st.get("kind") == "network" or is_network(st) else "evolved"
+
+
+def strategy_label(r: Optional[Dict[str, Any]] = None) -> str:
+    """'network strategy' or 'evolved strategy' for a reading, a trade's strategy snapshot or a strategy file; 'strategy' when it
+    cannot tell (no reading). Readings and snapshots made before 2026-12-11 carry no kind: every strategy was evolved then."""
+    if not isinstance(r, dict) or not r:
+        return "strategy"
+    k = r.get("strategy_kind") or (kind_of(r) if ("members" in r or "w" in r or "kind" in r) else "evolved")
+    return f"{k} strategy"
+
+
+def member_raw(m: Dict[str, Any], Z: np.ndarray) -> np.ndarray:
+    """A member's unsmoothed score on every row of the standardised inputs Z (T x F, the strategy's feature_names in order)."""
+    if "net" in m:
+        n = m["net"]
+        h = _gelu(Z @ np.asarray(n["W1"], float) + np.asarray(n["b1"], float))
+        return h @ np.asarray(n["W2"], float) + float(n["b"])
+    return Z @ np.asarray(m["w"], float) / np.sqrt(Z.shape[1]) + float(m["bias"])
+
+
+def member_baseline(m: Dict[str, Any]) -> float:
+    """The raw score of a day with every input at its train-year mean (z = 0): the member's lean."""
+    if "net" in m:
+        n = m["net"]
+        return float(_gelu(np.asarray(n["b1"], float)) @ np.asarray(n["W2"], float) + float(n["b"]))
+    return float(m["bias"])
+
+
+def _net_parts(m: Dict[str, Any], Z: np.ndarray, steps: int = 64) -> np.ndarray:
+    """Each input's share of a network member's raw score on every row of Z, minus the baseline (integrated gradients from z = 0,
+    midpoint rule): the rows' parts add up to raw(z) - raw(0) up to the quadrature error."""
+    n = m["net"]
+    W1, b1, W2 = (np.asarray(n[k], float) for k in ("W1", "b1", "W2"))
+    A = Z @ W1                                                          # (T, H)
+    S = np.zeros_like(A)
+    for k in range(steps):
+        S += _gelu_slope((k + 0.5) / steps * A + b1)
+    return Z * (((S / steps) * W2) @ W1.T)                             # z_i x average slope along the path
+
+
+def standardise(strategy: Dict[str, Any], frame: pd.DataFrame) -> np.ndarray:
+    """The strategy's inputs from `frame` as z: (input - train mean) / train sd, clipped to +/-5, missing = 0."""
     names = list(strategy["feature_names"])
     missing = [n for n in names if n not in frame.columns]
     if missing:
@@ -85,12 +156,19 @@ def positions(strategy: Dict[str, Any], frame: pd.DataFrame) -> pd.DataFrame:
     good = np.asarray(strategy["good"], bool)
     Z = np.zeros_like(F)
     Z[:, good] = np.clip((F[:, good] - mu[good]) / sd[good], -5, 5)
-    Z = np.nan_to_num(Z, nan=0.0)
+    return np.nan_to_num(Z, nan=0.0)
+
+
+def positions(strategy: Dict[str, Any], frame: pd.DataFrame) -> pd.DataFrame:
+    """Score and position of the strategy on every row of `frame` (one row per bar, columns = raw inputs by name). A strategy with
+    "members" (scripts/research/evo/evo_choose.m) trades the AVERAGE of its members' positions; its score is their average score.
+    A network member's raw score comes from its network (member_raw); the rest of the rule is the same."""
+    Z = standardise(strategy, frame)
     members = strategy.get("members") or [strategy]
     score_sum = np.zeros(len(frame))
     pos_sum = np.zeros(len(frame))
     for m in members:
-        raw = Z @ np.asarray(m["w"], float) / np.sqrt(len(names)) + float(m["bias"])
+        raw = member_raw(m, Z)
         al = float(m["smoothing"])
         score = raw.copy()
         if al > 0:
@@ -109,30 +187,38 @@ def drivers(strategy: Dict[str, Any], frame: pd.DataFrame, row: int = -1, top: i
     """Why the strategy reads what it reads on one bar (default the last row of `frame`): its score split EXACTLY into one part per
     input plus the lean (bias). The smoothing is linear, so the smoothed score is the sum of each input's own smoothed part; with
     members, each part is the members' average (as the score is). Positive parts push towards LONG, negative towards SHORT.
-    Returns the parts that matter most, the total per input family and the check that the parts add up to the score."""
+    Returns the parts that matter most, the total per input family and the check that the parts add up to the score.
+    A network member is not a sum of one part per input: its parts are integrated gradients from a day with every input at its
+    train-year mean (whose score is the lean), smoothed the same way; they add up to the score up to a small 'residual'."""
     from scipy.signal import lfilter
     names = list(strategy["feature_names"])
-    F = frame[names].to_numpy(float)
-    mu, sd = np.asarray(strategy["mu"], float), np.asarray(strategy["sd"], float)
-    good = np.asarray(strategy["good"], bool)
-    Z = np.zeros_like(F)
-    Z[:, good] = np.clip((F[:, good] - mu[good]) / sd[good], -5, 5)
-    Z = np.nan_to_num(Z, nan=0.0)
+    Z = standardise(strategy, frame)
     n = row if row >= 0 else len(frame) + row
     members = strategy.get("members") or [strategy]
     part = np.zeros(len(names))
     lean = 0.0
+    score = 0.0
     for m in members:
         al = float(m["smoothing"])
-        C = Z[: n + 1] * (np.asarray(m["w"], float) / np.sqrt(len(names)))
-        b = np.full(n + 1, float(m["bias"]))
+        b = np.full(n + 1, member_baseline(m))
+        if "net" in m:
+            # only the bars whose weight in today's smoothed score is not negligible (al^L < 1e-12)
+            L = n + 1 if al <= 0 else min(n + 1, int(np.ceil(np.log(1e-12) / np.log(al))) + 1)
+            C = _net_parts(m, Z[n + 1 - L: n + 1])
+            if al > 0:
+                C = lfilter([1 - al], [1, -al], C, axis=0)
+        else:
+            C = Z[: n + 1] * (np.asarray(m["w"], float) / np.sqrt(len(names)))
+            if al > 0:
+                C = lfilter([1 - al], [1, -al], C, axis=0)
         if al > 0:
-            C = lfilter([1 - al], [1, -al], C, axis=0)
             b = lfilter([1 - al], [1, -al], b)
+        raw = member_raw(m, Z[: n + 1])
+        score += float(lfilter([1 - al], [1, -al], raw)[-1] if al > 0 else raw[-1])
         part += C[-1]
         lean += float(b[-1])
     k = float(len(members))
-    part, lean = part / k, lean / k
+    part, lean, score = part / k, lean / k, score / k
     z_now = Z[n]
     order = np.argsort(-np.abs(part))
     from core import evo_explain
@@ -142,7 +228,8 @@ def drivers(strategy: Dict[str, Any], frame: pd.DataFrame, row: int = -1, top: i
     for i, nm in enumerate(names):
         f = evo_explain.family_of(nm)
         fam[f] = fam.get(f, 0.0) + float(part[i])
-    return {"bar_date": str(frame.index[n]), "score": round(float(part.sum() + lean), 5), "lean": round(lean, 5),
+    return {"bar_date": str(frame.index[n]), "score": round(score, 5), "lean": round(lean, 5),
+            "residual": round(float(score - part.sum() - lean), 6), "network": is_network(strategy),
             "top": rows, "families": {f: round(v, 5) for f, v in sorted(fam.items(), key=lambda kv: -abs(kv[1]))},
             "members": [{"score": round(sc, 4), "position": round(ps, 4)} for sc, ps in _member_positions(strategy, Z[: n + 1])]}
 
@@ -151,7 +238,7 @@ def _member_positions(strategy: Dict[str, Any], Z: np.ndarray) -> List[Any]:
     """Each member's (score, position) on the last row of Z (the strategy trades the average position)."""
     out = []
     for m in strategy.get("members") or [strategy]:
-        raw = Z @ np.asarray(m["w"], float) / np.sqrt(Z.shape[1]) + float(m["bias"])
+        raw = member_raw(m, Z)
         al = float(m["smoothing"])
         if al > 0:
             from scipy.signal import lfilter
@@ -199,7 +286,7 @@ def compute(asset: str, settings: Optional[Dict[str, Any]] = None, today: Option
     asset = asset.strip().upper()
     strat = load_strategy(asset)
     if strat is None:
-        raise FileNotFoundError(f"No evolved strategy for {asset}")
+        raise FileNotFoundError(f"No strategy for {asset} (models/evo/{asset}.json)")
     s = settings if settings is not None else app_settings.load()
     frame = feature_frame(asset, s)
     out = positions(strat, frame)
@@ -228,6 +315,9 @@ def compute(asset: str, settings: Optional[Dict[str, Any]] = None, today: Option
         "max_leverage": round(float(strat["max_leverage"]), 2),
         "strategy_created": strat.get("created"),
         "strategy_id": strategy_id(strat),
+        # how it was trained (the card, the post and the journal name it): 'evolved' or 'network', and the chooser's candidate
+        "strategy_kind": kind_of(strat),
+        "strategy_candidate": strat.get("candidate"),
         "stats": strat.get("stats"),
         "history": {"dates": [str(x) for x in tail.index], "position": [round(float(x), 4) for x in tail["position"]]},
         "drivers": _safe_drivers(strat, frame.loc[closed.index], asset),
@@ -262,7 +352,7 @@ def refresh(assets: Optional[List[str]] = None, settings: Optional[Dict[str, Any
             signal_path(a).write_text(json.dumps(r, indent=1), encoding="utf-8")
             out[a] = r
         except Exception as e:
-            logger.warning(f"Evolved strategy reading failed for {a}: {e}")
+            logger.warning(f"Strategy reading failed for {a}: {e}")
             out[a] = {"error": str(e)}
     return out
 
@@ -486,7 +576,7 @@ def chart_png(asset: str, r: Optional[Dict[str, Any]] = None) -> Optional[bytes]
             a1.text(k0, hi + pad * 0.9, dates[k0][5:], color=col_of[s], fontsize=7, ha="center", va="top", rotation=90,
                     bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.5}, parse_math=False)
         # parse_math=False: "($188.65) -> 73.36% ($73.36)" is not a formula (matplotlib read it as one and the chart was not sent)
-        a1.set_title(f"{asset.upper()} evolved strategy (closed bar {r.get('bar_date')})\n{action(r)['text']}", loc="left",
+        a1.set_title(f"{asset.upper()} {strategy_label(r)} (closed bar {r.get('bar_date')})\n{action(r)['text']}", loc="left",
                      fontsize=10.5, color=INK, parse_math=False)
         # the position ribbon: one thick bar per run, labelled when wide enough
         for k0, j, s in runs:
@@ -512,7 +602,7 @@ def chart_png(asset: str, r: Optional[Dict[str, Any]] = None) -> Optional[bytes]
         fig.savefig(buf, format="png", bbox_inches="tight", facecolor="white")
         return buf.getvalue()
     except Exception as e:
-        logger.warning(f"Evolved strategy chart of {asset} not drawn ({e})")
+        logger.warning(f"Strategy chart of {asset} not drawn ({e})")
         return None
 
 
@@ -638,11 +728,12 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
     """The asset's trade card (text): the strategy's call, the order on the exchange, its record, the status. fair=False adds the
     warning that the strategy did not pass the fair bar (exported as the best found)."""
     bar = "=" * 72
-    L = [bar, f"  TRADE SIGNAL CARD — {date}   [trade module: EVOLVED STRATEGY]", bar]
+    label = strategy_label(r)                                   # 'evolved strategy' / 'network strategy' (how it was trained)
+    L = [bar, f"  TRADE SIGNAL CARD — {date}   [trade module: {label.upper()}]", bar]
     if problem or r is None or sz is None:
         why = problem or "no reading"
-        L += ["  ACTIONABLE ADVICE:   NO TRADE ⊘", f"  Advice Reason:       Evolved strategy for {asset}: {why}.", "",
-              "  STATUS:          NO TRADE — evolved strategy reading unavailable"]
+        L += ["  ACTIONABLE ADVICE:   NO TRADE ⊘", f"  Advice Reason:       {label.capitalize()} for {asset}: {why}.", "",
+              f"  STATUS:          NO TRADE — {label} reading unavailable"]
     else:
         d = r["direction"]
         arrow = {"LONG": "LONG ▲", "SHORT": "SHORT ▼"}.get(d, "NO TRADE ⊘ (strategy is flat)")
@@ -659,7 +750,7 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
         size_now = (f"{d} {share * abs(p):.2f}% ({usd(share * abs(p), sz.get('capital'))}) of capital" if d in ("LONG", "SHORT")
                     else "flat")
         L += [f"  ACTIONABLE ADVICE:   {arrow}",
-              f"  Advice Reason:       Evolved strategy for {asset} after the close of {r['bar_date']}: {size_now} (position {p:+.2f}x of "
+              f"  Advice Reason:       {label.capitalize()} for {asset} after the close of {r['bar_date']}: {size_now} (position {p:+.2f}x of "
               f"{of_what}; score {r['score']:+.3f}; {d} since {r['since']}, {r['bars_in_side']} bars; the bar "
               f"before {prev:+.2f}x, {change}).",
               "", f"  Entry Price:     {fmt_price(entry)}  (current close)"]

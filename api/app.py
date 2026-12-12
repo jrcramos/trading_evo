@@ -95,7 +95,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Evo Trading Hub",
-    description="One evolved strategy per asset: daily reading, trade card, journal and Discord",
+    description="One strategy per asset, evolved or a network (the Retrain trains both and keeps the best): daily reading, trade card, journal and Discord",
     version="3.0.0",
     lifespan=lifespan,
 )

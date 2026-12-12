@@ -223,6 +223,17 @@ function setTheme(themeId, notify = false) {
 
 
 // --- UTC Live Clock & NYSE Market Session Countdown ---
+// US equities now trade 23 hours a session, five sessions a week on NYSE Arca (23/5, from the session that opened Sunday
+// 2026-12-06 9:00 PM ET; NYSE release 2026-12-07). A session runs from 9:00 PM ET on the evening before its trade date to
+// 8:00 PM ET on the trade date, with a pre-set 8:00-9:00 PM ET break between sessions; trades from 9:00 PM to midnight
+// carry the next day's trade date. The core session (9:30 AM - 4:00 PM ET) and the closing auction that sets the official
+// close (the close every daily bar and signal of this app uses) are unchanged. Phases of the session for trade date D (ET):
+//   overnight    9:00 PM (D-1) - 4:00 AM
+//   pre-market   4:00 AM - 9:30 AM
+//   core         9:30 AM - 4:00 PM   (1:00 PM on early-close days)
+//   after-hours  to 8:00 PM          (5:00 PM on early-close days, NYSE Arca's early-close rule)
+// So the market is open from Sunday 9:00 PM to Friday 8:00 PM ET, except the daily break and full-day holidays (no session
+// carries a holiday's trade date).
 const NYSE_TIMEZONE = 'America/New_York';
 const NYSE_HOLIDAYS = new Set([
   // 2025
@@ -244,210 +255,178 @@ const NYSE_EARLY_CLOSES = new Set([
   '2027-11-26',
 ]);
 
-let _temporalPolyfillPromise = null;
-async function ensureTemporalApi() {
-  if (typeof Temporal !== 'undefined') return true;
-  if (!_temporalPolyfillPromise) {
-    _temporalPolyfillPromise = (async () => {
-      try {
-        const module = await import('https://esm.sh/temporal-polyfill');
-        globalThis.Temporal = module.Temporal;
-        Date.prototype.toTemporalInstant = module.toTemporalInstant;
-        return true;
-      } catch (err) {
-        console.warn('Temporal polyfill unavailable, using Intl fallback:', err);
-        return false;
-      }
-    })();
-  }
-  return _temporalPolyfillPromise;
+const _nyseWallFmt = new Intl.DateTimeFormat('en-US', {
+  timeZone: NYSE_TIMEZONE,
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+const _nyseBellFmt = new Intl.DateTimeFormat('en-US', { timeZone: NYSE_TIMEZONE, weekday: 'short', hour: 'numeric', minute: '2-digit' });
+const _nyseClockFmt = new Intl.DateTimeFormat('en-US', { timeZone: NYSE_TIMEZONE, hour: 'numeric', minute: '2-digit' });
+const _nyseNowFmt = new Intl.DateTimeFormat('en-US', { timeZone: NYSE_TIMEZONE, weekday: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+const _nyseTradeDateFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+
+// New York wall clock of an instant: { date: 'YYYY-MM-DD', h, m, s }
+function nyseWallClock(ms) {
+  const map = {};
+  _nyseWallFmt.formatToParts(new Date(ms)).forEach(p => { map[p.type] = p.value; });
+  return { date: `${map.year}-${map.month}-${map.day}`, h: Number(map.hour) % 24, m: Number(map.minute), s: Number(map.second) };
 }
 
-function resolveNyseZonedTime(dateStr, timeStr) {
-  const inputStr = `${dateStr}T${timeStr}[${NYSE_TIMEZONE}]`;
-  let hasDstConflict = false;
-  try {
-    Temporal.ZonedDateTime.from(inputStr, { disambiguation: 'reject' });
-  } catch (e) {
-    if (e instanceof RangeError) {
-      hasDstConflict = true;
-    }
-  }
-  const resolved = Temporal.PlainDate.from(dateStr)
-    .toPlainDateTime(timeStr)
-    .toZonedDateTime(NYSE_TIMEZONE, { disambiguation: 'compatible' });
-  return { zdt: resolved, hasDstConflict };
+function _isoDateParts(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return [y, m - 1, d];
 }
 
-function isNyseTradingDay(plainDate) {
-  const dow = plainDate.dayOfWeek; // 1 = Monday .. 7 = Sunday
-  return dow >= 1 && dow <= 5 && !NYSE_HOLIDAYS.has(plainDate.toString());
+// Epoch ms of a New York wall-clock time, with the UTC offset in force on that date (EST or EDT). Session times never
+// fall in the 2-3 AM daylight-saving gap.
+function nyseWallToMs(dateStr, hh, mm) {
+  const target = Date.UTC(..._isoDateParts(dateStr), hh, mm);
+  let ms = target;
+  for (let i = 0; i < 3; i++) {
+    const w = nyseWallClock(ms);
+    const diff = target - Date.UTC(..._isoDateParts(w.date), w.h, w.m, w.s);
+    if (diff === 0) break;
+    ms += diff;
+  }
+  return ms;
 }
 
-function getNextNyseTradingDate(fromPlainDate) {
-  let cursor = fromPlainDate.add({ days: 1 });
-  for (let i = 0; i < 10; i++) {
-    if (isNyseTradingDay(cursor)) return cursor;
-    cursor = cursor.add({ days: 1 });
-  }
+function nyseAddDays(dateStr, n) {
+  return new Date(Date.UTC(..._isoDateParts(dateStr)) + n * 86400000).toISOString().slice(0, 10);
+}
+
+function isNyseTradingDay(dateStr) {
+  const dow = new Date(Date.UTC(..._isoDateParts(dateStr))).getUTCDay(); // 0 = Sunday .. 6 = Saturday
+  return dow >= 1 && dow <= 5 && !NYSE_HOLIDAYS.has(dateStr);
+}
+
+function getNextNyseTradingDate(dateStr) {
+  let cursor = nyseAddDays(dateStr, 1);
+  for (let i = 0; i < 14 && !isNyseTradingDay(cursor); i++) cursor = nyseAddDays(cursor, 1);
   return cursor;
 }
 
-function getNyseMarketStatus() {
-  if (typeof Temporal !== 'undefined') {
-    const nowNy = Temporal.Now.zonedDateTimeISO(NYSE_TIMEZONE);
-    const todayDate = nowNy.toPlainDate();
-    const todayStr = todayDate.toString();
-    const tradingToday = isNyseTradingDay(todayDate);
+// Boundaries (epoch ms) of the 23-hour session that carries trade date `tradeDate`.
+function nyseSession(tradeDate) {
+  const early = NYSE_EARLY_CLOSES.has(tradeDate);
+  return {
+    tradeDate,
+    early,
+    start: nyseWallToMs(nyseAddDays(tradeDate, -1), 21, 0),
+    preMarket: nyseWallToMs(tradeDate, 4, 0),
+    open: nyseWallToMs(tradeDate, 9, 30),
+    close: nyseWallToMs(tradeDate, early ? 13 : 16, 0),
+    end: nyseWallToMs(tradeDate, early ? 17 : 20, 0),
+  };
+}
 
-    let isOpen = false;
-    let pillClass = 'is-closed';
-    let stateLabel = 'NYSE CLOSED';
-    let sessionTag = '';
-    let countdownPrefix = 'Opens in';
-    let targetBell = null;
-    let elapsedText = '';
+function formatNyseCountdown(totalSec) {
+  const d = Math.floor(totalSec / 86400);
+  const h = Math.floor((totalSec % 86400) / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const display = d > 0 ? `${d}d ${h}h ${m}m ${s}s` : (h > 0 ? `${h}h ${m}m ${s}s` : `${m}m ${s}s`);
+  const iso = d > 0 ? `P${d}DT${h}H${m}M${s}S` : `PT${h}H${m}M${s}S`;
+  return { display, iso };
+}
 
-    if (tradingToday) {
-      const preOpen = resolveNyseZonedTime(todayStr, '04:00:00').zdt;
-      const openBell = resolveNyseZonedTime(todayStr, '09:30:00').zdt;
-      const closeTimeStr = NYSE_EARLY_CLOSES.has(todayStr) ? '13:00:00' : '16:00:00';
-      const closeBell = resolveNyseZonedTime(todayStr, closeTimeStr).zdt;
-      const afterClose = resolveNyseZonedTime(todayStr, '20:00:00').zdt;
+// Market state at `now` (a Date; defaults to the current time).
+//   phase: 'core' | 'overnight' | 'pre' | 'after' | 'closed'
+//   tradeDate: the trade date of the session in progress, or of the next session when closed
+function getNyseMarketStatus(now = new Date()) {
+  const nowMs = now.getTime();
+  const today = nyseWallClock(nowMs).date;
 
-      const untilOpen = nowNy.until(openBell);
-      const untilClose = nowNy.until(closeBell);
-
-      if (untilOpen.sign > 0) {
-        isOpen = false;
-        targetBell = openBell;
-        countdownPrefix = 'Opens in';
-        if (nowNy.until(preOpen).sign <= 0) {
-          sessionTag = 'PRE-MKT';
-          pillClass = 'is-extended';
-        }
-      } else if (untilClose.sign > 0) {
-        isOpen = true;
-        pillClass = 'is-open';
-        stateLabel = 'NYSE OPEN';
-        sessionTag = NYSE_EARLY_CLOSES.has(todayStr) ? 'EARLY 1PM' : '';
-        targetBell = closeBell;
-        countdownPrefix = 'Closes in';
-        const timeActive = nowNy.since(openBell, { largestUnit: 'hour', smallestUnit: 'minute' });
-        elapsedText = `Open for ${timeActive.toLocaleString('en-US', { style: 'narrow' })}`;
-      } else {
-        isOpen = false;
-        const nextTradingDate = getNextNyseTradingDate(todayDate);
-        targetBell = resolveNyseZonedTime(nextTradingDate.toString(), '09:30:00').zdt;
-        countdownPrefix = 'Opens in';
-        if (nowNy.until(afterClose).sign > 0) {
-          sessionTag = 'AFTER-HRS';
-          pillClass = 'is-extended';
-        }
-      }
-    } else {
-      const nextTradingDate = getNextNyseTradingDate(todayDate);
-      targetBell = resolveNyseZonedTime(nextTradingDate.toString(), '09:30:00').zdt;
-      countdownPrefix = 'Opens in';
-      sessionTag = NYSE_HOLIDAYS.has(todayStr) ? 'HOLIDAY' : 'WKND';
-    }
-
-    const timeRemaining = nowNy.until(targetBell, { largestUnit: 'day', smallestUnit: 'second' });
-    const countdownDisplay = timeRemaining.toLocaleString('en-US', { style: 'narrow' });
-    const countdownIso = timeRemaining.toString();
-    const nyClockDisplay = `${nowNy.toLocaleString('en-US', { hour: 'numeric', minute: '2-digit' })} ET`;
-
-    const userTz = Temporal.Now.timeZoneId();
-    const targetInUserTz = targetBell.withTimeZone(userTz);
-    const localBellStr = targetInUserTz.toLocaleString('en-US', {
-      weekday: 'short',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-    const nyBellStr = targetBell.toLocaleString('en-US', {
-      weekday: 'short',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-
-    const tooltipParts = [
-      `New York Stock Exchange (${stateLabel}${sessionTag ? ` • ${sessionTag}` : ''})`,
-      `Regular Hours: Mon–Fri 9:30 AM – 4:00 PM ET`,
-      `${isOpen ? 'Closes' : 'Next Open'}: ${nyBellStr} ET (${localBellStr} your local time — ${userTz})`,
-      `Current NY Time: ${nowNy.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', second: '2-digit' })} ET`,
-    ];
-    if (elapsedText) tooltipParts.splice(2, 0, elapsedText);
-
-    return {
-      isOpen,
-      pillClass,
-      stateLabel,
-      sessionTag,
-      countdownPrefix,
-      countdownDisplay,
-      countdownIso,
-      nyClockDisplay,
-      tooltip: tooltipParts.join(' | '),
-    };
+  // The session in progress, or the next one: the first trade date from today on whose session has not ended yet.
+  let tradeDate = today;
+  for (let i = 0; i < 14 && !(isNyseTradingDay(tradeDate) && nowMs < nyseSession(tradeDate).end); i++) {
+    tradeDate = nyseAddDays(tradeDate, 1);
   }
+  const s = nyseSession(tradeDate);
 
-  // Lightweight synchronous fallback while temporal-polyfill is loading
-  const now = new Date();
-  const nyParts = new Intl.DateTimeFormat('en-US', {
-    timeZone: NYSE_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).formatToParts(now);
-  const map = {};
-  nyParts.forEach(p => { map[p.type] = p.value; });
-  const dateStr = `${map.year}-${map.month}-${map.day}`;
-  const hr = Number(map.hour) % 24;
-  const min = Number(map.minute);
-  const sec = Number(map.second);
-  const minsOfDay = hr * 60 + min;
-  const isWknd = map.weekday === 'Sat' || map.weekday === 'Sun';
-  const isHol = NYSE_HOLIDAYS.has(dateStr);
-  const closeMins = NYSE_EARLY_CLOSES.has(dateStr) ? 13 * 60 : 16 * 60;
-  const isOpen = !isWknd && !isHol && minsOfDay >= 9 * 60 + 30 && minsOfDay < closeMins;
-  const nyClockDisplay = new Intl.DateTimeFormat('en-US', {
-    timeZone: NYSE_TIMEZONE,
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(now) + ' ET';
+  let phase;
+  if (nowMs < s.start) phase = 'closed';
+  else if (nowMs < s.preMarket) phase = 'overnight';
+  else if (nowMs < s.open) phase = 'pre';
+  else if (nowMs < s.close) phase = 'core';
+  else phase = 'after';
 
-  let diffSec = 0;
-  if (isOpen) {
-    diffSec = Math.max(0, closeMins * 60 - (minsOfDay * 60 + sec));
-  } else if (!isWknd && !isHol && minsOfDay < 9 * 60 + 30) {
-    diffSec = Math.max(0, (9 * 60 + 30) * 60 - (minsOfDay * 60 + sec));
+  let isOpen = false;
+  let pillClass = 'is-extended';
+  let stateLabel = 'NYSE ARCA';
+  let sessionTag = '';
+  let countdownPrefix = 'Core opens in';
+  let targetLabel = 'Core opens';
+  let targetMs = s.open;
+  let elapsedText = '';
+
+  if (phase === 'core') {
+    isOpen = true;
+    pillClass = 'is-open';
+    stateLabel = 'NYSE OPEN';
+    sessionTag = s.early ? 'EARLY 1PM' : '';
+    countdownPrefix = 'Closes in';
+    targetLabel = 'Core closes';
+    targetMs = s.close;
+    const mins = Math.floor((nowMs - s.open) / 60000);
+    elapsedText = `Open for ${Math.floor(mins / 60)}h ${mins % 60}m`;
+  } else if (phase === 'overnight') {
+    sessionTag = 'OVERNIGHT';
+  } else if (phase === 'pre') {
+    sessionTag = 'PRE-MKT';
+  } else if (phase === 'after') {
+    sessionTag = 'AFTER-HRS';
+    targetMs = s.end;
+    // A break when the next session opens tonight at 9:00 PM; otherwise the market closes for a weekend or holiday.
+    const breakOnly = getNextNyseTradingDate(tradeDate) === nyseAddDays(tradeDate, 1);
+    countdownPrefix = breakOnly ? 'Break in' : 'Closes in';
+    targetLabel = breakOnly ? 'Daily break (8-9 PM ET)' : 'Session ends';
   } else {
-    let daysAhead = 1;
-    if (map.weekday === 'Fri') daysAhead = 3;
-    else if (map.weekday === 'Sat') daysAhead = 2;
-    diffSec = Math.max(0, daysAhead * 86400 + (9 * 60 + 30) * 60 - (minsOfDay * 60 + sec));
+    pillClass = 'is-closed';
+    stateLabel = 'NYSE CLOSED';
+    countdownPrefix = 'Opens in';
+    targetLabel = 'Next session opens (overnight)';
+    targetMs = s.start;
+    const dow = new Date(Date.UTC(..._isoDateParts(today))).getUTCDay();
+    if (tradeDate === nyseAddDays(today, 1) && isNyseTradingDay(today)) sessionTag = 'BREAK';
+    else if (dow === 0 || dow === 6) sessionTag = 'WKND';
+    else if (NYSE_HOLIDAYS.has(today) || NYSE_HOLIDAYS.has(nyseAddDays(today, 1))) sessionTag = 'HOLIDAY';
+    else sessionTag = 'WKND';
   }
-  const d = Math.floor(diffSec / 86400);
-  const h = Math.floor((diffSec % 86400) / 3600);
-  const m = Math.floor((diffSec % 3600) / 60);
-  const s = diffSec % 60;
-  const countdownDisplay = d > 0 ? `${d}d ${h}h ${m}m ${s}s` : `${h}h ${m}m ${s}s`;
+
+  const remaining = formatNyseCountdown(Math.max(0, Math.floor((targetMs - nowMs) / 1000)));
+  const nyClockDisplay = `${_nyseClockFmt.format(now)} ET`;
+  const userTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const localBellStr = new Intl.DateTimeFormat('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(targetMs));
+  const tradeDateLabel = _nyseTradeDateFmt.format(new Date(Date.UTC(..._isoDateParts(tradeDate))));
+
+  const tooltipParts = [
+    `New York Stock Exchange (${stateLabel}${sessionTag ? ` • ${sessionTag}` : ''})`,
+    'Core Hours: Mon–Fri 9:30 AM – 4:00 PM ET',
+    'NYSE Arca 23/5: Sun 9:00 PM – Fri 8:00 PM ET, daily break 8:00–9:00 PM ET',
+  ];
+  if (elapsedText) tooltipParts.push(elapsedText);
+  tooltipParts.push(`${targetLabel}: ${_nyseBellFmt.format(new Date(targetMs))} ET (${localBellStr} your local time — ${userTz})`);
+  tooltipParts.push(phase === 'closed' ? `Next trade date: ${tradeDateLabel}` : `Session trade date: ${tradeDateLabel}`);
+  tooltipParts.push(`Current NY Time: ${_nyseNowFmt.format(now)} ET`);
 
   return {
     isOpen,
-    pillClass: isOpen ? 'is-open' : 'is-closed',
-    stateLabel: isOpen ? 'NYSE OPEN' : 'NYSE CLOSED',
-    sessionTag: isHol ? 'HOLIDAY' : (isWknd ? 'WKND' : ''),
-    countdownPrefix: isOpen ? 'Closes in' : 'Opens in',
-    countdownDisplay,
-    countdownIso: `PT${diffSec}S`,
+    phase,
+    tradeDate,
+    pillClass,
+    stateLabel,
+    sessionTag,
+    countdownPrefix,
+    countdownDisplay: remaining.display,
+    countdownIso: remaining.iso,
     nyClockDisplay,
-    tooltip: `NYSE Regular Hours: Mon–Fri 9:30 AM – 4:00 PM ET | Current NY Time: ${nyClockDisplay}`,
+    tooltip: tooltipParts.join(' | '),
   };
 }
 window.getNyseMarketStatus = getNyseMarketStatus;
@@ -494,7 +473,6 @@ function initLiveClock() {
   }
 
   updateTime();
-  ensureTemporalApi().then(() => updateTime());
   setInterval(updateTime, 1000);
 }
 

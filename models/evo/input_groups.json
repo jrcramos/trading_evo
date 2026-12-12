@@ -782,11 +782,14 @@
    ]
   },
   "AAPL": {
-   "groups": [],
-   "set": "base",
-   "decided": "2026-11-22",
+   "groups": [
+    "ast"
+   ],
+   "set": "fam_ast",
+   "families": true,
+   "decided": "2026-12-12",
    "run": {
-    "seed": 26122,
+    "seed": 23720,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -818,6 +821,41 @@
      "pass_all": 0,
      "pass_train_val": 12,
      "median_test_growth": NaN
+    },
+    {
+     "set": "fam_all",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": -10.5358522997359
+    },
+    {
+     "set": "fam_ast",
+     "restarts": 12,
+     "pass_all": 7,
+     "pass_train_val": 12,
+     "median_test_growth": -9.43189291600387
+    },
+    {
+     "set": "fam_base",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_xm",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": -11.9181285061933
     },
     {
      "set": "xm",

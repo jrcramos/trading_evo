@@ -1,10 +1,13 @@
 """
 Source-specific repairs and downloads for the daily price files (2026-10-05).
 
-* JPY_USD (Yahoo JPY=X): since 2010-08-04 Yahoo's daily FX "Close" is a snapshot taken at the START of the bar (London
-  midnight), i.e. the previous day's close: |Close - Open| is ~0 on every bar and the returns line up with the Fed's daily
-  rate one day late (correlation 0.81 shifted vs 0.19 as labelled). `fx_snapshot_fix` sets each bar's close to the next
-  bar's open (the rate at the end of that day); the newest bar keeps its live close.
+* JPY_USD and EUR_USD (Yahoo JPY=X, EURUSD=X): since 2010-08-04 Yahoo's daily FX "Close" is a snapshot taken at the START
+  of the bar (London midnight), i.e. the previous day's close: |Close - Open| is ~0 on every bar and the returns line up with
+  the Fed's daily rate one day late (JPY_USD: correlation 0.81 shifted vs 0.19 as labelled). `fx_snapshot_fix` sets each bar's
+  close to the next bar's open (the rate at the end of that day); the newest bar keeps its live close. EUR_USD was repaired
+  from 2026-12-11: until then each bar's High / Low and the same day's dollar index already held the move from its close to
+  the next (dollar-index change of day t against EUR_USD's change of day t+1: -0.86; same day -0.08), so every EUR_USD
+  backtest scored the future (EVO_STRATEGY_PLAYBOOK.md Log, 2026-12-11).
 * WTOIL (Yahoo CL=F): a continuous front-month series that jumps when the expiring contract is replaced by the next one
   (the day after the last trading day: 3 business days before the 25th of the month, 4 if the 25th is not a business day;
   the rule matches the EIA contract series on 277 of 279 rolls since 2001). `roll_adjust` ratio-adjusts every bar before
@@ -46,15 +49,16 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 
 
 # ======================================================================================================
-# JPY_USD: Yahoo FX closes are start-of-day snapshots since 2010-08-04
+# JPY_USD, EUR_USD: Yahoo FX closes are start-of-day snapshots since 2010-08-04
 # ======================================================================================================
 FX_SNAPSHOT_SINCE = pd.Timestamp("2010-08-04", tz="UTC")
+FX_SNAPSHOT_ASSETS = ("JPY_USD", "EUR_USD")
 
 
 SNAPSHOT_RATIO = 0.1     # median |Close - Open| / (High - Low) below this = snapshot bars (0.00-0.03 since 2010, ~0.45 for real closes)
 
 
-def fx_snapshot_fix(df: pd.DataFrame, since: pd.Timestamp = FX_SNAPSHOT_SINCE) -> pd.DataFrame:
+def fx_snapshot_fix(df: pd.DataFrame, since: pd.Timestamp = FX_SNAPSHOT_SINCE, asset: str = "JPY_USD") -> pd.DataFrame:
     """Close of each bar from `since` on = Open of the next bar (the newest bar keeps its live close); High/Low widened to
     contain it. Expects one row per trading day, sorted, tz-aware UTC index (after drop_non_trading_days).
     Guard: only bars that still look like snapshots are repaired (21-bar median of |Close - Open| / (High - Low) below
@@ -69,7 +73,7 @@ def fx_snapshot_fix(df: pd.DataFrame, since: pd.Timestamp = FX_SNAPSHOT_SINCE) -
     snapshot = (ratio.rolling(21, center=True, min_periods=5).median() < SNAPSHOT_RATIO).to_numpy()
     recent = np.asarray(idx >= since)[-60:]
     if recent.any() and not snapshot[-60:][recent].mean() > 0.5:
-        logger.warning("JPY_USD: Yahoo's recent daily bars no longer look like start-of-day snapshots; leaving them unshifted.")
+        logger.warning(f"{asset}: Yahoo's recent daily bars no longer look like start-of-day snapshots; leaving them unshifted.")
     nxt_open = out["Open"].shift(-1)
     fix = np.asarray(idx >= since) & snapshot & nxt_open.notna().to_numpy()
     out.loc[fix, "Close"] = nxt_open[fix]

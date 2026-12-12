@@ -400,9 +400,9 @@ class DataEngine:
 
     def _repair_source(self, df: pd.DataFrame, resolved_id: str, roll_gaps: Optional[Dict[Any, Any]] = None) -> pd.DataFrame:
         """Repairs specific to a data source, applied to freshly downloaded Yahoo bars only (see core/data_sources.py):
-        JPY_USD closes are start-of-day snapshots since 2010-08-04; WTOIL (CL=F) jumps at every contract roll."""
-        if resolved_id == "JPY_USD":
-            return data_sources.fx_snapshot_fix(df)
+        JPY_USD and EUR_USD closes are start-of-day snapshots since 2010-08-04; WTOIL (CL=F) jumps at every contract roll."""
+        if resolved_id in data_sources.FX_SNAPSHOT_ASSETS:
+            return data_sources.fx_snapshot_fix(df, asset=resolved_id)
         if resolved_id == "WTOIL":
             gaps = roll_gaps if roll_gaps is not None else data_sources.cl_roll_gaps(df["Close"], self.cache_dir)
             return data_sources.roll_adjust(df, gaps)

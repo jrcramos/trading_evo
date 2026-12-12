@@ -236,6 +236,21 @@ def test_jpy_snapshot_closes_take_the_next_open():
     assert (out["High"] >= out[["Open", "Close"]].max(axis=1)).all() and (out["Low"] <= out[["Open", "Close"]].min(axis=1)).all()
 
 
+def test_eur_usd_downloads_get_the_snapshot_repair_too():
+    """EURUSD=X has the same start-of-day closes as JPY=X since 2010-08-04 (found 2026-12-11): a fresh download of either is
+    repaired, other assets are not."""
+    import pandas as pd
+    from core.data_engine import DataEngine
+
+    idx = pd.to_datetime(["2010-08-02", "2010-08-03", "2026-10-01", "2026-10-02", "2026-10-05"], utc=True)
+    df = pd.DataFrame({"Open": [1.300, 1.302, 1.170, 1.172, 1.168], "High": [1.31, 1.31, 1.175, 1.176, 1.171],
+                       "Low": [1.29, 1.29, 1.166, 1.165, 1.163], "Close": [1.305, 1.3015, 1.170, 1.172, 1.169], "Volume": 1.0}, index=idx)
+    eng = DataEngine.__new__(DataEngine)
+    for asset in ("EUR_USD", "JPY_USD"):
+        assert list(eng._repair_source(df, asset)["Close"]) == [1.305, 1.3015, 1.172, 1.168, 1.169]
+    assert eng._repair_source(df, "GOLD") is df
+
+
 def test_oil_roll_days_and_adjustment():
     import numpy as np
     import pandas as pd

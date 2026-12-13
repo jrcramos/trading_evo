@@ -1317,7 +1317,7 @@
             <div class="evo-arrow">&rarr;</div>
             <div class="evo-step"><div class="evo-step-n">3</div><strong>Standardise</strong><span>z = (input &minus; train-year mean) / train-year spread, cut at &plusmn;5: "how unusual is it today"</span></div>
             <div class="evo-arrow">&rarr;</div>
-            <div class="evo-step"><div class="evo-step-n">4</div><strong>Score</strong><span>evolved: sum of z &times; weight (weights &minus;1..+1) / &radic;inputs + lean; network: the same inputs through one hidden layer (GELU); then smoothed with yesterday's score</span></div>
+            <div class="evo-step"><div class="evo-step-n">4</div><strong>Score</strong><span>evolved: sum of z &times; weight (weights &minus;1..+1) / &radic;inputs + lean; network: the same inputs through one hidden layer (GELU), or the evolved sum with weights trained by Adam; then smoothed with yesterday's score</span></div>
             <div class="evo-arrow">&rarr;</div>
             <div class="evo-step"><div class="evo-step-n">5</div><strong>Position</strong><span>side = sign of the score; size = gain &times; (|score| &minus; dead band), capped; inside the dead band = flat</span></div>
             <div class="evo-arrow">&rarr;</div>
@@ -1731,9 +1731,14 @@ position(t) = sign(score) &times; min(emax, gain &times; max(0, |score| &minus; 
             </p>
             <p class="guide-text">
               A <strong>network</strong> strategy uses the very same inputs, standardising, smoothing, dead band and sizing; only the score differs:
-              <code>z &middot; W1 + b1</code> through GELU, times <code>W2</code>, plus <code>b</code> (one hidden layer, trained by Adam). Its card,
-              Discord post and journal rows say <em>network strategy</em>; it opens, adds, reduces (a partial close) and closes exactly like an
-              evolved one. The split of today's score into inputs is exact for both (integrated gradients for a network).
+              <code>z &middot; W1 + b1</code> through GELU, times <code>W2</code>, plus <code>b</code> (one hidden layer, trained by Adam), or with no
+              hidden layer the evolved sum itself, its weights trained by Adam. Its card, Discord post and journal rows say <em>network strategy</em>;
+              it opens, adds, reduces (a partial close) and closes exactly like an evolved one. The split of today's score into inputs is exact for an
+              evolved strategy and a network without a hidden layer; with one it is integrated gradients, which add up to the score within a small residual.
+            </p>
+            <p class="guide-text">
+              After a <strong>Retrain</strong> replaces a strategy, the asset's card and its Strategies row say <em>run the asset</em> and take no trade
+              until a run reads the new strategy: the saved reading is still the old one's. A traded asset is run by the daily job.
             </p>
           </div>
 

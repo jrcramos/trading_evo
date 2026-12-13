@@ -6,9 +6,10 @@
 [![Alerts](https://img.shields.io/badge/Broadcast-Discord%20Rich%20Embeds-5865F2?style=flat-square&logo=discord)]()
 
 A local web app that watches **twenty-one markets** and, once a day after the close, tells you what to do in each of them. Every asset
-is traded by **its own strategy**, of one of two kinds: **evolved** (found by evolution, REvo) or a **network** (one hidden layer, trained
-by Adam on the same rule). Each asset's Retrain trains both and keeps the best. Either way it is a fixed formula over about 230 daily inputs
-that gives a **position every day** (long, short or flat, and its size). The card gives the order in % of the asset's capital and in dollars, the leverage to set, the margin, the stop and
+is traded by **its own strategy**, of one of two kinds: **evolved** (found by evolution, REvo) or a **network** (one hidden layer, or
+one weight per input, trained by Adam on the same rule). Each asset's Retrain trains both and keeps the best: since the Retrain of
+2026-12-13, 8 of the 21 trade a network (AAPL, NVDA, GOOGL, ETH, SP500, JPY_USD, WTOIL, META) and 13 an evolved strategy. Either way it
+is a fixed formula over 16 to 339 daily inputs that gives a **position every day** (long, short or flat, and its size). The card gives the order in % of the asset's capital and in dollars, the leverage to set, the margin, the stop and
 what to change today. There is no take-profit and no exit date: a trade ends when the strategy goes flat or changes side.
 
 Every trade is tracked in a cost-aware journal as a forward trade. The hub places no orders and nothing here is financial advice.
@@ -103,10 +104,12 @@ A **network** strategy (since 2026-12-11) uses the same inputs, standardising, s
 
 ```
 raw(t) = GELU( z(t) · W1 + b1 ) · W2 + b        (one hidden layer, trained by Adam; then the same smoothing and sizing)
+raw(t) = z(t) · w / sqrt(F) + bias               (no hidden layer: the evolved formula, its weights trained by Adam instead)
 ```
 
 Its card, Discord post and journal rows say *network strategy*; it opens, adds, reduces (a REDUCE books a partial close) and closes
-exactly like an evolved one. Today's split of the score into inputs is exact for both (integrated gradients for a network).
+exactly like an evolved one. Today's split of the score into inputs is exact for an evolved strategy and a network without a hidden
+layer; for one with a hidden layer it is integrated gradients, which add up to the score within a small residual.
 
 ---
 
@@ -119,8 +122,10 @@ and a constant position of the strategy's own average size, with a largest fall 
 The search and the networks' training see train and validation years only; the test years are only checked. One chooser takes the best
 of the old strategy, the evolution's and the networks' (`scripts/research/evo/retrain_pick.py`). Costs, funding and liquidation are in every number.
 
-Where no strategy passed, the best one found is exported anyway and **flagged**: *fails the bar* on its card, in Discord, in the
-Strategies tab and in Settings. It is traded only if you tick it under *Trading*.
+A Retrain replaces a strategy only when the new one passes the bar and beats it; an asset without any strategy gets the best found,
+**flagged** if it fails: *fails the bar* on its card, in Discord, in the Strategies tab and in Settings. Such a strategy is traded only if
+you tick it under *Trading*. After a Retrain replaces a strategy, the asset's card and the Strategies tab say *run the asset* (no trade)
+until a run reads the new strategy: the saved reading is still the old one's. A traded asset is run by the daily job.
 
 ---
 

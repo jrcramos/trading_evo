@@ -104,7 +104,8 @@ def get_settings(request: Request) -> Dict[str, Any]:
 def evo_explain_all() -> Dict[str, Any]:
     """Per asset with a strategy (evolved or network), for the Strategies tab: what the strategy reads (input families, inputs, members,
     lean, dead band, gain, smoothing, size limits), its record on the train / validation / test years, today's reading and the exact
-    split of today's score into the inputs that pushed it (core/evo_explain.py). Read-only."""
+    split of today's score into the inputs that pushed it (core/evo_explain.py). A saved reading made by the strategy the asset had
+    before its last Retrain is left out (reading_note says so) until a run of the asset reads the new one. Read-only."""
     from core import evo_explain
     return {"assets": evo_explain.explain_all()}
 
@@ -118,7 +119,8 @@ def evo_retrain_status() -> Dict[str, Any]:
 
 @router.post("/evo/retrain")
 def evo_retrain_start(assets: str, restarts: int = 12, procs: int = 1) -> Dict[str, Any]:
-    """Retrain the named assets (comma-separated) and replace a strategy only when the new one passes the fair bar and beats it."""
+    """Retrain the named assets (comma-separated): evolution and networks, and a strategy is replaced only when the best new one (either
+    kind) passes the fair bar and beats it. A replaced asset's card says 'run the asset' until a run reads the new strategy."""
     from core import evo_retrain
     try:
         return evo_retrain.start(assets.split(","), restarts=restarts, procs=procs)

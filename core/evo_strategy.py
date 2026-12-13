@@ -281,6 +281,17 @@ def strategy_id(strategy: Dict[str, Any]) -> str:
     return hashlib.sha1(body.encode("utf-8")).hexdigest()[:12]
 
 
+def reading_is_current(asset: str, r: Optional[Dict[str, Any]], strategy: Optional[Dict[str, Any]] = None) -> bool:
+    """Was the saved reading made by the asset's strategy file as it is now? A Retrain replaces the file, not the reading: until the
+    asset is run, the reading is the OLD strategy's position, history and drivers, so the card, the Strategies tab and the chart must
+    not show it as the new one's. Readings without a fingerprint, and assets without a file, are not judged. (The journal keeps using
+    every saved reading: its published log is what the app said, whichever file said it.)"""
+    if not r or not r.get("strategy_id"):
+        return True
+    s = strategy if strategy is not None else load_strategy(asset)
+    return s is None or r["strategy_id"] == strategy_id(s)
+
+
 def compute(asset: str, settings: Optional[Dict[str, Any]] = None, today: Optional[str] = None) -> Dict[str, Any]:
     """Today's reading of the asset's strategy from the exported features: the position after the last CLOSED bar."""
     asset = asset.strip().upper()
@@ -525,7 +536,10 @@ def chart_png(asset: str, r: Optional[Dict[str, Any]] = None) -> Optional[bytes]
     """The strategy's own picture for Discord: the asset's close over the reading's history with the bars it was long / short
     shaded, and the position after each closed bar below. None when there is nothing to draw (never raises)."""
     try:
-        r = r if r is not None else reading(asset)
+        if r is None:
+            r = reading(asset)
+            if not reading_is_current(asset, r):            # the old strategy's history: nothing of the new one to draw yet
+                return None
         h = (r or {}).get("history") or {}
         dates, pos = list(h.get("dates") or []), np.asarray(h.get("position") or [], float)
         if len(dates) < 5 or len(dates) != len(pos):

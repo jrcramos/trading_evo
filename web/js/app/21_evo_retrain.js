@@ -55,7 +55,7 @@ function renderEvoRetrain() {
     const results = Object.entries(st.results || {}).map(([a, r]) => {
       const rep = r.outcome === 'replaced';
       const txt = rep
-        ? `NEW ${erKind(r.pick_kind)} strategy <strong>${erEsc(r.pick)}</strong>${r.set ? ` (inputs ${erEsc(r.set)})` : ''}: worst score ${erScore(r.pick_worst)} vs the old ${erScore(r.live_worst)}. The app uses it from the next run.`
+        ? `NEW ${erKind(r.pick_kind)} strategy <strong>${erEsc(r.pick)}</strong>${r.set ? ` (inputs ${erEsc(r.set)})` : ''}: worst score ${erScore(r.pick_worst)} vs the old ${erScore(r.live_worst)}. The app uses it from the next run of the asset (until then its card and Strategies row say to run it).`
         : r.outcome === 'export_failed' ? 'the new strategy did not pass the check that the app trades it exactly as it was trained: the old one stays (see the log)'
           : `old ${r.live_kind === 'network' ? 'network ' : ''}strategy kept: ${erEsc(r.reason || '')}${r.live_worst != null ? ` (old worst ${erScore(r.live_worst)})` : ''}`;
       const both = (r.best_evolved || r.best_network)

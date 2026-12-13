@@ -111,6 +111,12 @@ def explain(asset: str) -> Optional[Dict[str, Any]]:
     if not st or "feature_names" not in st:
         return None
     r = evo_strategy.reading(a) or {}
+    note = None
+    if r and not evo_strategy.reading_is_current(a, r, st):
+        # the saved reading is the strategy's before the last Retrain: not this file's position, history or drivers
+        note = (f"The saved reading ({r.get('bar_date')}) was made by the strategy this asset had before its last Retrain; "
+                "run the asset to read the new one.")
+        r = {}
     d = r.get("drivers") if isinstance(r.get("drivers"), dict) else None
     if d is None and r and (evo_strategy.FEATURE_DIR / f"{a}_features.mat").exists():
         # a reading saved before the drivers were stored: work them out from the features the last run exported (read-only)
@@ -128,7 +134,7 @@ def explain(asset: str) -> Optional[Dict[str, Any]]:
         "stats": st.get("stats"), "structure": structure(st),
         "reading": {k: r.get(k) for k in ("bar_date", "direction", "position", "previous_position", "score", "since",
                                           "bars_in_side", "computed_at")} if r else None,
-        "history": r.get("history"), "drivers": d,
+        "history": r.get("history"), "drivers": d, "reading_note": note,
     }
 
 

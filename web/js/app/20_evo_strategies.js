@@ -63,7 +63,7 @@ function evoOverviewHtml(list) {
     return `<tr class="evo-row${a.asset === EvoTab.selected ? ' evo-row-active' : ''}" data-asset="${evoEsc(a.asset)}" onclick="selectEvoAsset('${evoEsc(a.asset)}')">
       <td><strong>${evoEsc(a.asset)}</strong></td>
       <td>${a.traded ? '<span class="evo-chip evo-chip-on">Traded</span>' : '<span class="evo-chip">not traded</span>'}${evoIsNet(a) ? ' <span class="evo-chip" title="trained by Adam on the same rule">network</span>' : ''}${a.passes_fair_bar ? '' : ' <span class="evo-chip evo-chip-weak">fails the bar</span>'}</td>
-      <td style="color: ${evoSideColor(r.direction)}; font-weight: 700;">${evoEsc(r.direction || '--')}</td>
+      <td style="color: ${evoSideColor(r.direction)}; font-weight: 700;">${a.reading_note ? `<span style="color:#F59E0B; font-weight:600;" title="${evoEsc(a.reading_note)}">run the asset</span>` : evoEsc(r.direction || '--')}</td>
       <td>${pos}</td>
       <td>${evoEsc(r.since || '--')}${r.bars_in_side ? ` <span style="color:#64748B;">(${r.bars_in_side} bars)</span>` : ''}</td>
       <td style="color: ${beat ? '#10B981' : '#F59E0B'};">${evoPct(t.growth)} <span style="color:#64748B;">vs hold ${evoPct(t.hold)}</span></td>
@@ -97,7 +97,7 @@ function renderEvoDetail() {
   const s = a.structure || {};
   const d = a.drivers;
   const st = a.stats || {};
-  const side = r.direction || 'FLAT';
+  const side = a.reading ? (r.direction || 'FLAT') : '--';      // no reading (or the replaced strategy's): no side to show
 
   // 1. today's decision in words
   const members = (d && d.members) || [];
@@ -107,7 +107,8 @@ function renderEvoDetail() {
   const posTxt = r.position == null ? '--' : `${r.position >= 0 ? '+' : ''}${Number(r.position).toFixed(2)}x`;
   const decision = `<div class="evo-decision" style="border-color:${evoSideColor(side)};">
     <div style="font-size: 1.5rem; font-weight: 800; color:${evoSideColor(side)};">${evoEsc(a.asset)}: ${evoEsc(side)} ${posTxt}</div>
-    <div style="color:#CBD5E1; margin-top: 4px;">After the close of <strong>${evoEsc(r.bar_date || '--')}</strong>; ${evoEsc(side)} since ${evoEsc(r.since || '--')} (${r.bars_in_side || 0} bars); the bar before ${r.previous_position == null ? '--' : (r.previous_position >= 0 ? '+' : '') + Number(r.previous_position).toFixed(2) + 'x'}.</div>
+    ${a.reading ? `<div style="color:#CBD5E1; margin-top: 4px;">After the close of <strong>${evoEsc(r.bar_date || '--')}</strong>; ${evoEsc(side)} since ${evoEsc(r.since || '--')} (${r.bars_in_side || 0} bars); the bar before ${r.previous_position == null ? '--' : (r.previous_position >= 0 ? '+' : '') + Number(r.previous_position).toFixed(2) + 'x'}.</div>`
+      : `<div style="color:#F59E0B; margin-top: 4px;">${evoEsc(a.reading_note || 'No reading yet: run the asset.')}</div>`}
     ${members.length > 1 ? `<div style="color:#CBD5E1; margin-top: 4px;">The ${members.length} members vote: <span style="color:#10B981;">${nL} long</span>, <span style="color:#F43F5E;">${nS} short</span>${nF ? `, ${nF} flat` : ''}. The trade is the <em>average of their positions</em>, so a few large votes can outweigh many small ones.</div>` : ''}
     <div style="color:#94A3B8; margin-top: 4px; font-size: 0.8rem;">${evoIsNet(a) ? `Network strategy (${evoEsc(s.candidate || '')}, trained by Adam)` : 'Evolved strategy'} ${evoEsc(a.strategy_id)} made ${evoEsc(a.created || '--')} &middot; ${a.traded ? 'traded (Settings: Trading)' : 'not traded (tick it in Settings: Trading)'} &middot; ${a.passes_fair_bar ? 'passed the fair bar on train, validation and test' : '<span style="color:#F59E0B;">did NOT pass the fair bar (exported as the best found)</span>'}</div>
   </div>`;

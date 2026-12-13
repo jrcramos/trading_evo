@@ -155,3 +155,101 @@ def test_journal_reduce_partial_close_and_exit_follow_the_network(tmp_path, monk
     assert "STRATEGY REDUCED" in post and "The network strategy for" in post
     post = json.dumps(_posted_payloads(lambda n: n.send_trade_closure_alert(t)))
     assert "STRATEGY WENT FLAT" in post and "The network strategy for" in post
+
+
+def test_a_reading_from_the_replaced_strategy_takes_no_trade(tmp_path, monkeypatch):
+    """After a Retrain replaces the file, the saved reading is still the old strategy's until the asset is run: the card must not
+    trade on it or show it as the new strategy's, and says to run the asset. A run reads the new file and the card trades again."""
+    from core import pipeline as pl
+
+    days = pd.bdate_range("2026-11-02", periods=4).strftime("%Y-%m-%d")
+    r = _today_reading(tmp_path, monkeypatch, [0.0, 1.0, 1.0, 1.5], days)        # made by the file in tmp_path
+
+    class J:
+        def find_open_position(self, *a, **k):
+            return None
+
+        def get_records(self, limit=None):
+            return []
+
+        def strategy_closes(self, *a, **k):
+            return []
+
+    p = pl.TradingPipeline.__new__(pl.TradingPipeline)
+    p.settings = {"capital": 1000.0, "trade_module": "evo"}
+    p.journal = J()
+
+    def card(reading):
+        monkeypatch.setattr(evo, "reading", lambda asset: reading)
+        sig = {"asset_id": "GOLD", "date": days[-1], "feature_date": days[-1], "direction": "ABSTAIN", "entry_price": 4000.0,
+               "take_profit": 0.0, "stop_loss": 0.0}
+        p._apply_evo_module(sig, "GOLD")
+        return sig
+
+    assert card(r)["direction"] == "LONG"                                        # the file's own reading trades
+    old = {**r, "strategy_id": "0123456789ab", "strategy_kind": None, "position": -2.0, "direction": "SHORT"}
+    sig = card(old)
+    assert sig["direction"] == "ABSTAIN" and sig["status"] == "NO_TRADE" and sig["position_size"] is None
+    assert "before its last Retrain" in sig["evo_strategy"]["problem"] and "run the asset" in sig["actionable_reason"]
+    assert "SHORT" not in sig["card_text"].split("ACTIONABLE ADVICE:")[-1].splitlines()[0]
+    legacy = {k: v for k, v in r.items() if k != "strategy_id"}                 # readings without a fingerprint are not judged
+    assert card(legacy)["direction"] == "LONG"
+
+
+def test_strategies_tab_and_chart_do_not_show_the_replaced_strategys_reading(tmp_path, monkeypatch):
+    from core import evo_explain
+
+    days = pd.bdate_range("2026-11-02", periods=8).strftime("%Y-%m-%d")
+    r = _today_reading(tmp_path, monkeypatch, [0.0, 1.0, 1.0, 1.5, 1.5, 1.0, -0.5, -1.0], days)
+    assert evo.reading_is_current("GOLD", r) and evo.reading_is_current("GOLD", None)
+    old = {**r, "strategy_id": "0123456789ab"}
+    assert not evo.reading_is_current("GOLD", old)
+
+    monkeypatch.setattr(evo, "reading", lambda asset: old)
+    e = evo_explain.explain("GOLD")
+    assert e["structure"]["kind"] == "network"                                   # the new file is shown...
+    assert e["reading"] is None and e["history"] is None and e["drivers"] is None  # ...without the old file's reading
+    assert "before its last Retrain" in e["reading_note"]
+    assert evo.chart_png("GOLD") is None
+
+    monkeypatch.setattr(evo, "reading", lambda asset: r)
+    e = evo_explain.explain("GOLD")
+    assert e["reading"]["direction"] == "SHORT" and e["reading_note"] is None
+
+
+def test_first_card_after_a_retrain_starts_from_what_was_published(tmp_path, monkeypatch):
+    """The first reading of a new strategy file: the bar before was published by the old file (SHORT 1.36x, held and closed by the
+    flip), while the new file's recomputed history says LONG 1.55x. Today's order must be CLOSE the SHORT, then OPEN the LONG, not
+    ADD to a LONG the user never held. From the second reading on, the new file's own published bar is the reference again."""
+    from core import pipeline as pl
+
+    days = pd.bdate_range("2026-11-02", periods=4).strftime("%Y-%m-%d")
+    r = _today_reading(tmp_path, monkeypatch, [0.0, 1.0, 1.55, 1.61], days)
+    assert r["previous_position"] == pytest.approx(1.55)
+
+    class J:
+        def find_open_position(self, *a, **k):
+            return None
+
+        def get_records(self, limit=None):
+            return []
+
+        def strategy_closes(self, *a, **k):
+            return []
+
+    p = pl.TradingPipeline.__new__(pl.TradingPipeline)
+    p.settings = {"capital": 1000.0, "trade_module": "evo"}
+    p.journal = J()
+
+    def today(reading):
+        monkeypatch.setattr(evo, "reading", lambda asset: reading)
+        sig = {"asset_id": "GOLD", "date": days[-1], "feature_date": days[-1], "direction": "ABSTAIN", "entry_price": 4000.0,
+               "take_profit": 0.0, "stop_loss": 0.0}
+        p._apply_evo_module(sig, "GOLD")
+        return sig["evo_strategy"]["today"]
+
+    first = {**r, "published": {"dates": [days[-2], days[-1]], "position": [-1.36, 1.61], "strategy_id": ["0123456789ab", r["strategy_id"]]}}
+    t = today(first)
+    assert t["code"] == "flip" and "CLOSE your whole SHORT" in t["text"] and "OPEN a LONG" in t["text"]
+    second = {**r, "published": {"dates": [days[-2], days[-1]], "position": [1.55, 1.61], "strategy_id": [r["strategy_id"]] * 2}}
+    assert today(second)["code"] in ("resize", "hold")

@@ -379,14 +379,20 @@ class TradingPipeline:
         The asset's strategy (core/evo_strategy.py; evolved or network, the card names which) sets the card's direction and size from
         its reading of the last closed bar.
         No take-profit; the stop is the move that takes the asset's whole share. A missing or out-of-date reading is NO TRADE with the
-        reason. A strategy that failed the fair bar still makes the card, flagged.
+        reason, and so is a reading made by a strategy file the Retrain has since replaced (its position is not the new strategy's; a
+        run of the asset reads the new one). A strategy that failed the fair bar still makes the card, flagged.
         """
         clean = asset_id.strip().upper()
         r = evo_strategy.reading(clean)
+        strat_now = evo_strategy.load_strategy(clean)
         bar = str(signal.get("feature_date") or "")[:10]
         problem = None
         if r is None:
             problem = "no reading yet (run the asset)"
+        elif not evo_strategy.reading_is_current(clean, r, strat_now):
+            problem = (f"its saved reading ({r.get('bar_date')}) was made by the strategy it had before its last Retrain "
+                       "(run the asset to read the new one)")
+            r = None
         elif bar and str(r.get("bar_date") or "") < bar:
             problem = f"its reading is from {r.get('bar_date')}, older than the last closed bar {bar} (run the asset)"
         if r is not None and not problem:
@@ -401,7 +407,8 @@ class TradingPipeline:
         signal["trade_module"] = "evo"
         signal["direction"] = d
         signal["status"] = "ACTIVE_TRADE" if trade else "NO_TRADE"
-        label = evo_strategy.strategy_label(r)              # 'evolved strategy' / 'network strategy'
+        # 'evolved strategy' / 'network strategy': the reading's kind, or the file's when there is no usable reading
+        label = evo_strategy.strategy_label(r if r is not None else strat_now)
         signal["status_badge"] = d if trade else ("NO TRADE (strategy reading missing)" if problem else f"FLAT ({label})")
         signal["engine"] = f"{label.capitalize()} (per asset)"
         signal["take_profit"], signal["tp_pct"], signal["risk_reward"] = 0.0, 0.0, 0.0
@@ -444,7 +451,7 @@ class TradingPipeline:
             # today: what to trade on the exchange after this bar (open / add / reduce / flip / keep), for the matrix card
             signal["evo_strategy"] = {**{k: r.get(k) for k in keep}, "problem": problem, "sizing": sz,
                                       "today": None if problem else evo_strategy.order_change(r, sz)}
-        fair = bool((evo_strategy.load_strategy(clean) or {}).get("passes_fair_bar", True) is not False)
+        fair = bool((strat_now or {}).get("passes_fair_bar", True) is not False)
         signal["evo_strategy"]["passes_fair_bar"] = fair
         signal["card_text"] = evo_strategy.card_text(clean, str(signal.get("date") or ""), entry, r, sz, problem, fair)
         if not problem:
@@ -457,7 +464,12 @@ class TradingPipeline:
         the recomputed history's value of the bar before, which can differ from what the app published that day (GOLD 2026-11-23:
         published 2.5363x, recomputed 1.8865x: the card said REDUCE 61% from 188.65% where the trade held 253.63%). Unchanged when no
         strategy trade is open on the reading's side, or the trade was opened on this very bar (its opening card keeps saying OPEN).
+        Before that: when the bar before was PUBLISHED by another strategy file (the first reading after a Retrain), it starts from that
+        published position, not from the new file's recomputed history, which says what the new strategy would have held, not what the
+        user was told to hold (a test run of 2026-12-13: ETH's new network had LONG 1.55x on the bar before, the old strategy's SHORT was
+        held and closed by the flip, and the card said ADD to an open LONG instead of CLOSE the SHORT, then OPEN the LONG).
         """
+        r = self._evo_prev_as_published(r)
         try:
             trade = self._open_evo_trade(clean)
             if not trade or str(trade.get("direction") or "").upper() != str(r.get("direction") or "").upper():
@@ -475,6 +487,22 @@ class TradingPipeline:
         except Exception as e:
             logger.info(f"Held size of the open {clean} strategy trade not read ({e}); the card uses the bar before")
             return r
+
+    @staticmethod
+    def _evo_prev_as_published(r: Dict[str, Any]) -> Dict[str, Any]:
+        """The reading with previous_position = the last position published before its bar, when ANOTHER strategy file published it
+        (r['published'], evo_strategy.with_published); unchanged otherwise."""
+        pub = r.get("published") or {}
+        bar = str(r.get("bar_date") or "")[:10]
+        before = [(str(d)[:10], p, s) for d, p, s in zip(pub.get("dates") or [], pub.get("position") or [], pub.get("strategy_id") or [])
+                  if str(d)[:10] < bar and p is not None]
+        if not before or not r.get("strategy_id"):
+            return r
+        _, p, sid = max(before)
+        if not sid or sid == r.get("strategy_id"):
+            return r
+        return {**r, "previous_position": round(float(p), 4), "previous_from": "published by the strategy before the Retrain",
+                "recomputed_previous_position": r.get("previous_position")}
 
     def _evo_close_note(self, signal: Dict[str, Any], clean: str, r: Dict[str, Any], d: str) -> None:
         """

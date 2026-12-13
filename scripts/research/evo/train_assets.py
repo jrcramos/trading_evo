@@ -174,7 +174,8 @@ def main() -> None:
         # the record that goes into the strategy file (stats) comes from the report of the chooser's daily positions
         subprocess.run([sys.executable, str(HERE / "report_evo_assets.py"), "choose"], cwd=str(ROOT), check=True,
                        stdout=subprocess.DEVNULL)
-        export_strategies.main("choose", assets)
+        if export_strategies.main("choose", assets):     # a file not written: the Retrain must not count it as replaced
+            sys.exit(1)
         return
     bad = [a for a in assets if a not in known]
     if bad:

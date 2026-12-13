@@ -119,3 +119,39 @@ def test_app_side_checks(tmp_path, monkeypatch):
     assert not s["running"] and s["status"]["state"] == "FAILED"
     with pytest.raises(RuntimeError):
         evo_retrain.cancel()
+
+
+def test_evolved_export_reports_files_not_written(tmp_path, monkeypatch):
+    """export_strategies.main (train_assets --export-choice) returns the assets whose file it did NOT write: the app's engine differs
+    from MATLAB's positions, or there is no winner file. train_assets then exits with 1, so the Retrain says 'export_failed' and puts
+    the asset's input groups back, never 'replaced' with the old file still in place."""
+    import numpy as np
+    import pandas as pd
+    import scipy.io as sio
+    from scripts.research.evo import export_strategies as ex
+    from core import evo_strategy
+
+    runs, models = tmp_path / "runs", tmp_path / "models"
+    runs.mkdir()
+    monkeypatch.setattr(ex, "RUNS", runs)
+    monkeypatch.setattr(evo_strategy, "STRATEGY_DIR", models)
+    monkeypatch.setattr(ex.app_settings, "load", lambda: {})
+    names = ["ast_a", "ast_b"]
+    dates = [f"2020-01-{d:02d}" for d in range(1, 21)]
+    raw = pd.DataFrame({"ast_a": np.sin(np.arange(20)), "ast_b": np.cos(np.arange(20) / 3)}, index=dates)
+    monkeypatch.setattr(ex.prep, "build", lambda asset, s: {"feature_names": np.array(names, dtype=object), "mu": np.zeros(2),
+                                                            "sd": np.ones(2), "good": np.ones(2, dtype=np.uint8)})
+    monkeypatch.setattr(ex.prep, "feature_frame", lambda asset, s: (raw, None))
+    x = [0.8, -0.3, 0.05, 0.1, 2.0, 0.2]                                  # w_a, w_b, bias, dead band, gain, smoothing
+    strat = {"feature_names": names, "emax": 1.5, "lev": 1.2, "mu": [0.0, 0.0], "sd": [1.0, 1.0], "good": [True, True],
+             "w": x[:2], "bias": x[2], "dead_band": x[3], "gain": x[4], "smoothing": x[5]}
+    right = evo_strategy.positions(strat, raw)["position"]
+    assert right.abs().max() > 0                                          # the check compares real positions, not zeros
+    for a, shift in (("GOOD", 0.0), ("BAD", 0.01)):
+        sio.savemat(runs / f"choose_{a}_strategy.mat", {"feature_names": np.array(names, dtype=object), "x": np.array(x),
+                                                        "emax": 1.5, "lev": 1.2})
+        pd.DataFrame({"date": dates, "position": right.to_numpy() + shift}).to_csv(runs / f"choose_{a}_daily.csv", index=False)
+
+    assert ex.main("choose", ["GOOD", "BAD", "NONE"]) == ["BAD", "NONE"]
+    assert (models / "GOOD.json").exists() and not (models / "BAD.json").exists() and not (models / "NONE.json").exists()
+    assert ex.main("choose", ["GOOD"]) == []

@@ -565,6 +565,11 @@ def test_card_says_how_far_to_scale_the_open_order_in_dollars():
     assert "the 3x order takes 5.91% ($59.10); ADD 2.42% ($24.20) to the position's margin" in new
     assert evo.usd(-8.3) == "-$8.30" and evo.usd(-8.3, 1000) == "-$83.00" and evo.usd(17.733, 1000) == "$177.30" and evo.scale_txt(1.05) == "+5.0%"
 
-
-
-
+def test_every_strategy_file_states_its_fair_bar_verdict():
+    """A file without the flag reads as passing (2026-12-13 recheck: BRK_B and US10Y, exported before files carried it, failed the
+    Retrain's test while their cards said they passed). Every file in models/evo states it, so a card never claims a pass by default."""
+    files = sorted(evo.STRATEGY_DIR.glob("*.json"))
+    files = [f for f in files if f.name != "input_groups.json"]
+    assert files
+    missing = [f.stem for f in files if not isinstance(json.loads(f.read_text(encoding="utf-8")).get("passes_fair_bar"), bool)]
+    assert missing == []

@@ -130,9 +130,10 @@ def dismiss_job_endpoint(job_id: Optional[str] = Query(None)) -> Dict[str, Any]:
 
 @router.post("/signals/dispatch/{asset_id}")
 def dispatch_signal_discord(asset_id: str) -> Dict[str, Any]:
-    """Generates the latest trade signal and sends it immediately to the Discord webhook."""
+    """Generates the latest trade signal and sends it immediately to the Discord webhook. The prices are downloaded first, as for
+    a Run (2026-12-13): the cached file may hold live-quote bars and miss days, and this run journals and posts what it reads."""
     try:
-        signal = pipeline.run_pipeline(asset_id=asset_id, force_refresh=False, dispatch_discord=True)
+        signal = pipeline.run_pipeline(asset_id=asset_id, force_refresh=True, dispatch_discord=True)
         return {
             "success": signal.get("discord_dispatched", False),
             "signal": signal,

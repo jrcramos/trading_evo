@@ -95,6 +95,27 @@ def test_data_is_current_catches_stale_and_gapped_history():
     assert data_is_current(stale, "NVDA", now=now)[0] is False
 
 
+def test_a_crypto_history_missing_a_recent_day_is_not_current():
+    """2026-12-13: BTC / ETH / XMR files lacked Dec 10 and 12 (live-quote bars, no download since): never read as current."""
+    from datetime import datetime, timezone
+
+    import pandas as pd
+
+    from core.data_engine import data_is_current
+
+    now = datetime(2026, 12, 13, 18, tzinfo=timezone.utc)
+    every = pd.date_range("2025-01-01", "2026-12-13", freq="D", tz="UTC")
+    full = pd.DataFrame({"Close": 1.0}, index=every)
+    assert data_is_current(full, "BTC", now=now) == (True, "ok")
+    holes = full.drop([pd.Timestamp("2026-12-10", tz="UTC"), pd.Timestamp("2026-12-12", tz="UTC")])
+    good, why = data_is_current(holes, "ETH", now=now)
+    assert good is False and "2 missing day(s)" in why and "2026-12-10" in why
+    old_hole = full.drop([pd.Timestamp("2026-10-01", tz="UTC")])              # older than 30 days: not this check's business
+    assert data_is_current(old_hole, "BTC", now=now)[0] is True
+    weekdays = pd.DataFrame({"Close": 1.0}, index=pd.date_range("2025-01-01", "2026-12-11", freq="B", tz="UTC"))
+    assert data_is_current(weekdays, "NVDA", now=now)[0] is True             # an exchange-traded asset skips weekends
+
+
 def test_sanitizer_keeps_real_crash_but_fixes_one_bar_glitch():
     import numpy as np
     import pandas as pd

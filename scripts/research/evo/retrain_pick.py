@@ -136,6 +136,27 @@ def backup_strategies(assets: list) -> str:
         return ""
 
 
+def record_live_verdict(asset: str, passes) -> bool:
+    """The kept strategy's file records this Retrain's fair-bar verdict on it, so its card says what the latest test found
+    (2026-12-13 recheck: BRK_B and US10Y, exported before the files carried the flag, failed this Retrain's bar by a hair while
+    their cards said they passed). The flag only labels the card, the Discord post and the Strategies tab: the positions and the
+    strategy id do not read it. Written whole and swapped in, as the app may be reading the file."""
+    if passes is None:
+        return False
+    from core import evo_strategy
+    p = evo_strategy.strategy_path(asset)
+    if not p.exists():
+        return False
+    strat = json.loads(p.read_text(encoding="utf-8"))
+    if strat.get("passes_fair_bar") is bool(passes):
+        return False
+    strat["passes_fair_bar"] = bool(passes)
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(json.dumps(strat), encoding="utf-8")
+    os.replace(tmp, p)
+    return True
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     ap.add_argument("assets", nargs="+")
@@ -221,6 +242,9 @@ def main() -> int:
                        else f"the best new candidate ({r['pick']}, worst {r['pick_worst']:+.3f}) fails the fair bar")
                 out["reason"] = why
                 log(f"{x}: live strategy kept: {why}")
+            if out["outcome"] != "replaced" and record_live_verdict(x, r.get("live_passes")):
+                log(f"{x}: the live strategy's file now records this test's verdict: it "
+                    f"{'passes' if r['live_passes'] else 'does NOT pass'} the fair bar")
             if out["outcome"] != "replaced":                     # input_groups.json goes back to the live strategy's inputs
                 new_entry = cur_groups.get("assets", {}).get(x)
                 old_entry = old_groups.get("assets", {}).get(x)

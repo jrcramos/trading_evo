@@ -483,6 +483,28 @@ def held_size(trade: Dict[str, Any], r: Optional[Dict[str, Any]], before_bar: Op
     return held
 
 
+def last_published(r: Optional[Dict[str, Any]]) -> tuple:
+    """(bar, position) of the last reading PUBLISHED before the reading's own bar, and the first closed bar after it that no run
+    published: None when that card was the bar before (2026-12-13: no run from Dec 8 to Dec 12, so nothing told the user what the
+    strategy did on those bars). (None, None, None) without a published bar before."""
+    r = r or {}
+    bar = str(r.get("bar_date") or "")[:10]
+    pub = r.get("published") or {}
+    before = sorted((str(d)[:10], p) for d, p in zip(pub.get("dates") or [], pub.get("position") or [])
+                    if str(d)[:10] < bar and p is not None)
+    if not before:
+        return None, None, None
+    last, pos = before[-1]
+    skipped = sorted(str(d)[:10] for d in ((r.get("history") or {}).get("dates") or []) if last < str(d)[:10] < bar)
+    return last, float(pos), (skipped[0] if skipped else None)
+
+
+def prev_label(r: Optional[Dict[str, Any]]) -> str:
+    """What the order's 'from' is: the bar before, or after bars no run published, the last card (what the user was told to hold)."""
+    b = (r or {}).get("previous_bar")
+    return f"your last card ({b})" if b else "the bar before"
+
+
 # ------------------------------------------------------------------------------------------------ Discord (core/notifier.py)
 
 SIZE_STEP = 0.05          # a change of the position smaller than this (x of the share) is reported as a plain hold
@@ -710,7 +732,7 @@ def order_change(r: Optional[Dict[str, Any]], sz: Optional[Dict[str, Any]]) -> D
         else:
             what = f"REDUCE your open {side} by {scale_txt(ratio)[1:]} (close {scale_txt(ratio)[1:]} of it): {span} = {usd(-d, cap)} ({-d:.2f}%) less"
         return {"code": "resize", "text": what, "delta_pct": d, "scale_pct": scale}
-    return {"code": "hold", "text": f"nothing: keep your {side} at {now:.2f}% ({usd(now, cap)}) of capital (the bar before: {prev:.2f}%, "
+    return {"code": "hold", "text": f"nothing: keep your {side} at {now:.2f}% ({usd(now, cap)}) of capital ({prev_label(r)}: {prev:.2f}%, "
             f"{scale_txt(ratio)}, too small a change to trade)", "delta_pct": d, "scale_pct": scale}
 
 
@@ -752,6 +774,8 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
         d = r["direction"]
         arrow = {"LONG": "LONG ▲", "SHORT": "SHORT ▼"}.get(d, "NO TRADE ⊘ (strategy is flat)")
         prev = float(r.get("previous_position") or 0.0)
+        if r.get("previous_bar") and r.get("recomputed_previous_position") is not None:
+            prev = float(r["recomputed_previous_position"])     # the strategy's own bar before; the order starts from the last card
         p = float(r["position"])
         if abs(p - prev) < 1e-4:
             change = "unchanged"
@@ -766,7 +790,9 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
         L += [f"  ACTIONABLE ADVICE:   {arrow}",
               f"  Advice Reason:       {label.capitalize()} for {asset} after the close of {r['bar_date']}: {size_now} (position {p:+.2f}x of "
               f"{of_what}; score {r['score']:+.3f}; {d} since {r['since']}, {r['bars_in_side']} bars; the bar "
-              f"before {prev:+.2f}x, {change}).",
+              f"before {prev:+.2f}x, {change}"
+              + (f"; no run since the card of {r['previous_bar']}: today's order starts from what it said" if r.get("previous_bar") else "")
+              + ").",
               "", f"  Entry Price:     {fmt_price(entry)}  (current close)"]
         if d in ("LONG", "SHORT"):
             if sz.get("stop_price"):
@@ -801,7 +827,7 @@ def card_text(asset: str, date: str, entry: float, r: Optional[Dict[str, Any]], 
             else:
                 margin = [f"  - Margin:            {total:.2f}% ({u(total)}) = the order's own margin; nothing to add"]
             prev_lev = sz.get("prev_exchange_leverage")
-            lev_was = f" (the bar before: {float(prev_lev):g}x)" if held and prev_lev and float(prev_lev) != lev else ""
+            lev_was = f" ({prev_label(r)}: {float(prev_lev):g}x)" if held and prev_lev and float(prev_lev) != lev else ""
             L += ["  Take-Profit:     none (the strategy has no target)",
                   "  Exit:            when the strategy goes flat or changes side, read after every daily close",
                   stop_line, "",

@@ -7,7 +7,10 @@ The inputs of the strategies, evolved and network alike (both read the same inpu
 The Fibonacci part is the research code it was trained on (scripts/research/failed_break_test.py level_sets / signals / run and
 prep_evo_data.fib_features), copied unchanged. The hold-state inputs use only the exit bar of each trade, which depends on prices and the
 stop alone; the leverage and cost numbers in FIB_CTX only fill the trade tuple and cannot change an input. Checked 2026-12-03: every
-input equal to the research builder's on all 21 assets.
+input equal to the research builder's on all 21 assets. 2026-12-13: the newest row's hold-state inputs now read as the same bar reads
+once later bars exist (see fib_features). Checked by replaying 11 dates over the last 45 bars of all 21 assets with the later bars
+removed: every input of every strategy, and every position, equal to the full history's (before, a reading with no bar after its own
+was off by up to 1.9x: US10Y; AMD 0.16x).
 """
 
 from __future__ import annotations
@@ -207,8 +210,18 @@ def fib_features(asset: str, px: dict, ctx: dict) -> pd.DataFrame:
         states = {}
         for mode in ("long", "both"):
             st = np.zeros(N)
-            for t, d, _net, _lev, x, *_ in run(px, sig, "stop", mode, ctx):
+            busy = -1
+            for t, d, _net, _lev, x, _e, _px_out, why in run(px, sig, "stop", mode, ctx):
                 st[t:x] = d                                   # held from the close of t until the exit during bar x
+                if why == "end":
+                    st[x] = d                                 # not stopped by the newest bar: held at its close too
+                busy = x
+            # The newest bar as every earlier bar reads it (2026-12-13): run() leaves a trade still open at the end off the newest
+            # bar and skips a signal ON it (no later bar to trade), so a reading made with no bar after its own (US stocks before
+            # their session) said "no trade held" where the backtest, with the next bars known, says held. Only the newest row
+            # changes, and the training data never has it (no next-day return), so the strategies' inputs are as trained.
+            if sig and sig[-1][0] == N - 1 and N - 1 > busy and (mode == "both" or sig[-1][1] > 0):
+                st[N - 1] = sig[-1][1]
             states[mode] = st
         cols.update({f"fib{tag}_side": side, f"fib{tag}_kpos": kpos, f"fib{tag}_up_pct": up, f"fib{tag}_dn_pct": dn,
                      f"fib{tag}_signal": s_now, f"fib{tag}_signal_decay": decay, f"fib{tag}_hold_long": states["long"],

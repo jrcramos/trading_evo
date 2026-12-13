@@ -446,7 +446,7 @@ class TradingPipeline:
         if r is None:
             signal["evo_strategy"] = {"problem": problem}
         else:
-            keep = ("bar_date", "direction", "position", "previous_position", "score", "since", "bars_in_side", "max_leverage",
+            keep = ("bar_date", "direction", "position", "previous_position", "previous_bar", "score", "since", "bars_in_side", "max_leverage",
                     "strategy_created", "strategy_id", "strategy_kind", "strategy_candidate", "stats", "history")
             # today: what to trade on the exchange after this bar (open / add / reduce / flip / keep), for the matrix card
             signal["evo_strategy"] = {**{k: r.get(k) for k in keep}, "problem": problem, "sizing": sz,
@@ -468,22 +468,44 @@ class TradingPipeline:
         published position, not from the new file's recomputed history, which says what the new strategy would have held, not what the
         user was told to hold (a test run of 2026-12-13: ETH's new network had LONG 1.55x on the bar before, the old strategy's SHORT was
         held and closed by the flip, and the card said ADD to an open LONG instead of CLOSE the SHORT, then OPEN the LONG).
+        After bars no run published (2026-12-13 recheck: no run from Dec 8 to Dec 12), the journal has booked the strategy's resizes
+        and exits on those bars from its recomputed history (evo_strategy.trusted_positions), but nothing told the user: they hold
+        what the LAST PUBLISHED card said. The order starts from that: the open trade's size at that card (BTC: REDUCE from 151.96%,
+        not from the 164.46% booked for Dec 11), or, when the journal has closed that trade since and this run opened a new one, from
+        nothing (AMD: OPEN a LONG, not "CLOSE your whole SHORT": that short was never published, and the card's close line closes the
+        old LONG) or from the published other side (a flip). previous_bar names that card's bar for the card's wording.
         """
         r = self._evo_prev_as_published(r)
         try:
+            d = str(r.get("direction") or "").upper()
+            if d not in ("LONG", "SHORT"):
+                return r
             trade = self._open_evo_trade(clean)
-            if not trade or str(trade.get("direction") or "").upper() != str(r.get("direction") or "").upper():
+            if trade and str(trade.get("direction") or "").upper() != d:
                 return r
-            snap = trade.get("evo_strategy") if isinstance(trade.get("evo_strategy"), dict) else {}
+            snap = trade.get("evo_strategy") if trade and isinstance(trade.get("evo_strategy"), dict) else {}
             bar = str(r.get("bar_date") or "")[:10]
-            if str(snap.get("bar_date") or "")[:10] >= bar:
-                return r
-            held = evo_strategy.held_size(trade, r, before_bar=bar)
+            last_bar, last_pos, first_skipped = evo_strategy.last_published(r)
+            sign = 1.0 if d == "LONG" else -1.0
+            recomputed = r.get("recomputed_previous_position", r.get("previous_position"))
+            if not trade or str(snap.get("bar_date") or "")[:10] >= bar:
+                # no trade held from before this bar: the run opens one after this card (or the card is rebuilt once it has)
+                if not first_skipped:
+                    return r
+                prev = float(last_pos or 0.0)
+                if prev * sign > 0 and (trade or any(last_bar < str(t.get("exit_date") or "")[:10] <= bar
+                                                     for t in self.journal.strategy_closes(clean, first_skipped))):
+                    prev = 0.0      # the journal closed what that card held (the card's close line says so): a new trade
+                return {**r, "previous_position": round(prev, 4), "previous_bar": last_bar,
+                        "previous_from": "the last published card", "recomputed_previous_position": recomputed}
+            held = evo_strategy.held_size(trade, r, before_bar=first_skipped or bar)
             if held is None:
                 return r
-            sign = 1.0 if str(r.get("direction")).upper() == "LONG" else -1.0
-            return {**r, "previous_position": round(sign * held, 4), "previous_from": "open trade",
-                    "recomputed_previous_position": r.get("previous_position")}
+            out = {**r, "previous_position": round(sign * held, 4), "previous_from": "open trade",
+                   "recomputed_previous_position": recomputed}
+            if first_skipped:
+                out.update(previous_bar=last_bar, previous_from="open trade at the last published card")
+            return out
         except Exception as e:
             logger.info(f"Held size of the open {clean} strategy trade not read ({e}); the card uses the bar before")
             return r
@@ -712,6 +734,8 @@ class TradingPipeline:
         except Exception as e:
             logger.warning(f"Macro indicators sync notice: {e}")
         _check_not_cancelled(epoch, clean_id)
+        self._refresh_reference_markets(clean_id, force_refresh or (scenario > 1))
+        _check_not_cancelled(epoch, clean_id)
 
         # Today's reading of the strategy from the fresh prices (MATLAB make_inputs, ~20 s), then the journal books what it ends.
         # A failure leaves the old reading in place; the card then says the reading is out of date and takes no trade.
@@ -755,6 +779,29 @@ class TradingPipeline:
                 res = self.notifier.send_discord_signal(mat_sig)
                 mat_sig["discord_dispatched"] = res.get("success", False)
         return mat_sig
+
+    REFERENCE_FRESH_S = 600.0         # a reference market downloaded this recently (by another asset's run) is not downloaded again
+    _reference_refreshed: Dict[str, float] = {}
+
+    def _refresh_reference_markets(self, clean_id: str, force: bool) -> None:
+        """Download the other markets the strategy reads (its xm_ inputs, core/evo_extra_inputs.XM_REFS) as the asset's own prices
+        are: they come from those markets' price files, which a run of this asset did not refresh before. Recheck 2026-12-13: with
+        the files left from Dec 4-7, NVDA read 1.17x instead of 1.45x, BTC 1.21x instead of 1.45x and AMD the other side. A
+        reference that is not current stops the run: a reading from stale inputs is not what the strategy was tested on."""
+        import time as _time
+        from core.evo_extra_inputs import XM_REFS
+        names = (evo_strategy.load_strategy(clean_id) or {}).get("feature_names") or []
+        refs = [r for r in XM_REFS if r != clean_id and any(str(n).startswith(f"xm_{r.lower()}_") for n in names)]
+        for ref in refs:
+            if force and _time.time() - self._reference_refreshed.get(ref, 0.0) < self.REFERENCE_FRESH_S:
+                continue
+            df, _info = self.data_engine.get_asset_data(ref, force_refresh=force)
+            ok, why = data_is_current(df, ref)
+            if not ok:
+                raise RuntimeError(f"{clean_id}'s strategy reads {ref}'s prices and they are not current ({why}). Refresh the data "
+                                   "before trading it.")
+            if force:
+                self._reference_refreshed[ref] = _time.time()
 
     def _open_evo_trade(self, clean_id: str) -> Optional[Dict[str, Any]]:
         try:

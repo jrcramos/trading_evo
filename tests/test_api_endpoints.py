@@ -216,3 +216,18 @@ if __name__ == "__main__":
     test_api_active_signals_webhook_setting()
     test_api_serve_ui()
     print("ALL API ENDPOINT TESTS PASSED!")
+
+
+def test_post_to_discord_downloads_the_prices_first(monkeypatch):
+    """2026-12-13: the per-card 'Post to Discord' ran the strategy on the cached price file, which can hold live-quote bars and
+    miss days (BTC / ETH / XMR lacked Dec 10 and 12), and the run journals and posts what it reads."""
+    seen = {}
+
+    def fake_run(**kw):
+        seen.update(kw)
+        return {"discord_dispatched": False}
+
+    monkeypatch.setattr(pipeline, "run_pipeline", fake_run)
+    res = client.post("/api/signals/dispatch/BTC")
+    assert res.status_code == 200
+    assert seen.get("force_refresh") is True and seen.get("dispatch_discord") is True

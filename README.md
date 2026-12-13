@@ -63,7 +63,8 @@ under **Settings → Trading**. Adding an asset: [`ASSET_PLAYBOOK.md`](ASSET_PLA
 **Why after 00:00 UTC.** A strategy reads only **closed** daily bars. After 00:00 UTC the previous session is final for every asset, so
 that is the earliest moment a run has all of yesterday. A second run on the same day reads the same bar.
 
-**What one run does for each asset:** refreshes the prices (it refuses to trade on stale or gapped data), recomputes the strategy's inputs
+**What one run does for each asset:** refreshes the prices, and those of the other markets its strategy reads (it refuses to trade on
+stale or gapped data; a crypto history must have every day of the last 30), recomputes the strategy's inputs
 (MATLAB `make_inputs`), reads the position after the last closed bar, lets the journal book what that bar ended (flat, flip, resize),
 builds the card, opens a journal trade for a new side and posts to Discord. An asset that is not ticked under *Trading* gets its card
 but nothing is journaled or posted.
@@ -159,6 +160,10 @@ The strategy was tested holding exactly its position after every daily close, so
 * **Only settled bars**: a close waits until a price download after that bar, so a live price is never booked as a close.
 * **Published readings decide**: the readings each run published come first, so a retrain or a data repair cannot close a trade on a day
   the app never said flat. Without a usable reading a trade stays open, marked to the market.
+* **Days with no run**: the journal still books what the strategy did on those bars (its resizes, part-closes and exits, from the
+  recomputed history), as it was tested. Nobody was told, so the first card after them starts its order from what the **last card**
+  said: *REDUCE from* the size that card gave, or, when the journal closed that trade on a skipped day, *CLOSE YOUR WHOLE ...* then
+  *OPEN* the new trade. Run every day after 00:00 UTC and the journal and your exchange stay the same.
 
 A trade opened before this repository existed (from the KNN) has no rule here: it is marked to the market with the status
 *close it by hand*. Close it with its **Close Trade** button in the Trade Journal once you closed it on the exchange.

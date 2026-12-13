@@ -1800,6 +1800,8 @@ position(t) = sign(score) &times; min(emax, gain &times; max(0, |score| &minus; 
               its own closed row, an addition a new lot), and the close of the whole position when it goes flat or flips, or when the stop is hit.
               One position per asset: an opposite reading while a trade is open becomes <em>close advice</em>. Discord gets the card (with the
               strategy's chart and the card as a .txt) and a closure alert; Settings sets the webhooks and what each one receives.
+              After days with no run the journal still books what the strategy did on those bars, as it was tested, but the first card's
+              order starts from what the <em>last card</em> said, which is what you hold. Run every day and the two stay the same.
             </p>
           </div>
 
@@ -1815,7 +1817,7 @@ position(t) = sign(score) &times; min(emax, gain &times; max(0, |score| &minus; 
             <div class="guide-table-wrap">
               <table class="guide-table">
                 <tbody>
-                  <tr><td><strong>Scenario 1: Today's Reading</strong></td><td>Fetches the newest bars, recomputes the inputs (MATLAB make_inputs, a few seconds an asset), reads the strategy, builds the card, books the journal and posts.</td></tr>
+                  <tr><td><strong>Scenario 1: Today's Reading</strong></td><td>Fetches the newest bars, and those of the other markets the strategy reads, recomputes the inputs (MATLAB make_inputs, a few seconds an asset), reads the strategy, builds the card, books the journal and posts.</td></tr>
                   <tr><td><strong>Scenario 2: Full Reset</strong></td><td>Downloads every price bar again, then the same as Scenario 1. Use it when the price history looks wrong, not daily.</td></tr>
                 </tbody>
               </table>

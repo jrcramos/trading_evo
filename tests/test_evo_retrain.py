@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from scripts.research.evo import retrain_pick as rp
-from core import evo_retrain
+from core import evo_retrain, evo_strategy
 
 
 CAND_HEAD = "asset,candidate,members,passes_fair_bar,score_train,score_validation,score_test,worst\n"
@@ -27,7 +27,10 @@ def sandbox(tmp_path, monkeypatch):
                       "JOBS_STATE": tmp_path / "jobs_state.json"}.items():
         monkeypatch.setattr(rp, name, val)
     monkeypatch.setattr(rp, "backup_strategies", lambda assets: "backup_test.zip")
-    return {"work": work, "runs": runs, "groups": groups, "old": old}
+    models = tmp_path / "models"
+    models.mkdir()
+    monkeypatch.setattr(evo_strategy, "STRATEGY_DIR", models)
+    return {"work": work, "runs": runs, "groups": groups, "old": old, "models": models}
 
 
 def _fake_training(sandbox, picks):
@@ -77,6 +80,26 @@ def test_new_passing_pick_replaces_and_live_pick_keeps_old_groups(monkeypatch, s
     g = json.loads(sandbox["groups"].read_text(encoding="utf-8"))["assets"]
     assert g["AAA"]["set"] == "fam_xm"                                  # the exported strategy's inputs
     assert g["BBB"]["set"] == "xm" and g["BBB"]["last_test"]["set"] == "fam_xm"   # the live one's inputs, the test kept aside
+
+
+def test_a_kept_strategy_records_the_verdict_of_this_test(monkeypatch, sandbox):
+    """2026-12-13 recheck: BRK_B and US10Y files, exported before they carried the flag, read as passing while this Retrain's test
+    of them failed. The kept file now says so; the strategy id (what the positions are made of) is unchanged."""
+    old = {"asset": "BBB", "feature_names": ["a", "b"], "w": [0.5, -0.2], "bias": 0.1, "dead_band": 0.0, "gain": 1.0,
+           "smoothing": 0.5, "emax": 1.0, "lev": 2.0, "mu": [0, 0], "sd": [1, 1], "good": [True, True]}
+    (sandbox["models"] / "BBB.json").write_text(json.dumps(old), encoding="utf-8")
+    sid = evo_strategy.strategy_id(old)
+    picks = {"BBB": ([("live", False, -0.0009), ("best", False, -0.01)], "best")}
+    rc, st, _ = _run(monkeypatch, sandbox, ["BBB"], picks)
+    assert st["results"]["BBB"]["outcome"] == "kept"
+    now = json.loads((sandbox["models"] / "BBB.json").read_text(encoding="utf-8"))
+    assert now["passes_fair_bar"] is False and evo_strategy.strategy_id(now) == sid
+    assert {k: v for k, v in now.items() if k != "passes_fair_bar"} == old
+    assert "does NOT pass the fair bar" in (sandbox["work"] / "retrain.log").read_text(encoding="utf-8")
+    picks = {"BBB": ([("live", True, 0.05), ("best", False, -0.01)], "live")}           # a later Retrain finds it passing again
+    _run(monkeypatch, sandbox, ["BBB"], picks)
+    assert json.loads((sandbox["models"] / "BBB.json").read_text(encoding="utf-8"))["passes_fair_bar"] is True
+    assert not list(sandbox["models"].glob("*.tmp"))
 
 
 def test_failing_pick_is_not_exported(monkeypatch, sandbox):

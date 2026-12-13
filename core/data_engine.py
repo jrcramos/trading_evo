@@ -187,6 +187,15 @@ def data_is_current(df: pd.DataFrame, asset_id: str, now: Optional[datetime] = N
     gaps = gaps[gaps.index >= idx[-1] - pd.Timedelta(days=3 * 365)]
     if not gaps.empty and gaps.max() > pd.Timedelta(days=20):
         return False, f"{gaps.max().days}-day gap in price history ending {gaps.idxmax().date()}"
+    if max_age == 3:
+        # A 24/7 market has a bar every day. A missing recent day means the newest bars came from live quotes written while the
+        # app was open (_update_csv_latest_price) and no download has replaced them since (2026-12-13: BTC, ETH and XMR lacked
+        # Dec 10 and 12, and their other recent bars were 24-hour ticker windows). Not current: re-download, never read it.
+        days = idx.normalize().unique()
+        want = pd.date_range(max(days[0], days[-1] - pd.Timedelta(days=30)), days[-1], freq="D")
+        missing = want.difference(days)
+        if len(missing):
+            return False, f"{len(missing)} missing day(s) in the last 30 (first {missing[0].date()})"
     return True, "ok"
 
 

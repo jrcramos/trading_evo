@@ -48,56 +48,171 @@
      "pass_train_val": 12,
      "median_test_growth": 168.94445926669198
     }
-   ]
+   ],
+   "last_test": {
+    "set": "fam_cal",
+    "decided": "2026-12-12",
+    "run": {
+     "seed": 65887,
+     "restarts": 12,
+     "per_restart": 40000
+    },
+    "table": [
+     {
+      "set": "all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "ast",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 253.319225051265
+     },
+     {
+      "set": "base",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 184.112121655563
+     },
+     {
+      "set": "cal",
+      "restarts": 12,
+      "pass_all": 2,
+      "pass_train_val": 12,
+      "median_test_growth": 175.8608994870635
+     },
+     {
+      "set": "fam_all",
+      "restarts": 12,
+      "pass_all": 6,
+      "pass_train_val": 12,
+      "median_test_growth": 157.4626014263355
+     },
+     {
+      "set": "fam_ast",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_base",
+      "restarts": 12,
+      "pass_all": 4,
+      "pass_train_val": 12,
+      "median_test_growth": 174.155528880646
+     },
+     {
+      "set": "fam_cal",
+      "restarts": 12,
+      "pass_all": 9,
+      "pass_train_val": 12,
+      "median_test_growth": 177.000340135247
+     },
+     {
+      "set": "fam_xm",
+      "restarts": 12,
+      "pass_all": 7,
+      "pass_train_val": 12,
+      "median_test_growth": 192.834504561571
+     },
+     {
+      "set": "xm",
+      "restarts": 12,
+      "pass_all": 3,
+      "pass_train_val": 12,
+      "median_test_growth": 170.143762332203
+     }
+    ]
+   }
   },
   "SP500": {
    "groups": [
-    "ast",
-    "cal",
     "xm"
    ],
-   "set": "all",
-   "decided": "2026-11-30",
+   "set": "xm",
+   "families": false,
+   "decided": "2026-12-12",
    "run": {
-    "seed": 26130,
-    "restarts": 16,
+    "seed": 88429,
+    "restarts": 12,
     "per_restart": 40000
    },
    "table": [
     {
      "set": "all",
-     "restarts": 16,
-     "pass_all": 1,
-     "pass_train_val": 16,
-     "median_test_growth": 3.45571013992441
-    },
-    {
-     "set": "ast",
-     "restarts": 16,
+     "restarts": 12,
      "pass_all": 0,
-     "pass_train_val": 16,
+     "pass_train_val": 12,
      "median_test_growth": NaN
     },
     {
+     "set": "ast",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 2.61109398126269
+    },
+    {
      "set": "base",
-     "restarts": 16,
+     "restarts": 12,
      "pass_all": 0,
-     "pass_train_val": 16,
+     "pass_train_val": 12,
      "median_test_growth": NaN
     },
     {
      "set": "cal",
-     "restarts": 16,
+     "restarts": 12,
      "pass_all": 0,
-     "pass_train_val": 16,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_all",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_ast",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 0,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_base",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 0,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 3,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_xm",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 0,
      "median_test_growth": NaN
     },
     {
      "set": "xm",
-     "restarts": 16,
-     "pass_all": 0,
-     "pass_train_val": 16,
-     "median_test_growth": NaN
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 7.39441125605611
     }
    ]
   },
@@ -148,16 +263,100 @@
      "pass_train_val": 16,
      "median_test_growth": 15.6911919004758
     }
-   ]
+   ],
+   "last_test": {
+    "set": "cal",
+    "decided": "2026-12-12",
+    "run": {
+     "seed": 65887,
+     "restarts": 12,
+     "per_restart": 40000
+    },
+    "table": [
+     {
+      "set": "all",
+      "restarts": 12,
+      "pass_all": 5,
+      "pass_train_val": 12,
+      "median_test_growth": 11.3567820355834
+     },
+     {
+      "set": "ast",
+      "restarts": 12,
+      "pass_all": 6,
+      "pass_train_val": 12,
+      "median_test_growth": 8.543671361613555
+     },
+     {
+      "set": "base",
+      "restarts": 12,
+      "pass_all": 5,
+      "pass_train_val": 12,
+      "median_test_growth": 10.1952612672741
+     },
+     {
+      "set": "cal",
+      "restarts": 12,
+      "pass_all": 8,
+      "pass_train_val": 12,
+      "median_test_growth": 13.3804816162626
+     },
+     {
+      "set": "fam_all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_ast",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_base",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_cal",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 7.62716356985815
+     },
+     {
+      "set": "fam_xm",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "xm",
+      "restarts": 12,
+      "pass_all": 3,
+      "pass_train_val": 12,
+      "median_test_growth": 15.3905307708012
+     }
+    ]
+   }
   },
   "JPY_USD": {
    "groups": [
-    "cal"
+    "ast",
+    "cal",
+    "xm"
    ],
-   "set": "cal",
-   "decided": "2026-11-14",
+   "set": "fam_all",
+   "families": true,
+   "decided": "2026-12-12",
    "run": {
-    "seed": 26111,
+    "seed": 88429,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -174,41 +373,75 @@
      "restarts": 12,
      "pass_all": 1,
      "pass_train_val": 12,
-     "median_test_growth": 5.87255692209856
+     "median_test_growth": 7.10365314827457
     },
     {
      "set": "base",
      "restarts": 12,
      "pass_all": 1,
      "pass_train_val": 12,
-     "median_test_growth": 1.78502849471618
+     "median_test_growth": 7.8610891022445
     },
     {
      "set": "cal",
      "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 2.84681226763863
+    },
+    {
+     "set": "fam_all",
+     "restarts": 12,
+     "pass_all": 3,
+     "pass_train_val": 12,
+     "median_test_growth": 5.54813684553155
+    },
+    {
+     "set": "fam_ast",
+     "restarts": 12,
      "pass_all": 2,
      "pass_train_val": 12,
-     "median_test_growth": 5.3387003712945145
+     "median_test_growth": 9.339131995071678
+    },
+    {
+     "set": "fam_base",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 11,
+     "median_test_growth": 1.9912053185245
+    },
+    {
+     "set": "fam_cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_xm",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 3.55867338534741
     },
     {
      "set": "xm",
      "restarts": 12,
-     "pass_all": 1,
+     "pass_all": 3,
      "pass_train_val": 12,
-     "median_test_growth": 2.70762998306056
+     "median_test_growth": 3.52581835664842
     }
    ]
   },
   "ETH": {
    "groups": [
-    "ast",
-    "cal",
-    "xm"
+    "ast"
    ],
-   "set": "all",
-   "decided": "2026-11-30",
+   "set": "ast",
+   "families": false,
+   "decided": "2026-12-12",
    "run": {
-    "seed": 26129,
+    "seed": 65887,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -216,37 +449,72 @@
     {
      "set": "all",
      "restarts": 12,
-     "pass_all": 7,
+     "pass_all": 8,
      "pass_train_val": 12,
-     "median_test_growth": 24.3031314888952
+     "median_test_growth": 36.828680525503046
     },
     {
      "set": "ast",
      "restarts": 12,
-     "pass_all": 5,
+     "pass_all": 9,
      "pass_train_val": 12,
-     "median_test_growth": 72.4321926088346
+     "median_test_growth": 56.0871299195472
     },
     {
      "set": "base",
      "restarts": 12,
-     "pass_all": 1,
+     "pass_all": 5,
      "pass_train_val": 12,
-     "median_test_growth": 33.4370255656011
+     "median_test_growth": 42.6352363122709
     },
     {
      "set": "cal",
      "restarts": 12,
+     "pass_all": 5,
+     "pass_train_val": 12,
+     "median_test_growth": 32.6769826815134
+    },
+    {
+     "set": "fam_all",
+     "restarts": 12,
      "pass_all": 1,
      "pass_train_val": 12,
-     "median_test_growth": 2.67954583650232
+     "median_test_growth": 10.6287282103338
+    },
+    {
+     "set": "fam_ast",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_base",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_xm",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
     },
     {
      "set": "xm",
      "restarts": 12,
-     "pass_all": 2,
+     "pass_all": 3,
      "pass_train_val": 12,
-     "median_test_growth": 53.85471664559702
+     "median_test_growth": 53.0770010887474
     }
    ]
   },
@@ -255,9 +523,10 @@
     "xm"
    ],
    "set": "xm",
-   "decided": "2026-11-30",
+   "families": false,
+   "decided": "2026-12-12",
    "run": {
-    "seed": 26129,
+    "seed": 65887,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -265,86 +534,159 @@
     {
      "set": "all",
      "restarts": 12,
-     "pass_all": 5,
+     "pass_all": 3,
      "pass_train_val": 12,
-     "median_test_growth": 45.854283003445
+     "median_test_growth": 61.9281242950949
     },
     {
      "set": "ast",
      "restarts": 12,
-     "pass_all": 9,
+     "pass_all": 4,
      "pass_train_val": 12,
-     "median_test_growth": 37.5432769678312
+     "median_test_growth": 39.81931317260165
     },
     {
      "set": "base",
      "restarts": 12,
-     "pass_all": 6,
+     "pass_all": 10,
      "pass_train_val": 12,
-     "median_test_growth": 40.3195089513392
+     "median_test_growth": 57.46170870622315
     },
     {
      "set": "cal",
      "restarts": 12,
      "pass_all": 4,
      "pass_train_val": 12,
-     "median_test_growth": 29.38292232895705
+     "median_test_growth": 59.0144807201165
+    },
+    {
+     "set": "fam_all",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_ast",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_base",
+     "restarts": 12,
+     "pass_all": 4,
+     "pass_train_val": 12,
+     "median_test_growth": 19.0329513332499
+    },
+    {
+     "set": "fam_cal",
+     "restarts": 12,
+     "pass_all": 6,
+     "pass_train_val": 12,
+     "median_test_growth": 20.1281796374331
+    },
+    {
+     "set": "fam_xm",
+     "restarts": 12,
+     "pass_all": 5,
+     "pass_train_val": 12,
+     "median_test_growth": 24.6446903423955
     },
     {
      "set": "xm",
      "restarts": 12,
      "pass_all": 12,
      "pass_train_val": 12,
-     "median_test_growth": 58.7475789209079
+     "median_test_growth": 63.45470078164965
     }
    ]
   },
   "GOOGL": {
    "groups": [
-    "cal"
+    "ast",
+    "cal",
+    "xm"
    ],
-   "set": "cal",
-   "decided": "2026-11-30",
+   "set": "fam_all",
+   "families": true,
+   "decided": "2026-12-12",
    "run": {
-    "seed": 26130,
-    "restarts": 16,
+    "seed": 65887,
+    "restarts": 12,
     "per_restart": 40000
    },
    "table": [
     {
      "set": "all",
-     "restarts": 16,
-     "pass_all": 1,
-     "pass_train_val": 16,
-     "median_test_growth": 33.755421172655
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
     },
     {
      "set": "ast",
-     "restarts": 16,
+     "restarts": 12,
      "pass_all": 0,
-     "pass_train_val": 16,
+     "pass_train_val": 12,
      "median_test_growth": NaN
     },
     {
      "set": "base",
-     "restarts": 16,
-     "pass_all": 1,
-     "pass_train_val": 16,
-     "median_test_growth": 31.64818325239
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
     },
     {
      "set": "cal",
-     "restarts": 16,
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_all",
+     "restarts": 12,
      "pass_all": 2,
-     "pass_train_val": 16,
-     "median_test_growth": 40.5133685382218
+     "pass_train_val": 12,
+     "median_test_growth": 31.53496414939485
+    },
+    {
+     "set": "fam_ast",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_base",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 11,
+     "median_test_growth": 18.3866594730094
+    },
+    {
+     "set": "fam_cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_xm",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
     },
     {
      "set": "xm",
-     "restarts": 16,
-     "pass_all": 1,
-     "pass_train_val": 16,
-     "median_test_growth": 49.9012271321379
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
     }
    ]
   },
@@ -395,53 +737,170 @@
      "pass_train_val": 12,
      "median_test_growth": NaN
     }
-   ]
+   ],
+   "last_test": {
+    "set": "fam_all",
+    "decided": "2026-12-13",
+    "run": {
+     "seed": 16447,
+     "restarts": 12,
+     "per_restart": 40000
+    },
+    "table": [
+     {
+      "set": "all",
+      "restarts": 12,
+      "pass_all": 2,
+      "pass_train_val": 12,
+      "median_test_growth": 25.0262946254376
+     },
+     {
+      "set": "ast",
+      "restarts": 12,
+      "pass_all": 2,
+      "pass_train_val": 12,
+      "median_test_growth": 38.55163167078205
+     },
+     {
+      "set": "base",
+      "restarts": 12,
+      "pass_all": 4,
+      "pass_train_val": 12,
+      "median_test_growth": 30.4953095837117
+     },
+     {
+      "set": "cal",
+      "restarts": 12,
+      "pass_all": 2,
+      "pass_train_val": 12,
+      "median_test_growth": 27.83107239672505
+     },
+     {
+      "set": "fam_all",
+      "restarts": 12,
+      "pass_all": 6,
+      "pass_train_val": 12,
+      "median_test_growth": 25.3450879225707
+     },
+     {
+      "set": "fam_ast",
+      "restarts": 12,
+      "pass_all": 6,
+      "pass_train_val": 12,
+      "median_test_growth": 18.2923960279292
+     },
+     {
+      "set": "fam_base",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 16.3673249399245
+     },
+     {
+      "set": "fam_cal",
+      "restarts": 12,
+      "pass_all": 4,
+      "pass_train_val": 12,
+      "median_test_growth": 15.6479334675906
+     },
+     {
+      "set": "fam_xm",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 31.8885313988726
+     },
+     {
+      "set": "xm",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     }
+    ]
+   }
   },
   "WTOIL": {
    "groups": [
     "ast"
    ],
    "set": "ast",
-   "decided": "2026-11-30",
+   "families": false,
+   "decided": "2026-12-13",
    "run": {
-    "seed": 26130,
-    "restarts": 16,
+    "seed": 16447,
+    "restarts": 12,
     "per_restart": 40000
    },
    "table": [
     {
      "set": "all",
-     "restarts": 16,
+     "restarts": 12,
      "pass_all": 0,
-     "pass_train_val": 16,
+     "pass_train_val": 12,
      "median_test_growth": NaN
     },
     {
      "set": "ast",
-     "restarts": 16,
-     "pass_all": 2,
-     "pass_train_val": 16,
-     "median_test_growth": 73.4643064842139
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 80.1059993252783
     },
     {
      "set": "base",
-     "restarts": 16,
+     "restarts": 12,
      "pass_all": 0,
-     "pass_train_val": 16,
+     "pass_train_val": 12,
      "median_test_growth": NaN
     },
     {
      "set": "cal",
-     "restarts": 16,
+     "restarts": 12,
      "pass_all": 0,
-     "pass_train_val": 16,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_all",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_ast",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_base",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_xm",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
      "median_test_growth": NaN
     },
     {
      "set": "xm",
-     "restarts": 16,
+     "restarts": 12,
      "pass_all": 0,
-     "pass_train_val": 16,
+     "pass_train_val": 12,
      "median_test_growth": NaN
     }
    ]
@@ -491,16 +950,96 @@
      "pass_train_val": 12,
      "median_test_growth": 10.3389012978381
     }
-   ]
+   ],
+   "last_test": {
+    "set": "xm",
+    "decided": "2026-12-12",
+    "run": {
+     "seed": 88429,
+     "restarts": 12,
+     "per_restart": 40000
+    },
+    "table": [
+     {
+      "set": "all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "ast",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "base",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 5.272001223858
+     },
+     {
+      "set": "cal",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 12.2041625064481
+     },
+     {
+      "set": "fam_all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_ast",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 8,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_base",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 6,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_cal",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 8,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_xm",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 9,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "xm",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 15.2374424114039
+     }
+    ]
+   }
   },
   "EUR_USD": {
-   "groups": [
-    "cal"
-   ],
-   "set": "cal",
-   "decided": "2026-11-14",
+   "groups": [],
+   "set": "base",
+   "families": false,
+   "decided": "2026-12-13",
    "run": {
-    "seed": 26111,
+    "seed": 16447,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -508,37 +1047,72 @@
     {
      "set": "all",
      "restarts": 12,
-     "pass_all": 9,
+     "pass_all": 7,
      "pass_train_val": 12,
-     "median_test_growth": 51.1128565391972
+     "median_test_growth": 9.57986487797826
     },
     {
      "set": "ast",
      "restarts": 12,
-     "pass_all": 7,
+     "pass_all": 3,
      "pass_train_val": 12,
-     "median_test_growth": 72.1860822227665
+     "median_test_growth": 26.6646121171936
     },
     {
      "set": "base",
      "restarts": 12,
-     "pass_all": 8,
+     "pass_all": 7,
      "pass_train_val": 12,
-     "median_test_growth": 23.031101689505547
+     "median_test_growth": 27.4306403907823
     },
     {
      "set": "cal",
      "restarts": 12,
-     "pass_all": 10,
+     "pass_all": 6,
      "pass_train_val": 12,
-     "median_test_growth": 52.38550669826385
+     "median_test_growth": 8.06951114178669
+    },
+    {
+     "set": "fam_all",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 7.51177292418741
+    },
+    {
+     "set": "fam_ast",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 6.32366273465124
+    },
+    {
+     "set": "fam_base",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 11,
+     "median_test_growth": 3.99794882258879
+    },
+    {
+     "set": "fam_cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_xm",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 12.3955080213257
     },
     {
      "set": "xm",
      "restarts": 12,
-     "pass_all": 10,
+     "pass_all": 4,
      "pass_train_val": 12,
-     "median_test_growth": 36.5537543843478
+     "median_test_growth": 11.5073399571903
     }
    ]
   },
@@ -546,10 +1120,11 @@
    "groups": [
     "ast"
    ],
-   "set": "ast",
-   "decided": "2026-11-14",
+   "set": "fam_ast",
+   "families": true,
+   "decided": "2026-12-13",
    "run": {
-    "seed": 26111,
+    "seed": 16447,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -557,30 +1132,65 @@
     {
      "set": "all",
      "restarts": 12,
-     "pass_all": 0,
+     "pass_all": 1,
      "pass_train_val": 12,
-     "median_test_growth": NaN
+     "median_test_growth": 58.4708210672795
     },
     {
      "set": "ast",
      "restarts": 12,
-     "pass_all": 2,
+     "pass_all": 4,
      "pass_train_val": 12,
-     "median_test_growth": 42.5809358453364
+     "median_test_growth": 42.1287137056231
     },
     {
      "set": "base",
      "restarts": 12,
-     "pass_all": 0,
+     "pass_all": 1,
      "pass_train_val": 12,
-     "median_test_growth": NaN
+     "median_test_growth": 22.931971970585
     },
     {
      "set": "cal",
      "restarts": 12,
      "pass_all": 1,
      "pass_train_val": 12,
-     "median_test_growth": 30.3529847982805
+     "median_test_growth": 50.5054158470909
+    },
+    {
+     "set": "fam_all",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_ast",
+     "restarts": 12,
+     "pass_all": 9,
+     "pass_train_val": 12,
+     "median_test_growth": 36.3368834771154
+    },
+    {
+     "set": "fam_base",
+     "restarts": 12,
+     "pass_all": 3,
+     "pass_train_val": 10,
+     "median_test_growth": 21.6431809205289
+    },
+    {
+     "set": "fam_cal",
+     "restarts": 12,
+     "pass_all": 4,
+     "pass_train_val": 12,
+     "median_test_growth": 23.6861144879333
+    },
+    {
+     "set": "fam_xm",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
     },
     {
      "set": "xm",
@@ -636,7 +1246,88 @@
      "pass_train_val": 12,
      "median_test_growth": NaN
     }
-   ]
+   ],
+   "last_test": {
+    "set": "base",
+    "decided": "2026-12-12",
+    "run": {
+     "seed": 88429,
+     "restarts": 12,
+     "per_restart": 40000
+    },
+    "table": [
+     {
+      "set": "all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "ast",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "base",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "cal",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_ast",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_base",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 6,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_cal",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_xm",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "xm",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     }
+    ]
+   }
   },
   "NASDAQ": {
    "groups": [],
@@ -683,7 +1374,88 @@
      "pass_train_val": 12,
      "median_test_growth": NaN
     }
-   ]
+   ],
+   "last_test": {
+    "set": "all",
+    "decided": "2026-12-13",
+    "run": {
+     "seed": 16447,
+     "restarts": 12,
+     "per_restart": 40000
+    },
+    "table": [
+     {
+      "set": "all",
+      "restarts": 12,
+      "pass_all": 2,
+      "pass_train_val": 12,
+      "median_test_growth": 12.37672390433045
+     },
+     {
+      "set": "ast",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 18.195167755168
+     },
+     {
+      "set": "base",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "cal",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_ast",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_base",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_cal",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_xm",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "xm",
+      "restarts": 12,
+      "pass_all": 2,
+      "pass_train_val": 12,
+      "median_test_growth": 7.954510205725075
+     }
+    ]
+   }
   },
   "INTEL": {
    "groups": [],
@@ -730,7 +1502,88 @@
      "pass_train_val": 16,
      "median_test_growth": NaN
     }
-   ]
+   ],
+   "last_test": {
+    "set": "base",
+    "decided": "2026-12-13",
+    "run": {
+     "seed": 16447,
+     "restarts": 12,
+     "per_restart": 40000
+    },
+    "table": [
+     {
+      "set": "all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "ast",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "base",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "cal",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_ast",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_base",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_cal",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_xm",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "xm",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     }
+    ]
+   }
   },
   "KR200": {
    "groups": [
@@ -779,7 +1632,88 @@
      "pass_train_val": 12,
      "median_test_growth": 75.13935338660366
     }
-   ]
+   ],
+   "last_test": {
+    "set": "base",
+    "decided": "2026-12-12",
+    "run": {
+     "seed": 88429,
+     "restarts": 12,
+     "per_restart": 40000
+    },
+    "table": [
+     {
+      "set": "all",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 51.619149445026
+     },
+     {
+      "set": "ast",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "base",
+      "restarts": 12,
+      "pass_all": 7,
+      "pass_train_val": 12,
+      "median_test_growth": 73.5393585110946
+     },
+     {
+      "set": "cal",
+      "restarts": 12,
+      "pass_all": 5,
+      "pass_train_val": 12,
+      "median_test_growth": 101.227443724535
+     },
+     {
+      "set": "fam_all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_ast",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_base",
+      "restarts": 12,
+      "pass_all": 4,
+      "pass_train_val": 12,
+      "median_test_growth": 51.77409454479085
+     },
+     {
+      "set": "fam_cal",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_xm",
+      "restarts": 12,
+      "pass_all": 5,
+      "pass_train_val": 12,
+      "median_test_growth": 66.3601510466411
+     },
+     {
+      "set": "xm",
+      "restarts": 12,
+      "pass_all": 5,
+      "pass_train_val": 12,
+      "median_test_growth": 74.2505800097407
+     }
+    ]
+   }
   },
   "AAPL": {
    "groups": [
@@ -949,18 +1883,98 @@
      "pass_train_val": 12,
      "median_test_growth": 57.8819491621132
     }
-   ]
+   ],
+   "last_test": {
+    "set": "fam_xm",
+    "decided": "2026-12-12",
+    "run": {
+     "seed": 65887,
+     "restarts": 12,
+     "per_restart": 40000
+    },
+    "table": [
+     {
+      "set": "all",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 63.310070808832
+     },
+     {
+      "set": "ast",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 67.4658728095377
+     },
+     {
+      "set": "base",
+      "restarts": 12,
+      "pass_all": 3,
+      "pass_train_val": 12,
+      "median_test_growth": 57.8988487563964
+     },
+     {
+      "set": "cal",
+      "restarts": 12,
+      "pass_all": 3,
+      "pass_train_val": 12,
+      "median_test_growth": 72.930412058066
+     },
+     {
+      "set": "fam_all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_ast",
+      "restarts": 12,
+      "pass_all": 3,
+      "pass_train_val": 12,
+      "median_test_growth": 59.1258709371296
+     },
+     {
+      "set": "fam_base",
+      "restarts": 12,
+      "pass_all": 9,
+      "pass_train_val": 12,
+      "median_test_growth": 66.2947364379025
+     },
+     {
+      "set": "fam_cal",
+      "restarts": 12,
+      "pass_all": 5,
+      "pass_train_val": 12,
+      "median_test_growth": 65.3269479377077
+     },
+     {
+      "set": "fam_xm",
+      "restarts": 12,
+      "pass_all": 10,
+      "pass_train_val": 12,
+      "median_test_growth": 60.654167232639
+     },
+     {
+      "set": "xm",
+      "restarts": 12,
+      "pass_all": 2,
+      "pass_train_val": 12,
+      "median_test_growth": 56.261927341646555
+     }
+    ]
+   }
   },
   "META": {
    "groups": [
-    "ast",
-    "cal",
-    "xm"
+    "ast"
    ],
-   "set": "all",
-   "decided": "2026-11-22",
+   "set": "ast",
+   "families": false,
+   "decided": "2026-12-13",
    "run": {
-    "seed": 26122,
+    "seed": 16447,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -968,16 +1982,16 @@
     {
      "set": "all",
      "restarts": 12,
-     "pass_all": 7,
+     "pass_all": 6,
      "pass_train_val": 12,
-     "median_test_growth": 54.9534893372026
+     "median_test_growth": 48.28638625019015
     },
     {
      "set": "ast",
      "restarts": 12,
-     "pass_all": 5,
+     "pass_all": 6,
      "pass_train_val": 12,
-     "median_test_growth": 38.7755703926183
+     "median_test_growth": 53.6975224485032
     },
     {
      "set": "base",
@@ -988,6 +2002,41 @@
     },
     {
      "set": "cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_all",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 35.7035958887186
+    },
+    {
+     "set": "fam_ast",
+     "restarts": 12,
+     "pass_all": 1,
+     "pass_train_val": 12,
+     "median_test_growth": 72.8473513167384
+    },
+    {
+     "set": "fam_base",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_xm",
      "restarts": 12,
      "pass_all": 0,
      "pass_train_val": 12,
@@ -1049,16 +2098,98 @@
      "pass_train_val": 12,
      "median_test_growth": 93.5957446136537
     }
-   ]
+   ],
+   "last_test": {
+    "set": "cal",
+    "decided": "2026-12-13",
+    "run": {
+     "seed": 16447,
+     "restarts": 12,
+     "per_restart": 40000
+    },
+    "table": [
+     {
+      "set": "all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "ast",
+      "restarts": 12,
+      "pass_all": 2,
+      "pass_train_val": 12,
+      "median_test_growth": 99.361185079861
+     },
+     {
+      "set": "base",
+      "restarts": 12,
+      "pass_all": 10,
+      "pass_train_val": 12,
+      "median_test_growth": 84.634428619864
+     },
+     {
+      "set": "cal",
+      "restarts": 12,
+      "pass_all": 12,
+      "pass_train_val": 12,
+      "median_test_growth": 103.9486312450158
+     },
+     {
+      "set": "fam_all",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 33.5064649054386
+     },
+     {
+      "set": "fam_ast",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_base",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_cal",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_xm",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 31.0605562079728
+     },
+     {
+      "set": "xm",
+      "restarts": 12,
+      "pass_all": 3,
+      "pass_train_val": 12,
+      "median_test_growth": 76.2398556639461
+     }
+    ]
+   }
   },
   "XMR": {
    "groups": [
     "xm"
    ],
-   "set": "xm",
-   "decided": "2026-11-22",
+   "set": "fam_xm",
+   "families": true,
+   "decided": "2026-12-05",
    "run": {
-    "seed": 26122,
+    "seed": 16724,
     "restarts": 12,
     "per_restart": 40000
    },
@@ -1080,25 +2211,141 @@
     {
      "set": "base",
      "restarts": 12,
-     "pass_all": 1,
+     "pass_all": 4,
      "pass_train_val": 12,
-     "median_test_growth": 53.0491013774812
+     "median_test_growth": 43.264508036146495
     },
     {
      "set": "cal",
      "restarts": 12,
+     "pass_all": 3,
+     "pass_train_val": 12,
+     "median_test_growth": 45.5020799882806
+    },
+    {
+     "set": "fam_all",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_ast",
+     "restarts": 12,
      "pass_all": 1,
      "pass_train_val": 12,
-     "median_test_growth": 73.4048960484405
+     "median_test_growth": 44.2089528332286
+    },
+    {
+     "set": "fam_base",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_cal",
+     "restarts": 12,
+     "pass_all": 0,
+     "pass_train_val": 12,
+     "median_test_growth": NaN
+    },
+    {
+     "set": "fam_xm",
+     "restarts": 12,
+     "pass_all": 10,
+     "pass_train_val": 12,
+     "median_test_growth": 45.55024997503
     },
     {
      "set": "xm",
      "restarts": 12,
-     "pass_all": 4,
+     "pass_all": 3,
      "pass_train_val": 12,
-     "median_test_growth": 126.4805334063675
+     "median_test_growth": 114.311171358064
     }
-   ]
+   ],
+   "last_test": {
+    "set": "fam_xm",
+    "decided": "2026-12-13",
+    "run": {
+     "seed": 16447,
+     "restarts": 12,
+     "per_restart": 40000
+    },
+    "table": [
+     {
+      "set": "all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "ast",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 35.7811933450274
+     },
+     {
+      "set": "base",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "cal",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 51.3645650411724
+     },
+     {
+      "set": "fam_all",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_ast",
+      "restarts": 12,
+      "pass_all": 1,
+      "pass_train_val": 12,
+      "median_test_growth": 24.6623371361325
+     },
+     {
+      "set": "fam_base",
+      "restarts": 12,
+      "pass_all": 5,
+      "pass_train_val": 12,
+      "median_test_growth": 26.4424434619299
+     },
+     {
+      "set": "fam_cal",
+      "restarts": 12,
+      "pass_all": 0,
+      "pass_train_val": 12,
+      "median_test_growth": NaN
+     },
+     {
+      "set": "fam_xm",
+      "restarts": 12,
+      "pass_all": 9,
+      "pass_train_val": 12,
+      "median_test_growth": 61.6793314691854
+     },
+     {
+      "set": "xm",
+      "restarts": 12,
+      "pass_all": 5,
+      "pass_train_val": 12,
+      "median_test_growth": 121.790970172008
+     }
+    ]
+   }
   }
  }
 }

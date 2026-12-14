@@ -14,8 +14,8 @@ web front end: no Python change, no trading logic, journal or Discord involved.
 | **Crosshair readout**: O / H / L / C / volume of the bar under the pointer; values of every indicator pane at that bar | the line above the chart, the label at the top-left of each pane |
 | **Compare**: overlay other assets (% from the first bar) with rolling correlation | `Compare` |
 | **Replay**, journal **Trades** markers, **PNG** snapshot | buttons above the chart |
-| **Fullscreen**: the chart and its panes fill the screen (the browser goes fullscreen too); Esc or `✕ Exit fullscreen` leaves | `⛶ Fullscreen` in the chart header (or `⛶` above the chart) |
-| **Chart height**: `⤢ Fit` sizes the chart and its panes to the window height (the whole chart shows without scrolling, and it follows the window); or drag the bar under the chart for any height (double-click it for the normal size). Saved in this browser | chart header, bar under the chart |
+| **Fullscreen**: the whole Studio fills the screen (the browser goes fullscreen too): the asset, horizon, scale and chart-type controls and the indicators bar on top, the chart taking the room left, the panes capped at 28% of the height; Esc or `✕ Exit fullscreen` leaves | `⛶ Fullscreen` in the chart header (or `⛶` above the chart) |
+| **Chart height**: `⤢ Fit` sizes the chart so the whole Studio, controls to panes, fits the window height (nothing to scroll; it follows the window; the panes capped as in fullscreen); or drag the bar under the chart for any height (double-click it for the normal size). Saved in this browser | chart header, bar under the chart |
 | **Full width**: the chart uses the whole tab | |
 | **Layouts**: save the current indicators (with their settings), chart type, scale and bar interval under a name and load them on any asset; five ready-made layouts (Trend, Momentum, Volatility, Volume, Bill Williams) | `▦ Layouts` next to `𝑓𝑥 Indicators` |
 

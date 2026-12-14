@@ -2188,7 +2188,23 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
       min: xMin,
       max: xMax,
       grid: { color: 'rgba(255, 255, 255, 0.04)' },
-      ticks: { display: false }
+      ticks: { display: false },
+      // The vertical grid lines of the price chart's dates. Hidden labels are not thinned out by Chart.js, so the axis
+      // drew a line for every bar: on ALL some 25,000, which turned the panes grey.
+      afterBuildTicks: (axis) => {
+        const mainX = window.studioMainChartInstance && window.studioMainChartInstance.scales
+          ? window.studioMainChartInstance.scales.x : null;
+        if (mainX && Array.isArray(mainX.ticks) && mainX.ticks.length) {
+          axis.ticks = mainX.ticks.map(t => ({ value: t.value }));
+          return;
+        }
+        const lo = Math.ceil(Number(axis.min) || 0);
+        const hi = Math.floor(Number(axis.max) || 0);
+        const step = Math.max(1, Math.round((hi - lo) / 8));
+        const out = [];
+        for (let v = lo; v <= hi; v += step) out.push({ value: v });
+        axis.ticks = out;
+      },
     }
   };
 
@@ -2254,7 +2270,11 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
 
   // The card grows with its panes; every pane carries its name and current values (plugin), so no legend
   const canvasBox = canvas.parentElement;
-  if (canvasBox) canvasBox.style.height = panes.length > 1 ? `${STUDIO_PANE_BASE_PX + (panes.length - 1) * STUDIO_PANE_PX}px` : '';
+  if (canvasBox) {
+    canvasBox.style.height = panes.length > 1 ? `${STUDIO_PANE_BASE_PX + (panes.length - 1) * STUDIO_PANE_PX}px` : '';
+    // Fullscreen and Fit cap the panes' height by their number (style.css)
+    if (typeof canvasBox.style.setProperty === 'function') canvasBox.style.setProperty('--studio-panes', String(Math.max(1, panes.length)));
+  }
   if (panes.length) oscPlugins.push(makeStudioPanePlugin(panes));
 
   const ctx = canvas.getContext('2d');

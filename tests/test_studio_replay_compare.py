@@ -205,9 +205,13 @@ function makeCtx2d() {{
 const forecastActions = makeEl('div');
 forecastActions.className = 'forecast-actions';
 
-// Fullscreen lays the main panel (chart card + its panes) over the page and puts the whole page in browser fullscreen
+// Fullscreen lays the whole Studio (top bar, indicators bar, chart card, panes) over the page and puts the whole page
+// in browser fullscreen; Fit sizes the chart so that Studio fills the window
+const studioRoot = makeEl('div');
+studioRoot.className = 'studio-container';
 const mainPanel = makeEl('div');
 mainPanel.className = 'studio-main-panel';
+studioRoot.appendChild(mainPanel);
 const chartCard = makeEl('div');
 chartCard.className = 'studio-chart-card';
 mainPanel.appendChild(chartCard);
@@ -224,8 +228,8 @@ rootEl.requestFullscreen = () => {{
 const chartBody = makeEl('div');
 chartBody.className = 'studio-chart-body';
 chartCard.appendChild(chartBody);
-// The panel = the chart body (top 100, 540 tall) plus 90 px of header above it and 30 px of padding below
-mainPanel.getBoundingClientRect = () => ({{ left: 0, top: 10, width: 900, height: 660, right: 900, bottom: 670 }});
+// The Studio = the chart body (top 100, 540 tall) plus 90 px of bars and header above it and 30 px of panes below
+studioRoot.getBoundingClientRect = () => ({{ left: 0, top: 10, width: 900, height: 660, right: 900, bottom: 670 }});
 chartBody.getBoundingClientRect = () => ({{ left: 0, top: 100, width: 900, height: 540, right: 900, bottom: 640 }});
 const fitBtn = makeEl('button', 'btn-studio-chart-fit');
 const chartFsBtn = makeEl('button', 'btn-studio-chart-fullscreen');
@@ -284,7 +288,7 @@ const doc = {{
   querySelector(sel) {{
     if (sel === '#tab-studio .forecast-actions') return forecastActions;
     if (sel === '#tab-studio .studio-chart-card' || sel === '.studio-chart-card') return chartCard;
-    if (sel === '#tab-studio .studio-main-panel' || sel === '.studio-main-panel') return mainPanel;
+    if (sel === '#tab-studio .studio-container' || sel === '.studio-container') return studioRoot;
     if (sel === '.studio-chart-body') return chartBody;
     if (sel === '#tab-studio .studio-topbar' || sel === '#tab-studio') return topbar;
     return queryResults[sel] || null;
@@ -721,11 +725,11 @@ vm.runInContext(fs.readFileSync({json.dumps(str(replay_js))}, 'utf8'), sandbox);
   sandbox.setComparePopoverOpen(false);
   sandbox.HubState.assets = savedAssets;
 
-  // 7. Fullscreen Toggle: the panel (chart + panes) over the page, the whole page in browser fullscreen, the chart
-  // header's button saying how to leave
+  // 7. Fullscreen Toggle: the whole Studio (its controls included) over the page, the whole page in browser
+  // fullscreen, the chart header's button saying how to leave
   const entered = sandbox.toggleStudioFullscreen();
   assert.strictEqual(entered, true);
-  assert.ok(mainPanel.classList.contains('studio-fullscreen-active'));
+  assert.ok(studioRoot.classList.contains('studio-fullscreen-active'));
   assert.ok(bodyEl.classList.contains('studio-has-fullscreen'));
   assert.strictEqual(fsRequested, 1);
   assert.strictEqual(doc.fullscreenElement, rootEl);
@@ -734,7 +738,7 @@ vm.runInContext(fs.readFileSync({json.dumps(str(replay_js))}, 'utf8'), sandbox);
 
   const exitedFs = sandbox.toggleStudioFullscreen();
   assert.strictEqual(exitedFs, false);
-  assert.ok(!mainPanel.classList.contains('studio-fullscreen-active'));
+  assert.ok(!studioRoot.classList.contains('studio-fullscreen-active'));
   assert.ok(!bodyEl.classList.contains('studio-has-fullscreen'));
   assert.strictEqual(fsExited, 1);
   assert.ok(/Fullscreen/.test(chartFsBtn.textContent));
@@ -743,19 +747,22 @@ vm.runInContext(fs.readFileSync({json.dumps(str(replay_js))}, 'utf8'), sandbox);
   sandbox.toggleStudioFullscreen();
   doc.fullscreenElement = null;
   (docListeners.fullscreenchange || []).forEach(fn => fn({{ type: 'fullscreenchange' }}));
-  assert.ok(!mainPanel.classList.contains('studio-fullscreen-active'));
+  assert.ok(!studioRoot.classList.contains('studio-fullscreen-active'));
 
-  // 8. Chart size: Fit fills the window (800 - 90 header - 30 below - 16 margin = 664), saved; again = normal size
+  // 8. Chart size: Fit fills the window (800 - 90 above - 30 below - 16 margin = 664) and caps the panes (the
+  // studio-fit-active class), saved; again = normal size
   sandbox.innerHeight = 800;
   sandbox.scrollBy = () => {{}};
   assert.strictEqual(sandbox.toggleStudioChartFit(), true);
   assert.strictEqual(chartBody.style.height, '664px');
   assert.strictEqual(storage.get('studio.chartSize'), 'fit');
   assert.ok(fitBtn.classList.contains('active'));
+  assert.ok(studioRoot.classList.contains('studio-fit-active'));
   assert.strictEqual(sandbox.toggleStudioChartFit(), false);
   assert.strictEqual(chartBody.style.height, '');
   assert.ok(!storage.has('studio.chartSize'));
   assert.ok(!fitBtn.classList.contains('active'));
+  assert.ok(!studioRoot.classList.contains('studio-fit-active'));
   // A height dragged with the bar under the chart is saved and put back
   storage.set('studio.chartSize', '380');
   sandbox.applyStudioChartSize();

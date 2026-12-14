@@ -7098,8 +7098,9 @@ html[data-theme="studio-white"] .modal-close:hover {
   color: #00E676;
 }
 
-/* Fullscreen: the main panel (chart + its panes) laid over the page, above the header (z 5000) */
-.studio-main-panel.studio-fullscreen-active {
+/* Fullscreen: the whole Studio (top bar with asset / horizon / scale / chart type, indicators bar, chart, panes) laid
+   over the page, above the header (z 5000). The chart takes the room the rest leaves. */
+.studio-container.studio-fullscreen-active {
   position: fixed;
   inset: 0;
   width: 100vw;
@@ -7108,30 +7109,86 @@ html[data-theme="studio-white"] .modal-close:hover {
   max-height: none !important;
   z-index: 9500;
   margin: 0;
-  padding: 8px;
+  padding: 8px 10px;
   gap: 8px;
   background: rgba(8, 10, 15, 0.99);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
-.studio-main-panel.studio-fullscreen-active .studio-chart-card {
+.studio-container.studio-fullscreen-active > * {
+  flex: none;
+}
+
+.studio-container.studio-fullscreen-active > .studio-workspace {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
 }
 
-.studio-main-panel.studio-fullscreen-active .studio-chart-body {
+.studio-container.studio-fullscreen-active .studio-active-bar {
+  padding: 4px 10px;
+  min-height: 0;
+}
+
+/* Fullscreen and Fit: the top bar's groups (asset, horizon, interval, scale, chart type, actions) share rows, two at
+   a wide screen instead of three, so the chart keeps the room */
+.studio-container.studio-fullscreen-active .studio-topbar,
+.studio-container.studio-fit-active .studio-topbar {
+  justify-content: flex-start;
+  gap: 8px 10px;
+  padding: 8px 12px;
+}
+
+.studio-container.studio-fullscreen-active .studio-asset-control,
+.studio-container.studio-fit-active .studio-asset-control {
+  display: contents;
+}
+
+.studio-container.studio-fullscreen-active #studio-asset-select,
+.studio-container.studio-fit-active #studio-asset-select {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.studio-container.studio-fullscreen-active .studio-main-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 8px;
+}
+
+/* At least 340 px of chart card (some 260 px of chart): on a small screen the fullscreen view scrolls instead of
+   squeezing the chart away */
+.studio-container.studio-fullscreen-active .studio-chart-card {
+  flex: 1 1 auto;
+  min-height: 340px;
+  padding: 10px 14px;
+  gap: 8px;
+}
+
+.studio-container.studio-fullscreen-active .studio-chart-body {
   flex: 1;
   height: auto !important;
   min-height: 0;
 }
 
-.studio-main-panel.studio-fullscreen-active .studio-oscillator-card {
+.studio-container.studio-fullscreen-active .studio-oscillator-card {
   flex: none;
+  padding: 8px 14px;
+  gap: 4px;
 }
 
-.studio-main-panel.studio-fullscreen-active .studio-chart-resize-grip {
+.studio-container.studio-fullscreen-active .studio-chart-resize-grip,
+.studio-container.studio-fullscreen-active #btn-studio-chart-fit {
   display: none;
+}
+
+/* The panes in fullscreen and Fit: at most 22% of the window (56 px a pane at least), so the price chart keeps most of
+   the height. The panes share it evenly (stacked axes); --studio-panes is set by charts.js. */
+.studio-container.studio-fullscreen-active .studio-osc-canvas-container,
+.studio-container.studio-fit-active .studio-osc-canvas-container {
+  max-height: max(22vh, calc(var(--studio-panes, 1) * 56px));
 }
 
 body.studio-has-fullscreen {
@@ -7640,7 +7697,7 @@ html[data-theme="studio-white"] .studio-replay-status {
   border-color: #E2E8F0;
 }
 
-html[data-theme="studio-white"] .studio-main-panel.studio-fullscreen-active {
+html[data-theme="studio-white"] .studio-container.studio-fullscreen-active {
   background: #FFFFFF;
 }
 

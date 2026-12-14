@@ -1613,30 +1613,33 @@
   // =========================================================================
   // 6. FULLSCREEN AND CHART SIZE
   // =========================================================================
-  // Fullscreen lays the main panel (the chart and its RSI / MACD / Volume panes) over the page and puts the whole
-  // page in browser fullscreen, not just the panel, so the indicator dialogs, menus and toasts, which live outside the
-  // panel, still show. Esc, the ✕ button in the chart header or the ⛶ button in the top bar leave it.
-  // Chart size: drag the bar under the chart for any height, or Fit to fill the window height with the chart and its
-  // panes (the whole chart shows without scrolling, and follows the window when it is resized). Saved in this browser.
+  // Fullscreen lays the whole Studio (its top bar with the asset, horizon, scale and chart type, the indicators bar,
+  // the chart and its RSI / MACD / Volume panes) over the page and puts the whole page in browser fullscreen, so the
+  // indicator dialogs, menus and toasts, which live outside the Studio, still show. The chart takes the room left; the
+  // panes are capped (style.css). Esc, the ✕ button in the chart header or the ⛶ button in the top bar leave it.
+  // Chart size: drag the bar under the chart for any height, or Fit to fill the window height with the Studio, top bar
+  // to panes (nothing to scroll to change the asset or see the whole chart; follows the window when it is resized; the
+  // panes are capped as in fullscreen). Saved in this browser.
 
   const CHART_SIZE_KEY = 'studio.chartSize'; // 'fit', or the chart's height in px (its panes not counted)
   const CHART_MIN_PX = 220;
   const CHART_MAX_PX = 2400;
   let studioFsRequested = false; // browser fullscreen asked for by us (left with ours)
 
-  function studioMainPanel() {
-    return document.querySelector('#tab-studio .studio-main-panel') || document.querySelector('.studio-main-panel');
+  // What fullscreen and Fit size: the Studio from its top bar to its panes
+  function studioRoot() {
+    return document.querySelector('#tab-studio .studio-container') || document.querySelector('.studio-container');
   }
 
   function studioChartBody() {
-    const panel = studioMainPanel();
-    return (panel && typeof panel.querySelector === 'function' && panel.querySelector('.studio-chart-body'))
+    const root = studioRoot();
+    return (root && typeof root.querySelector === 'function' && root.querySelector('.studio-chart-body'))
       || document.querySelector('.studio-chart-body');
   }
 
   function isStudioFullscreen() {
-    const panel = studioMainPanel();
-    return !!(panel && panel.classList && panel.classList.contains('studio-fullscreen-active'));
+    const root = studioRoot();
+    return !!(root && root.classList && root.classList.contains('studio-fullscreen-active'));
   }
 
   function readChartSize() {
@@ -1658,15 +1661,16 @@
     } catch (e) {}
   }
 
-  // The chart height that fills the window: the window less the chart card's header and padding and the panes below
+  // The chart height that fills the window: the window less everything else in the Studio (top bar, indicators bar,
+  // the chart card's header and padding, the panes below)
   function fitChartHeight() {
-    const panel = studioMainPanel();
+    const root = studioRoot();
     const body = studioChartBody();
-    if (!panel || !body || typeof body.getBoundingClientRect !== 'function') return null;
-    const p = panel.getBoundingClientRect();
+    if (!root || !body || typeof body.getBoundingClientRect !== 'function') return null;
+    const r = root.getBoundingClientRect();
     const b = body.getBoundingClientRect();
-    if (!p.height || !b.height) return null; // the Studio tab is hidden
-    const around = (b.top - p.top) + (p.bottom - b.bottom);
+    if (!r.height || !b.height) return null; // the Studio tab is hidden
+    const around = (b.top - r.top) + (r.bottom - b.bottom);
     const vh = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0;
     if (!vh) return null;
     return Math.max(CHART_MIN_PX, Math.floor(vh - around - 16));
@@ -1678,6 +1682,9 @@
     const size = readChartSize();
     const fitBtn = document.getElementById('btn-studio-chart-fit');
     if (fitBtn && fitBtn.classList) fitBtn.classList.toggle('active', size === 'fit');
+    // Caps the panes as in fullscreen (style.css), before the room left for the chart is measured
+    const root = studioRoot();
+    if (root && root.classList) root.classList.toggle('studio-fit-active', size === 'fit');
     if (!body || !body.style || isStudioFullscreen()) return;
     let h = null;
     if (size === 'fit') {
@@ -1700,9 +1707,9 @@
     saveChartSize(on ? 'fit' : null);
     applyStudioChartSize();
     if (on && !isStudioFullscreen()) {
-      const panel = studioMainPanel();
-      if (panel && typeof panel.getBoundingClientRect === 'function' && typeof window.scrollBy === 'function') {
-        window.scrollBy({ top: panel.getBoundingClientRect().top - 8, behavior: 'smooth' });
+      const root = studioRoot();
+      if (root && typeof root.getBoundingClientRect === 'function' && typeof window.scrollBy === 'function') {
+        window.scrollBy({ top: root.getBoundingClientRect().top - 8, behavior: 'smooth' });
       }
     }
     return on;
@@ -1767,9 +1774,9 @@
       frame = requestAnimationFrame(() => { frame = 0; if (readChartSize() === 'fit') applyStudioChartSize(); });
     };
     if (typeof window.addEventListener === 'function') window.addEventListener('resize', later);
-    const panel = studioMainPanel();
-    if (panel && typeof ResizeObserver === 'function') {
-      try { new ResizeObserver(later).observe(panel); } catch (e) {}
+    const root = studioRoot();
+    if (root && typeof ResizeObserver === 'function') {
+      try { new ResizeObserver(later).observe(root); } catch (e) {}
     }
   }
 
@@ -1782,12 +1789,12 @@
       inChart.textContent = on ? '✕ Exit fullscreen' : '⛶ Fullscreen';
       inChart.title = on
         ? 'Leave fullscreen (Esc)'
-        : 'Fullscreen: the chart and its panes fill the screen (Esc to leave)';
+        : 'Fullscreen: the Studio fills the screen, its controls on top, the chart and its panes below (Esc to leave)';
     }
   }
 
-  function setStudioFullscreenLayout(panel, on) {
-    panel.classList.toggle('studio-fullscreen-active', on);
+  function setStudioFullscreenLayout(root, on) {
+    root.classList.toggle('studio-fullscreen-active', on);
     if (document.body?.classList) document.body.classList.toggle('studio-has-fullscreen', on);
     syncFullscreenButtons(on);
     if (!on) applyStudioChartSize();
@@ -1808,18 +1815,18 @@
   }
 
   function toggleStudioFullscreen() {
-    const panel = studioMainPanel();
-    if (!panel) return false;
+    const root = studioRoot();
+    if (!root) return false;
     const on = !isStudioFullscreen();
-    setStudioFullscreenLayout(panel, on);
+    setStudioFullscreenLayout(root, on);
 
-    const root = document.documentElement;
+    const page = document.documentElement;
     if (on) {
       // The layout above works without browser fullscreen too (a browser may refuse it)
-      if (!document.fullscreenElement && root && typeof root.requestFullscreen === 'function') {
+      if (!document.fullscreenElement && page && typeof page.requestFullscreen === 'function') {
         try {
           studioFsRequested = true;
-          const p = root.requestFullscreen();
+          const p = page.requestFullscreen();
           if (p && typeof p.catch === 'function') p.catch(() => { studioFsRequested = false; });
         } catch (e) {
           studioFsRequested = false;
@@ -1987,12 +1994,12 @@
       });
 
       document.addEventListener('fullscreenchange', () => {
-        const panel = studioMainPanel();
-        if (panel && !document.fullscreenElement && studioFsRequested && isStudioFullscreen()) {
+        const root = studioRoot();
+        if (root && !document.fullscreenElement && studioFsRequested && isStudioFullscreen()) {
           // Esc (or the browser's own exit) left browser fullscreen: leave the layout with it
           studioFsRequested = false;
-          setStudioFullscreenLayout(panel, false);
-        } else if (panel && isStudioFullscreen()) {
+          setStudioFullscreenLayout(root, false);
+        } else if (root && isStudioFullscreen()) {
           resizeStudioAfterFullscreen();
           setTimeout(resizeStudioAfterFullscreen, 80);
         }

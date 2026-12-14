@@ -6398,3 +6398,360 @@ PARTIAL CLOSE — GOOGL SHORT: the evolved strategy cut the position from 2.7590
                    position is closed at that close (the journal books it there), as the strategy was tested
 ========================================================================
 
+
+
+[LOGGED 2026-12-05 08:28:59]
+========================================================================
+  TRADE SIGNAL CARD — 2026-12-05   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Evolved strategy for BTC after the close of 2026-12-04: LONG 200.00% ($200.00) of capital (position +2.00x of the asset's capital; score +2.179; LONG since 2026-12-03, 2 bars; the bar before +1.16x, larger).
+
+  Entry Price:     $44,880.00  (current close)
+  Take-Profit:     none (the strategy has no target)
+  Exit:            when the strategy goes flat or changes side, read after every daily close
+  Stop-Loss:       $23,562.00  (-47.5%: a move this far takes the asset's whole share)
+
+  ON THE EXCHANGE (this asset's capital: $100.00; every % is % of it, scale it to your own size):
+  - Today:             ADD 72% to your open LONG (x1.72): from 116.18% ($116.18) to 200.00% ($200.00) of capital = $83.82 (83.82%) more
+  - Order size:        LONG 200.00% of capital = $200.00 (the position's value: the size you type in)
+  - Leverage to set:   2x, isolated margin
+  - Margin:            100.00% ($100.00) = the order's own margin, unchanged; nothing to add
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +877.0% a year, hold +48.9% | largest fall -42% (hold -81%) | long 66% / short 34% / flat 0% of days
+  - validation years:  strategy +2288.2% a year, hold +222.2% | largest fall -49% (hold -81%) | long 77% / short 23% / flat 0% of days
+  - test years:        strategy +153.2% a year, hold +121.0% | largest fall -26% (hold -26%) | long 69% / short 31% / flat 0% of days
+
+  STATUS:          ACTIVE — strategy position LONG
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+
+
+
+[LOGGED 2026-12-05 08:29:19]
+========================================================================
+  TRADE SIGNAL CARD — 2026-12-05   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Evolved strategy for ETH after the close of 2026-12-04: LONG 78.35% ($78.35) of capital (position +0.78x of the asset's capital; score +0.484; LONG since 2026-12-03, 2 bars; the bar before +0.30x, larger).
+
+  Entry Price:     $1,403.18  (current close)
+  Take-Profit:     none (the strategy has no target)
+  Exit:            when the strategy goes flat or changes side, read after every daily close
+  Stop-Loss:       none (the position is smaller than the asset's share)
+
+  ON THE EXCHANGE (this asset's capital: $100.00; every % is % of it, scale it to your own size):
+  - Today:             ADD 159% to your open LONG (x2.59): from 30.26% ($30.26) to 78.35% ($78.35) of capital = $48.09 (48.09%) more
+  - Order size:        LONG 78.35% of capital = $78.35 (the position's value: the size you type in)
+  - Leverage to set:   2x, isolated margin
+  - Margin:            78.35% ($78.35) in the position in total, was 30.26% ($30.26) (the order's whole value, as tested at 1x: a long cannot be liquidated): after the change of size, add or remove margin until it holds $78.35
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +2428.7% a year, hold +30.9% | largest fall -50% (hold -94%) | long 57% / short 43% / flat 0% of days
+  - validation years:  strategy +5613.4% a year, hold +208.7% | largest fall -33% (hold -57%) | long 68% / short 32% / flat 0% of days
+  - test years:        strategy +25.7% a year, hold -2.8% | largest fall -62% (hold -64%) | long 87% / short 13% / flat 0% of days
+
+  STATUS:          ACTIVE — strategy position LONG
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+
+
+
+[LOGGED 2026-12-07 08:17:29]
+========================================================================
+  TRADE SIGNAL CARD — 2026-12-07   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Evolved strategy for BTC after the close of 2026-12-06: LONG 151.96% ($151.96) of capital (position +1.52x of the asset's capital; score +0.988; LONG since 2026-12-03, 4 bars; the bar before +2.00x, smaller).
+
+  Entry Price:     $48,133.94  (current close)
+  Take-Profit:     none (the strategy has no target)
+  Exit:            when the strategy goes flat or changes side, read after every daily close
+  Stop-Loss:       $18,042.31  (-62.5%: a move this far takes the asset's whole share)
+
+  ON THE EXCHANGE (this asset's capital: $100.00; every % is % of it, scale it to your own size):
+  - Today:             REDUCE your open LONG by 24% (close 24% of it): from 200.00% ($200.00) to 151.96% ($151.96) of capital = $48.04 (48.04%) less
+  - Order size:        LONG 151.96% of capital = $151.96 (the position's value: the size you type in)
+  - Leverage to set:   2x, isolated margin
+  - Margin:            100.00% ($100.00) in the position in total, unchanged (the asset's whole capital, as tested, so the stop comes before liquidation): after the change of size, add or remove margin until it holds $100.00
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +877.0% a year, hold +48.9% | largest fall -42% (hold -81%) | long 66% / short 34% / flat 0% of days
+  - validation years:  strategy +2288.2% a year, hold +222.2% | largest fall -49% (hold -81%) | long 77% / short 23% / flat 0% of days
+  - test years:        strategy +153.2% a year, hold +121.0% | largest fall -26% (hold -26%) | long 69% / short 31% / flat 0% of days
+
+  STATUS:          ACTIVE — strategy position LONG
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+
+
+
+[LOGGED 2026-12-07 08:18:30]
+========================================================================
+  TRADE SIGNAL CARD — 2026-12-07   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Evolved strategy for GOLD after the close of 2026-12-04: LONG 38.10% ($38.10) of capital (position +0.38x of the asset's capital; score +2.002; LONG since 2026-11-20, 10 bars; the bar before +0.64x, smaller).
+
+  Entry Price:     $3,806.80  (current close)
+  Take-Profit:     none (the strategy has no target)
+  Exit:            when the strategy goes flat or changes side, read after every daily close
+  Stop-Loss:       none (the position is smaller than the asset's share)
+
+  ON THE EXCHANGE (this asset's capital: $100.00; every % is % of it, scale it to your own size):
+  - Today:             REDUCE your open LONG by 40% (close 40% of it): from 63.50% ($63.50) to 38.10% ($38.10) of capital = $25.40 (25.40%) less
+  - Order size:        LONG 38.10% of capital = $38.10 (the position's value: the size you type in)
+  - Leverage to set:   2x, isolated margin
+  - Margin:            38.10% ($38.10) in the position in total, was 63.50% ($63.50) (the order's whole value, as tested at 1x: a long cannot be liquidated): after the change of size, add or remove margin until it holds $38.10
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +20.3% a year, hold +12.0% | largest fall -22% (hold -43%) | long 3% / short 2% / flat 95% of days
+  - validation years:  strategy +33.0% a year, hold +14.9% | largest fall -32% (hold -30%) | long 8% / short 3% / flat 89% of days
+  - test years:        strategy +14.6% a year, hold +2.9% | largest fall -11% (hold -19%) | long 4% / short 0% / flat 96% of days
+
+  STATUS:          ACTIVE — strategy position LONG
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+
+
+
+[LOGGED 2026-12-07 08:19:24]
+========================================================================
+  TRADE SIGNAL CARD — 2026-12-07   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   SHORT ▼
+  Advice Reason:       Evolved strategy for ETH after the close of 2026-12-06: SHORT 136.25% ($136.25) of capital (position -1.36x of the asset's capital; score -0.822; SHORT since 2026-12-06, 1 bars; the bar before +1.65x, new side).
+
+  Entry Price:     $1,496.35  (current close)
+  Take-Profit:     none (the strategy has no target)
+  Exit:            when the strategy goes flat or changes side, read after every daily close
+  Stop-Loss:       $2,539.68  (+69.7%: a move this far takes the asset's whole share)
+
+  ON THE EXCHANGE (this asset's capital: $100.00; every % is % of it, scale it to your own size):
+  - Today:             the strategy changed side: CLOSE your whole LONG, then OPEN a SHORT of 136.25% ($136.25) of capital at 2x
+  - Order size:        SHORT 136.25% of capital = $136.25 (the position's value: the size you type in)
+  - Leverage to set:   2x, isolated margin
+  - Margin:            the 2x order takes 68.12% ($68.12); ADD 31.88% ($31.88) to the position's margin
+                       -> 100.00% ($100.00) in total (the asset's whole capital, as tested, so the stop comes before liquidation)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +2428.7% a year, hold +30.9% | largest fall -50% (hold -94%) | long 57% / short 43% / flat 0% of days
+  - validation years:  strategy +5613.4% a year, hold +208.7% | largest fall -33% (hold -57%) | long 68% / short 32% / flat 0% of days
+  - test years:        strategy +25.7% a year, hold -2.8% | largest fall -62% (hold -64%) | long 87% / short 13% / flat 0% of days
+
+  STATUS:          ACTIVE — strategy position SHORT
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+
+
+
+[LOGGED 2026-12-07 08:20:21]
+========================================================================
+  TRADE SIGNAL CARD — 2026-12-07   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Evolved strategy for NVDA after the close of 2026-12-04: LONG 109.42% ($109.42) of capital (position +1.09x of the asset's capital; score +0.704; LONG since 2026-11-24, 8 bars; the bar before +0.81x, larger).
+
+  Entry Price:     $138.810  (current close)
+  Take-Profit:     none (the strategy has no target)
+  Exit:            when the strategy goes flat or changes side, read after every daily close
+  Stop-Loss:       $18.2932  (-86.8%: a move this far takes the asset's whole share)
+
+  ON THE EXCHANGE (this asset's capital: $100.00; every % is % of it, scale it to your own size):
+  - Today:             ADD 35% to your open LONG (x1.35): from 81.20% ($81.20) to 109.42% ($109.42) of capital = $28.22 (28.22%) more
+  - Order size:        LONG 109.42% of capital = $109.42 (the position's value: the size you type in)
+  - Leverage to set:   2x, isolated margin
+  - Margin:            100.00% ($100.00) in the position in total, was 81.20% ($81.20) (the asset's whole capital, as tested, so the stop comes before liquidation): after the change of size, add or remove margin until it holds $100.00
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +175.1% a year, hold +21.0% | largest fall -55% (hold -90%) | long 81% / short 19% / flat 0% of days
+  - validation years:  strategy +336.4% a year, hold +92.5% | largest fall -45% (hold -59%) | long 87% / short 13% / flat 0% of days
+  - test years:        strategy +82.9% a year, hold +1.2% | largest fall -84% (hold -90%) | long 95% / short 5% / flat 0% of days
+
+  STATUS:          ACTIVE — strategy position LONG
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+
+
+
+[LOGGED 2026-12-07 08:21:35]
+========================================================================
+  TRADE SIGNAL CARD — 2026-12-07   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   SHORT ▼
+  Advice Reason:       Evolved strategy for GOOGL after the close of 2026-12-04: SHORT 40.70% ($40.70) of capital (position -0.41x of the asset's capital; score -0.415; SHORT since 2026-11-23, 9 bars; the bar before -1.46x, smaller).
+
+  Entry Price:     $285.390  (current close)
+  Take-Profit:     none (the strategy has no target)
+  Exit:            when the strategy goes flat or changes side, read after every daily close
+  Stop-Loss:       none (the position is smaller than the asset's share)
+
+  ON THE EXCHANGE (this asset's capital: $100.00; every % is % of it, scale it to your own size):
+  - Today:             REDUCE your open SHORT by 72% (close 72% of it): from 145.76% ($145.76) to 40.70% ($40.70) of capital = $105.06 (105.06%) less
+  - Order size:        SHORT 40.70% of capital = $40.70 (the position's value: the size you type in)
+  - Leverage to set:   2x, isolated margin
+  - Margin:            40.70% ($40.70) in the position in total, was 100.00% ($100.00) (the order's whole value, as tested at 1x: liquidated only near a doubling of the price): after the change of size, add or remove margin until it holds $40.70
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +49.4% a year, hold +13.9% | largest fall -63% (hold -65%) | long 81% / short 4% / flat 15% of days
+  - validation years:  strategy +75.6% a year, hold +31.7% | largest fall -32% (hold -30%) | long 76% / short 4% / flat 20% of days
+  - test years:        strategy +39.4% a year, hold +13.9% | largest fall -37% (hold -36%) | long 66% / short 6% / flat 28% of days
+
+  STATUS:          ACTIVE — strategy position SHORT
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+
+
+
+[LOGGED 2026-12-07 08:22:46]
+========================================================================
+  TRADE SIGNAL CARD — 2026-12-07   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Evolved strategy for AMD after the close of 2026-12-04: LONG 0.85% ($0.85) of capital (position +0.01x of the asset's capital; score -0.049; LONG since 2026-08-14, 79 bars; the bar before +0.04x, smaller).
+
+  Entry Price:     $451.140  (current close)
+  Take-Profit:     none (the strategy has no target)
+  Exit:            when the strategy goes flat or changes side, read after every daily close
+  Stop-Loss:       none (the position is smaller than the asset's share)
+
+  ON THE EXCHANGE (this asset's capital: $100.00; every % is % of it, scale it to your own size):
+  - Today:             nothing: keep your LONG at 0.85% ($0.85) of capital (the bar before: 3.58%, -76%, too small a change to trade)
+  - Order size:        LONG 0.85% of capital = $0.85 (the position's value: the size you type in)
+  - Leverage to set:   2x, isolated margin
+  - Margin:            0.85% ($0.85) in the position in total, was 3.58% ($3.58) (the order's whole value, as tested at 1x: a long cannot be liquidated): after the change of size, add or remove margin until it holds $0.85
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +24.0% a year, hold +0.7% | largest fall -85% (hold -99%) | long 78% / short 15% / flat 8% of days
+  - validation years:  strategy +64.7% a year, hold +35.4% | largest fall -51% (hold -86%) | long 75% / short 17% / flat 7% of days
+  - test years:        strategy +69.1% a year, hold +49.5% | largest fall -68% (hold -86%) | long 79% / short 14% / flat 7% of days
+
+  STATUS:          ACTIVE — strategy position LONG
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+
+
+
+[LOGGED 2026-12-14 09:03:27]
+========================================================================
+  TRADE SIGNAL CARD — 2026-12-14   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   NO TRADE ⊘ (strategy is flat)
+  CLOSE ADVICE:        The evolved strategy for GOLD went flat after the close of 2026-12-07: CLOSE YOUR WHOLE LONG (opened 2026-12-07, entry $3,806.80). The journal closed all of it at that close, $3,784.80 (-0.74% after costs, -$0.28).
+  Advice Reason:       Evolved strategy for GOLD after the close of 2026-12-11: flat (position +0.00x of the asset's capital; score +0.921; FLAT since 2026-12-07, 5 bars; the bar before +0.00x, unchanged).
+
+  Entry Price:     $3,714.10  (current close)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +20.3% a year, hold +12.0% | largest fall -22% (hold -43%) | long 3% / short 2% / flat 95% of days
+  - validation years:  strategy +33.0% a year, hold +14.9% | largest fall -32% (hold -30%) | long 8% / short 3% / flat 89% of days
+  - test years:        strategy +14.6% a year, hold +2.9% | largest fall -11% (hold -19%) | long 4% / short 0% / flat 96% of days
+
+  STATUS:          NO TRADE — the strategy is flat
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+
+
+
+[LOGGED 2026-12-14 09:03:52]
+========================================================================
+  TRADE SIGNAL CARD — 2026-12-14   [trade module: NETWORK STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   LONG ▲
+  CLOSE ADVICE:        The network strategy for ETH changed side after the close of 2026-12-13: CLOSE YOUR WHOLE SHORT (opened 2026-12-07, entry $1,496.35). The journal closed all of it at that close, $1,469.53 (+1.63% after costs, +$2.22).
+  Advice Reason:       Network strategy for ETH after the close of 2026-12-13: LONG 170.79% ($170.79) of capital (position +1.71x of the asset's capital; score +1.571; LONG since 2026-11-14, 30 bars; the bar before +1.61x, larger; no run since the card of 2026-12-06: today's order starts from what it said).
+
+  Entry Price:     $1,468.22  (current close)
+  Take-Profit:     none (the strategy has no target)
+  Exit:            when the strategy goes flat or changes side, read after every daily close
+  Stop-Loss:       $651.539  (-55.6%: a move this far takes the asset's whole share)
+
+  ON THE EXCHANGE (this asset's capital: $100.00; every % is % of it, scale it to your own size):
+  - Today:             the strategy changed side: CLOSE your whole SHORT, then OPEN a LONG of 170.79% ($170.79) of capital at 2x
+  - Order size:        LONG 170.79% of capital = $170.79 (the position's value: the size you type in)
+  - Leverage to set:   2x, isolated margin
+  - Margin:            the 2x order takes 85.39% ($85.39); ADD 14.61% ($14.61) to the position's margin
+                       -> 100.00% ($100.00) in total (the asset's whole capital, as tested, so the stop comes before liquidation)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +585.1% a year, hold +24.9% | largest fall -72% (hold -94%) | long 72% / short 26% / flat 2% of days
+  - validation years:  strategy +1563.2% a year, hold +208.7% | largest fall -40% (hold -57%) | long 83% / short 15% / flat 2% of days
+  - test years:        strategy +51.1% a year, hold -2.8% | largest fall -61% (hold -64%) | long 61% / short 35% / flat 4% of days
+
+  STATUS:          ACTIVE — strategy position LONG
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+
+
+
+[LOGGED 2026-12-14 09:05:18]
+========================================================================
+  TRADE SIGNAL CARD — 2026-12-14   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   LONG ▲
+  Advice Reason:       Evolved strategy for KR200 after the close of 2026-12-11: LONG 197.64% ($197.64) of capital (position +1.98x of the asset's capital; score +0.914; LONG since 2026-12-07, 5 bars; the bar before +1.00x, larger; no run since the card of 2026-11-20: today's order starts from what it said).
+
+  Entry Price:     $79,655.00  (current close)
+  Take-Profit:     none (the strategy has no target)
+  Exit:            when the strategy goes flat or changes side, read after every daily close
+  Stop-Loss:       $41,367.08  (-48.1%: a move this far takes the asset's whole share)
+
+  ON THE EXCHANGE (this asset's capital: $100.00; every % is % of it, scale it to your own size):
+  - Today:             ADD 53% to your open LONG (x1.53): from 129.36% ($129.36) to 197.64% ($197.64) of capital = $68.28 (68.28%) more
+  - Order size:        LONG 197.64% of capital = $197.64 (the position's value: the size you type in)
+  - Leverage to set:   2x, isolated margin
+  - Margin:            100.00% ($100.00) in the position in total, unchanged (the asset's whole capital, as tested, so the stop comes before liquidation): after the change of size, add or remove margin until it holds $100.00
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +124.5% a year, hold +1.6% | largest fall -30% (hold -52%) | long 71% / short 29% / flat 0% of days
+  - validation years:  strategy +140.0% a year, hold +15.3% | largest fall -10% (hold -15%) | long 78% / short 22% / flat 0% of days
+  - test years:        strategy +46.1% a year, hold +32.6% | largest fall -17% (hold -14%) | long 75% / short 25% / flat 0% of days
+
+  STATUS:          ACTIVE — strategy position LONG
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+
+
+
+[LOGGED 2026-12-14 09:05:51]
+========================================================================
+  TRADE SIGNAL CARD — 2026-12-14   [trade module: EVOLVED STRATEGY]
+========================================================================
+  ACTIONABLE ADVICE:   LONG ▲
+  CLOSE ADVICE:        The evolved strategy for AMD changed side after the close of 2026-12-08: CLOSE YOUR WHOLE LONG (opened 2026-12-07, entry $451.140). The journal closed all of it at that close, $418.960 (-7.31% after costs, -$0.06).
+  Advice Reason:       Evolved strategy for AMD after the close of 2026-12-11: LONG 2.92% ($2.92) of capital (position +0.03x of the asset's capital; score +0.147; LONG since 2026-12-11, 1 bars; the bar before -0.01x, new side; no run since the card of 2026-12-04: today's order starts from what it said).
+
+  Entry Price:     $420.280  (current close)
+  Take-Profit:     none (the strategy has no target)
+  Exit:            when the strategy goes flat or changes side, read after every daily close
+  Stop-Loss:       none (the position is smaller than the asset's share)
+
+  ON THE EXCHANGE (this asset's capital: $100.00; every % is % of it, scale it to your own size):
+  - Today:             new position: OPEN a LONG of 2.92% ($2.92) of capital at 2x
+  - Order size:        LONG 2.92% of capital = $2.92 (the position's value: the size you type in)
+  - Leverage to set:   2x, isolated margin
+  - Margin:            the 2x order takes 1.46% ($1.46); ADD 1.46% ($1.46) to the position's margin
+                       -> 2.92% ($2.92) in total (the order's whole value, as tested at 1x: a long cannot be liquidated)
+
+  STRATEGY RECORD (yearly growth with costs and funding; test years never used in the fit):
+  - train years:       strategy +24.0% a year, hold +0.7% | largest fall -85% (hold -99%) | long 78% / short 15% / flat 8% of days
+  - validation years:  strategy +64.7% a year, hold +35.4% | largest fall -51% (hold -86%) | long 75% / short 17% / flat 7% of days
+  - test years:        strategy +69.1% a year, hold +49.5% | largest fall -68% (hold -86%) | long 79% / short 14% / flat 7% of days
+
+  STATUS:          ACTIVE — strategy position LONG
+  HORIZON:         none: held until the strategy reads flat or the other side after a daily close; then the WHOLE
+                   position is closed at that close (the journal books it there), as the strategy was tested
+========================================================================
+

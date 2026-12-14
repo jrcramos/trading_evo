@@ -1059,7 +1059,9 @@ function triggerStudioReRender() {
         kMin = Math.max(0, kMax - span);
       }
     }
-    const max = Math.min(kMax, n - 1);
+    // A view that ends in the empty space after the last bar keeps it
+    const maxEnd = typeof window.studioMaxViewEnd === 'function' ? window.studioMaxViewEnd(n, kMax - kMin) : n - 1;
+    const max = Math.min(kMax, maxEnd);
     const min = Math.max(0, Math.min(kMin, max - 5));
     if (max - min >= 5 && !(min === 0 && max === n - 1)) window.DrawingEngine.applyZoomPan(min, max);
   }

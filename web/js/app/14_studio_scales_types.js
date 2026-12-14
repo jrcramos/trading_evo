@@ -566,6 +566,12 @@
     }
   }
 
+  // The last bar number a view of windowBars may end on (empty space after the last bar, charts.js)
+  function studioMaxViewEndOf(totalBars, windowBars) {
+    if (typeof window.studioMaxViewEnd === 'function') return window.studioMaxViewEnd(totalBars, windowBars);
+    return Math.max(0, totalBars - 1);
+  }
+
   function applyXWindowToChart(chart, min, max) {
     if (!chart || !chart.options || !chart.options.scales || !chart.options.scales.x) return;
     if (window.DrawingEngine && typeof window.DrawingEngine.applyZoomPan === 'function') {
@@ -858,12 +864,13 @@
           const center = (dragState.startMin + dragState.startMax) / 2;
           let newMin = Math.round(center - newWin / 2);
           let newMax = newMin + newWin;
+          const maxEnd = studioMaxViewEndOf(dragState.totalBars, newWin);
           if (newMin < 0) {
             newMin = 0;
-            newMax = Math.min(dragState.totalBars - 1, newWin);
+            newMax = Math.min(maxEnd, newWin);
           }
-          if (newMax > dragState.totalBars - 1) {
-            newMax = dragState.totalBars - 1;
+          if (newMax > maxEnd) {
+            newMax = maxEnd;
             newMin = Math.max(0, newMax - newWin);
           }
           applyXWindowToChart(chart, newMin, newMax);
@@ -884,8 +891,9 @@
             newXMin = 0;
             newXMax = newXMin + windowSize;
           }
-          if (newXMax > dragState.totalBars - 1) {
-            newXMax = dragState.totalBars - 1;
+          const maxEnd = studioMaxViewEndOf(dragState.totalBars, windowSize);
+          if (newXMax > maxEnd) {
+            newXMax = maxEnd;
             newXMin = Math.max(0, newXMax - windowSize);
           }
           applyXWindowToChart(chart, newXMin, newXMax);

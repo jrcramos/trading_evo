@@ -1611,8 +1611,189 @@
   window.exportStudioSnapshotPng = exportStudioSnapshotPng;
 
   // =========================================================================
-  // 6. FULLSCREEN TOGGLE
+  // 6. FULLSCREEN AND CHART SIZE
   // =========================================================================
+  // Fullscreen lays the main panel (the chart and its RSI / MACD / Volume panes) over the page and puts the whole
+  // page in browser fullscreen, not just the panel, so the indicator dialogs, menus and toasts, which live outside the
+  // panel, still show. Esc, the ✕ button in the chart header or the ⛶ button in the top bar leave it.
+  // Chart size: drag the bar under the chart for any height, or Fit to fill the window height with the chart and its
+  // panes (the whole chart shows without scrolling, and follows the window when it is resized). Saved in this browser.
+
+  const CHART_SIZE_KEY = 'studio.chartSize'; // 'fit', or the chart's height in px (its panes not counted)
+  const CHART_MIN_PX = 220;
+  const CHART_MAX_PX = 2400;
+  let studioFsRequested = false; // browser fullscreen asked for by us (left with ours)
+
+  function studioMainPanel() {
+    return document.querySelector('#tab-studio .studio-main-panel') || document.querySelector('.studio-main-panel');
+  }
+
+  function studioChartBody() {
+    const panel = studioMainPanel();
+    return (panel && typeof panel.querySelector === 'function' && panel.querySelector('.studio-chart-body'))
+      || document.querySelector('.studio-chart-body');
+  }
+
+  function isStudioFullscreen() {
+    const panel = studioMainPanel();
+    return !!(panel && panel.classList && panel.classList.contains('studio-fullscreen-active'));
+  }
+
+  function readChartSize() {
+    try {
+      const v = window.localStorage ? window.localStorage.getItem(CHART_SIZE_KEY) : null;
+      if (v === 'fit') return 'fit';
+      const n = Math.round(Number(v));
+      return (v !== null && Number.isFinite(n) && n >= CHART_MIN_PX) ? Math.min(CHART_MAX_PX, n) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveChartSize(v) {
+    try {
+      if (!window.localStorage) return;
+      if (v === null) window.localStorage.removeItem(CHART_SIZE_KEY);
+      else window.localStorage.setItem(CHART_SIZE_KEY, String(v));
+    } catch (e) {}
+  }
+
+  // The chart height that fills the window: the window less the chart card's header and padding and the panes below
+  function fitChartHeight() {
+    const panel = studioMainPanel();
+    const body = studioChartBody();
+    if (!panel || !body || typeof body.getBoundingClientRect !== 'function') return null;
+    const p = panel.getBoundingClientRect();
+    const b = body.getBoundingClientRect();
+    if (!p.height || !b.height) return null; // the Studio tab is hidden
+    const around = (b.top - p.top) + (p.bottom - b.bottom);
+    const vh = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0;
+    if (!vh) return null;
+    return Math.max(CHART_MIN_PX, Math.floor(vh - around - 16));
+  }
+
+  // Put the saved size on the chart (fullscreen sizes it by CSS and is left alone)
+  function applyStudioChartSize() {
+    const body = studioChartBody();
+    const size = readChartSize();
+    const fitBtn = document.getElementById('btn-studio-chart-fit');
+    if (fitBtn && fitBtn.classList) fitBtn.classList.toggle('active', size === 'fit');
+    if (!body || !body.style || isStudioFullscreen()) return;
+    let h = null;
+    if (size === 'fit') {
+      h = fitChartHeight();
+      if (h === null) return;
+    } else if (typeof size === 'number') {
+      h = size;
+    }
+    const want = h ? `${h}px` : '';
+    if (body.style.height !== want) {
+      body.style.height = want;
+      resizeStudioAfterFullscreen();
+    }
+  }
+  window.applyStudioChartSize = applyStudioChartSize;
+
+  // Fit button: fit the chart to the window (and scroll it into view), or back to the normal size
+  function toggleStudioChartFit() {
+    const on = readChartSize() !== 'fit';
+    saveChartSize(on ? 'fit' : null);
+    applyStudioChartSize();
+    if (on && !isStudioFullscreen()) {
+      const panel = studioMainPanel();
+      if (panel && typeof panel.getBoundingClientRect === 'function' && typeof window.scrollBy === 'function') {
+        window.scrollBy({ top: panel.getBoundingClientRect().top - 8, behavior: 'smooth' });
+      }
+    }
+    return on;
+  }
+  window.toggleStudioChartFit = toggleStudioChartFit;
+
+  // The bar under the chart: drag for any height (saved), double-click for the normal size
+  function bindChartResizeGrip() {
+    const grip = document.getElementById('studio-chart-resize-grip');
+    if (!grip || grip._bound) return;
+    grip._bound = true;
+    let drag = null;
+    let frame = 0;
+    const onMove = (e) => {
+      if (!drag) return;
+      const h = Math.max(CHART_MIN_PX, Math.min(CHART_MAX_PX, Math.round(drag.startH + (e.clientY - drag.startY))));
+      drag.h = h;
+      drag.body.style.height = `${h}px`;
+      if (!frame) {
+        frame = requestAnimationFrame(() => { frame = 0; resizeStudioAfterFullscreen(); });
+      }
+    };
+    const onUp = () => {
+      if (!drag) return;
+      const h = drag.h;
+      drag = null;
+      grip.classList.remove('dragging');
+      if (document.body?.classList) document.body.classList.remove('studio-resizing-chart');
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (h) saveChartSize(h);
+      applyStudioChartSize();
+      resizeStudioAfterFullscreen();
+    };
+    grip.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      const body = studioChartBody();
+      if (!body || isStudioFullscreen()) return;
+      e.preventDefault();
+      drag = { startY: e.clientY, startH: body.getBoundingClientRect().height, body, h: null };
+      grip.classList.add('dragging');
+      if (document.body?.classList) document.body.classList.add('studio-resizing-chart');
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+    grip.addEventListener('dblclick', () => {
+      saveChartSize(null);
+      applyStudioChartSize();
+    });
+  }
+
+  // Fit follows the window and the panes (adding RSI, a pane, the Studio tab shown); resizing to the same height
+  // does nothing, so this does not loop.
+  function watchStudioChartSize() {
+    if (window._studioChartSizeWatched) return;
+    window._studioChartSizeWatched = true;
+    let frame = 0;
+    const later = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; if (readChartSize() === 'fit') applyStudioChartSize(); });
+    };
+    if (typeof window.addEventListener === 'function') window.addEventListener('resize', later);
+    const panel = studioMainPanel();
+    if (panel && typeof ResizeObserver === 'function') {
+      try { new ResizeObserver(later).observe(panel); } catch (e) {}
+    }
+  }
+
+  function syncFullscreenButtons(on) {
+    const top = document.getElementById('btn-studio-fullscreen');
+    if (top && top.classList) top.classList.toggle('active', on);
+    const inChart = document.getElementById('btn-studio-chart-fullscreen');
+    if (inChart) {
+      if (inChart.classList) inChart.classList.toggle('active', on);
+      inChart.textContent = on ? '✕ Exit fullscreen' : '⛶ Fullscreen';
+      inChart.title = on
+        ? 'Leave fullscreen (Esc)'
+        : 'Fullscreen: the chart and its panes fill the screen (Esc to leave)';
+    }
+  }
+
+  function setStudioFullscreenLayout(panel, on) {
+    panel.classList.toggle('studio-fullscreen-active', on);
+    if (document.body?.classList) document.body.classList.toggle('studio-has-fullscreen', on);
+    syncFullscreenButtons(on);
+    if (!on) applyStudioChartSize();
+    resizeStudioAfterFullscreen();
+    setTimeout(resizeStudioAfterFullscreen, 80);
+  }
 
   function resizeStudioAfterFullscreen() {
     if (window.studioMainChartInstance && typeof window.studioMainChartInstance.resize === 'function') {
@@ -1627,38 +1808,33 @@
   }
 
   function toggleStudioFullscreen() {
-    const card = document.querySelector('#tab-studio .studio-chart-card') || document.querySelector('.studio-chart-card');
-    if (!card) return false;
+    const panel = studioMainPanel();
+    if (!panel) return false;
+    const on = !isStudioFullscreen();
+    setStudioFullscreenLayout(panel, on);
 
-    const nativeFsEl = document.fullscreenElement || null;
-    const isCurrentlyFs = card.classList.contains('studio-fullscreen-active') || nativeFsEl === card;
-    const btn = document.getElementById('btn-studio-fullscreen');
-
-    if (!isCurrentlyFs) {
-      card.classList.add('studio-fullscreen-active');
-      if (document.body?.classList) document.body.classList.add('studio-has-fullscreen');
-      if (btn) btn.classList.add('active');
-      if (typeof card.requestFullscreen === 'function') {
+    const root = document.documentElement;
+    if (on) {
+      // The layout above works without browser fullscreen too (a browser may refuse it)
+      if (!document.fullscreenElement && root && typeof root.requestFullscreen === 'function') {
         try {
-          const p = card.requestFullscreen();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        } catch (e) {}
+          studioFsRequested = true;
+          const p = root.requestFullscreen();
+          if (p && typeof p.catch === 'function') p.catch(() => { studioFsRequested = false; });
+        } catch (e) {
+          studioFsRequested = false;
+        }
       }
-    } else {
-      card.classList.remove('studio-fullscreen-active');
-      if (document.body?.classList) document.body.classList.remove('studio-has-fullscreen');
-      if (btn) btn.classList.remove('active');
-      if (nativeFsEl === card && typeof document.exitFullscreen === 'function') {
+    } else if (studioFsRequested) {
+      studioFsRequested = false;
+      if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
         try {
           const p = document.exitFullscreen();
           if (p && typeof p.catch === 'function') p.catch(() => {});
         } catch (e) {}
       }
     }
-
-    resizeStudioAfterFullscreen();
-    setTimeout(resizeStudioAfterFullscreen, 80);
-    return !isCurrentlyFs;
+    return on;
   }
   window.toggleStudioFullscreen = toggleStudioFullscreen;
 
@@ -1722,6 +1898,19 @@
       btnFs._bound = true;
       btnFs.addEventListener('click', toggleStudioFullscreen);
     }
+
+    // The chart header's own Fit and Fullscreen buttons (in the page, index.html)
+    const btnChartFs = document.getElementById('btn-studio-chart-fullscreen');
+    if (btnChartFs && !btnChartFs._bound) {
+      btnChartFs._bound = true;
+      btnChartFs.addEventListener('click', toggleStudioFullscreen);
+    }
+    const btnFit = document.getElementById('btn-studio-chart-fit');
+    if (btnFit && !btnFit._bound) {
+      btnFit._bound = true;
+      btnFit.addEventListener('click', toggleStudioChartFit);
+    }
+    bindChartResizeGrip();
   }
 
   function wrapLoadStudioData() {
@@ -1791,27 +1980,27 @@
         if (CompareState.popoverOpen) {
           setComparePopoverOpen(false);
         }
-        const card = document.querySelector('#tab-studio .studio-chart-card') || document.querySelector('.studio-chart-card');
-        if (card && card.classList.contains('studio-fullscreen-active') && !document.fullscreenElement) {
+        // Browser fullscreen takes Esc itself (fullscreenchange below); this one is for the layout alone
+        if (isStudioFullscreen() && !document.fullscreenElement) {
           toggleStudioFullscreen();
         }
       });
 
       document.addEventListener('fullscreenchange', () => {
-        const card = document.querySelector('#tab-studio .studio-chart-card') || document.querySelector('.studio-chart-card');
-        const btn = document.getElementById('btn-studio-fullscreen');
-        if (card && !document.fullscreenElement && card.classList.contains('studio-fullscreen-active')) {
-          card.classList.remove('studio-fullscreen-active');
-          if (document.body?.classList) document.body.classList.remove('studio-has-fullscreen');
-          if (btn) btn.classList.remove('active');
-          resizeStudioAfterFullscreen();
-          setTimeout(resizeStudioAfterFullscreen, 80);
-        } else if (card && document.fullscreenElement === card) {
+        const panel = studioMainPanel();
+        if (panel && !document.fullscreenElement && studioFsRequested && isStudioFullscreen()) {
+          // Esc (or the browser's own exit) left browser fullscreen: leave the layout with it
+          studioFsRequested = false;
+          setStudioFullscreenLayout(panel, false);
+        } else if (panel && isStudioFullscreen()) {
           resizeStudioAfterFullscreen();
           setTimeout(resizeStudioAfterFullscreen, 80);
         }
       });
     }
+
+    applyStudioChartSize();
+    watchStudioChartSize();
 
     if (window.StudioState?.showJournalMarkers) {
       fetchJournalMarkersForAsset(window.StudioState.selectedAsset).then(() => {

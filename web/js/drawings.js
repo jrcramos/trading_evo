@@ -1186,10 +1186,9 @@
         if (total > 0) {
           this.isPanning = true;
           this.panStartPt = pt;
-          this.panStartMin = (chart.options.scales.x.min !== undefined && chart.options.scales.x.min !== null) 
-            ? chart.options.scales.x.min : 0;
-          this.panStartMax = (chart.options.scales.x.max !== undefined && chart.options.scales.x.max !== null) 
-            ? chart.options.scales.x.max : (total - 1);
+          const view = this.viewRange(chart);
+          this.panStartMin = view.min;
+          this.panStartMax = view.max;
           try { this.canvas.setPointerCapture(e.pointerId); } catch (err) {}
           this.canvas.style.cursor = 'grabbing';
           this.redraw();
@@ -1303,14 +1302,16 @@
           let newMax = this.panStartMax - barsShift;
           this._lastPanPt = pt;
 
-          // Clamp; past the first loaded bar, load more history and keep going
+          // Clamp; past the first loaded bar, load more history and keep going. Past the last bar there is empty space
+          // (up to maxViewEnd), as in TradingView.
           if (newMin < 0) {
             this.requestMoreHistory(chart, newMin, newMax);
             newMin = 0;
             newMax = newMin + windowSize;
           }
-          if (newMax > totalBars - 1) {
-            newMax = totalBars - 1;
+          const maxEnd = this.maxViewEnd(totalBars, windowSize);
+          if (newMax > maxEnd) {
+            newMax = maxEnd;
             newMin = Math.max(0, newMax - windowSize);
           }
 
@@ -1422,10 +1423,9 @@
       const totalBars = chart.data.labels ? chart.data.labels.length : 0;
       if (totalBars <= 6) return;
 
-      const currentMin = (chart.options.scales.x.min !== undefined && chart.options.scales.x.min !== null) 
-        ? chart.options.scales.x.min : 0;
-      const currentMax = (chart.options.scales.x.max !== undefined && chart.options.scales.x.max !== null) 
-        ? chart.options.scales.x.max : (totalBars - 1);
+      const view = this.viewRange(chart);
+      const currentMin = view.min;
+      const currentMax = view.max;
       const currentWindow = Math.max(5, currentMax - currentMin);
 
       // If Shift key held, or deltaX is dominant: PAN horizontally
@@ -1439,8 +1439,9 @@
           newMin = 0;
           newMax = newMin + currentWindow;
         }
-        if (newMax > totalBars - 1) {
-          newMax = totalBars - 1;
+        const maxEnd = this.maxViewEnd(totalBars, currentWindow);
+        if (newMax > maxEnd) {
+          newMax = maxEnd;
           newMin = Math.max(0, newMax - currentWindow);
         }
         this.applyZoomPan(newMin, newMax);
@@ -1467,17 +1468,36 @@
 
       let newMin = Math.round(focusBar - (newWindow * mouseRatio));
       let newMax = newMin + newWindow;
+      const maxEnd = this.maxViewEnd(totalBars, newWindow);
 
       if (newMin < 0) {
         newMin = 0;
-        newMax = Math.min(totalBars - 1, newMin + newWindow);
+        newMax = Math.min(maxEnd, newMin + newWindow);
       }
-      if (newMax >= totalBars) {
-        newMax = totalBars - 1;
+      if (newMax > maxEnd) {
+        newMax = maxEnd;
         newMin = Math.max(0, newMax - newWindow);
       }
 
       this.applyZoomPan(newMin, newMax);
+    }
+
+    // The bars in view as drawn: the axis min / max when zoomed, else the scale's own range (the whole-window view
+    // ends a few empty bars after the last one, so the last bar is not used).
+    viewRange(chart) {
+      const o = (chart && chart.options && chart.options.scales && chart.options.scales.x) || {};
+      const s = chart && chart.scales ? chart.scales.x : null;
+      const n = chart && chart.data && chart.data.labels ? chart.data.labels.length : 0;
+      const set = (v) => v !== undefined && v !== null && Number.isFinite(Number(v));
+      const min = set(o.min) ? Number(o.min) : (s && Number.isFinite(s.min) ? s.min : 0);
+      const max = set(o.max) ? Number(o.max) : (s && Number.isFinite(s.max) ? s.max : Math.max(0, n - 1));
+      return { min, max };
+    }
+
+    // The last bar number a view of windowBars may end on: empty space after the last bar, as in TradingView
+    maxViewEnd(totalBars, windowBars) {
+      if (typeof window.studioMaxViewEnd === 'function') return window.studioMaxViewEnd(totalBars, windowBars);
+      return Math.max(0, totalBars - 1);
     }
 
     // A pan / zoom asked for bars before the first loaded one (wantMin < 0): load a longer horizon, then show the view
@@ -1497,8 +1517,9 @@
         const span = Math.max(5, this._wantView.max - this._wantView.min);
         let min = Math.round(this._wantView.min + delta);
         let max = Math.round(this._wantView.max + delta);
-        if (min < 0) { min = 0; max = Math.min(n - 1, span); }
-        if (max > n - 1) { max = n - 1; min = Math.max(0, max - span); }
+        const maxEnd = this.maxViewEnd(n, span);
+        if (min < 0) { min = 0; max = Math.min(maxEnd, span); }
+        if (max > maxEnd) { max = maxEnd; min = Math.max(0, max - span); }
         if (min === 0 && max >= n - 1) this.applyZoomPan(null, null);
         else this.applyZoomPan(min, max);
         if (this.isPanning && this._lastPanPt) {

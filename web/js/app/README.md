@@ -18,7 +18,7 @@ variables, because `index.html` calls many of them from `onclick` attributes. `i
 | `12_studio.js` | TradingView studio |
 | `14_studio_scales_types.js` | Studio chart types, 1D / 1W / 1M bars, log / % scales, axis drag |
 | `15_studio_vpvr_overlays.js` | Studio VPVR, pro overlays (Ichimoku, Supertrend, ...), the ⚙ indicator settings popover |
-| `16_studio_replay_compare.js` | Studio replay, compare, trade markers, PNG snapshot, fullscreen |
+| `16_studio_replay_compare.js` | Studio replay, compare, trade markers, PNG snapshot, fullscreen, chart height (Fit, drag bar) |
 | `17_hub_pro_tools.js` | Position calculator, price alerts, correlation heatmap |
 | `18_studio_indicator_library.js` | Studio indicator library (maths in `js/studio_indicators.js`): picker entries, overlays, stacked panes |
 | `19_studio_layouts.js` | Studio saved and ready-made chart layouts |

@@ -179,6 +179,53 @@ function updateChartsTheme(themeId) {
 let studioMainChartInstance = null;
 let studioOscChartInstance = null;
 
+// The Studio's time axis: Chart.js's category scale (one step per bar) that can also show empty bars after the last
+// one, as TradingView does. The category scale clamps its range to the labels, so the newest candle sat flush against
+// the price axis and the chart could not be dragged past today. Here a bar number given as the axis min / max is kept
+// as it is, and the whole-window view (no max set) ends `rightPadFrac` of the window after the last bar.
+const STUDIO_X_SCALE = 'studioBars';
+const STUDIO_RIGHT_PAD_FRAC = 0.06;
+// How far past the last bar a pan or zoom may go: the last bar can move to 20% of the width from the left edge.
+const STUDIO_MAX_FUTURE_FRAC = 0.8;
+
+function studioRegisterBarScale() {
+  if (typeof Chart === 'undefined' || !Chart.CategoryScale || typeof Chart.register !== 'function') return false;
+  if (studioRegisterBarScale.done) return true;
+  class StudioBarScale extends Chart.CategoryScale {
+    parse(raw, index) {
+      // The axis min / max arrive without an index: a bar number, kept even past the last label
+      if (index === undefined && typeof raw === 'number' && Number.isFinite(raw)) return Math.round(raw);
+      return super.parse(raw, index);
+    }
+
+    determineDataLimits() {
+      super.determineDataLimits();
+      const { maxDefined } = this.getUserBounds();
+      const frac = Number(this.options.rightPadFrac) || 0;
+      if (!maxDefined && frac > 0 && Number.isFinite(this.min) && Number.isFinite(this.max)) {
+        this.max += Math.max(2, Math.round((this.max - this.min + 1) * frac));
+      }
+    }
+
+    buildTicks() {
+      const ticks = super.buildTicks();
+      // The base class takes the range from the labels in view, which stop at the last bar
+      this._valueRange = Math.max(this.max - this.min + (this.options.offset ? 1 : 0), 1);
+      return ticks;
+    }
+  }
+  StudioBarScale.id = STUDIO_X_SCALE;
+  Chart.register(StudioBarScale);
+  studioRegisterBarScale.done = true;
+  return true;
+}
+
+// The last bar number a view may end on: totalBars = the chart's labels, windowBars = the bars in view.
+function studioMaxViewEnd(totalBars, windowBars) {
+  return Math.max(0, totalBars - 1) + Math.max(0, Math.floor(Math.max(0, windowBars) * STUDIO_MAX_FUTURE_FRAC));
+}
+window.studioMaxViewEnd = studioMaxViewEnd;
+
 // A price with 6 significant digits and at least 2 decimals: $77,602.30, $157.394, $1.16234 (the trade card's rule;
 // EUR_USD used to read $1.16 in the Studio). Negative values (price differences) keep their sign.
 function studioFmtPrice(v, withSymbol = true) {
@@ -1498,6 +1545,8 @@ function renderStudioMainChart(data, layerConfig = {}) {
       },
       scales: {
         x: {
+          type: studioRegisterBarScale() ? STUDIO_X_SCALE : 'category',
+          rightPadFrac: STUDIO_RIGHT_PAD_FRAC,
           grid: {
             color: 'rgba(255, 255, 255, 0.04)',
             lineWidth: 1,
@@ -1528,6 +1577,8 @@ function renderStudioMainChart(data, layerConfig = {}) {
             const max = (axis.max !== undefined && axis.max !== null) ? axis.max : (totalLen - 1);
             const totalBars = max - min + 1;
             if (totalBars <= 0) return;
+            // The view can end in empty bars after the last one: the last bar's date is the one kept first
+            const lastIdx = Math.min(max, totalLen - 1);
 
             const ticks = new Set();
 
@@ -1537,7 +1588,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
               for (let i = min; i <= max; i += step) {
                 ticks.add(i);
               }
-              if (max >= 0 && max < totalLen) ticks.add(max);
+              if (lastIdx >= 0 && lastIdx >= min) ticks.add(lastIdx);
             } else {
               // Anchor date (Day 0 Now) and Terminal forecast date (Day 21 Exit)
               if (nHist - 1 >= min && nHist - 1 <= max) {
@@ -1579,7 +1630,7 @@ function renderStudioMainChart(data, layerConfig = {}) {
               const clear = kept.every(k => Math.abs(k - v) * pxPerBar >= halfW(k) + halfW(v) + 12);
               if (clear) kept.push(v);
             };
-            const priority = includeForecast ? [nHist - 1, nHist + nFwd - 1, nHist + 9] : [max];
+            const priority = includeForecast ? [nHist - 1, nHist + nFwd - 1, nHist + 9] : [lastIdx];
             priority.forEach(v => { if (ticks.has(v)) tryAdd(v); });
             Array.from(ticks).sort((a, b) => b - a).forEach(v => { if (!priority.includes(v)) tryAdd(v); });
             axis.ticks = kept.sort((a, b) => a - b).map(v => ({ value: v }));
@@ -2132,6 +2183,8 @@ function renderStudioOscChart(data, oscType = 'none', layerConfig = {}) {
 
   const scalesConfig = {
     x: {
+      type: studioRegisterBarScale() ? STUDIO_X_SCALE : 'category',
+      rightPadFrac: STUDIO_RIGHT_PAD_FRAC, // the same empty bars after the last one as the price chart, so they line up
       min: xMin,
       max: xMax,
       grid: { color: 'rgba(255, 255, 255, 0.04)' },

@@ -13,7 +13,9 @@ web front end: no Python change, no trading logic, journal or Discord involved.
 | **Price scale**: Price ($), Normalized (P / max), Log, %, Auto fit | scale switch |
 | **Crosshair readout**: O / H / L / C / volume of the bar under the pointer; values of every indicator pane at that bar | the line above the chart, the label at the top-left of each pane |
 | **Compare**: overlay other assets (% from the first bar) with rolling correlation | `Compare` |
-| **Replay**, journal **Trades** markers, **PNG** snapshot, fullscreen | buttons above the chart |
+| **Replay**, journal **Trades** markers, **PNG** snapshot | buttons above the chart |
+| **Fullscreen**: the chart and its panes fill the screen (the browser goes fullscreen too); Esc or `✕ Exit fullscreen` leaves | `⛶ Fullscreen` in the chart header (or `⛶` above the chart) |
+| **Chart height**: `⤢ Fit` sizes the chart and its panes to the window height (the whole chart shows without scrolling, and it follows the window); or drag the bar under the chart for any height (double-click it for the normal size). Saved in this browser | chart header, bar under the chart |
 | **Full width**: the chart uses the whole tab | |
 | **Layouts**: save the current indicators (with their settings), chart type, scale and bar interval under a name and load them on any asset; five ready-made layouts (Trend, Momentum, Volatility, Volume, Bill Williams) | `▦ Layouts` next to `𝑓𝑥 Indicators` |
 
@@ -21,6 +23,11 @@ web front end: no Python change, no trading logic, journal or Discord involved.
 longer history (7D → … → 1 YEAR → 3 YEARS → ALL) and keeps the view where it was, as TradingView loads history while you
 scroll. The horizon pill follows (it shows what is loaded); the horizon you clicked stays the saved default for the next
 open. Not during replay.
+
+**Past today**: as in TradingView, the whole-window view ends with a little empty space after the last bar (6% of the
+bars in view), so the newest candle is not flush against the price axis, and dragging, Shift-scrolling or zooming can
+go further into that empty space, until the last bar is 20% of the width from the left edge. The time axis is Chart.js's
+category scale extended for this (`studioBars` in `charts.js`); `studioMaxViewEnd` gives the limit.
 
 **Price axis**: on Auto the axis fits the highest and lowest bar in view (wicks and price-scale indicators)
 plus 5% headroom; on Log the 5% is taken on the log scale. Dragging the chart up or down moves the prices (as in
@@ -135,7 +142,7 @@ removes the selected drawing.
 | `web/js/app/12_studio.js` | Studio controller, indicator picker, active-indicator chips |
 | `web/js/app/14_studio_scales_types.js` | chart types, 1D / 1W / 1M, log / % scales |
 | `web/js/app/15_studio_vpvr_overlays.js` | VPVR, pro overlays, the ⚙ settings popover and saved parameters |
-| `web/js/app/16_studio_replay_compare.js` | replay, compare, trade markers, PNG, fullscreen |
+| `web/js/app/16_studio_replay_compare.js` | replay, compare, trade markers, PNG, fullscreen, chart height (Fit, drag bar) |
 | `web/js/app/18_studio_indicator_library.js` | puts the library in the picker, draws overlays and the stacked panes; `StudioWarmHistory` (history before the window + the window) |
 | `web/js/app/19_studio_layouts.js` | saved and ready-made chart layouts |
 

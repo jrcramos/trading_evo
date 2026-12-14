@@ -5246,7 +5246,8 @@ html[data-theme="studio-white"] .modal-close:hover {
 
 @media (max-width: 1200px) {
   .studio-workspace {
-    grid-template-columns: 1fr;
+    /* minmax(0, ...): a plain 1fr kept the chart at its old width when the window got narrower (the canvas held it) */
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -7097,7 +7098,8 @@ html[data-theme="studio-white"] .modal-close:hover {
   color: #00E676;
 }
 
-.studio-chart-card.studio-fullscreen-active {
+/* Fullscreen: the main panel (chart + its panes) laid over the page, above the header (z 5000) */
+.studio-main-panel.studio-fullscreen-active {
   position: fixed;
   inset: 0;
   width: 100vw;
@@ -7105,21 +7107,110 @@ html[data-theme="studio-white"] .modal-close:hover {
   max-width: none !important;
   max-height: none !important;
   z-index: 9500;
-  border-radius: 0;
   margin: 0;
-  padding: 14px 18px;
+  padding: 8px;
+  gap: 8px;
   background: rgba(8, 10, 15, 0.99);
   overflow: hidden;
 }
 
-.studio-chart-card.studio-fullscreen-active .studio-chart-body {
+.studio-main-panel.studio-fullscreen-active .studio-chart-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 16px;
+}
+
+.studio-main-panel.studio-fullscreen-active .studio-chart-body {
   flex: 1;
   height: auto !important;
   min-height: 0;
 }
 
+.studio-main-panel.studio-fullscreen-active .studio-oscillator-card {
+  flex: none;
+}
+
+.studio-main-panel.studio-fullscreen-active .studio-chart-resize-grip {
+  display: none;
+}
+
 body.studio-has-fullscreen {
   overflow: hidden;
+}
+
+/* Dialogs and toasts opened while in fullscreen show above it */
+body.studio-has-fullscreen .modal-overlay,
+body.studio-has-fullscreen .toast {
+  z-index: 9700;
+}
+
+/* Chart header: Fit and Fullscreen */
+.studio-chart-header .studio-ohlc-banner {
+  margin-left: auto;
+}
+
+.studio-view-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.studio-view-btn {
+  background: rgba(14, 19, 31, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-muted, #94A3B8);
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.studio-view-btn:hover {
+  color: #FFFFFF;
+  border-color: rgba(56, 189, 248, 0.6);
+}
+
+.studio-view-btn.active {
+  color: #38BDF8;
+  border-color: rgba(56, 189, 248, 0.7);
+  background: rgba(56, 189, 248, 0.14);
+}
+
+/* The bar under the chart: drag for any height */
+.studio-chart-resize-grip {
+  height: 12px;
+  margin: -6px 0 -10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.studio-chart-resize-grip::before {
+  content: '';
+  width: 56px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 0.15s ease, width 0.15s ease;
+}
+
+.studio-chart-resize-grip:hover::before,
+.studio-chart-resize-grip.dragging::before {
+  width: 96px;
+  background: #38BDF8;
+}
+
+body.studio-resizing-chart,
+body.studio-resizing-chart * {
+  cursor: ns-resize !important;
+  user-select: none !important;
 }
 
 /* --- Group 4: Position Calculator, Price Alerts, Journal Fills & Correlation Heatmap --- */
@@ -7549,8 +7640,24 @@ html[data-theme="studio-white"] .studio-replay-status {
   border-color: #E2E8F0;
 }
 
-html[data-theme="studio-white"] .studio-chart-card.studio-fullscreen-active {
+html[data-theme="studio-white"] .studio-main-panel.studio-fullscreen-active {
   background: #FFFFFF;
+}
+
+html[data-theme="studio-white"] .studio-view-btn {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+  color: #475569;
+}
+
+html[data-theme="studio-white"] .studio-view-btn.active {
+  background: rgba(2, 132, 199, 0.1);
+  border-color: #0284C7;
+  color: #0284C7;
+}
+
+html[data-theme="studio-white"] .studio-chart-resize-grip::before {
+  background: #CBD5E1;
 }
 
 html[data-theme="studio-white"] #modal-pos-calculator .modal-card,
